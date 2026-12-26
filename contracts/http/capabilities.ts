@@ -6,6 +6,7 @@ import { ASSISTANT_OPERATIONS } from "./assistant"
 import { DISCOVERY_OPERATIONS } from "./discovery"
 import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
+import { GITHUB_DIAGNOSTICS_OPERATIONS } from "./github-diagnostics"
 import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
 import { INTAKE_OPERATIONS } from "./intake"
 import { MEMBER_OPERATIONS } from "./members"
@@ -43,7 +44,7 @@ export const FEATURES = {
   search: { ...SEARCH_OPERATIONS, ...DISCOVERY_OPERATIONS },
   analytics: ANALYTICS_OPERATIONS,
   documents: DOCUMENT_OPERATIONS,
-  github: { ...without(INTAKE_OPERATIONS, DOCUMENT_OPERATIONS), ...GITHUB_SETTINGS_OPERATIONS },
+  github: { ...without(INTAKE_OPERATIONS, DOCUMENT_OPERATIONS), ...GITHUB_SETTINGS_OPERATIONS, ...GITHUB_DIAGNOSTICS_OPERATIONS },
   members: MEMBER_OPERATIONS,
   organization: ORGANIZATION_OPERATIONS,
   setup: SETUP_OPERATIONS,

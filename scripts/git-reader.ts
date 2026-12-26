@@ -50,7 +50,13 @@ export function createGitReader(clone: string, repository: string, selected: Squ
   const check = (name: string) => {
     if (name !== repository) throw new OperationError(OperationErrorCode.InvalidInput, `This clone holds ${repository} only`)
   }
+  const unsupported = async () => {
+    throw new OperationError(OperationErrorCode.UnsupportedCapability, "A clone knows no account and no other repository")
+  }
   return {
+    readAccount: unsupported,
+    listRepositories: unsupported,
+    readRepository: unsupported,
     async checkAccess(name, signal) {
       check(name)
       await git(clone, ["rev-parse", "HEAD"], signal)

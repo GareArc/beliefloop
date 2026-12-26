@@ -27,6 +27,7 @@ import {
   DeliveryState,
   type Document,
   type FindingLookup,
+  type GitHubAccount,
   type GitHubReader,
   type IntakeStore,
   isSameContent,
@@ -34,9 +35,12 @@ import {
   type Processing,
   type PullRequestQuery,
   RateLimited,
+  type RemoteRepositories,
+  type RemoteRepository,
   type Repository,
   type SettledDelivery,
   StateConflict,
+  type SyncRecord,
   type TokenLimit,
   type VersionKey,
 } from "./ports"
@@ -139,6 +143,10 @@ export type Sources = {
   checkAccess(repository: string): Promise<Repository>
   // Asks GitHub in bounded time whether it knows this token. Rejects with `AccessRefused` if it does not.
   checkToken(token: string): Promise<TokenLimit>
+  // These three ask GitHub in bounded time with the present token and change nothing, whatever the answer is.
+  account(): Promise<GitHubAccount>
+  visibleRepositories(query: { page: number; limit: number }): Promise<RemoteRepositories>
+  inspect(repository: string): Promise<RemoteRepository>
   // Another token applies from now on. What GitHub refused or limited is read again with the next poll of any process.
   tokenChanged(): Promise<void>
   // Both let the next poll of any process collect at once, and refuse a disabled repository with `StateConflict`.
@@ -149,6 +157,9 @@ export type Sources = {
   repository(name: string): Promise<Repository | null>
   // Every pull request that was found, the last merged first.
   pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
+  // How the last readings of its listing went, the last begun first, and which of them found a pull request.
+  syncs(repository: string, page: { limit: number; offset: number }): Promise<{ items: SyncRecord[]; total: number }>
+  syncThatFound(repository: string, number: number): Promise<Omit<SyncRecord, "pullRequests"> | null>
 
   preview(input: DocumentInput): Promise<DocumentPreview>
   // The same name with the same content gives the version that is there. With other content it is refused, because a new
@@ -364,6 +375,9 @@ export function createSources(ports: SourcesPorts): Sources {
       return repositoryOf(repository)
     },
     checkToken: token => askNow(signal => github.checkToken(token, signal)),
+    account: () => askNow(signal => github.readAccount(signal)),
+    visibleRepositories: query => askNow(signal => github.listRepositories(query, signal)),
+    inspect: async text => askNow(signal => github.readRepository(toRepository(text), signal)),
     tokenChanged: () => store.forgetRefusals(clock.now()),
     async sync(text) {
       const repository = toRepository(text)
@@ -377,6 +391,8 @@ export function createSources(ports: SourcesPorts): Sources {
     repositories: readRepositories,
     repository: async name => findRepository(toRepository(name)),
     pullRequests: async (repository, query) => store.pullRequests(toRepository(repository), query),
+    syncs: async (repository, page) => store.syncs(toRepository(repository), page),
+    syncThatFound: async (repository, number) => store.syncThatFound(toRepository(repository), number),
 
     preview: previewDocument,
     async addDocument(input) {

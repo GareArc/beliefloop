@@ -1,4 +1,5 @@
 import { ActorKind } from "../../contracts"
+import { createGitHubDiagnosticsHandlers } from "../application/github-diagnostics"
 import { createGitHubSettingsHandlers, gitHubTokenState } from "../application/github-settings"
 import { createIntakeService } from "../application/intake"
 import { createMemberHandlers } from "../application/members"
@@ -38,5 +39,7 @@ export function createAdministration({ clock, log, directory, settingsService, g
       now,
     }),
     ...createGitHubSettingsHandlers({ credential: gitHubCredential, sources, now, log }),
+    // What GitHub says now, and how the last readings of each repository went (#122).
+    ...createGitHubDiagnosticsHandlers({ sources, tokenState: () => gitHubTokenState(gitHubCredential), now }),
   }
 }

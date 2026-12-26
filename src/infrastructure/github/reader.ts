@@ -1,11 +1,13 @@
 import { z } from "zod"
 import { OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
-import { AccessRefused, AccessStatus, type GitHubReader, RateLimited } from "../../modules/sources"
+import { AccessRefused, AccessStatus, type GitHubAccount, type GitHubReader, RateLimited, type RemoteRepository, TokenReach, TokenRefused } from "../../modules/sources"
 
 const API = "https://api.github.com"
 const API_VERSION = "2022-11-28"
 const PAGE_SIZE = 100
 const CALL_LIMIT_MS = 30_000
+// GitHub answers with one for a repository that was renamed or moved.
+const MOST_REDIRECTS = 3
 // GitHub asks for at least this if it names no time.
 const SHORTEST_PAUSE_MS = 60_000
 
@@ -25,6 +27,31 @@ const PullRequestDetail = PullRequest.extend({ changed_files: z.int().nonnegativ
 
 const UnixTime = z.int().nonnegative().max(253_402_300_799).transform((seconds): Timestamp => new Date(seconds * 1_000).toISOString())
 const RateLimit = z.object({ resources: z.object({ core: z.object({ limit: z.int().nonnegative(), remaining: z.int().nonnegative(), reset: UnixTime }) }) })
+
+const RepositoryDetail = z.object({
+  full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/),
+  default_branch: Title.pipe(z.string().min(1)),
+  private: z.boolean(),
+  visibility: z.enum(["public", "private", "internal"]).optional().catch(undefined),
+  archived: z.boolean().default(false),
+})
+const Account = z.object({ login: z.string().regex(/^[\w.[\]-]+$/), type: z.string() })
+const ACCOUNT_KINDS: Record<string, GitHubAccount["kind"]> = { User: "user", Organization: "organization", Bot: "bot" }
+
+const toRemote = ({ full_name, default_branch, visibility, archived, ...rest }: z.infer<typeof RepositoryDetail>): RemoteRepository => ({
+  repository: full_name.toLowerCase(),
+  defaultBranch: default_branch,
+  visibility: visibility ?? (rest.private ? "private" : "public"),
+  isArchivedOnGitHub: archived,
+})
+
+// Only a classic token has scopes, and without `repo` it opens nothing private. One without any scope reads as unknown,
+// because Bun drops a header without a value.
+function reachOf(headers: Headers): TokenReach {
+  const scopes = headers.get("x-oauth-scopes")
+  if (scopes === null) return TokenReach.Unknown
+  return scopes.split(",").some(scope => scope.trim() === "repo") ? TokenReach.PublicAndPrivate : TokenReach.PublicOnly
+}
 
 const toListed = ({ number, title, base, head, merged_at, updated_at }: z.infer<typeof PullRequest>) => ({
   number,
@@ -51,9 +78,21 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
     const credential = chosen ?? (await present())
     const headers = { Accept: accept, "X-GitHub-Api-Version": API_VERSION, "User-Agent": "beliefloop", ...(credential && { Authorization: `Bearer ${credential}` }) }
     const limit = AbortSignal.timeout(CALL_LIMIT_MS)
-    const response = await readable(signal, () => fetch(`${apiUrl}${path}`, { headers, signal: signal ? AbortSignal.any([signal, limit]) : limit }))
-    if (!response.ok) throw await toError(response)
-    return response
+    const ended = signal ? AbortSignal.any([signal, limit]) : limit
+    // Followed by hand, because the token must never reach another address than the one that it was stored for.
+    let url = new URL(`${apiUrl}${path}`)
+    for (let redirects = 0; ; redirects += 1) {
+      const response = await readable(signal, () => fetch(url.href, { headers, redirect: "manual", signal: ended }))
+      if (response.ok) return response
+      const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null
+      if (location === null) throw await toError(response)
+      await response.body?.cancel()
+      const next = URL.canParse(location, url.href) ? new URL(location, url.href) : null
+      if (next?.origin !== url.origin || redirects === MOST_REDIRECTS) {
+        throw new OperationError(OperationErrorCode.Unavailable, "GitHub pointed to another address, which is not followed")
+      }
+      url = next
+    }
   }
 
   // The error of `fetch` can hold a header, so it is dropped.
@@ -71,7 +110,8 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
     const text = await response.text().catch(() => "")
     const isLimited = status === 429 || (status === 403 && (headers.get("x-ratelimit-remaining") === "0" || headers.has("retry-after") || /rate limit/i.test(text)))
     if (isLimited) return new RateLimited(resumeAt(headers))
-    if (status === 401 || status === 403) return new AccessRefused(AccessStatus.Denied)
+    if (status === 401) return new TokenRefused()
+    if (status === 403) return new AccessRefused(AccessStatus.Denied)
     if (status === 404) return new AccessRefused(AccessStatus.NotFound)
     if (status === 406) return new OperationError(OperationErrorCode.UnsupportedCapability, "The diff is larger than GitHub returns")
     const code = status >= 500 ? OperationErrorCode.Unavailable : OperationErrorCode.InvalidInput
@@ -90,7 +130,8 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
     const response = await get(path, "application/vnd.github+json", signal, chosen)
     const parsed = shape.safeParse(await readable(signal, () => response.json()))
     if (!parsed.success) throw new OperationError(OperationErrorCode.Unavailable, "GitHub answered in an unexpected form")
-    return { value: parsed.data, hasNext: /\brel="next"/.test(response.headers.get("link") ?? "") }
+    // The link itself is not followed. Whoever wants the next page asks for its number.
+    return { value: parsed.data, hasNext: /\brel="next"/.test(response.headers.get("link") ?? ""), reach: reachOf(response.headers) }
   }
 
   const listing = (repository: string, size: number, page: number) =>
@@ -107,6 +148,20 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
       const { value } = await getJson("/rate_limit", RateLimit, signal, chosen)
       const { limit, remaining, reset } = value.resources.core
       return { limit, remaining, resetsAt: reset }
+    },
+
+    async readAccount(signal) {
+      const { value, reach } = await getJson("/user", Account, signal)
+      return { login: value.login, kind: ACCOUNT_KINDS[value.type] ?? "other", reach }
+    },
+
+    async listRepositories({ page, limit }, signal) {
+      const { value, hasNext, reach } = await getJson(`/user/repos?sort=full_name&per_page=${limit}&page=${page}`, z.array(RepositoryDetail), signal)
+      return { repositories: value.map(toRemote), hasNext, reach }
+    },
+
+    async readRepository(repository, signal) {
+      return toRemote((await getJson(`/repos/${repository}`, RepositoryDetail, signal)).value)
     },
 
     async listPullRequests(repository, page, signal) {

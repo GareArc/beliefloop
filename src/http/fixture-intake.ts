@@ -1,6 +1,8 @@
 import {
   ApiError,
   ApiErrorCode,
+  GITHUB_ANSWER_MEANINGS,
+  type GITHUB_DIAGNOSTICS_OPERATIONS,
   GITHUB_TEST_MEANINGS,
   type GITHUB_SETTINGS_OPERATIONS,
   type GitHubSettings,
@@ -11,7 +13,7 @@ import {
   RepositoryAction,
   type RepositoryView,
 } from "../../contracts/http"
-import { EXAMPLES, INTAKE_FIXTURE } from "../../contracts/http/examples"
+import { EXAMPLES, INTAKE_FIXTURE, SYNCS, VISIBLE_REPOSITORIES } from "../../contracts/http/examples"
 
 type RepositorySwitch = keyof typeof INTAKE_FIXTURE.switched
 type Path = { owner: string; name: string }
@@ -30,11 +32,16 @@ function found<T>(record: T | undefined): T {
 //
 // The token for GitHub can be replaced and cleared, and only whether there is one is kept. A tested token that contains
 // `refused` is refused, and any other one is accepted.
-export function createFixtureIntake({ now = Date.now }: { now?: () => number } = {}): Partial<Handlers<typeof INTAKE_OPERATIONS & typeof GITHUB_SETTINGS_OPERATIONS>> {
+export function createFixtureIntake({ now = Date.now }: { now?: () => number } = {}): Partial<Handlers<typeof INTAKE_OPERATIONS & typeof GITHUB_SETTINGS_OPERATIONS & typeof GITHUB_DIAGNOSTICS_OPERATIONS>> {
   let settings: GitHubSettings = EXAMPLES.getGitHubSettings.response
   function change(expectedVersion: number, memberId: string, token = settings.token): GitHubSettings {
     if (expectedVersion !== settings.version) throw conflict("Somebody changed these settings meanwhile. Read them again")
     return { version: expectedVersion + 1, origin: "stored", updatedAt: new Date(now()).toISOString(), updatedBy: memberId, token }
+  }
+
+  function answered() {
+    const reason = settings.token.isSet ? ("available" as const) : ("credential_missing" as const)
+    return { askedAt: new Date(now()).toISOString(), reason, meaning: GITHUB_ANSWER_MEANINGS[reason] }
   }
 
   const initial = new Map(INTAKE_FIXTURE.repositories.map(view => [view.repository, view]))
@@ -76,6 +83,28 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
       const outcome = token === undefined && !settings.token.isSet ? "not_set" : token?.includes("refused") ? "refused" : "accepted"
       const { rateLimit } = EXAMPLES.testGitHubSettings.response
       return { outcome, testedAt: new Date(now()).toISOString(), meaning: GITHUB_TEST_MEANINGS[outcome], rateLimit: outcome === "accepted" ? rateLimit : null }
+    },
+    // Nobody is asked. Without a token the answer says so, as on the real server.
+    getGitHubConnection: async () => ({ ...EXAMPLES.getGitHubConnection.response, ...answered(), credential: settings.token, ...(!settings.token.isSet && { account: null, reach: null }) }),
+    async discoverRepositories({ query: { page, limit } }) {
+      const known = settings.token.isSet ? VISIBLE_REPOSITORIES : []
+      const items = known.slice((page - 1) * limit, page * limit).map(visible => {
+        const added = repositories.get(visible.repository)
+        return { ...visible, subscription: added ? { enabled: added.enabled, archivedAt: added.archivedAt } : null }
+      })
+      return { ...EXAMPLES.discoverRepositories.response, ...answered(), ...(!settings.token.isSet && { reach: null }), items, page, limit, hasNext: page * limit < known.length }
+    },
+    async inspectRepository({ params }) {
+      const { repository } = allowed(params, RepositoryAction.CheckAccess)
+      const { response } = EXAMPLES.inspectRepository
+      const visible = VISIBLE_REPOSITORIES.find(each => each.repository === repository)
+      const remote = visible ? { defaultBranch: visible.defaultBranch, visibility: visible.visibility, isArchivedOnGitHub: visible.isArchivedOnGitHub } : response.remote!
+      return { ...response, askedAt: new Date(now()).toISOString(), repository, remote, collectsDefaultBranch: remote.defaultBranch === response.collectedBranch }
+    },
+    // Only one repository of the fixture has a history.
+    async listRepositorySyncs({ params, query: { limit, offset } }) {
+      const own = at(params).repository === "acme/gateway" ? SYNCS : []
+      return { items: own.slice(offset, offset + limit), total: own.length, limit, offset }
     },
     async getIntakeCapabilities() {
       const { github, documents, integrations } = EXAMPLES.getIntakeCapabilities.response
