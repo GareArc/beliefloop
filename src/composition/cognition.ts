@@ -18,7 +18,7 @@ import type { Foundation } from "./platform"
 
 // What brings knowledge in (M2), what people do with findings (M6) and the background work of both. It starts nothing.
 export function createCognition(foundation: Foundation, options: Pick<CompositionOptions, "github" | "gitHubUrl" | "sourcesPolicy">) {
-  const { clock, log, settings, database, memoryStorage, stores, traces, core, models, memory, paidWork, gitHubCredential, runtimeSettings } = foundation
+  const { clock, log, settings, database, memoryStorage, stores, traces, core, models, memory, paidWorkOf, gitHubCredential, runtimeSettings } = foundation
   const now = () => clock.now()
   const ingestion = createIngestion({
     lifecycle: core,
@@ -42,7 +42,7 @@ export function createCognition(foundation: Foundation, options: Pick<Compositio
     attempts: settings.attempts,
     retryDelayMs: settings.retryDelayMs,
     leaseMs: settings.handoffLeaseMs,
-    paidWork,
+    paidWork: paidWorkOf(ActorKind.Provider),
   })
   const sources = createSources({
     store: createIntakeStore(database, SYNC_HISTORY),
@@ -53,7 +53,7 @@ export function createCognition(foundation: Foundation, options: Pick<Compositio
     log,
     policy: options.sourcesPolicy,
     findings: interaction,
-    paidWork,
+    paidWork: paidWorkOf(ActorKind.Provider),
     credentialVersion: async () => (await gitHubCredential.current()).version,
     syncEveryMs: async () => (await runtimeSettings.policies()).syncEveryMs,
   })

@@ -49,12 +49,12 @@ function syncingMonitor({ read }: Pick<Memory, "read">, projections: Pick<Projec
   }
 }
 
-export type InvestigationParts = Pick<Foundation, "clock" | "log" | "settings" | "database" | "stores" | "traces" | "core" | "models" | "memory" | "runtimeSettings" | "paidWork"> &
+export type InvestigationParts = Pick<Foundation, "clock" | "log" | "settings" | "database" | "stores" | "traces" | "core" | "models" | "memory" | "runtimeSettings" | "paidWorkOf"> &
   Pick<Cognition, "topics" | "sources" | "projections">
 
 // The dispatch of Seeds, the review of candidates and Dream (M4 and M5), with the services that `services` names.
 export function connectInvestigations(parts: InvestigationParts, services: CognitiveServices): Investigations {
-  const { clock, log, settings, database, stores, traces, core, models, memory, runtimeSettings, paidWork, topics, sources, projections } = parts
+  const { clock, log, settings, database, stores, traces, core, models, memory, runtimeSettings, paidWorkOf, topics, sources, projections } = parts
   const now = () => clock.now()
   const { reviewer, publisher, tickets, skeptic = null, monitor = syncingMonitor(memory, projections) } = services
   const investigator =
@@ -146,7 +146,7 @@ export function connectInvestigations(parts: InvestigationParts, services: Cogni
       return { ...maintenance, checksGuidance }
     },
     limits: async () => ({ ...(await policies()).maintenanceLimits, projectionWaitMs }),
-    paidWork,
+    paidWork: paidWorkOf(ActorKind.Dream),
   })
 
   const maintenanceTasks = createMaintenanceTasks({
@@ -173,7 +173,7 @@ export function connectInvestigations(parts: InvestigationParts, services: Cogni
       log,
       policy: { batch, concurrentRuns, attempts, ...timing },
       schedule,
-      paidWork,
+      paidWorkOf,
     }),
     async investigate(taskId, seeds, stop) {
       const now = clock.now()

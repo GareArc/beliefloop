@@ -31,6 +31,7 @@ export function createOperations({ clock, log, settings, directory, database, me
     areSourcesHalted: () => sources.isHalted(),
     areConclusionsHalted: () => interaction.isHalted(),
     isInvestigationHalted: () => investigations.runtime.isHalted(),
+    isMaintenanceHalted: () => investigations.maintenance.isHalted(),
     isAssistantHalted: () => assistant.isHalted(),
   }
   const records = createOperationalRecords(database, async () => {

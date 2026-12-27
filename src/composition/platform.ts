@@ -16,7 +16,7 @@ import { createVault } from "../infrastructure/secrets"
 import { createAudit } from "../modules/audit"
 import { createCognitiveCore } from "../modules/cognitive-core"
 import { createMemory } from "../modules/memory"
-import { createModelSettings, parseModelCatalog } from "../modules/models"
+import { createModelSettings, type ModelRole, parseModelCatalog } from "../modules/models"
 import { createSettings } from "../modules/settings"
 import { DEFAULT_SOURCES_POLICY } from "../modules/sources"
 import { systemClock } from "../shared/clock"
@@ -72,17 +72,18 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const { embedding, concurrentCalls } = modelCatalog.config
   const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls)
   if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
-  const paidWork: PaidWork = {
+  // Each role has a model and a key of its own, so each kind of work goes by those of the role that it calls.
+  const paidWorkOf = (role: ModelRole): PaidWork => ({
     isPaused: async () => (await paidCalls.state()).isPaused,
-    configurationVersion: async () => (await modelSettings.readiness()).version,
-  }
+    configuration: () => modelSettings.configurationOf(role),
+  })
   const memory = createMemory({
     canonical: core,
     store: createProjectionStore(memoryStorage.database),
     encoder: options.encoder ?? models.embedding,
     clock,
   })
-  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelSettings, models, paidWork, memory }
+  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelSettings, models, paidWorkOf, memory }
 }
 // What the other parts take from it. Each one names the fields that it needs.
 export type Foundation = Awaited<ReturnType<typeof createPlatform>>

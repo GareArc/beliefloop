@@ -1,6 +1,7 @@
 import { RunKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { ExecutionConfiguration } from "../../shared/paid-work"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
 import { Adapter, addressOf, createEndpointPolicy, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
 import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
@@ -33,8 +34,8 @@ export type ModelState = {
 // - address_not_approved: the stored address of its provider is not approved any more, so nothing is sent there.
 export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" | "address_not_approved" }
 
-// What a process needs to decide whether work can go on. `version` rises with every change, so whoever stopped after a
-// refusal can go on once it differs from the version that was refused.
+// What is wrong with the settings as they are, before any call. `version` and `changedAt` are about every change, also one of a
+// price. Whoever stopped after a refusal asks `configurationOf` instead.
 export type ModelReadiness = { version: number; changedAt: Timestamp | null; canStoreKeys: boolean; problems: ModelProblem[] }
 
 type Credentials = Record<string, SecretChange | undefined>
@@ -251,6 +252,18 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       const state = await read()
       const problems = [...MODEL_ROLES.map(state.problemOf), state.embeddingProblem()].filter(problem => problem !== null)
       return { version: state.current.version, changedAt: state.current.updatedAt, canStoreKeys, problems }
+    },
+
+    // What a refusal of the role's calls can come from: the model and the address of its profile, with what the profile allows,
+    // and the key of the provider. So a change of a price, of the calls at once, or of a role, profile or provider that this role
+    // does not use is none for it. Neither is one of the embedding, whose refusal degrades a search and stops no work.
+    async configurationOf(role: ModelRole): Promise<ExecutionConfiguration> {
+      const { current, selection } = await read()
+      const { profile } = selection.roleOf(role)
+      // A key that is stored again counts as another one, because the account behind it may have credit by then. Those of the
+      // environment stay as they are while the process runs.
+      const key = profile && (current.sealed[profile.provider] ?? null)
+      return { version: current.version, effective: JSON.stringify([profile && { ...profile, name: null }, key]) }
     },
 
     // What the next call of the role uses. Rejects with what is missing.

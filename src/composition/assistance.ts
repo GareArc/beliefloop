@@ -11,7 +11,7 @@ import type { Cognition } from "./cognition"
 import { stopTimeOf } from "./options"
 import type { Foundation } from "./platform"
 
-export type AssistanceParts = Pick<Foundation, "clock" | "log" | "settings" | "database" | "traces" | "memory" | "models" | "modelSettings" | "paidWork"> & Pick<Cognition, "interaction">
+export type AssistanceParts = Pick<Foundation, "clock" | "log" | "settings" | "database" | "traces" | "memory" | "models" | "modelSettings" | "paidWorkOf"> & Pick<Cognition, "interaction">
 
 // Published Tickets alone, the newest first. What names a Belief of a search can be any number, so the limit counts where they
 // are looked up.
@@ -27,7 +27,7 @@ const RECOVER_EVERY_MS = 10_000
 
 // The assistant that answers the questions of one member (#125). It gets the reads of the shared knowledge and of published
 // Tickets, and nothing that writes to either.
-export function createAssistance({ clock, log, settings, database, traces, memory, models, modelSettings, paidWork, interaction }: AssistanceParts) {
+export function createAssistance({ clock, log, settings, database, traces, memory, models, modelSettings, paidWorkOf, interaction }: AssistanceParts) {
   const { graceMs } = settings
   const now = () => clock.now()
   const runner = createRunner({ clock, log, graceMs, recorderOf: run => withoutContent(createTraceRecorder({ store: traces, now }, run)) })
@@ -35,7 +35,7 @@ export function createAssistance({ clock, log, settings, database, traces, memor
     store: createAssistantStore(database),
     write: createAnswering({ read: memory.read, tickets: createTicketReads(interaction), gateway: models.generation(RunKind.Assistant) }),
     run: runner.run,
-    paidWork,
+    paidWork: paidWorkOf(RunKind.Assistant),
     async modelProblem() {
       const own = (await modelSettings.readiness()).problems.filter(({ role }) => role === RunKind.Assistant)
       if (own.length === 0) return null

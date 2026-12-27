@@ -406,7 +406,7 @@ describe("what no model may answer", () => {
     }
   })
 
-  test("a key that the provider refuses halts the assistant alone, until the settings change", async () => {
+  test("a key that the provider refuses halts the assistant alone, until its key changes", async () => {
     const own = await createEmptyDatabase()
     const process2 = await startAssistant(own.url, vendor.url)
     try {
@@ -425,6 +425,8 @@ describe("what no model may answer", () => {
       vendor.status = 200
       const { version } = (await process2.send("GET", "/api/settings/models", "alex")).body
       expect((await process2.send("PATCH", "/api/settings/models", "alex", { expectedVersion: version, concurrentCalls: 3 })).status).toBe(200)
+      expect(await featureOf(process2)).toMatchObject({ reason: "model_rejected" })
+      expect((await process2.send("PUT", "/api/settings/models/providers/helper/credential", "alex", { expectedVersion: version + 1, credential: { action: "replace", value: "sk-simulated-other" } })).status).toBe(200)
       expect(await featureOf(process2)).toMatchObject({ reason: "ready" })
       expect((await process2.answer(await process2.create(), QUESTION)).at(-1)!.type).toBe("completed")
     } finally {

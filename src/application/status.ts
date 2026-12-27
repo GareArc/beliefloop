@@ -78,8 +78,9 @@ export type ProcessFacts = {
   // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until it changes.
   areSourcesHalted(): boolean
   areConclusionsHalted(): boolean
-  // The same for a role that investigates. Other roles have models of their own and do not count.
+  // The same for a role that investigates, and for Dream. Other roles have models of their own and do not count.
   isInvestigationHalted(): Promise<boolean>
+  isMaintenanceHalted(): Promise<boolean>
   // The same for the assistant, whose model only answers members. Only the capabilities tell it.
   isAssistantHalted(): Promise<boolean>
 }
@@ -231,7 +232,7 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
 }
 
 // About the models that the shared work needs. What only the assistant lacks holds up nothing of it.
-function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, isPaused: boolean): SystemStatus["model"] {
+function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, { isPaused, isHalted }: { isPaused: boolean; isHalted: boolean }): SystemStatus["model"] {
   const problems = all.filter(({ role }) => role !== "assistant")
   const missingSettings = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const reason = (() => {
@@ -241,8 +242,9 @@ function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problem
     if (!lastCall) return "never_called"
     if (lastCall.failureCode === null) return "last_call_succeeded"
     if (lastCall.failureCode !== "misconfigured") return "last_call_failed"
-    // An earlier refusal says nothing about the models as they are now.
-    if (changedAt !== null && lastCall.at <= changedAt) return "not_called_since_change"
+    // An earlier refusal says nothing about the models as they are now, unless the change was about something else, such as a
+    // price. Then whoever was refused still stands still.
+    if (!isHalted && changedAt !== null && lastCall.at <= changedAt) return "not_called_since_change"
     return lastCall.at < startedAt.toISOString() ? "not_called_since_restart" : "model_rejected"
   })()
   return {
@@ -289,7 +291,7 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 export function createStatusHandlers({ records, probe, process, control, now }: StatusPorts): { getStatus(): Promise<SystemStatus> } & Handlers<typeof CAPABILITY_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
-    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, isInvestigating }, hasGitHubToken, isInvestigationHalted] = await Promise.all([
+    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, isInvestigating }, hasGitHubToken, isInvestigationHalted, isMaintenanceHalted] = await Promise.all([
       process.models(),
       probe(),
       records.repositories(at),
@@ -302,6 +304,7 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
       control(),
       process.hasGitHubToken(),
       process.isInvestigationHalted(),
+      process.isMaintenanceHalted(),
     ])
     const mode = process.backgroundWork
     const isServing = mode !== null
@@ -313,7 +316,7 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
     const documents = workStatus(intake.documents, sourceModel, isServing, { add: ACTIONS.addDocument, retry: ACTIONS.retryDocuments })
     const pullRequests = workStatus(intake.pullRequests, sourceModel, isServing, { add: null, retry: ACTIONS.retryPullRequests })
     const concluded = workStatus(conclusions, { ...reader, isHalted: reader.isHalted || process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })
-    const model = modelStatus(lastCall, process.startedAt, readiness, isPaused)
+    const model = modelStatus(lastCall, process.startedAt, readiness, { isPaused, isHalted: process.areSourcesHalted() || process.areConclusionsHalted() || isInvestigationHalted || isMaintenanceHalted })
     const investigation = investigationStatus(investigated, needs(INVESTIGATING), isInvestigationHalted, mode, isInvestigating)
     const isBusy = [github, documents, pullRequests, concluded, investigation].some(({ reason }) => reason === "working" || reason === "queued" || reason === "sync_due")
     const backgroundMode = mode ?? "unknown"
