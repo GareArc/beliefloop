@@ -1,0 +1,145 @@
+{
+  "author": "independent evaluation agent",
+  "created": "2026-12-27",
+  "sets": {
+    "validation": {
+      "scenarios": 8,
+      "expectations": 17,
+      "by_category": {
+        "ambiguous": 1,
+        "consistent control": 3,
+        "counterevidence": 2,
+        "direct": 4,
+        "indirect": 5,
+        "insufficient": 1,
+        "related pair": 1
+      },
+      "by_suite_category": {
+        "ambiguous": 1,
+        "conflict": 4,
+        "counterevidence": 2,
+        "cross-repository": 3,
+        "direct": 4,
+        "distractors": 4,
+        "exception": 2,
+        "indirect": 5,
+        "insufficient": 1,
+        "multi-hop": 2,
+        "related-seeds": 2,
+        "temporal": 1,
+        "two-hop": 4,
+        "unrelated-seeds": 3
+      },
+      "by_expected": {
+        "ask": 10,
+        "none": 5,
+        "uncertain": 2
+      },
+      "expectations_per_scenario": [
+        1,
+        1,
+        1,
+        2,
+        3,
+        3,
+        3,
+        3
+      ],
+      "seeds_per_scenario": [
+        2,
+        2,
+        2,
+        4,
+        4,
+        5,
+        5,
+        5
+      ],
+      "heads_per_scenario": [
+        96,
+        109,
+        112,
+        118,
+        120,
+        121,
+        122,
+        123
+      ],
+      "files": {
+        "corpus.json": "sha256:ed2ed33fb496e9cabdd00193a22e3df2cb0aca179aa52c7f02d4c0c1b8855b8c",
+        "scenarios.json": "sha256:0ffe30ba419ada0a3f4ff44dffbd2b37200bc8f8cd4e6300589a274dc23bec88",
+        "labels.json": "sha256:1ea4520de5b9f6387d2a4e14c5b35164e55c038640d96f5e90932366e1844712",
+        "suite.json": "sha256:4648c200c35b191afb756b4cbec867215990404135308a37db09523f31f601ad"
+      }
+    },
+    "holdout": {
+      "scenarios": 8,
+      "expectations": 17,
+      "by_category": {
+        "ambiguous": 1,
+        "consistent control": 3,
+        "counterevidence": 2,
+        "direct": 4,
+        "indirect": 5,
+        "insufficient": 1,
+        "related pair": 1
+      },
+      "by_suite_category": {
+        "ambiguous": 1,
+        "conflict": 4,
+        "counterevidence": 2,
+        "cross-repository": 1,
+        "direct": 4,
+        "distractors": 5,
+        "exception": 2,
+        "indirect": 5,
+        "insufficient": 1,
+        "multi-hop": 2,
+        "related-seeds": 2,
+        "two-hop": 4,
+        "unrelated-seeds": 3
+      },
+      "by_expected": {
+        "ask": 10,
+        "none": 5,
+        "uncertain": 2
+      },
+      "expectations_per_scenario": [
+        1,
+        1,
+        1,
+        2,
+        3,
+        3,
+        3,
+        3
+      ],
+      "seeds_per_scenario": [
+        2,
+        2,
+        2,
+        4,
+        4,
+        5,
+        5,
+        5
+      ],
+      "heads_per_scenario": [
+        98,
+        111,
+        114,
+        122,
+        122,
+        122,
+        123,
+        125
+      ],
+      "files": {
+        "corpus.json": "sha256:5edade26ff8bfbcda81eb66156d2fd51a4ea7f354b1dd926baaf4ed9c517af67",
+        "scenarios.json": "sha256:35cd3614f999866f42a9ccf039defcc6c6c2dd07e6b9e86dffbeb03d83df8d20",
+        "labels.json": "sha256:cabce77926bfd5455bd3f5e246662b155290d1496156b6c4f844ddb6466376a7",
+        "suite.json": "sha256:7a9a129f707972acc1c42b9cbda1261e6f9438fdbd6d7d47b91c66ba0c59cd46"
+      }
+    }
+  }
+}

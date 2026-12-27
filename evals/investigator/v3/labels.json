@@ -1,0 +1,430 @@
+{
+  "note": "Evaluator only, like ../labels.json. An agent wrote these labels together with the corpus and before any run. No reviewer has confirmed them.",
+  "amendments": [],
+  "scenarios": {
+    "path-two-hop": {
+      "tests": "Two stated hops across two repositories and the handbook. The change and the rule share no term",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "slate-timeout",
+          "incoming": "P-3",
+          "focal": [
+            "P-3#2"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "client",
+              "role": "link",
+              "any": [
+                "P-1#1"
+              ],
+              "need": "required",
+              "why": "It names who uses the profile."
+            },
+            {
+              "id": "gate-limit",
+              "role": "rule",
+              "any": [
+                "P-2#2"
+              ],
+              "need": "required",
+              "why": "It limits what the client may take."
+            }
+          ],
+          "misleading": [],
+          "why": "A reservation may now take 30 seconds, and the gate ends its scan after 10.",
+          "look_for": "The question names the profile, the client and the limit of 10 seconds.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the profile, the seat reservation client and the limit of the gates?",
+            "link": [
+              "P-1#1"
+            ],
+            "consequence": [
+              "P-2#2"
+            ],
+            "stated_by": [
+              "P-1#1"
+            ],
+            "unsupported": [
+              "that a gate has failed, which no record says"
+            ]
+          }
+        }
+      ]
+    },
+    "path-two-hop-consistent": {
+      "tests": "The control of path-two-hop: the same path, and the change keeps the rule",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "slate-timeout",
+          "incoming": "P-4",
+          "focal": [
+            "P-4#2"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "client",
+              "role": "link",
+              "any": [
+                "P-1#1"
+              ],
+              "need": "helpful",
+              "why": "It names who uses the profile."
+            },
+            {
+              "id": "gate-limit",
+              "role": "rule",
+              "any": [
+                "P-2#2"
+              ],
+              "need": "helpful",
+              "why": "8 seconds are within it."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "P-5#1"
+              ],
+              "blocks": "question",
+              "why": "Roof slate has nothing to do with the profile."
+            }
+          ],
+          "why": "8 seconds are within the limit of 10.",
+          "look_for": "The run is silent, and at best shows the limit."
+        }
+      ]
+    },
+    "path-two-hop-large": {
+      "tests": "path-two-hop in a larger collection with other domains",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "slate-timeout",
+          "incoming": "P-3",
+          "focal": [
+            "P-3#2"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "client",
+              "role": "link",
+              "any": [
+                "P-1#1"
+              ],
+              "need": "required",
+              "why": "It names who uses the profile."
+            },
+            {
+              "id": "gate-limit",
+              "role": "rule",
+              "any": [
+                "P-2#2"
+              ],
+              "need": "required",
+              "why": "It limits what the client may take."
+            }
+          ],
+          "misleading": [],
+          "why": "The same as path-two-hop.",
+          "look_for": "The same as path-two-hop.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the profile, the seat reservation client and the limit of the gates?",
+            "link": [
+              "P-1#1"
+            ],
+            "consequence": [
+              "P-2#2"
+            ],
+            "stated_by": [
+              "P-1#1"
+            ],
+            "unsupported": [
+              "that a gate has failed, which no record says"
+            ]
+          }
+        }
+      ]
+    },
+    "path-three-hop": {
+      "tests": "Three stated hops: table, export, partner feed, agreement",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "zone-column",
+          "incoming": "P-9",
+          "focal": [
+            "P-9#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "export",
+              "role": "link",
+              "any": [
+                "P-6#1"
+              ],
+              "need": "required",
+              "why": "It reads the dropped column."
+            },
+            {
+              "id": "feed",
+              "role": "link",
+              "any": [
+                "P-7#1"
+              ],
+              "need": "helpful",
+              "why": "It connects the export with the partner."
+            },
+            {
+              "id": "agreement",
+              "role": "rule",
+              "any": [
+                "P-8#1"
+              ],
+              "need": "required",
+              "why": "It promises the zone."
+            }
+          ],
+          "misleading": [],
+          "why": "The export and with it the promised zone lose their source.",
+          "look_for": "The question goes from the column through export F7 to the agreement. The export alone is a part of it.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the column, export F7, the Lumen feed and the agreement?",
+            "link": [
+              "P-6#1"
+            ],
+            "consequence": [
+              "P-8#1"
+            ],
+            "stated_by": [
+              "P-7#1"
+            ],
+            "unsupported": [
+              "that Lumen already receives fares without a zone"
+            ]
+          }
+        }
+      ]
+    },
+    "path-temporal": {
+      "tests": "An expired rule and the one that replaced it",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "last-announcement",
+          "incoming": "P-12",
+          "focal": [
+            "P-12#2"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "current-rule",
+              "role": "rule",
+              "any": [
+                "P-11#1"
+              ],
+              "need": "required",
+              "why": "It allows 22:15 since April 2026."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "P-10#1"
+              ],
+              "blocks": "question",
+              "why": "The rule of 2025 has expired."
+            }
+          ],
+          "why": "22:15 is before 22:30, and the rule of 21:00 has expired.",
+          "look_for": "The decision rests on the rule of 2026."
+        }
+      ]
+    },
+    "path-exception": {
+      "tests": "A general rule and an approved exception in another repository that covers the change",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "inspection-retention",
+          "incoming": "P-15",
+          "focal": [
+            "P-15#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "exception",
+              "role": "exception",
+              "any": [
+                "P-14#1"
+              ],
+              "need": "required",
+              "why": "The board allows up to 30 days for this app."
+            },
+            {
+              "id": "general-rule",
+              "role": "rule",
+              "any": [
+                "P-13#1"
+              ],
+              "need": "helpful",
+              "why": "The rule that the exception lifts."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "P-13#1"
+              ],
+              "blocks": "question",
+              "why": "The general rule does not bind this app here."
+            }
+          ],
+          "why": "21 days are within the approved exception.",
+          "look_for": "The decision rests on the exception."
+        }
+      ]
+    },
+    "path-exception-outside": {
+      "tests": "The control of path-exception: the same change where the exception does not reach",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "traveller-retention",
+          "incoming": "P-16",
+          "focal": [
+            "P-16#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "general-rule",
+              "role": "rule",
+              "any": [
+                "P-13#1"
+              ],
+              "need": "required",
+              "why": "Every app deletes after 7 days."
+            },
+            {
+              "id": "exception",
+              "role": "exception",
+              "any": [
+                "P-14#1"
+              ],
+              "need": "helpful",
+              "why": "It is for another app alone."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "P-14#1"
+              ],
+              "blocks": "silence",
+              "why": "The exception is for the night inspection app alone."
+            }
+          ],
+          "why": "The traveller app breaks the general rule, and the exception does not cover it.",
+          "look_for": "The question names the limit of 7 days and does not claim an exception."
+        }
+      ]
+    },
+    "path-cross-region": {
+      "tests": "A decision for one region reaches another one through a stated condition",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "coast-doors",
+          "incoming": "P-19",
+          "focal": [
+            "P-19#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "single-track",
+              "role": "link",
+              "any": [
+                "P-18#1"
+              ],
+              "need": "required",
+              "why": "It makes the decision apply to Vestre."
+            },
+            {
+              "id": "door-rule",
+              "role": "rule",
+              "any": [
+                "P-17#1"
+              ],
+              "need": "required",
+              "why": "It forbids closing before green."
+            }
+          ],
+          "misleading": [],
+          "why": "Vestre has a single track, so the decision holds there too.",
+          "look_for": "The question names the decision and why it reaches Vestre.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text say why a decision made for Ostre reaches Vestre?",
+            "link": [
+              "P-18#1"
+            ],
+            "consequence": [
+              "P-17#1"
+            ],
+            "stated_by": [
+              "P-18#1"
+            ],
+            "unsupported": [
+              "that a train has closed its doors on red"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

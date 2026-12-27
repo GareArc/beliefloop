@@ -141,6 +141,7 @@ const nameOf = ({ scenario, investigator, configuration, limits, seeds, mode, ba
 const VERSION_TEXT = {
   1: "The frozen corpus, scenarios and labels that all scores recorded before version 2 rest on.",
   2: "Version 1 with the corrections and companion cases of `v2/`. Scores of the two versions are not comparable where a correction applies.",
+  3: "Version 2 with the stated paths of `v3/`. Its cases are development material that an agent wrote.",
 }
 
 function provenance(records: RunRecord[]) {

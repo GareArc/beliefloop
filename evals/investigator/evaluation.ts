@@ -37,10 +37,13 @@ import {
 const json = async (file: string) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"))
 
 // Version 1 is the frozen evaluation that every score recorded before version 2 rests on. Version 2 is version 1 plus the
-// files in v2/: it adds fields, scenarios and one capture, and changes no word of version 1.
-export const VERSIONS = [1, 2] as const
+// files in v2/: it adds fields, scenarios and one capture, and changes no word of version 1. Version 3 is version 2 plus the
+// files in v3/, which only add. It is not the default, so that a plain run stays comparable with the recorded ones.
+export const VERSIONS = [1, 2, 3] as const
 export type Version = (typeof VERSIONS)[number]
-export const LATEST: Version = 2
+export const DEFAULT_VERSION: Version = 2
+// `cases` is a folder with files like those of v3/. It adds cases that may not stand in this repository, such as a holdout.
+const companionsOf = (version: Version, cases?: string) => [...VERSIONS.filter(added => added > 1 && added <= version).map(added => `./v${added}`), ...(cases ? [cases] : [])]
 
 export function parseVersion(text: string): Version {
   const version = VERSIONS.find(version => String(version) === text)
@@ -59,9 +62,9 @@ const Scenario = z.strictObject({
 })
 export type Scenario = z.infer<typeof Scenario>
 
-export async function loadScenarios(version: Version): Promise<Scenario[]> {
+export async function loadScenarios(version: Version, cases?: string): Promise<Scenario[]> {
   const read = async (file: string) => z.strictObject({ note: z.string(), scenarios: z.array(Scenario) }).parse(await json(file)).scenarios
-  return [...(await read("./scenarios.json")), ...(version === 1 ? [] : await read("./v2/scenarios.json"))]
+  return (await Promise.all([".", ...companionsOf(version, cases)].map(folder => read(`${folder}/scenarios.json`)))).flat()
 }
 
 // A Belief of the frozen corpus by its capture and its position there, such as `R-1#2`.
@@ -226,18 +229,20 @@ export class Labels {
   }
 }
 
-export async function loadLabels(version: Version): Promise<Labels> {
+export async function loadLabels(version: Version, cases?: string): Promise<Labels> {
   const file = LabelFile.parse(await json("./labels.json"))
-  if (version === 1) return new Labels(file, version)
-  const { amendments, scenarios } = Companion.parse(await json("./v2/labels.json"))
-  for (const { scenario, topic, add } of amendments) {
-    const expectation = file.scenarios[scenario]?.expectations.find(entry => "topic" in entry && entry.topic === topic)
-    if (!expectation) throw new Error(`An amendment names no expectation: ${scenario}/${topic}`)
-    Object.assign(expectation, add)
+  for (const folder of companionsOf(version, cases)) {
+    const { amendments, scenarios } = Companion.parse(await json(`${folder}/labels.json`))
+    for (const { scenario, topic, add } of amendments) {
+      const expectation = file.scenarios[scenario]?.expectations.find(entry => "topic" in entry && entry.topic === topic)
+      if (!expectation) throw new Error(`An amendment names no expectation: ${scenario}/${topic}`)
+      Object.assign(expectation, add)
+    }
+    const repeated = Object.keys(scenarios).filter(id => id in file.scenarios)
+    if (repeated.length > 0) throw new Error(`${folder} may not replace ${repeated.join(", ")}`)
+    Object.assign(file.scenarios, scenarios)
   }
-  const repeated = Object.keys(scenarios).filter(id => id in file.scenarios)
-  if (repeated.length > 0) throw new Error(`Version 2 may not replace ${repeated.join(", ")}`)
-  return new Labels({ ...file, scenarios: { ...file.scenarios, ...scenarios } }, version)
+  return new Labels(file, version)
 }
 
 const capturesOf = ({ known, incoming, background }: Scenario) => new Set([...known, ...incoming, ...background])
@@ -280,11 +285,10 @@ export type FrozenHead = {
 }
 export type FrozenCorpus = { note: string; captures: { fixture: string; source: { id: string; origin: { location: string } }; text: string }[]; heads: FrozenHead[] }
 
-export async function loadCorpus(version: Version): Promise<FrozenCorpus> {
+export async function loadCorpus(version: Version, cases?: string): Promise<FrozenCorpus> {
   const corpus = (await json("./corpus.json")) as FrozenCorpus
-  if (version === 1) return corpus
-  const added = (await json("./v2/corpus.json")) as FrozenCorpus
-  return { ...corpus, captures: [...corpus.captures, ...added.captures], heads: [...corpus.heads, ...added.heads] }
+  const added = (await Promise.all(companionsOf(version, cases).map(folder => json(`${folder}/corpus.json`)))) as FrozenCorpus[]
+  return { ...corpus, captures: [corpus, ...added].flatMap(({ captures }) => captures), heads: [corpus, ...added].flatMap(({ heads }) => heads) }
 }
 
 // Translates between the names of the labels and the references in one database.
@@ -378,8 +382,26 @@ export type RunRecord = {
   // What shares one state: every `unit` of the run has its own copy of the prepared databases, or the whole `run` has one.
   // Solo records without it are older, and a later Seed of theirs saw what an earlier one had committed.
   isolation?: Isolation
+  // The experiment and the arm that this run was made for. Runs without it were never meant as pairs.
+  comparison?: Comparison
 }
 export type Isolation = "unit" | "run"
+export type Comparison = { experiment: string; arm: string }
+
+// Names one recorded run. A resumed run has another batch, so its first repetition is not the first one of the batch before.
+export const runIdOf = ({ batch, investigator, configuration, limits, seeds, mode, scenario, repeat }: RunRecord) =>
+  [batch, investigator, configuration, `${limits.tokensForOneSeed}-${limits.tokensForManySeeds}-${limits.modelCalls}-${limits.timeoutMs}`, seeds, mode, scenario, repeat + 1].join("/")
+// Runs of different arms with the same key are one pair. Null if the run was not planned as part of a comparison.
+export const pairKeyOf = ({ comparison, configuration, scenario, repeat }: RunRecord) => (comparison ? [comparison.experiment, configuration, scenario, repeat + 1].join("/") : null)
+
+// An observation that has the identity of another one would silently replace it in every comparison.
+export function checkIdentities(records: RunRecord[]): void {
+  const repeated = (keys: string[]) => [...new Set(keys.filter((key, position) => keys.indexOf(key) !== position))]
+  const runs = repeated(records.map(runIdOf))
+  if (runs.length > 0) throw new Error(`These runs are recorded more than once: ${runs.join(", ")}`)
+  const arms = repeated(records.flatMap(record => (record.comparison ? [`${pairKeyOf(record)} in arm ${record.comparison.arm}`] : [])))
+  if (arms.length > 0) throw new Error(`Several runs claim the same place in an experiment: ${arms.join(", ")}. Continue a resumed experiment with --first-repeat.`)
+}
 type Unit = RunRecord["units"][number]
 
 export const parseJudgment = ({ data }: TraceEvent): JudgmentRecord => TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)

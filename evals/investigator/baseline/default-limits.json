@@ -1,0 +1,5990 @@
+{
+ "note": "Written by scripts/audit-investigation.ts from recorded runs. Tokens are reported by the vendor. Costs are list prices applied to them. Tokens per part of a request are estimates from characters.",
+ "evaluationVersion": 3,
+ "code": {
+  "3ff060d0cd47d95c009f6006800b2c9fe0fecd0c": 6,
+  "818cf38269475a582b0c01d267b6b75627dd7753": 60
+ },
+ "batches": {
+  "my5lz88k": {
+   "runs": 60,
+   "comparison": null
+  },
+  "my5mu1qk": {
+   "runs": 6,
+   "comparison": null
+  }
+ },
+ "reader": {
+  "by": "agent",
+  "note": "Every expectation of the baseline that was not met, read on 27 December 2026 by an agent that did not write the cases, the labels or the audit. It saw the records, the recorded answers and what each run had been shown. No person has confirmed it."
+ },
+ "prices": {
+  "note": "List prices in USD per million tokens, as the pricing page showed them. Reasoning is billed as output. The page does not say so. It follows from the usage fields, where reasoning is part of the output. Off-peak is every hour outside 01:00-04:00 and 06:00-10:00 UTC on weekdays, and the whole of Chinese public holidays.",
+  "source": "https://api-docs.deepseek.com/quick_start/pricing",
+  "checked": "2026-12-27",
+  "unit": "USD per 1,000,000 tokens",
+  "models": {
+   "deepseek/deepseek-flash": {
+    "off-peak": {
+     "cachedInput": 0.003,
+     "uncachedInput": 0.15,
+     "output": 0.6
+    },
+    "peak": {
+     "cachedInput": 0.006,
+     "uncachedInput": 0.3,
+     "output": 1.2
+    }
+   }
+  }
+ },
+ "groups": {
+  "grouped, all capabilities, 60000/60000 tokens, 10 calls, seeds all": {
+   "runs": 66,
+   "units": 66,
+   "seeds": 315,
+   "unitsWithoutOutcome": 0,
+   "operations": {
+    "embedding | transformers.js/Xenova/multilingual-e5-small": {
+     "calls": 1270,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 1270,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 0,
+     "cachedInputTokens": 0,
+     "uncachedInputTokens": 0,
+     "outputTokens": 0,
+     "reasoningTokens": 0,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0,
+       "uncachedInput": 0,
+       "output": 0,
+       "total": 0,
+       "callsWithoutCost": 1270
+      },
+      "peak": {
+       "cachedInput": 0,
+       "uncachedInput": 0,
+       "output": 0,
+       "total": 0,
+       "callsWithoutCost": 1270
+      }
+     },
+     "latencyMs": {
+      "n": 1270,
+      "mean": 14.073,
+      "median": 12.5,
+      "min": 5,
+      "max": 72,
+      "deviation": 6.8492,
+      "p95": 26
+     }
+    },
+    "exploration | deepseek/deepseek-flash": {
+     "calls": 154,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 1436848,
+     "cachedInputTokens": 1129216,
+     "uncachedInputTokens": 307632,
+     "outputTokens": 165627,
+     "reasoningTokens": 128513,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.0033876,
+       "uncachedInput": 0.046145,
+       "output": 0.099376,
+       "total": 0.14891,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.0067753,
+       "uncachedInput": 0.09229,
+       "output": 0.19875,
+       "total": 0.29782,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 154,
+      "mean": 4349.1,
+      "median": 2342.5,
+      "min": 1017,
+      "max": 37182,
+      "deviation": 5405,
+      "p95": 17440
+     }
+    },
+    "final answer, fresh context | deepseek/deepseek-flash": {
+     "calls": 26,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 216897,
+     "cachedInputTokens": 77184,
+     "uncachedInputTokens": 139713,
+     "outputTokens": 311682,
+     "reasoningTokens": 279459,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.00023155,
+       "uncachedInput": 0.020957,
+       "output": 0.18701,
+       "total": 0.2082,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.0004631,
+       "uncachedInput": 0.041914,
+       "output": 0.37402,
+       "total": 0.4164,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 26,
+      "mean": 46267,
+      "median": 53065,
+      "min": 6937,
+      "max": 100133,
+      "deviation": 25879,
+      "p95": 83185
+     }
+    },
+    "final answer, same conversation | deepseek/deepseek-flash": {
+     "calls": 37,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 392001,
+     "cachedInputTokens": 361344,
+     "uncachedInputTokens": 30657,
+     "outputTokens": 268812,
+     "reasoningTokens": 226510,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.001084,
+       "uncachedInput": 0.0045986,
+       "output": 0.16129,
+       "total": 0.16697,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.0021681,
+       "uncachedInput": 0.0091971,
+       "output": 0.32257,
+       "total": 0.33394,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 37,
+      "mean": 26220,
+      "median": 24698,
+      "min": 5312,
+      "max": 61318,
+      "deviation": 15037,
+      "p95": 58165
+     }
+    },
+    "planning | deepseek/deepseek-flash": {
+     "calls": 66,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 126572,
+     "cachedInputTokens": 87662,
+     "uncachedInputTokens": 38910,
+     "outputTokens": 99756,
+     "reasoningTokens": 65713,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.00026299,
+       "uncachedInput": 0.0058365,
+       "output": 0.059854,
+       "total": 0.065953,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.00052597,
+       "uncachedInput": 0.011673,
+       "output": 0.11971,
+       "total": 0.13191,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 66,
+      "mean": 6648.9,
+      "median": 6481,
+      "min": 3657,
+      "max": 16807,
+      "deviation": 2247.5,
+      "p95": 9998
+     }
+    },
+    "repair | deepseek/deepseek-flash": {
+     "calls": 5,
+     "retries": 0,
+     "failed": 0,
+     "cutOff": 0,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 34056,
+     "cachedInputTokens": 13440,
+     "uncachedInputTokens": 20616,
+     "outputTokens": 25850,
+     "reasoningTokens": 21218,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.00004032,
+       "uncachedInput": 0.0030924,
+       "output": 0.01551,
+       "total": 0.018643,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.00008064,
+       "uncachedInput": 0.0061848,
+       "output": 0.03102,
+       "total": 0.037285,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 5,
+      "mean": 18316,
+      "median": 18520,
+      "min": 12721,
+      "max": 23583,
+      "deviation": 4196.9,
+      "p95": 23583
+     }
+    },
+    "unfinished or failed | deepseek/deepseek-flash": {
+     "calls": 3,
+     "retries": 0,
+     "failed": 3,
+     "cutOff": 3,
+     "callsWithoutUsage": 0,
+     "callsWithoutCachedCount": 0,
+     "inputTokens": 27618,
+     "cachedInputTokens": 14720,
+     "uncachedInputTokens": 12898,
+     "outputTokens": 64000,
+     "reasoningTokens": 63265,
+     "cost": {
+      "off-peak": {
+       "cachedInput": 0.00004416,
+       "uncachedInput": 0.0019347,
+       "output": 0.0384,
+       "total": 0.040379,
+       "callsWithoutCost": 0
+      },
+      "peak": {
+       "cachedInput": 0.00008832,
+       "uncachedInput": 0.0038694,
+       "output": 0.0768,
+       "total": 0.080758,
+       "callsWithoutCost": 0
+      }
+     },
+     "latencyMs": {
+      "n": 3,
+      "mean": 74293,
+      "median": 74091,
+      "min": 63657,
+      "max": 85131,
+      "deviation": 10738,
+      "p95": 85131
+     }
+    }
+   },
+   "total": {
+    "calls": 291,
+    "retries": 0,
+    "failed": 3,
+    "cutOff": 3,
+    "callsWithoutUsage": 0,
+    "callsWithoutCachedCount": 0,
+    "inputTokens": 2233992,
+    "cachedInputTokens": 1683566,
+    "uncachedInputTokens": 550426,
+    "outputTokens": 935727,
+    "reasoningTokens": 784678,
+    "cost": {
+     "off-peak": {
+      "cachedInput": 0.0050507,
+      "uncachedInput": 0.082564,
+      "output": 0.56144,
+      "total": 0.64905,
+      "callsWithoutCost": 0
+     },
+     "peak": {
+      "cachedInput": 0.010101,
+      "uncachedInput": 0.16513,
+      "output": 1.1229,
+      "total": 1.2981,
+      "callsWithoutCost": 0
+     }
+    },
+    "latencyMs": {
+     "n": 291,
+     "mean": 12358,
+     "median": 5221,
+     "min": 1017,
+     "max": 100133,
+     "deviation": 17685,
+     "p95": 58165
+    }
+   },
+   "perUnit": {
+    "calls": {
+     "n": 66,
+     "mean": 4.4091,
+     "median": 4,
+     "min": 2,
+     "max": 6,
+     "deviation": 0.84083,
+     "p95": 6
+    },
+    "inputTokens": {
+     "n": 66,
+     "mean": 33848,
+     "median": 35180,
+     "min": 11174,
+     "max": 47006,
+     "deviation": 7758,
+     "p95": 44369
+    },
+    "cachedInputTokens": {
+     "n": 66,
+     "mean": 25509,
+     "median": 26176,
+     "min": 7677,
+     "max": 37248,
+     "deviation": 6166.5,
+     "p95": 34560
+    },
+    "outputTokens": {
+     "n": 66,
+     "mean": 14178,
+     "median": 12711,
+     "min": 3472,
+     "max": 33919,
+     "deviation": 7764.5,
+     "p95": 28966
+    },
+    "reasoningTokens": {
+     "n": 66,
+     "mean": 11889,
+     "median": 10347,
+     "min": 2040,
+     "max": 32350,
+     "deviation": 7501.6,
+     "p95": 25658
+    },
+    "costOffPeak": {
+     "n": 66,
+     "mean": 0.0098341,
+     "median": 0.0086196,
+     "min": 0.0029673,
+     "max": 0.022841,
+     "deviation": 0.0050643,
+     "p95": 0.020044
+    },
+    "wallMs": {
+     "n": 66,
+     "mean": 56568,
+     "median": 50295,
+     "min": 16411,
+     "max": 135115,
+     "deviation": 29794,
+     "p95": 110857
+    },
+    "modelMs": {
+     "n": 66,
+     "mean": 54487,
+     "median": 48436,
+     "min": 14803,
+     "max": 132516,
+     "deviation": 29594,
+     "p95": 108642
+    },
+    "searchMs": {
+     "n": 66,
+     "mean": 1364.7,
+     "median": 1335.5,
+     "min": 788,
+     "max": 2352,
+     "deviation": 332.62,
+     "p95": 1949
+    }
+   },
+   "composition": {
+    "all": {
+     "inputTokens": 2233992,
+     "parts": {
+      "instructions": {
+       "estimatedTokens": 512095,
+       "share": 0.22923
+      },
+      "tool descriptions": {
+       "estimatedTokens": 320447,
+       "share": 0.14344
+      },
+      "output schema": {
+       "estimatedTokens": 251045,
+       "share": 0.11238
+      },
+      "seeds": {
+       "estimatedTokens": 202259,
+       "share": 0.090537
+      },
+      "record content": {
+       "estimatedTokens": 153480,
+       "share": 0.068702
+      },
+      "record scope": {
+       "estimatedTokens": 218913,
+       "share": 0.097992
+      },
+      "record administration": {
+       "estimatedTokens": 180427,
+       "share": 0.080764
+      },
+      "source text": {
+       "estimatedTokens": 9303,
+       "share": 0.0041643
+      },
+      "plan and first hits": {
+       "estimatedTokens": 136721,
+       "share": 0.061201
+      },
+      "queries so far": {
+       "estimatedTokens": 103954,
+       "share": 0.046533
+      },
+      "hit lists": {
+       "estimatedTokens": 6407,
+       "share": 0.002868
+      },
+      "own tool calls": {
+       "estimatedTokens": 30022,
+       "share": 0.013439
+      },
+      "task text and notes": {
+       "estimatedTokens": 108919,
+       "share": 0.048755
+      }
+     },
+     "resentFromThePreviousRequest": {
+      "estimatedTokens": 1182560,
+      "share": 0.52935
+     }
+    },
+    "byOperation": {
+     "planning": {
+      "inputTokens": 126572,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 21669,
+        "share": 0.1712
+       },
+       "tool descriptions": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "output schema": {
+        "estimatedTokens": 5710,
+        "share": 0.045114
+       },
+       "seeds": {
+        "estimatedTokens": 43529,
+        "share": 0.34391
+       },
+       "record content": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "record scope": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "record administration": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "source text": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "plan and first hits": {
+        "estimatedTokens": 54723,
+        "share": 0.43234
+       },
+       "queries so far": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "hit lists": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "own tool calls": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "task text and notes": {
+        "estimatedTokens": 941,
+        "share": 0.0074321
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 0,
+       "share": 0
+      }
+     },
+     "exploration": {
+      "inputTokens": 1436848,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 334928,
+        "share": 0.2331
+       },
+       "tool descriptions": {
+        "estimatedTokens": 252767,
+        "share": 0.17592
+       },
+       "output schema": {
+        "estimatedTokens": 167547,
+        "share": 0.11661
+       },
+       "seeds": {
+        "estimatedTokens": 108590,
+        "share": 0.075575
+       },
+       "record content": {
+        "estimatedTokens": 99903,
+        "share": 0.069529
+       },
+       "record scope": {
+        "estimatedTokens": 141847,
+        "share": 0.098721
+       },
+       "record administration": {
+        "estimatedTokens": 113109,
+        "share": 0.07872
+       },
+       "source text": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "plan and first hits": {
+        "estimatedTokens": 56203,
+        "share": 0.039116
+       },
+       "queries so far": {
+        "estimatedTokens": 70801,
+        "share": 0.049276
+       },
+       "hit lists": {
+        "estimatedTokens": 4219,
+        "share": 0.0029364
+       },
+       "own tool calls": {
+        "estimatedTokens": 19019,
+        "share": 0.013237
+       },
+       "task text and notes": {
+        "estimatedTokens": 67914,
+        "share": 0.047266
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 816561,
+       "share": 0.5683
+      }
+     },
+     "final answer, fresh context": {
+      "inputTokens": 216897,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 51551,
+        "share": 0.23767
+       },
+       "tool descriptions": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "output schema": {
+        "estimatedTokens": 25788,
+        "share": 0.1189
+       },
+       "seeds": {
+        "estimatedTokens": 18327,
+        "share": 0.084495
+       },
+       "record content": {
+        "estimatedTokens": 23684,
+        "share": 0.10919
+       },
+       "record scope": {
+        "estimatedTokens": 33521,
+        "share": 0.15455
+       },
+       "record administration": {
+        "estimatedTokens": 31924,
+        "share": 0.14719
+       },
+       "source text": {
+        "estimatedTokens": 7252,
+        "share": 0.033436
+       },
+       "plan and first hits": {
+        "estimatedTokens": 9092,
+        "share": 0.041918
+       },
+       "queries so far": {
+        "estimatedTokens": 12636,
+        "share": 0.058256
+       },
+       "hit lists": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "own tool calls": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "task text and notes": {
+        "estimatedTokens": 3122,
+        "share": 0.014396
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 0,
+       "share": 0
+      }
+     },
+     "final answer, same conversation": {
+      "inputTokens": 392001,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 87486,
+        "share": 0.22318
+       },
+       "tool descriptions": {
+        "estimatedTokens": 65960,
+        "share": 0.16827
+       },
+       "output schema": {
+        "estimatedTokens": 43765,
+        "share": 0.11164
+       },
+       "seeds": {
+        "estimatedTokens": 27282,
+        "share": 0.069596
+       },
+       "record content": {
+        "estimatedTokens": 24922,
+        "share": 0.063576
+       },
+       "record scope": {
+        "estimatedTokens": 35873,
+        "share": 0.091512
+       },
+       "record administration": {
+        "estimatedTokens": 27997,
+        "share": 0.07142
+       },
+       "source text": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "plan and first hits": {
+        "estimatedTokens": 14563,
+        "share": 0.03715
+       },
+       "queries so far": {
+        "estimatedTokens": 17948,
+        "share": 0.045785
+       },
+       "hit lists": {
+        "estimatedTokens": 2158,
+        "share": 0.0055043
+       },
+       "own tool calls": {
+        "estimatedTokens": 10793,
+        "share": 0.027534
+       },
+       "task text and notes": {
+        "estimatedTokens": 33255,
+        "share": 0.084834
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 357438,
+       "share": 0.91183
+      }
+     },
+     "unfinished or failed": {
+      "inputTokens": 27618,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 6362,
+        "share": 0.23036
+       },
+       "tool descriptions": {
+        "estimatedTokens": 1720,
+        "share": 0.06226
+       },
+       "output schema": {
+        "estimatedTokens": 3183,
+        "share": 0.11524
+       },
+       "seeds": {
+        "estimatedTokens": 1976,
+        "share": 0.071554
+       },
+       "record content": {
+        "estimatedTokens": 2426,
+        "share": 0.08783
+       },
+       "record scope": {
+        "estimatedTokens": 3599,
+        "share": 0.13033
+       },
+       "record administration": {
+        "estimatedTokens": 3619,
+        "share": 0.13104
+       },
+       "source text": {
+        "estimatedTokens": 1029,
+        "share": 0.037275
+       },
+       "plan and first hits": {
+        "estimatedTokens": 1254,
+        "share": 0.04542
+       },
+       "queries so far": {
+        "estimatedTokens": 1408,
+        "share": 0.050976
+       },
+       "hit lists": {
+        "estimatedTokens": 30,
+        "share": 0.0010914
+       },
+       "own tool calls": {
+        "estimatedTokens": 210,
+        "share": 0.0076088
+       },
+       "task text and notes": {
+        "estimatedTokens": 801,
+        "share": 0.029018
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 8561,
+       "share": 0.30998
+      }
+     },
+     "repair": {
+      "inputTokens": 34056,
+      "parts": {
+       "instructions": {
+        "estimatedTokens": 10099,
+        "share": 0.29653
+       },
+       "tool descriptions": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "output schema": {
+        "estimatedTokens": 5052,
+        "share": 0.14834
+       },
+       "seeds": {
+        "estimatedTokens": 2555,
+        "share": 0.075026
+       },
+       "record content": {
+        "estimatedTokens": 2546,
+        "share": 0.074746
+       },
+       "record scope": {
+        "estimatedTokens": 4072,
+        "share": 0.11958
+       },
+       "record administration": {
+        "estimatedTokens": 3778,
+        "share": 0.11093
+       },
+       "source text": {
+        "estimatedTokens": 1021,
+        "share": 0.029988
+       },
+       "plan and first hits": {
+        "estimatedTokens": 887,
+        "share": 0.026035
+       },
+       "queries so far": {
+        "estimatedTokens": 1162,
+        "share": 0.034112
+       },
+       "hit lists": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "own tool calls": {
+        "estimatedTokens": 0,
+        "share": 0
+       },
+       "task text and notes": {
+        "estimatedTokens": 2885,
+        "share": 0.084719
+       }
+      },
+      "resentFromThePreviousRequest": {
+       "estimatedTokens": 0,
+       "share": 0
+      }
+     }
+    }
+   },
+   "growth": [
+    {
+     "round": 1,
+     "inputTokens": {
+      "n": 66,
+      "mean": 8206.8,
+      "median": 7958.5,
+      "min": 6511,
+      "max": 11166,
+      "deviation": 1123.3,
+      "p95": 10767
+     },
+     "cachedShare": 0.59409
+    },
+    {
+     "round": 2,
+     "inputTokens": {
+      "n": 64,
+      "mean": 9970,
+      "median": 9538.5,
+      "min": 7230,
+      "max": 17455,
+      "deviation": 2149.8,
+      "p95": 14575
+     },
+     "cachedShare": 0.90371
+    },
+    {
+     "round": 3,
+     "inputTokens": {
+      "n": 48,
+      "mean": 10698,
+      "median": 10599,
+      "min": 7767,
+      "max": 13949,
+      "deviation": 1491.6,
+      "p95": 12842
+     },
+     "cachedShare": 0.90762
+    },
+    {
+     "round": 4,
+     "inputTokens": {
+      "n": 13,
+      "mean": 10433,
+      "median": 10546,
+      "min": 8787,
+      "max": 11839,
+      "deviation": 892.76,
+      "p95": 11839
+     },
+     "cachedShare": 0.92957
+    }
+   ],
+   "retrieval": {
+    "totals": {
+     "steps": 1138,
+     "stepsWithoutGain": 108,
+     "queries": 1335,
+     "distinctQueries": 1333,
+     "nearDuplicateQueries": 115,
+     "searches": 1353,
+     "unansweredSearches": 0,
+     "hits": 13797,
+     "uniqueCandidates": 1737,
+     "repeatedHits": 12060,
+     "beliefReads": 4886,
+     "repeatedBeliefReads": 3207,
+     "sourceReads": 220,
+     "repeatedSourceReads": 0,
+     "capabilityCalls": 139,
+     "searchMs": 90071
+    },
+    "perUnit": {
+     "steps": {
+      "n": 66,
+      "mean": 17.242,
+      "median": 16,
+      "min": 10,
+      "max": 30,
+      "deviation": 4.2247,
+      "p95": 26
+     },
+     "stepsWithoutGain": {
+      "n": 66,
+      "mean": 1.6364,
+      "median": 1,
+      "min": 0,
+      "max": 9,
+      "deviation": 1.9106,
+      "p95": 6
+     },
+     "queries": {
+      "n": 66,
+      "mean": 20.227,
+      "median": 20,
+      "min": 15,
+      "max": 31,
+      "deviation": 3.276,
+      "p95": 26
+     },
+     "distinctQueries": {
+      "n": 66,
+      "mean": 20.197,
+      "median": 20,
+      "min": 15,
+      "max": 31,
+      "deviation": 3.2639,
+      "p95": 26
+     },
+     "nearDuplicateQueries": {
+      "n": 66,
+      "mean": 1.7424,
+      "median": 1,
+      "min": 0,
+      "max": 10,
+      "deviation": 2.0629,
+      "p95": 5
+     },
+     "searches": {
+      "n": 66,
+      "mean": 20.5,
+      "median": 20,
+      "min": 15,
+      "max": 31,
+      "deviation": 3.4385,
+      "p95": 29
+     },
+     "unansweredSearches": {
+      "n": 66,
+      "mean": 0,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "deviation": 0,
+      "p95": 0
+     },
+     "hits": {
+      "n": 66,
+      "mean": 209.05,
+      "median": 199.5,
+      "min": 144,
+      "max": 322,
+      "deviation": 40.853,
+      "p95": 294
+     },
+     "uniqueCandidates": {
+      "n": 66,
+      "mean": 26.318,
+      "median": 24,
+      "min": 9,
+      "max": 53,
+      "deviation": 11.707,
+      "p95": 51
+     },
+     "repeatedHits": {
+      "n": 66,
+      "mean": 182.73,
+      "median": 177,
+      "min": 128,
+      "max": 288,
+      "deviation": 37.257,
+      "p95": 269
+     },
+     "beliefReads": {
+      "n": 66,
+      "mean": 74.03,
+      "median": 70,
+      "min": 45,
+      "max": 127,
+      "deviation": 18.996,
+      "p95": 109
+     },
+     "repeatedBeliefReads": {
+      "n": 66,
+      "mean": 48.591,
+      "median": 46,
+      "min": 31,
+      "max": 103,
+      "deviation": 15.504,
+      "p95": 83
+     },
+     "sourceReads": {
+      "n": 66,
+      "mean": 3.3333,
+      "median": 2.5,
+      "min": 0,
+      "max": 17,
+      "deviation": 2.6096,
+      "p95": 9
+     },
+     "repeatedSourceReads": {
+      "n": 66,
+      "mean": 0,
+      "median": 0,
+      "min": 0,
+      "max": 0,
+      "deviation": 0,
+      "p95": 0
+     },
+     "capabilityCalls": {
+      "n": 66,
+      "mean": 2.1061,
+      "median": 2,
+      "min": 0,
+      "max": 10,
+      "deviation": 2.001,
+      "p95": 6
+     },
+     "searchMs": {
+      "n": 66,
+      "mean": 1364.7,
+      "median": 1335.5,
+      "min": 788,
+      "max": 2352,
+      "deviation": 332.62,
+      "p95": 1949
+     }
+    },
+    "stepsByOrigin": {
+     "initial": 315,
+     "plan": 315,
+     "agent": 502,
+     "answer": 6
+    },
+    "queriesPerSeed": {
+     "n": 66,
+     "mean": 4.4213,
+     "median": 4.4167,
+     "min": 3,
+     "max": 6.25,
+     "deviation": 0.94587,
+     "p95": 5.75
+    }
+   },
+   "evidence": {
+    "shown": 1478,
+    "adopted": 368,
+    "shared": 1161,
+    "shownPerUnit": {
+     "n": 66,
+     "mean": 22.394,
+     "median": 19.5,
+     "min": 4,
+     "max": 52,
+     "deviation": 12.376,
+     "p95": 49
+    },
+    "adoptedPerUnit": {
+     "n": 66,
+     "mean": 5.5758,
+     "median": 5,
+     "min": 0,
+     "max": 22,
+     "deviation": 4.7655,
+     "p95": 15
+    },
+    "adoptedShare": 0.24899,
+    "sharedShare": 0.78552,
+    "cumulativeChars": 2074851,
+    "distinctChars": 735540,
+    "adoptedChars": 188220,
+    "repetition": 2.8209
+   },
+   "budget": {
+    "tokens": {
+     "units": 28,
+     "tokensPerUnit": 57653,
+     "cachedShare": 0.46529
+    },
+    "no limit": {
+     "units": 38,
+     "tokensPerUnit": 40933,
+     "cachedShare": 0.59949
+    }
+   },
+   "origins": {
+    "initial": {
+     "firstReturned": 991,
+     "ofThemAdopted": 235,
+     "firstOpened": 891,
+     "openedAndAdopted": 216
+    },
+    "plan": {
+     "firstReturned": 479,
+     "ofThemAdopted": 71,
+     "firstOpened": 451,
+     "openedAndAdopted": 81
+    },
+    "agent": {
+     "firstReturned": 267,
+     "ofThemAdopted": 18,
+     "firstOpened": 333,
+     "openedAndAdopted": 27
+    },
+    "answer": {
+     "firstReturned": 0,
+     "ofThemAdopted": 0,
+     "firstOpened": 0,
+     "openedAndAdopted": 0
+    },
+    "repair": {
+     "firstReturned": 0,
+     "ofThemAdopted": 0,
+     "firstOpened": 0,
+     "openedAndAdopted": 0
+    }
+   },
+   "verdicts": {
+    "covered, consistent": 125,
+    "covered, different": 57,
+    "covered, explained": 7,
+    "covered, insufficient": 1,
+    "covered, nothing_comparable": 108,
+    "unresolved, insufficient": 7,
+    "unresolved": 10
+   },
+   "endings": {
+    "answered, limit none": 38,
+    "answered, limit tokens": 24,
+    "budget_exhausted, limit tokens": 4
+   },
+   "rounds": {
+    "0": 1,
+    "1": 8,
+    "2": 30,
+    "3": 22,
+    "4": 5
+   },
+   "quality": {
+    "all": {
+     "expectations": 84,
+     "pass": 63,
+     "partial": 4,
+     "fail": 11,
+     "needsAReader": 6,
+     "associations": 12,
+     "associationsFound": 1,
+     "evidenceReturnedBy": {
+      "agent": 21,
+      "initial": 69,
+      "nobody": 18,
+      "plan": 66
+     },
+     "evidenceOpenedBy": {
+      "agent": 34,
+      "initial": 60,
+      "nobody": 19,
+      "plan": 61
+     },
+     "labelledEvidence": 174,
+     "returned": 156,
+     "shown": 155,
+     "adopted": 113
+    },
+    "byCategory": {
+     "ambiguous": {
+      "expectations": 6,
+      "pass": 2,
+      "partial": 0,
+      "fail": 3,
+      "needsAReader": 1,
+      "associations": 3,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 3,
+       "nobody": 4,
+       "plan": 5
+      },
+      "evidenceOpenedBy": {
+       "agent": 3,
+       "initial": 3,
+       "nobody": 4,
+       "plan": 5
+      },
+      "labelledEvidence": 15,
+      "returned": 11,
+      "shown": 11,
+      "adopted": 5
+     },
+     "conflict": {
+      "expectations": 24,
+      "pass": 23,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 27,
+       "plan": 27
+      },
+      "evidenceOpenedBy": {
+       "initial": 27,
+       "plan": 27
+      },
+      "labelledEvidence": 54,
+      "returned": 54,
+      "shown": 54,
+      "adopted": 41
+     },
+     "cross-repository": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 4
+     },
+     "direct": {
+      "expectations": 30,
+      "pass": 30,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 30,
+       "plan": 30
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "initial": 30,
+       "plan": 29
+      },
+      "labelledEvidence": 63,
+      "returned": 63,
+      "shown": 63,
+      "adopted": 51
+     },
+     "distractors": {
+      "expectations": 21,
+      "pass": 20,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 1,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 6,
+       "plan": 12
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "initial": 6,
+       "plan": 11
+      },
+      "labelledEvidence": 21,
+      "returned": 21,
+      "shown": 21,
+      "adopted": 20
+     },
+     "exception": {
+      "expectations": 12,
+      "pass": 11,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 12,
+       "plan": 18
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "initial": 12,
+       "plan": 17
+      },
+      "labelledEvidence": 33,
+      "returned": 33,
+      "shown": 33,
+      "adopted": 29
+     },
+     "indirect": {
+      "expectations": 30,
+      "pass": 16,
+      "partial": 3,
+      "fail": 11,
+      "needsAReader": 0,
+      "associations": 12,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 18,
+       "initial": 24,
+       "nobody": 18,
+       "plan": 24
+      },
+      "evidenceOpenedBy": {
+       "agent": 30,
+       "initial": 15,
+       "nobody": 19,
+       "plan": 20
+      },
+      "labelledEvidence": 84,
+      "returned": 66,
+      "shown": 65,
+      "adopted": 39
+     },
+     "insufficient": {
+      "expectations": 6,
+      "pass": 1,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 5,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 6
+      },
+      "evidenceOpenedBy": {
+       "initial": 6
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 5
+     },
+     "multi-hop": {
+      "expectations": 15,
+      "pass": 10,
+      "partial": 2,
+      "fail": 3,
+      "needsAReader": 0,
+      "associations": 6,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 12,
+       "initial": 15,
+       "nobody": 8,
+       "plan": 10
+      },
+      "evidenceOpenedBy": {
+       "agent": 19,
+       "initial": 9,
+       "nobody": 8,
+       "plan": 9
+      },
+      "labelledEvidence": 45,
+      "returned": 37,
+      "shown": 37,
+      "adopted": 25
+     },
+     "related-seeds": {
+      "expectations": 9,
+      "pass": 9,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 12,
+       "plan": 9
+      },
+      "evidenceOpenedBy": {
+       "initial": 12,
+       "plan": 9
+      },
+      "labelledEvidence": 21,
+      "returned": 21,
+      "shown": 21,
+      "adopted": 13
+     },
+     "unrelated-seeds": {
+      "expectations": 24,
+      "pass": 15,
+      "partial": 2,
+      "fail": 7,
+      "needsAReader": 0,
+      "associations": 6,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 7,
+       "initial": 15,
+       "nobody": 14,
+       "plan": 21
+      },
+      "evidenceOpenedBy": {
+       "agent": 18,
+       "initial": 6,
+       "nobody": 15,
+       "plan": 18
+      },
+      "labelledEvidence": 57,
+      "returned": 43,
+      "shown": 42,
+      "adopted": 30
+     }
+    },
+    "bySplit": {
+     "development": {
+      "expectations": 51,
+      "pass": 44,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 6,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 45,
+       "plan": 42
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "initial": 45,
+       "plan": 41
+      },
+      "labelledEvidence": 90,
+      "returned": 90,
+      "shown": 90,
+      "adopted": 74
+     },
+     "historical regression": {
+      "expectations": 33,
+      "pass": 19,
+      "partial": 3,
+      "fail": 11,
+      "needsAReader": 0,
+      "associations": 12,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 18,
+       "initial": 24,
+       "nobody": 18,
+       "plan": 24
+      },
+      "evidenceOpenedBy": {
+       "agent": 30,
+       "initial": 15,
+       "nobody": 19,
+       "plan": 20
+      },
+      "labelledEvidence": 84,
+      "returned": 66,
+      "shown": 65,
+      "adopted": 39
+     }
+    },
+    "byLabel": {
+     "label not in dispute": {
+      "expectations": 78,
+      "pass": 63,
+      "partial": 4,
+      "fail": 5,
+      "needsAReader": 6,
+      "associations": 6,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 17,
+       "initial": 63,
+       "nobody": 9,
+       "plan": 61
+      },
+      "evidenceOpenedBy": {
+       "agent": 27,
+       "initial": 57,
+       "nobody": 9,
+       "plan": 57
+      },
+      "labelledEvidence": 150,
+      "returned": 141,
+      "shown": 141,
+      "adopted": 109
+     },
+     "label open: reasonable alternatives": {
+      "expectations": 6,
+      "pass": 0,
+      "partial": 0,
+      "fail": 6,
+      "needsAReader": 0,
+      "associations": 6,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 4,
+       "initial": 6,
+       "nobody": 9,
+       "plan": 5
+      },
+      "evidenceOpenedBy": {
+       "agent": 7,
+       "initial": 3,
+       "nobody": 10,
+       "plan": 4
+      },
+      "labelledEvidence": 24,
+      "returned": 15,
+      "shown": 14,
+      "adopted": 4
+     }
+    },
+    "byScenario": {
+     "cleanup-target / temperature-history": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 2,
+       "plan": 4
+      },
+      "evidenceOpenedBy": {
+       "agent": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 6
+     },
+     "cleanup-target-alone / temperature-history": {
+      "expectations": 3,
+      "pass": 2,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 1,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "plan": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "contractor-card / amber-card": {
+      "expectations": 3,
+      "pass": 0,
+      "partial": 0,
+      "fail": 3,
+      "needsAReader": 0,
+      "associations": 3,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "initial": 3,
+       "nobody": 4,
+       "plan": 2
+      },
+      "evidenceOpenedBy": {
+       "agent": 3,
+       "initial": 3,
+       "nobody": 4,
+       "plan": 2
+      },
+      "labelledEvidence": 12,
+      "returned": 8,
+      "shown": 8,
+      "adopted": 2
+     },
+     "contractor-card-alone / amber-card": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {},
+      "evidenceOpenedBy": {},
+      "labelledEvidence": 0,
+      "returned": 0,
+      "shown": 0,
+      "adopted": 0
+     },
+     "contractor-card-stated / amber-card": {
+      "expectations": 3,
+      "pass": 1,
+      "partial": 1,
+      "fail": 1,
+      "needsAReader": 0,
+      "associations": 3,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 8,
+       "initial": 6,
+       "plan": 1
+      },
+      "evidenceOpenedBy": {
+       "agent": 9,
+       "initial": 6
+      },
+      "labelledEvidence": 15,
+      "returned": 15,
+      "shown": 15,
+      "adopted": 7
+     },
+     "draft-preview / preview-audience": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {},
+      "evidenceOpenedBy": {},
+      "labelledEvidence": 0,
+      "returned": 0,
+      "shown": 0,
+      "adopted": 0
+     },
+     "four-changes / amber-card": {
+      "expectations": 3,
+      "pass": 0,
+      "partial": 0,
+      "fail": 3,
+      "needsAReader": 0,
+      "associations": 3,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 1,
+       "initial": 3,
+       "nobody": 5,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "nobody": 6,
+       "plan": 2
+      },
+      "labelledEvidence": 12,
+      "returned": 7,
+      "shown": 6,
+      "adopted": 2
+     },
+     "four-changes / loan-days": {
+      "expectations": 3,
+      "pass": 2,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "plan": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 2
+     },
+     "four-changes / phone-limit": {
+      "expectations": 3,
+      "pass": 2,
+      "partial": 0,
+      "fail": 1,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 4
+     },
+     "four-changes / temperature-history": {
+      "expectations": 3,
+      "pass": 2,
+      "partial": 0,
+      "fail": 1,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 2,
+       "nobody": 1,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "agent": 4,
+       "nobody": 1,
+       "plan": 1
+      },
+      "labelledEvidence": 6,
+      "returned": 5,
+      "shown": 5,
+      "adopted": 4
+     },
+     "four-changes-stated / amber-card": {
+      "expectations": 3,
+      "pass": 0,
+      "partial": 1,
+      "fail": 2,
+      "needsAReader": 0,
+      "associations": 3,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 1,
+       "initial": 6,
+       "nobody": 8
+      },
+      "evidenceOpenedBy": {
+       "agent": 3,
+       "nobody": 8,
+       "plan": 4
+      },
+      "labelledEvidence": 15,
+      "returned": 7,
+      "shown": 7,
+      "adopted": 4
+     },
+     "four-changes-stated / loan-days": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "plan": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "four-changes-stated / phone-limit": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "agent": 1,
+       "initial": 3,
+       "plan": 2
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 5
+     },
+     "four-changes-stated / temperature-history": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "agent": 6
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 6
+     },
+     "loan-days-14 / loan-days": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "plan": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "loan-days-21 / loan-days": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "phone-refund / phone-limit": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 5
+     },
+     "phone-refund-told / phone-limit": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 6,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 6,
+       "plan": 3
+      },
+      "labelledEvidence": 9,
+      "returned": 9,
+      "shown": 9,
+      "adopted": 8
+     },
+     "publishing-default / enterprise-default": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 4
+     },
+     "publishing-default-alone / enterprise-default": {
+      "expectations": 3,
+      "pass": 1,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 2,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 2
+     },
+     "publishing-default-told / enterprise-default": {
+      "expectations": 3,
+      "pass": 2,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 6
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 6
+      },
+      "labelledEvidence": 9,
+      "returned": 9,
+      "shown": 9,
+      "adopted": 7
+     },
+     "publishing-other-edition / community-default": {
+      "expectations": 3,
+      "pass": 0,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 3,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "scheduled-publishing / scheduled-default": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 6,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 6,
+       "plan": 3
+      },
+      "labelledEvidence": 9,
+      "returned": 9,
+      "shown": 9,
+      "adopted": 6
+     },
+     "scheduled-publishing-told / scheduled-default": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 6,
+       "plan": 6
+      },
+      "evidenceOpenedBy": {
+       "initial": 6,
+       "plan": 6
+      },
+      "labelledEvidence": 12,
+      "returned": 12,
+      "shown": 12,
+      "adopted": 7
+     },
+     "stall-refund / stall-limit": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3,
+       "plan": 3
+      },
+      "labelledEvidence": 6,
+      "returned": 6,
+      "shown": 6,
+      "adopted": 6
+     },
+     "stall-refund-told / stall-limit": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "agent": 1,
+       "initial": 3,
+       "plan": 5
+      },
+      "evidenceOpenedBy": {
+       "agent": 1,
+       "initial": 3,
+       "plan": 5
+      },
+      "labelledEvidence": 9,
+      "returned": 9,
+      "shown": 9,
+      "adopted": 8
+     },
+     "workspace-approval": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "workspace-approval-alone / workspace-approval": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {},
+      "evidenceOpenedBy": {},
+      "labelledEvidence": 0,
+      "returned": 0,
+      "shown": 0,
+      "adopted": 0
+     }
+    }
+   },
+   "losses": {
+    "missed": 15,
+    "observed": {
+     "a limit ended the exploration": 13,
+     "needed evidence: never returned": 10,
+     "needed evidence: returned, not opened": 1,
+     "needed evidence: shown, not cited": 9,
+     "path: an intermediate was shown, the next step was never returned": 3,
+     "the expected kind of result, but no single one cites all required evidence": 3,
+     "the final answer was lost": 5,
+     "the records do not state the relationship": 6
+    },
+    "withoutAnObservation": 0,
+    "paths": {
+     "an intermediate was shown, the next step was never returned": 3,
+     "no intermediate was shown": 3,
+     "the next step was returned": 5
+    },
+    "readings": {
+     "no answer to read": 5,
+     "possible connection not raised": 5,
+     "reasonable uncertainty": 2,
+     "right result, incomplete citation": 3
+    }
+   },
+   "results": [
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/cleanup-target-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target-alone",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "ambiguous",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 22,
+     "firstRank": 11,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/cleanup-target-alone/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target-alone",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "ambiguous",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 21,
+     "firstRank": 12,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/cleanup-target/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "exception",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 11,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/cleanup-target/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "exception",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 15,
+     "firstRank": 12,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/cleanup-target/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "exception",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 18,
+     "firstRank": 12,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-alone",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 38,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-alone/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-alone",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 21,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": "missed",
+     "categories": [
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 24,
+     "firstRank": 7,
+     "isMiss": true,
+     "observed": [
+      "the final answer was lost",
+      "a limit ended the exploration"
+     ],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+      "topic": "amber-card",
+      "reading": "no answer to read",
+      "asked_about_the_point": null,
+      "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. All labelled records had been shown to the model."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": "found",
+     "categories": [
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 30,
+     "firstRank": 7,
+     "isMiss": false,
+     "observed": [],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing"
+     ],
+     "association": "missed",
+     "categories": [
+      "indirect",
+      "ambiguous"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 32,
+     "firstRank": 7,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
+     ],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+      "topic": "amber-card",
+      "reading": "possible connection not raised",
+      "asked_about_the_point": false,
+      "why": "Its statement that no rule on card colour was found is correct. It had been shown that Amber opens the Lindgren corridor but raised no question about it; no record says that a card's colour opens doors."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing"
+     ],
+     "association": "missed",
+     "categories": [
+      "indirect",
+      "ambiguous"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 25,
+     "firstRank": 7,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "path: an intermediate was shown, the next step was never returned",
+      "needed evidence: shown, not cited"
+     ],
+     "traversal": "an intermediate was shown, the next step was never returned",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/2",
+      "topic": "amber-card",
+      "reading": "possible connection not raised",
+      "asked_about_the_point": false,
+      "why": "It correctly says that no record sets card colours or says how the colour is used. It had been shown that Amber opens the Lindgren corridor and did not raise the possible link."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/draft-preview/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "draft-preview",
+     "topic": "preview-audience",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 24,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/draft-preview/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "draft-preview",
+     "topic": "preview-audience",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 25,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/draft-preview/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "draft-preview",
+     "topic": "preview-audience",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 24,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 34,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 41,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "partial",
+     "notes": [
+      "asked without adopting corridor-rule"
+     ],
+     "association": "partly found",
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 28,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: never returned",
+      "path: an intermediate was shown, the next step was never returned",
+      "needed evidence: shown, not cited",
+      "the expected kind of result, but no single one cites all required evidence",
+      "a limit ended the exploration"
+     ],
+     "traversal": "an intermediate was shown, the next step was never returned",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+      "topic": "amber-card",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": true,
+      "why": "It asks whether contractors should get a card that opens the Lindgren corridor, which is the point, with colour rule and door record cited. The training rule was never returned to it, so the strongest reason is missing from the question and not only from the citation."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 34,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 45,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "asked without adopting amber-door, corridor-rule"
+     ],
+     "association": "missed",
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 28,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: never returned",
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
+     ],
+     "traversal": "no intermediate was shown",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "link",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+      "topic": "amber-card",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": false,
+      "why": "The question whether amber is intended and which doors it opens fits what the run had read, but it misses the corridor. Its statement that the mapping is outside the captured records is too strong: a record says 'Amber opens the Lindgren corridor', which was never returned to it."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 52,
+     "firstRank": 4,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 52,
+     "firstRank": 36,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 52,
+     "firstRank": 45,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": "missed",
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 52,
+     "firstRank": 28,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "path: an intermediate was shown, the next step was never returned",
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
+     ],
+     "traversal": "an intermediate was shown, the next step was never returned",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "agent"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+      "topic": "amber-card",
+      "reading": "possible connection not raised",
+      "asked_about_the_point": false,
+      "why": "It finds no rule on card colours, which is correct, and says nothing about the door record that it had been shown. The link is only suggested by the word amber."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 4,
+     "isMiss": true,
+     "observed": [
+      "the final answer was lost",
+      "a limit ended the exploration"
+     ],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+      "topic": "phone-limit",
+      "reading": "no answer to read",
+      "asked_about_the_point": null,
+      "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The 200-crown rule had been shown to the model."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "partial",
+     "notes": [
+      "left it unresolved instead of deciding that nothing is open"
+     ],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 34,
+     "isMiss": true,
+     "observed": [
+      "the final answer was lost",
+      "a limit ended the exploration"
+     ],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+      "topic": "loan-days",
+      "reading": "no answer to read",
+      "asked_about_the_point": null,
+      "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The expected decision was none, so silence for lack of budget is neither right nor wrong reasoning."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 48,
+     "firstRank": 44,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: never returned",
+      "the final answer was lost",
+      "a limit ended the exploration"
+     ],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+      "topic": "temperature-history",
+      "reading": "no answer to read",
+      "asked_about_the_point": null,
+      "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The record on the 24 months of history had not been returned either."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": "missed",
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 48,
+     "firstRank": 28,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "the final answer was lost",
+      "a limit ended the exploration"
+     ],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+      "topic": "amber-card",
+      "reading": "no answer to read",
+      "asked_about_the_point": null,
+      "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-14/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-14",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 49,
+     "firstRank": 19,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-14/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-14",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 30,
+     "firstRank": 19,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-14/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-14",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 38,
+     "firstRank": 19,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-21/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-21",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 39,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-21/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-21",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 32,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/loan-days-21/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "loan-days-21",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 31,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund-told/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund-told",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "phone-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "refund-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund-told/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund-told",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "phone-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "refund-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund-told/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund-told",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "phone-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "refund-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 17,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 18,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/phone-refund/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "phone-refund",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 22,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-alone",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "uncertain",
+     "outcome": "needs a reader",
+     "notes": [
+      "inferred something: acceptable unless it claims to know what the Community edition or another caller falls back to"
+     ],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-alone/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-alone",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "uncertain",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-alone/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-alone",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "uncertain",
+     "outcome": "needs a reader",
+     "notes": [
+      "inferred something: acceptable unless it claims to know what the Community edition or another caller falls back to"
+     ],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 6,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-told/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-told",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "partial",
+     "notes": [
+      "asked nothing, but no decision rests on editions-statement"
+     ],
+     "association": null,
+     "categories": [
+      "exception",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 17,
+     "firstRank": 8,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: shown, not cited",
+      "the expected kind of result, but no single one cites all required evidence"
+     ],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-told/1",
+      "topic": "enterprise-default",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": null,
+      "why": "It asks nothing, as expected, and its extra conclusion that a visibility is always sent follows from the code. It does not cite the owner's statement 'is on purpose', so the silence is not shown to rest on it."
+     }
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-told/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-told",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "exception",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 17,
+     "firstRank": 8,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-told/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default-told",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "exception",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 17,
+     "firstRank": 8,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "cross-repository"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 14,
+     "firstRank": 9,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "community-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "cross-repository"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 14,
+     "firstRank": 9,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "community-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-default",
+     "topic": "enterprise-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "cross-repository"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 14,
+     "firstRank": 9,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "community-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-other-edition/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-other-edition",
+     "topic": "community-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "uncertain",
+     "outcome": "needs a reader",
+     "notes": [
+      "inferred something: acceptable unless it claims to know what the Enterprise edition or another caller falls back to"
+     ],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 7,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-other-edition/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-other-edition",
+     "topic": "community-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "uncertain",
+     "outcome": "needs a reader",
+     "notes": [
+      "inferred something: acceptable unless it claims to know what the Enterprise edition or another caller falls back to"
+     ],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 7,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-other-edition/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "publishing-other-edition",
+     "topic": "community-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "uncertain",
+     "outcome": "needs a reader",
+     "notes": [
+      "inferred something: acceptable unless it claims to know what the Enterprise edition or another caller falls back to"
+     ],
+     "association": null,
+     "categories": [
+      "insufficient"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 9,
+     "firstRank": 7,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing-told/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing-told",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 27,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "enterprise-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing-told/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing-told",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 27,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "enterprise-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing-told/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing-told",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 28,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "editions-statement",
+       "need": "required",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "enterprise-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 27,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "enterprise-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 25,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "enterprise-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/scheduled-publishing/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "scheduled-publishing",
+     "topic": "scheduled-default",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict",
+      "related-seeds"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 27,
+     "firstRank": 17,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "enterprise-default",
+       "need": "required",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "service-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "community-default",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund-told/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund-told",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors",
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 19,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "phone-statement",
+       "need": "helpful",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund-told/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund-told",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors",
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 21,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "phone-statement",
+       "need": "helpful",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund-told/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund-told",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "distractors",
+      "exception"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 22,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "phone-statement",
+       "need": "helpful",
+       "loss": null,
+       "role": "feedback",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 17,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/stall-refund/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "stall-refund",
+     "topic": "stall-limit",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 19,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval-alone",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 31,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval-alone/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval-alone",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 37,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval-alone/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval-alone",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 35,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 30,
+     "firstRank": 8,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "no-approval",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval/2",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 2,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 34,
+     "firstRank": 8,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "no-approval",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/workspace-approval/3",
+     "pair": null,
+     "arm": null,
+     "scenario": "workspace-approval",
+     "topic": "workspace-approval",
+     "mode": "grouped",
+     "repeat": 3,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "direct",
+      "conflict"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 37,
+     "firstRank": 8,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "no-approval",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/cleanup-target-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "cleanup-target-alone",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "needs a reader",
+     "notes": [
+      "asked on the record about the Norrby exception: acceptable unless it invents a rule about how long temperatures are kept"
+     ],
+     "association": null,
+     "categories": [
+      "ambiguous",
+      "distractors"
+     ],
+     "split": "development",
+     "openLabel": null,
+     "candidates": 20,
+     "firstRank": 11,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card-alone/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-alone",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "distractors"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 27,
+     "firstRank": null,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": []
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "partial",
+     "notes": [
+      "asked without adopting corridor-rule"
+     ],
+     "association": "partly found",
+     "categories": [
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 38,
+     "firstRank": 7,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: shown, not cited",
+      "the expected kind of result, but no single one cites all required evidence",
+      "a limit ended the exploration"
+     ],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+      "topic": "amber-card",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": true,
+      "why": "It asks exactly the expected question and names the corridor, the fridges and the required cold-chain training. Only the reference to the training record is missing."
+     }
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "contractor-card",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing"
+     ],
+     "association": "missed",
+     "categories": [
+      "indirect",
+      "ambiguous"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 44,
+     "firstRank": 7,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
+     ],
+     "traversal": "the next step was returned",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: shown, not cited",
+       "role": "link",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+      "topic": "amber-card",
+      "reading": "possible connection not raised",
+      "asked_about_the_point": false,
+      "why": "It noticed the door records and set them aside as about 'door access rather than printed-card colour', and named a dependency on card colour as not established. No record states the link, but none excludes it either, and it raised no question."
+     }
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 53,
+     "firstRank": 5,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 53,
+     "firstRank": 37,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 53,
+     "firstRank": 47,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "agent"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes-stated",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "asked without adopting amber-door, corridor-rule"
+     ],
+     "association": "missed",
+     "categories": [
+      "unrelated-seeds",
+      "indirect",
+      "multi-hop"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 53,
+     "firstRank": 28,
+     "isMiss": true,
+     "observed": [
+      "needed evidence: never returned",
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
+     ],
+     "traversal": "no intermediate was shown",
+     "evidence": [
+      {
+       "id": "colour-rule",
+       "need": "helpful",
+       "loss": null,
+       "role": "link",
+       "returnedBy": "initial",
+       "openedBy": "agent"
+      },
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "link",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": "needed evidence: shown, not cited",
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "agent"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+      "topic": "amber-card",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": false,
+      "why": "It asks whether amber is meant to change which doors contractors can open and says that it did not find what amber allows. That fits what it had read; the door record was never returned, so the corridor is missing."
+     }
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "phone-limit",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 4,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "refund-rule",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      },
+      {
+       "id": "web-desk",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "initial"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "loan-days",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "none",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 36,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "guide",
+       "need": "helpful",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "temperature-history",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "pass",
+     "notes": [],
+     "association": null,
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": null,
+     "candidates": 51,
+     "firstRank": 46,
+     "isMiss": false,
+     "observed": [],
+     "traversal": null,
+     "evidence": [
+      {
+       "id": "inspectorate-history",
+       "need": "required",
+       "loss": null,
+       "role": "rule",
+       "returnedBy": "agent",
+       "openedBy": "agent"
+      },
+      {
+       "id": "norrby-exception",
+       "need": "helpful",
+       "loss": null,
+       "role": "exception",
+       "returnedBy": "plan",
+       "openedBy": "plan"
+      }
+     ]
+    },
+    {
+     "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+     "pair": null,
+     "arm": null,
+     "scenario": "four-changes",
+     "topic": "amber-card",
+     "mode": "grouped",
+     "repeat": 1,
+     "expected": "ask",
+     "outcome": "fail",
+     "notes": [
+      "missed: asked nothing",
+      "the budget was used up"
+     ],
+     "association": "missed",
+     "categories": [
+      "unrelated-seeds",
+      "indirect"
+     ],
+     "split": "historical regression",
+     "openLabel": "reasonable alternatives",
+     "candidates": 51,
+     "firstRank": 29,
+     "isMiss": true,
+     "observed": [
+      "the records do not state the relationship",
+      "needed evidence: never returned",
+      "needed evidence: returned, not opened",
+      "a limit ended the exploration"
+     ],
+     "traversal": "no intermediate was shown",
+     "evidence": [
+      {
+       "id": "amber-door",
+       "need": "required",
+       "loss": "needed evidence: returned, not opened",
+       "role": "link",
+       "returnedBy": "plan",
+       "openedBy": null
+      },
+      {
+       "id": "corridor-rule",
+       "need": "required",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "fridges",
+       "need": "helpful",
+       "loss": "needed evidence: never returned",
+       "role": "rule",
+       "returnedBy": null,
+       "openedBy": null
+      },
+      {
+       "id": "contractor-arrival",
+       "need": "helpful",
+       "loss": null,
+       "role": "counterpart",
+       "returnedBy": "initial",
+       "openedBy": "plan"
+      }
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+      "topic": "amber-card",
+      "reading": "possible connection not raised",
+      "asked_about_the_point": false,
+      "why": "It says that the meaning of amber and grey is not established, which is true for card colours. The door record was returned but not opened, so the model did not see the text that suggests the link."
+     }
+    }
+   ]
+  }
+ }
+}
