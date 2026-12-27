@@ -24,6 +24,7 @@ import {
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { linesHolding, rankedSearch } from "./ranked-search"
+import { failureOccurrences } from "./schema/failures"
 import {
   intakeDeliveries as deliveries,
   intakeDocuments as documents,
@@ -32,7 +33,6 @@ import {
   intakeRepositories as repositories,
   intakeSyncs as syncs,
 } from "./schema/intake"
-import { failureOccurrences } from "./schema/notifications"
 import type { Queries } from "./transaction"
 
 // Earlier than any pull request.

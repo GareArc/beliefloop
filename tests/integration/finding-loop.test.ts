@@ -4,13 +4,14 @@
 // structure, order and recovery. They say nothing about judgment.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ReadStatus, refOf, TraceEventName } from "../../contracts"
+import { OperationError, OperationErrorCode, ReadStatus, refOf, TraceEventName } from "../../contracts"
 import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { failureOccurrences } from "../../src/infrastructure/postgres/schema/failures"
 import { candidates, seeds } from "../../src/infrastructure/postgres/schema/scheduling"
 import { type Clock, systemClock } from "../../src/shared/clock"
 import { FakeGitHub, fromScenario } from "../github"
@@ -109,6 +110,45 @@ async function publishOne(options: Parameters<typeof start>[0] = {}) {
   expect(findings).toHaveLength(1)
   return { ...found, ticket: findings[0]!.ticket }
 }
+
+// The tables of what only presents, explores or tells. The start of the application may read them, and the loops must not.
+const OPTIONAL_TABLES = ["assistant_messages", "assistant_conversations", "audit_events", "notifications", "notification_events", "notification_preferences", "member_preferences", "saved_filters", "tag_pins"]
+
+test("without the assistant, notifications, audit and personal state, the loops judge, publish, admit, fail and recover as before", async () => {
+  const { app: first, open, settings, advance, github } = await start({ github: new FakeGitHub([fromScenario("webLimit")]) })
+  await first.database.db.execute(sql.raw(`drop table ${OPTIONAL_TABLES.join(", ")}`))
+  await first.sources.addDocument({ name: DOCUMENTS.rule.name, content: DOCUMENTS.rule.text, guidance: true })
+  await first.sources.drain()
+  await addRepository(first)
+  expect(await first.sources.drain()).toMatchObject({ admitted: 1, failed: 0, pending: 0 })
+  expect(await drained(first)).toMatchObject({ waitingCandidates: 1 })
+  await first.investigations.runtime.stop()
+  await first.close()
+
+  // Another process goes on with the private candidate.
+  const app = await open()
+  advance(settings.candidates.quietMs)
+  await drained(app)
+  const { ticket } = (await app.interaction.list()).findings[0]!
+  await discuss(app.interaction, ticket.id)
+  await conclude(app.interaction, ticket.id)
+  expect(await app.interaction.processResolutions()).toMatchObject([{ ticketId: ticket.id, admission: { status: "admitted" } }])
+  expect(await app.interaction.processResolutions()).toEqual([])
+  expect(await claimsOf(app)).toEqual(expect.arrayContaining(TWO_DEFAULTS.map(({ claim }) => claim)))
+  await drained(app)
+
+  // What fails for good is recorded with its state, whether or not anybody is there to tell of it.
+  github.pullRequests.push(fromScenario("webFix"))
+  await app.sources.backfill(REPOSITORY)
+  github.fail = call => {
+    if (call.startsWith("read")) throw new OperationError(OperationErrorCode.InvalidInput, "GitHub refuses")
+  }
+  for (let round = 0; round < 6; round++) {
+    await app.sources.drain()
+    advance(10 * 60_000)
+  }
+  expect(await app.database.db.$count(failureOccurrences)).toBe(1)
+})
 
 test("scenario 1: a finding goes from its sources to people and back, and its answer is used and traceable", async () => {
   const found = await findOne()

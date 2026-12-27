@@ -21,8 +21,8 @@ import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { contains, rankedSearch } from "./ranked-search"
+import { failureOccurrences } from "./schema/failures"
 import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
-import { failureOccurrences } from "./schema/notifications"
 import type { Queries } from "./transaction"
 
 type TicketRow = typeof tickets.$inferSelect

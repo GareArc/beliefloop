@@ -4,6 +4,17 @@ import { dirname, join, normalize } from "node:path"
 
 const ROOT = new URL("../..", import.meta.url).pathname
 const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g
+// What the cognitive loops consist of. The assistant, notifications, audit, personal state and every view may read from
+// these modules and their records. None of these may know that such a thing exists, so each of those can be removed.
+const COGNITIVE = "cognitive-core|dream|ingestion|interaction|investigation|memory|sources|topics|trace"
+const COGNITIVE_ENTRY = new RegExp(`^src/modules/(${COGNITIVE})(/index)?$`)
+const COGNITIVE_STORE = "(canonical-stores|(candidate|dispatch|intake|interaction|projection|topic|trace)-store|schema/(cognition|dispatch|failures|intake|interaction|scheduling|topics|trace))"
+const STORE_PATHS = [
+  /^contracts$/,
+  /^src\/(shared|runtime)\//,
+  COGNITIVE_ENTRY,
+  new RegExp(`^src/infrastructure/postgres/(${COGNITIVE_STORE}|memory-schema/projection|columns|database|errors|ranked-search|transaction)$`),
+]
 const MODULE_ENTRY = /^src\/modules\/[\w-]+(\/index)?$/
 // A file of the folder itself, or the entry of a capability that has a folder of its own.
 const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/
@@ -14,6 +25,7 @@ type Zone = { files: RegExp; paths: (RegExp | "own folder")[]; types?: RegExp; p
 // The first zone that matches a file applies. Files outside every zone are unrestricted: the command line and tests.
 const ZONES: Zone[] = [
   { files: /^contracts\//, paths: [/^contracts\//], packages: /^zod$/ },
+  { files: new RegExp(`^src/modules/(${COGNITIVE})/`), paths: [/^contracts$/, /^src\/shared\//, COGNITIVE_ENTRY, "own folder"], packages: /^zod$/ },
   {
     files: /^src\/modules\//,
     paths: [/^contracts$/, /^src\/shared\//, MODULE_ENTRY, "own folder"],
@@ -23,7 +35,10 @@ const ZONES: Zone[] = [
   // The delivery layer knows HTTP and no module. The services behind it know the ports of modules and no HTTP library.
   { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono(\/[\w/]+)?)$/ },
   { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/shared\//, SERVICE_ENTRY, MODULE_ENTRY, "own folder"], packages: /^zod$/ },
-  { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, MODULE_ENTRY], packages: /^zod$/ },
+  { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, COGNITIVE_ENTRY], packages: /^zod$/ },
+  // The log of collections keeps as many entries as its operation promises, and that number is defined once.
+  { files: /^src\/infrastructure\/postgres\/intake-store\.ts$/, paths: [...STORE_PATHS, /^contracts\/http$/], packages: /^drizzle-orm(\/|$)/ },
+  { files: new RegExp(`^src/infrastructure/postgres/${COGNITIVE_STORE}\\.ts$`), paths: STORE_PATHS, packages: /^drizzle-orm(\/|$)/ },
   // An adapter answers the ports that modules, Runtime and services declare. It decides nothing that they decide.
   { files: /^src\/infrastructure\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|infrastructure|runtime)\//, MODULE_ENTRY], types: SERVICE_ENTRY, packages: /./ },
   // The only place that knows everything, and it knows it by its entries.
@@ -90,6 +105,11 @@ test.each([
   ["src/infrastructure/postgres/setup-store.ts", `import type { Foundation } from "../../composition/platform"`],
   ["src/composition/knowledge.ts", `import { createTicketGraph } from "../application/evidence/graph"`],
   ["src/runtime/runner.ts", `import { createSetupService } from "../application/setup"`],
+  ["src/runtime/runner.ts", `import { type Notifications } from "../modules/notifications"`],
+  ["src/modules/investigation/investigator.ts", `import type { Citation } from "../assistant"`],
+  ["src/infrastructure/postgres/interaction-store.ts", `import { notifications } from "./schema/notifications"`],
+  ["src/infrastructure/postgres/canonical-stores.ts", `import type { RecordSearch } from "../../application/discovery"`],
+  ["src/infrastructure/postgres/schema/trace.ts", `import type { Span } from "../../../application/analytics"`],
   ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
 ])("flags %s: %s", (file, statement) => {
   expect(violations(file, statement)).toHaveLength(1)
@@ -98,7 +118,8 @@ test.each([
 test.each([
   ["src/modules/memory/search.ts", `import { Belief } from "../../../contracts"`],
   ["src/modules/memory/search.ts", `import { rank } from "./ranking/fuse"`],
-  ["src/modules/memory/search.ts", `import { createBeliefs } from "../belief"`],
+  ["src/modules/memory/search.ts", `import { createLifecycle } from "../cognitive-core"`],
+  ["src/modules/sessions/index.ts", `import { AuditAction } from "../audit"`],
   ["src/infrastructure/postgres/beliefs.ts", `import { sql } from "drizzle-orm"`],
   ["src/application/evidence/graph.ts", `import { refOf } from "./beliefs"`],
   ["src/application/evidence/graph.ts", `import type { FindingViews } from "../findings"`],

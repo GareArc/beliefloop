@@ -1,19 +1,7 @@
-import { bigint, boolean, foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { ActorRef, AdmissionResult, Id } from "../../../../contracts"
-import type { NoticeKind, NoticeTarget, Occurrence } from "../../../modules/notifications"
+import { boolean, foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
+import type { ActorRef, Id } from "../../../../contracts"
+import type { NoticeKind, NoticeTarget } from "../../../modules/notifications"
 import { exactText, instant, jsonb } from "../columns"
-
-// What failed for good, as it was at that moment. A Ticket and its resolution never change, so the ID is enough for them.
-type Failed = Pick<Extract<Occurrence, { type: "intake_failed" }>, "type" | "subject" | "failure"> | { type: "conclusion_failed"; ticketId: Id; admission: AdmissionResult }
-
-// One row for each delivery or handoff that ended in failure, written in the transaction that ends it. No row is updated,
-// because a retry clears the failure where it happened, maybe before anybody was told. A failure that is tried again on
-// its own has no row.
-export const failureOccurrences = pgTable("failure_occurrences", {
-  id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
-  at: instant().notNull(),
-  failed: jsonb().$type<Failed>().notNull(),
-})
 
 // Something that was recorded elsewhere and has been told to whom it concerns. The row and its notifications are written
 // in one transaction, so an event without a row is still to be told, whatever was interrupted.

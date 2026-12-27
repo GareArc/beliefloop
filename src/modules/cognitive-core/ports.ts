@@ -12,10 +12,8 @@ import type {
   ReadOutcome,
   Source,
   SourceRef,
-  Timestamp,
   Watermark,
 } from "../../../contracts"
-import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 export interface BeliefStore {
   // The Belief as it is now, also if it is retired.
@@ -69,21 +67,6 @@ export type BeliefQuery = {
   limit: number
   offset: number
 }
-// For a list that mixes Beliefs with other records. The title of a Belief is its claim, and the subject, the aspect and the
-// scope are searched too.
-export type BeliefSearch = RankedQuery & {
-  state?: BeliefState
-  kind?: BeliefKind
-  // Only these. No Belief matches an empty list.
-  ids?: Id[]
-  // Created at or after `from` and before `to`.
-  from?: Timestamp
-  to?: Timestamp
-  // What another search found for the same text, the best first. The first few that the filters let through match too.
-  near?: { ids: Id[]; limit: number }
-}
-// The title of a capture is its location. The version and, of a text, the content are searched too.
-export type SourceSearch = RankedQuery & { from?: Timestamp; to?: Timestamp }
 export type BeliefCountsByKind = Record<BeliefKind, number>
 export type RestingQuery = { except?: Id[]; limit: number }
 // `total` counts all that match, whatever `limit` cut off.
@@ -94,11 +77,6 @@ export type BeliefPage = { beliefs: Belief[]; total: number; counts: Record<Beli
 export interface BeliefCatalog {
   // The last created or retired first. `counts` ignores `state` and `kind`.
   list(query: BeliefQuery): Promise<BeliefPage>
-  search(query: BeliefSearch): Promise<RankedRows>
-  searchSources(query: SourceSearch): Promise<RankedRows>
-  // Of each of these captures that is a text, a part of the line that holds the most of these words, as it stands there.
-  // One without any of them is left out.
-  linesOf(sourceIds: Id[], words: string[]): Promise<Map<Id, string>>
   // These Beliefs, in no particular order. One that does not exist is left out.
   named(beliefIds: Id[]): Promise<Belief[]>
   // All that have this one as a premise, the last created or retired first.

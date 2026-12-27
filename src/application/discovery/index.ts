@@ -15,6 +15,8 @@ import { createFinders, excerptOf, type Filters, type FinderPorts, type Found, K
 import { createMeaning, type Meaning, type MeaningPorts, NEAREST } from "./meaning"
 import { createRelated, type RelatedPorts } from "./related"
 
+export type { RecordSearch } from "./finders"
+
 export type DiscoveryPorts = FinderPorts & RelatedPorts & { memory: MeaningPorts; log: Log }
 
 const KINDS = Object.values(EntityKind)

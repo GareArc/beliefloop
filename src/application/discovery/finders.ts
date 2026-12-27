@@ -34,11 +34,34 @@ export const KNOWN_FILTERS: Record<EntityKind, Partial<Record<keyof Filters, tru
 export type Shown = { entity: EntityLink; status: DiscoveryHit["status"]; lines: string[] }
 // `show` reads what one page shows of its rows. A record that is gone by then is left out.
 export type Found = RankedRows & { show(ids: string[], words: string[]): Promise<Map<string, Shown>> }
+// `near` is what another search found for the same text, the best first. The first few that the filters let through match too.
 export type FinderQuery = RankedQuery & { near?: { ids: Id[]; limit: number } }
 export type Finder = (query: FinderQuery, filters: Filters, viewerId: Id) => Promise<Found>
 
+export type BeliefSearch = FinderQuery & {
+  state?: BeliefState
+  kind?: BeliefKind
+  // Only these. No Belief matches an empty list.
+  ids?: Id[]
+  // Created at or after `from` and before `to`.
+  from?: Timestamp
+  to?: Timestamp
+}
+export type SourceSearch = RankedQuery & { from?: Timestamp; to?: Timestamp }
+// How this search looks through the canonical records. It only reads them, and the Cognitive Core knows nothing of it.
+export interface RecordSearch {
+  // The title of a Belief is its claim, and the subject, the aspect and the scope are searched too.
+  searchBeliefs(query: BeliefSearch): Promise<RankedRows>
+  // The title of a capture is its location. The version and, of a text, the content are searched too.
+  searchSources(query: SourceSearch): Promise<RankedRows>
+  // Of each of these captures that is a text, a part of the line that holds the most of these words, as it stands there.
+  // One without any of them is left out.
+  linesOf(sourceIds: Id[], words: string[]): Promise<Map<Id, string>>
+}
+
 export type FinderPorts = {
-  catalog: Pick<BeliefCatalog, "search" | "searchSources" | "linesOf" | "named" | "sourcesOf">
+  catalog: Pick<BeliefCatalog, "named" | "sourcesOf">
+  records: RecordSearch
   interaction: Pick<Interaction, "search" | "list" | "tagged">
   topics: Pick<Topics, "list" | "activeOf">
   sources: Pick<Sources, "searchDocuments" | "linesOf">
@@ -67,7 +90,7 @@ function searchHeld(records: Held[], query: RankedQuery): Found {
 }
 
 // How each kind is searched. The owner of the records does it, and every finder has the same order.
-export function createFinders({ catalog, interaction, topics, sources, judgments, people }: FinderPorts): Record<EntityKind, Finder> {
+export function createFinders({ catalog, records, interaction, topics, sources, judgments, people }: FinderPorts): Record<EntityKind, Finder> {
   // A pending Topic is private, so it narrows to nothing, just like one that does not exist.
   const isActive = async (topic: Id) => (await topics.activeOf([topic])).length > 0
 
@@ -86,7 +109,7 @@ export function createFinders({ catalog, interaction, topics, sources, judgments
 
     async [EntityKind.Belief](query, { topic, state, beliefKind, from, to }) {
       const adopted = topic === undefined ? undefined : (await isActive(topic)) ? (await interaction.tagged([topic])).flatMap(({ adopted }) => adopted.map(beliefKey)) : []
-      const found = await catalog.search({ ...query, state, kind: beliefKind, ids: adopted && [...new Set(adopted)], from, to })
+      const found = await records.searchBeliefs({ ...query, state, kind: beliefKind, ids: adopted && [...new Set(adopted)], from, to })
       return {
         ...found,
         show: async ids => new Map((await catalog.named(ids)).map(belief => [belief.id, { entity: beliefLink(belief), status: belief.state, lines: linesIn([belief.aspect, belief.subject, belief.scope]) }])),
@@ -94,11 +117,11 @@ export function createFinders({ catalog, interaction, topics, sources, judgments
     },
 
     async [EntityKind.Source]({ near: _, ...query }, { from, to }) {
-      const found = await catalog.searchSources({ ...query, from, to })
+      const found = await records.searchSources({ ...query, from, to })
       return {
         ...found,
         async show(ids, words) {
-          const [captures, lines] = await Promise.all([catalog.sourcesOf(ids), catalog.linesOf(ids, words)])
+          const [captures, lines] = await Promise.all([catalog.sourcesOf(ids), records.linesOf(ids, words)])
           return new Map(captures.map(capture => [capture.id, plain(sourceLink(capture), [lines.get(capture.id) ?? [], capture.origin.version ?? []].flat())]))
         },
       }

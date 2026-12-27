@@ -1,4 +1,4 @@
-import { and, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, type SQL, sql } from "drizzle-orm"
+import { and, count, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lte, type SQL, sql } from "drizzle-orm"
 import {
   type Belief,
   beliefAsOf,
@@ -15,7 +15,6 @@ import {
   type ReadOutcome,
   ReadStatus,
   type Source,
-  type Timestamp,
   type Watermark,
 } from "../../../contracts"
 import type {
@@ -32,7 +31,6 @@ import { wordsOf } from "../../shared/ranked"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
 import { beliefs, beliefSpace, commits, sources } from "./schema/cognition"
-import { linesHolding, rankedSearch } from "./ranked-search"
 import { type Queries, transactionEnded } from "./transaction"
 
 // How a store runs its calls: every failure leaves translated, and a transaction also keeps track of them.
@@ -110,23 +108,20 @@ function bindReads(queries: Queries, call: Call) {
   return { beliefs: store, sources: sourceStore, log }
 }
 
-const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
+export const contained = (value: unknown) => sql`${JSON.stringify(value)}::text::jsonb`
 // The IDs as one value, because a statement takes a limited number of them.
-const listOf = (ids: Id[]) => sql`(select jsonb_array_elements_text(${contained(ids)}))`
+export const listOf = (ids: Id[]) => sql`(select jsonb_array_elements_text(${contained(ids)}))`
 const citesSource = (sourceId: Id) => sql`${beliefs.basis} @> ${contained({ source_refs: [{ source_id: sourceId }] })}`
 // Whether a citation names one of these IDs, looked up in the JSON of the Basis.
 const namesAny = (refs: "source_refs" | "premise_refs", id: "source_id" | "belief_id", ids: Id[]) =>
   sql`exists (select from jsonb_array_elements(${beliefs.basis} -> ${refs}::text) as cited(ref) where cited.ref ->> ${id}::text in ${listOf(ids)})`
 const isRetired = isNotNull(beliefs.retiredWatermark)
 const isActive = isNull(beliefs.retiredWatermark)
-const isIn = (state: BeliefState | undefined) => state && (state === BeliefState.Retired ? isRetired : isActive)
+export const isIn = (state: BeliefState | undefined) => state && (state === BeliefState.Retired ? isRetired : isActive)
 const lastChangedFirst = [desc(sql`coalesce(${beliefs.retiredWatermark}, ${beliefs.createdWatermark})`), desc(sql`coalesce(${beliefs.retiredPosition}, ${beliefs.createdPosition})`)]
-// Empty for a capture that is no text. The Providers admit a text only as valid UTF-8 without NUL.
-const CONTENT = sql`case when ${sources.mediaType} like 'text/%' then convert_from(${sources.bytes}, 'UTF8') else '' end`
-const within = (column: typeof beliefs.createdAt | typeof sources.capturedAt, from?: Timestamp, to?: Timestamp) => [from ? gte(column, from) : undefined, to ? lt(column, to) : undefined]
 const SEARCHED = sql`lower(concat_ws(' ', ${beliefs.claim}, ${beliefs.subject}, ${beliefs.aspect}, ${beliefs.scope}))`
 
-function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transaction">): BeliefCatalog {
+function bindCatalog({ db: queries }: Pick<Database, "db">): BeliefCatalog {
   const beliefsWhere = (which?: SQL) => queries.select().from(beliefs).where(which)
   const beliefsOf = (rows: (typeof beliefs.$inferSelect)[]) => rows.map(toBelief)
   const none: BeliefCountsByKind = { observed: 0, asserted: 0, inferred: 0 }
@@ -156,49 +151,6 @@ function bindCatalog({ db: queries, transaction }: Pick<Database, "db" | "transa
         const total = states.flatMap(each => kinds.map(of => counts[each][of])).reduce((sum, count) => sum + count, 0)
         return { beliefs: beliefsOf(rows), total, counts }
       }),
-
-    search({ state, kind, ids, from, to, near, ...query }) {
-      const { id, createdAt, claim, subject, aspect, scope } = beliefs
-      const filters = and(isIn(state), kind && eq(beliefs.kind, kind), ids && sql`${id} in ${listOf(ids)}`, ...within(createdAt, from, to))
-      // The filters apply before the limit, so that the first few are of what they let through.
-      const nearest = near && sql`(
-        select wanted.id, row_number() over (order by wanted.place) as place
-        from jsonb_array_elements_text(${contained(near.ids)}) with ordinality as wanted(id, place)
-        inner join ${beliefs} on ${id} = wanted.id
-        where ${filters ?? sql`true`} order by wanted.place limit ${near.limit}
-      ) as nearest`
-      return rankedSearch(
-        { transaction },
-        {
-          from: nearest ? sql`${beliefs} left join ${nearest} on nearest.id = ${id}` : sql`${beliefs}`,
-          filters,
-          id: sql`${id}`,
-          at: sql`${createdAt}`,
-          title: sql`${claim}`,
-          texts: [subject, aspect, scope].map(column => sql`${column}`),
-          near: near && sql`nearest.place`,
-        },
-        query,
-      )
-    },
-    searchSources({ from, to, ...query }) {
-      const { id, capturedAt, originLocation, originVersion } = sources
-      return rankedSearch(
-        { transaction },
-        {
-          // Decoded once for each capture, and only if there is a text to look for.
-          from: query.isTyped || query.text === undefined ? sql`${sources}` : sql`${sources} cross join lateral (select ${CONTENT} as text offset 0) as content`,
-          filters: and(...within(capturedAt, from, to)),
-          id: sql`${id}`,
-          at: sql`${capturedAt}`,
-          title: sql`${originLocation}`,
-          texts: [sql`coalesce(${originVersion}, '')`, sql`content.text`],
-        },
-        query,
-      )
-    },
-    linesOf: (sourceIds, words) =>
-      sourceIds.length === 0 ? Promise.resolve(new Map()) : translated(() => linesHolding(queries, sql`select ${sources.id} as id, ${CONTENT} as text from ${sources} where ${inArray(sources.id, sourceIds)}`, words)),
 
     named: async beliefIds => (beliefIds.length === 0 ? [] : translated(async () => beliefsOf(await beliefsWhere(sql`${beliefs.id} in ${listOf(beliefIds)}`)))),
 
