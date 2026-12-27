@@ -111,8 +111,14 @@ const DRAWS = 4_000
 // Resamples whole cases, because repetitions of one case are no independent observations. Seeded, so a report can be repeated.
 function intervalOf(pairs: { scenario: string; own: number; other: number }[]) {
   const byCase = [...Map.groupBy(pairs, ({ scenario }) => scenario).values()].map(own => ({ own: add(own.map(({ own }) => own)), other: add(own.map(({ other }) => other)) }))
+  // Mulberry32. Every step stays within 32 bits, because a product beyond the exact integers makes the sequence repeat early.
   let state = 20261227
-  const next = () => (state = (state * 1_103_515_245 + 12_345) % 2_147_483_648) / 2_147_483_648
+  const next = () => {
+    state = (state + 0x6d2b79f5) | 0
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296
+  }
   const ratios = Array.from({ length: DRAWS }, () => {
     const drawn = byCase.map(() => byCase[Math.floor(next() * byCase.length)]!)
     return add(drawn.map(({ own }) => own)) / add(drawn.map(({ other }) => other))
@@ -121,16 +127,20 @@ function intervalOf(pairs: { scenario: string; own: number; other: number }[]) {
 }
 function compare(own: Arm, other: Arm) {
   const others = new Map(other.measured.map(run => [placeOf(run), run]))
-  const pairs = own.measured.flatMap(run => (others.has(placeOf(run)) ? [{ run, base: others.get(placeOf(run))! }] : []))
+  const matched = own.measured.flatMap(run => (others.has(placeOf(run)) ? [{ run, base: others.get(placeOf(run))! }] : []))
+  // The order of equally ranked records follows their random IDs, so another batch replays the same searches into other evidence. Such a pair is no frozen comparison.
+  // Only the first request counts. A repair adds a request, and leaving out repaired runs would choose by outcome.
+  const pairs = matched.filter(({ run, base }) => run.evidence[0] === base.evidence[0])
   if (pairs.length === 0) return null
+  const isPaired = new Set(pairs.map(({ run }) => placeOf(run)))
   const ratio = (field: (typeof NUMBERS)[number]) => intervalOf(pairs.map(({ run, base }) => ({ scenario: run.scenario, own: run[field], other: base[field] })))
   const outcomes = new Map(other.judged.map(item => [`${placeOf(item)} ${item.topic}`, item]))
-  const both = own.judged.flatMap(item => (outcomes.has(`${placeOf(item)} ${item.topic}`) ? [{ item, base: outcomes.get(`${placeOf(item)} ${item.topic}`)! }] : []))
+  const both = own.judged.filter(item => isPaired.has(placeOf(item))).flatMap(item => (outcomes.has(`${placeOf(item)} ${item.topic}`) ? [{ item, base: outcomes.get(`${placeOf(item)} ${item.topic}`)! }] : []))
   const isBetter = ({ item, base }: (typeof both)[number]) => RANK[item.outcome]! > RANK[base.outcome]!
   const isWorse = ({ item, base }: (typeof both)[number]) => RANK[item.outcome]! < RANK[base.outcome]!
   const firm = both.filter(({ item }) => !item.isOpen)
   return {
-    pairs: pairs.length, cases: new Set(pairs.map(({ run }) => run.scenario)).size, sameEvidence: count(pairs, ({ run, base }) => run.evidence.length > 0 && run.evidence[0] === base.evidence[0]),
+    pairs: pairs.length, cases: new Set(pairs.map(({ run }) => run.scenario)).size, leftOut: matched.length - pairs.length,
     reasoning: ratio("reasoning"), output: ratio("output"), cost: ratio("cents"), coldCost: ratio("coldCents"), time: ratio("concurrentMs"),
     better: count(both, isBetter), worse: count(both, isWorse), betterWithoutOpenLabels: count(firm, isBetter), worseWithoutOpenLabels: count(firm, isWorse),
     ...(!values.aggregates && { worseIn: both.filter(isWorse).map(({ item, base }) => `${placeOf(item)} ${item.topic}: ${base.outcome} -> ${item.outcome}`) }),
@@ -182,8 +192,8 @@ const markdown = [
     entries.map(([name, arm]) => { const r = arm.perRun.reasoning!; const c = arm.perRun.cents!; return [name, mean(arm, "calls").toFixed(1), whole(mean(arm, "input")), whole(mean(arm, "cached")), whole(mean(arm, "output")), whole(r.mean), whole(r.median), whole(r.min), whole(r.max), whole(r.sd ?? 0), whole(r.p95), whole(mean(arm, "visible")), c.mean.toFixed(3), (c.sd ?? 0).toFixed(3), c.p95.toFixed(3), mean(arm, "coldCents").toFixed(3), arm.centsPerPass.toFixed(3), (mean(arm, "sequentialMs") / 1000).toFixed(0), (mean(arm, "concurrentMs") / 1000).toFixed(0)] })),
   "## Completion", table(["Arm", "Complete runs", "Lost Seeds", "Answers cut off", "Repairs", "Units at the token limit", "Failed units", "Questions per run"],
     entries.map(([name, { completion: c, runs, failedUnits, perRun }]) => [name, `${c.runs}/${runs}`, `${c.lostSeeds}/${c.seeds}`, c.cutOffAnswers, c.repairs, `${c.unitsAtTheTokenLimit}/${c.units}`, failedUnits, perRun.questions!.mean.toFixed(1)])),
-  `## Paired with \`${values.reference}\``, "Ratios below 1 are less than the reference.", table(["Arm", "Pairs", "Cases", "Same evidence", "Reasoning", "Output", "Cost", "Cost without cache", "Time", "Better", "Worse", "Better, firm labels", "Worse, firm labels"],
-    entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, p.pairs, p.cases, p.sameEvidence, spread(p.reasoning), spread(p.output), spread(p.cost), spread(p.coldCost), spread(p.time), p.better, p.worse, p.betterWithoutOpenLabels, p.worseWithoutOpenLabels]] : []))),
+  `## Paired with \`${values.reference}\``, "Ratios below 1 are less than the reference.", table(["Arm", "Pairs", "Cases", "Left out, other evidence", "Reasoning", "Output", "Cost", "Cost without cache", "Time", "Better", "Worse", "Better, firm labels", "Worse, firm labels"],
+    entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, p.pairs, p.cases, p.leftOut, spread(p.reasoning), spread(p.output), spread(p.cost), spread(p.coldCost), spread(p.time), p.better, p.worse, p.betterWithoutOpenLabels, p.worseWithoutOpenLabels]] : []))),
   "## Pass by category", table(["Category", ...entries.map(([name]) => name)], [...new Set(entries.flatMap(([, { byCategory }]) => Object.keys(byCategory)))].map(category => [category, ...entries.map(([, { byCategory }]) => (byCategory[category] ? `${byCategory[category].pass}/${byCategory[category].expectations}` : "–"))])),
 ].join("\n\n") + "\n"
 await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value), 1)}\n`)
