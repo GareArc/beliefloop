@@ -60,6 +60,8 @@ function measure(record: RunRecord) {
     sequentialMs: add(record.units.map(({ ms }) => ms)), concurrentMs: Math.max(...record.units.map(({ ms }) => ms)), modelMs: add(calls.map(({ latencyMs }) => latencyMs ?? 0)),
     limit: units.filter(({ ending }) => ending?.limit === "tokens").length,
     lostSeeds: lost, isComplete: lost === 0, questions: outputs.filter(({ type }) => type === "review").length, inferences: outputs.filter(({ type }) => type === "inferred").length,
+    // What code can see without a label: the answer needed a repair, was cut off, lost a Seed or left one open.
+    isDoubtful: calls.some(({ operation, cutOff }) => operation === Operation.Repair || cutOff) || results.some(result => result === null || result.status === SeedStatus.Unresolved),
     evidence: (record as { evidence?: string[] }).evidence ?? [],
   }
 }
@@ -132,6 +134,7 @@ function compare(own: Arm, other: Arm) {
   // Only the first request counts. A repair adds a request, and leaving out repaired runs would choose by outcome.
   const pairs = matched.filter(({ run, base }) => run.evidence[0] === base.evidence[0])
   if (pairs.length === 0) return null
+  const doubtful = new Set(pairs.filter(({ run }) => run.isDoubtful).map(({ run }) => placeOf(run)))
   const isPaired = new Set(pairs.map(({ run }) => placeOf(run)))
   const ratio = (field: (typeof NUMBERS)[number]) => intervalOf(pairs.map(({ run, base }) => ({ scenario: run.scenario, own: run[field], other: base[field] })))
   const outcomes = new Map(other.judged.map(item => [`${placeOf(item)} ${item.topic}`, item]))
@@ -143,6 +146,13 @@ function compare(own: Arm, other: Arm) {
     pairs: pairs.length, cases: new Set(pairs.map(({ run }) => run.scenario)).size, leftOut: matched.length - pairs.length,
     reasoning: ratio("reasoning"), output: ratio("output"), cost: ratio("cents"), coldCost: ratio("coldCents"), time: ratio("concurrentMs"),
     better: count(both, isBetter), worse: count(both, isWorse), betterWithoutOpenLabels: count(firm, isBetter), worseWithoutOpenLabels: count(firm, isWorse),
+    // Computed, not run: this arm answers first, and the reference answers again from the same evidence if the first answer is doubtful.
+    escalation: {
+      doubtful: count(pairs, ({ run }) => run.isDoubtful), expectations: both.length,
+      pass: count(both, ({ item, base }) => (doubtful.has(placeOf(item)) ? base : item).outcome === Outcome.Pass), passAlone: count(both, ({ item }) => item.outcome === Outcome.Pass), passOfTheReference: count(both, ({ base }) => base.outcome === Outcome.Pass),
+      reasoning: intervalOf(pairs.map(({ run, base }) => ({ scenario: run.scenario, own: run.reasoning + (run.isDoubtful ? base.reasoning : 0), other: base.reasoning }))),
+      coldCost: intervalOf(pairs.map(({ run, base }) => ({ scenario: run.scenario, own: run.coldCents + (run.isDoubtful ? base.coldCents : 0), other: base.coldCents }))),
+    },
     ...(!values.aggregates && { worseIn: both.filter(isWorse).map(({ item, base }) => `${placeOf(item)} ${item.topic}: ${base.outcome} -> ${item.outcome}`) }),
   }
 }
@@ -194,6 +204,11 @@ const markdown = [
     entries.map(([name, { completion: c, runs, failedUnits, perRun }]) => [name, `${c.runs}/${runs}`, `${c.lostSeeds}/${c.seeds}`, c.cutOffAnswers, c.repairs, `${c.unitsAtTheTokenLimit}/${c.units}`, failedUnits, perRun.questions!.mean.toFixed(1)])),
   `## Paired with \`${values.reference}\``, "Ratios below 1 are less than the reference.", table(["Arm", "Pairs", "Cases", "Left out, other evidence", "Reasoning", "Output", "Cost", "Cost without cache", "Time", "Better", "Worse", "Better, firm labels", "Worse, firm labels"],
     entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, p.pairs, p.cases, p.leftOut, spread(p.reasoning), spread(p.output), spread(p.cost), spread(p.coldCost), spread(p.time), p.better, p.worse, p.betterWithoutOpenLabels, p.worseWithoutOpenLabels]] : []))),
+  ...(recorded.every(record => (record as { evidence?: unknown }).evidence) ? [
+    "## Escalation, computed from the pairs", `Each arm answers first. \`${values.reference}\` answers again if the first answer needed a repair, was cut off, lost a Seed or left one open. Nothing here was run in this order.`,
+    table(["First answer", "Asked again", "Pass", "First answer alone", "Reference alone", "Reasoning", "Cost without cache"],
+      entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, `${p.escalation.doubtful}/${p.pairs}`, `${p.escalation.pass}/${p.escalation.expectations}`, p.escalation.passAlone, p.escalation.passOfTheReference, spread(p.escalation.reasoning), spread(p.escalation.coldCost)]] : []))),
+  ] : []),
   "## Pass by category", table(["Category", ...entries.map(([name]) => name)], [...new Set(entries.flatMap(([, { byCategory }]) => Object.keys(byCategory)))].map(category => [category, ...entries.map(([, { byCategory }]) => (byCategory[category] ? `${byCategory[category].pass}/${byCategory[category].expectations}` : "–"))])),
 ].join("\n\n") + "\n"
 await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value), 1)}\n`)
