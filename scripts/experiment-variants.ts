@@ -77,6 +77,7 @@ export const VARIANTS: Record<string, Variant> = {
   "each": { why: "One final answer per Seed from the shared evidence", isIndependent: true },
   "each-low": { why: "The same with low effort", isIndependent: true, effort: "low" },
   "plain": { why: "Code fills in citations, delivery and what was set aside", isPlain: true },
+  "plain-low": { why: "The same with low effort", isPlain: true, effort: "low" },
   "links": { why: "Shared names and sources, found by code", assistance: ["code"] },
   "local": { why: "Prepared judgments about pairs of records", assistance: ["local"], notes: "prepared" },
   "local-near": { why: "Only the judgments around the Seeds", assistance: ["local"], notes: "prepared", isNear: true },

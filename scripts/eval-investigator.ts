@@ -100,6 +100,8 @@ const { values, positionals } = parseArgs({
     // What earlier live runs explored. With it only the final answers are live.
     snapshots: { type: "string" },
     judgments: { type: "string" },
+    // Continues an experiment in --out: only what has no record yet is run. Runs that were cut off are often the long ones.
+    resume: { type: "boolean", default: false },
     // Every paid call of the experiments is added to this file, and none starts once its sum has reached the cap.
     ledger: { type: "string" },
     cap: { type: "string" },
@@ -394,6 +396,11 @@ async function run(out: string) {
   const cells: Cell[] = Array.from({ length: Number(values.runs) }, (_, position) =>
     configurations.flatMap(configuration => chosen.flatMap(scenario => (variants ?? [null]).map(variant => ({ scenario, configuration, repeat: position + Number(values["first-repeat"]) - 1, variant })))),
   ).flat()
+  if (values.resume) {
+    const placeOf = (scenario: string, arm: string | null | undefined, repeat: number) => [scenario, arm, repeat].join()
+    const isDone = new Set((await recordsOf(out)).filter(({ comparison }) => comparison?.experiment === experiment).map(({ scenario, comparison, repeat }) => placeOf(scenario, comparison?.arm, repeat)))
+    cells.splice(0, cells.length, ...cells.filter(({ scenario, variant, repeat }) => !isDone.has(placeOf(scenario.id, variant, repeat))))
+  }
   // Mixed, so that neither an hour nor the cache of the vendor belongs to one arm. The order is the same for the same batch.
   const batch = Date.now().toString(36)
   const orderOf = ({ scenario, repeat, variant }: Cell) => new Bun.CryptoHasher("sha256").update([batch, repeat, scenario.id, variant].join()).digest("hex")
