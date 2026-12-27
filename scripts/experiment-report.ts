@@ -138,10 +138,13 @@ function compare(own: Arm, other: Arm) {
 
 // ---- Read, aggregate, write
 
-const records: RunRecord[] = (
+const recorded: RunRecord[] = (
   await Promise.all(values.in.split(",").map(async dir => Promise.all((await readdir(`${dir}/runs`)).filter(name => name.endsWith(".json")).sort().map(name => Bun.file(`${dir}/runs/${name}`).json()))))
 ).flat().filter(({ comparison }: RunRecord) => comparison && (!values.experiment || values.experiment.split(",").includes(comparison.experiment)))
-checkIdentities(records)
+checkIdentities(recorded)
+// The database or the machine failed before the model was asked. That says nothing about an arm. Anything later counts.
+const isBroken = ({ units }: RunRecord) => units.some(({ error, events }) => error?.startsWith("unavailable") && auditUnit({ seeds: [], ms: 0, events }).calls.every(({ operation }) => operation === Operation.Embedding))
+const records = recorded.filter(record => !isBroken(record))
 
 const arms = new Map([...Map.groupBy(records, ({ comparison }) => comparison!.arm)].map(([arm, own]) => [arm, { measured: own.map(measure), judged: own.flatMap(judge), errors: own.flatMap(({ units }) => units.flatMap(({ error }) => error ?? [])) }]))
 type Arm = { measured: Measured[]; judged: Judged[]; errors: string[] }
@@ -163,7 +166,7 @@ const summary = Object.fromEntries(
     }]
   }),
 )
-const report = { note: "Written by scripts/experiment-report.ts from recorded runs. Tokens are reported by the vendor, cost is the off-peak list price. Intervals are 95% bootstrap intervals over whole cases.", experiment: [...new Set(records.map(({ comparison }) => comparison!.experiment))], reference: values.reference, code: [...new Set(records.map(({ provenance }) => provenance?.commit ?? "unknown"))], arms: summary }
+const report = { note: "Written by scripts/experiment-report.ts from recorded runs. Tokens are reported by the vendor, cost is the off-peak list price. Intervals are 95% bootstrap intervals over whole cases.", brokenBeforeTheFirstModelCall: recorded.length - records.length, experiment: [...new Set(records.map(({ comparison }) => comparison!.experiment))], reference: values.reference, code: [...new Set(records.map(({ provenance }) => provenance?.commit ?? "unknown"))], arms: summary }
 
 const table = (header: string[], rows: (string | number)[][]) => [`| ${header.join(" | ")} |`, `|${header.map((_, column) => (column === 0 ? "---" : "---:")).join("|")}|`, ...rows.map(row => `| ${row.join(" | ")} |`)].join("\n")
 const whole = (value: number) => Math.round(value).toLocaleString("en-US")
@@ -171,7 +174,7 @@ const entries = Object.entries(summary)
 const mean = (arm: (typeof summary)[string], field: (typeof NUMBERS)[number]) => arm.perRun[field]!.mean
 const spread = ({ ratio, low, high }: { ratio: number; low: number; high: number }) => `${ratio.toFixed(2)} (${low.toFixed(2)}–${high.toFixed(2)})`
 const markdown = [
-  `# ${report.experiment.join(", ")}`, report.note, `Code: ${report.code.join(", ")}. Reference: \`${values.reference}\`.`,
+  `# ${report.experiment.join(", ")}`, report.note, `Code: ${report.code.join(", ")}. Reference: \`${values.reference}\`. Runs that broke before the first model call and are left out: ${report.brokenBeforeTheFirstModelCall}.`,
   "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence cited", "Pass without open labels"],
     entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredCited, `${w.pass}/${w.expectations}`])),
   "## Tokens, cost and time per run", table(["Arm", "Calls", "Input", "of it cached", "Output", "Reasoning, mean", "median", "min", "max", "SD", "P95", "Visible", "Cost ¢, mean", "SD", "P95", "¢ without cache", "¢ per pass", "One after the other s", "At once s"],
