@@ -25,6 +25,7 @@ import { Brand } from "@/components/domain/brand"
 import { MemberAvatar } from "@/components/domain/member-avatar"
 import { Dropdown, DropdownItem, DropdownLabel, DropdownSeparator, DropdownSwitchItem } from "@/components/ui/dropdown-menu"
 import { ToolButton } from "@/components/ui/tooltip"
+import { SystemStatusPill } from "@/features/shell/system-status-bar"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -340,7 +341,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           </Link>
         )}
 
-        <div className="mt-1 flex items-center pt-1 pb-3">
+        <div className="mt-1 flex items-center justify-between gap-1.5 pt-1 pb-3">
           <Dropdown
             side="top"
             trigger={
@@ -361,6 +362,8 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
             <DropdownSeparator />
             <DropdownSwitchItem icon={Moon} label="Dark mode" checked={theme === "dark"} onCheckedChange={dark => setTheme(dark ? "dark" : "light")} />
           </Dropdown>
+
+          <SystemStatusPill side="top" align="start" onNavigate={closeMobile} />
         </div>
       </div>
     </nav>

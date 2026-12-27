@@ -12,7 +12,7 @@ import { CommandSearchModal } from "@/features/search/command-search-modal"
 import { HelpDialog } from "@/features/shell/help-dialog"
 import { ProfileModal } from "@/features/shell/profile-modal"
 import { Sidebar } from "@/features/shell/sidebar"
-import { SystemStatusBar } from "@/features/shell/system-status-bar"
+import { SystemStatusPill } from "@/features/shell/system-status-bar"
 import { TopicsModal } from "@/features/topics/topics-modal"
 import { useUiStore } from "@/store/ui"
 
@@ -107,7 +107,10 @@ export function WorkbenchLayout() {
       isNarrow,
       menuButton:
         isMobile || sidebarCollapsed ? (
-          <ToolButton icon={PanelLeftOpen} label="Expand sidebar ([)" onClick={() => (isMobile ? setMobileNavOpen(true) : toggleSidebarCollapsed())} />
+          <span className="inline-flex items-center gap-0.5">
+            <ToolButton icon={PanelLeftOpen} label="Expand sidebar ([)" onClick={() => (isMobile ? setMobileNavOpen(true) : toggleSidebarCollapsed())} />
+            <SystemStatusPill compact side="bottom" align="start" />
+          </span>
         ) : null,
     }),
     [isMobile, isNarrow, setMobileNavOpen, sidebarCollapsed, toggleSidebarCollapsed],
@@ -122,7 +125,6 @@ export function WorkbenchLayout() {
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {!isMobile && !sidebarCollapsed && <Sidebar />}
               <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-                <SystemStatusBar />
                 <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
                   <Outlet />
                 </main>
