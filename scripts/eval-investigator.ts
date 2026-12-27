@@ -418,7 +418,8 @@ async function run(out: string) {
   let lost = 0
   // One run that breaks must not take the others with it: they cost money.
   // Loaded before the first run. While the local model fails to load, the searches of a run fail without stopping it.
-  if (cells.length > 0) await encoder.embed(["warm"], { outsideRun: true })
+  // The library asks the hub for a file on each start, and the hub sometimes refuses.
+  if (cells.length > 0) await untilLoaded(() => encoder.embed(["warm"], { outsideRun: true }))
   await inParallel(cells, Number(values.parallel), cell =>
     (ledger ? ledger.whileRunning(() => perform(cell)) : perform(cell)).catch(error => {
       lost += 1
@@ -476,6 +477,17 @@ async function run(out: string) {
     failed += units.filter(({ error }) => error !== null).length
     await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, record.batch, repeat].join("_")}.json`, snapshot ? { ...record, snapshot: snapshot.run, evidence: [...evidence] } : separation ? { ...record, separated } : record)
     console.error(`${scenario.id} ${name ?? configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
+  }
+}
+
+async function untilLoaded(load: () => Promise<unknown>, tries = 15) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await load()
+    } catch (error) {
+      if (left === 1) throw error
+      await Bun.sleep(20_000)
+    }
   }
 }
 

@@ -28,3 +28,30 @@ Set after the batch of experiment A and before any run of experiments B and C.
 Written after the batches of experiments A and B, and before the runs named here were done again.
 
 21 of 312 runs were broken by the experiment itself. In 11, the cap on spending refused a call, which looks like an unavailable provider. In 10, all at the start of the second batch, the local embedding model had not loaded and some searches failed. The rules ask to run whole batches again. That would cost the money of the confirmation, so only these 21 runs were done again, with the same arm, scenario and place. They were chosen by the recorded error and not by their result, and the report shows both versions. Since then the cap stops a batch between two runs, and a batch starts only with the model loaded.
+
+## Criteria for the unseen cases
+
+Frozen on 27 December 2026, before any run on these cases. 24 scenarios of 23 families with 58 expectations, written by another agent, which also runs them. Whoever wrote the variants has seen only counts and file hashes. Three arms, two repetitions, one mixed batch, 144 runs.
+
+| Arm | Why |
+|---|---|
+| `gather-each-low@money` | The candidate: explore first, then one answer per Seed with low effort. Everything is charged to one budget of 1.73 cents for the group |
+| `together@money` | The Investigator as it is, with the same budget counted in the same way. **The matched control** |
+| `together@product` | The Investigator as it is, with the limits of the product |
+
+**Claim 1, against the matched control.** All must hold:
+
+1. At least 5 percentage points more expectations passed.
+2. The gain is not one family: without the family that gains most, still no fewer passes. More scenarios better than worse.
+3. Cost ratio at most 0.90, and its 95% interval below 1.
+4. No more missed questions, no more needless questions and no more lost Seeds.
+
+**Claim 2, against the product limits.** All must hold: points 1, 2 and 4 of claim 1, and a cost ratio of at most 1.00.
+
+**If a control passes more than 90%**, too little is left to gain. Then point 1 becomes: no more than 3 percentage points fewer. The report says that this shows less.
+
+**Observed, no criterion:** cost without a cache, time, evidence stages, reasoning for exploring and answering, categories.
+
+**After the run** nothing is tuned and run again on these cases. A claim that misses one point is not confirmed, and the report names the point.
+
+Not confirmed on unseen cases, whatever happens: `gather-low@money`, both clocks, the compact answer. They were not chosen, for the reasons in the report.
