@@ -13,7 +13,7 @@ const SPREAD = ["n", "mean", "median", "min", "max", "SD", "P95"]
 
 type Group = Audit["groups"][string]
 
-function renderGroup(name: string, group: Group): string {
+function renderGroup(name: string, group: Group, readBy: string): string {
   const { operations, total, perUnit, composition, growth, retrieval, evidence, quality, losses } = group
   const rates = Object.keys(total.cost)
   const row = (label: string, usage: Group["total"]) => [
@@ -71,13 +71,16 @@ function renderGroup(name: string, group: Group): string {
     `Exploration rounds: ${Object.entries(group.rounds).map(([rounds, units]) => `${rounds} in ${units}`).join(", ")}.`,
     table(["Result of a Seed", "Seeds"], Object.entries(group.verdicts)),
     "### Quality by category",
-    "A case can have several categories. *Shown* means that a recorded request held the evidence.",
-    table(["Category", ...QUALITY], qualityRows({ "**all**": quality.all, ...quality.byCategory })),
+    "A case can have several categories. An expectation whose label is open is no hard gate. *Shown* means that a recorded request held the evidence.",
+    table(["Category", ...QUALITY], qualityRows({ "**all**": quality.all, ...quality.byLabel, ...quality.byCategory })),
     "### Quality by case",
     table(["Case", ...QUALITY], qualityRows(quality.byScenario)),
-    "### Where evidence was lost",
-    `${losses.missed} of ${quality.all.expectations} expectations were not met in full. Several factors can hold for one, and code names no single cause. ${losses.withoutAFactor} have no factor in the record.`,
-    table(["Factor", "Expectations"], Object.entries(losses.factors)),
+    "### Expectations that were not met",
+    `${losses.missed} of ${quality.all.expectations} expectations were not met in full. The table holds what the record shows. Several lines can hold for one, none is a proven cause, and none says that the reasoning was wrong. ${losses.withoutAnObservation} have no line.`,
+    table(["What the record shows", "Expectations"], Object.entries(losses.observed)),
+    Object.keys(losses.paths).length > 0 ? `Labelled paths of these: ${Object.entries(losses.paths).map(([path, count]) => `${path} (${count})`).join(", ")}.` : "",
+    losses.readings ? `How ${readBy} read the answers. This is an interpretation:` : "",
+    losses.readings ? table(["Reading", "Expectations"], Object.entries(losses.readings)) : "",
   ].filter(text => text !== "").join("\n\n")
 }
 
@@ -85,5 +88,6 @@ export const render = (audit: Audit) =>
   [
     "# Audit of recorded investigations", audit.note,
     `Evaluation version ${audit.evaluationVersion}. Code of the runs: ${Object.entries(audit.code).map(([commit, runs]) => `${commit} (${runs} runs)`).join(", ")}. Prices from ${audit.prices.source}, checked on ${audit.prices.checked}.`,
-    ...Object.entries(audit.groups).map(([name, group]) => renderGroup(name, group)),
+    `Batches: ${Object.entries(audit.batches).map(([batch, { runs, comparison }]) => `${batch} (${runs} runs${comparison ? `, ${comparison.experiment}, arm ${comparison.arm}` : ""})`).join(", ")}. Repetitions are counted within a batch. Runs without an experiment are not paired.`,
+    ...Object.entries(audit.groups).map(([name, group]) => renderGroup(name, group, audit.reader?.by === "person" ? "a person" : "an agent, not a person,")),
   ].join("\n\n") + "\n"

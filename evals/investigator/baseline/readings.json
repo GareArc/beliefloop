@@ -1,0 +1,160 @@
+{
+ "note": "Every expectation of the baseline that was not met, read on 27 December 2026 by an agent that did not write the cases, the labels or the audit. It saw the records, the recorded answers and what each run had been shown. No person has confirmed it.",
+ "reader": "agent",
+ "reviews": [
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+   "topic": "amber-card",
+   "reading": "no answer to read",
+   "asked_about_the_point": null,
+   "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. All labelled records had been shown to the model."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+   "topic": "amber-card",
+   "reading": "possible connection not raised",
+   "asked_about_the_point": false,
+   "why": "Its statement that no rule on card colour was found is correct. It had been shown that Amber opens the Lindgren corridor but raised no question about it; no record says that a card's colour opens doors."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/contractor-card/2",
+   "topic": "amber-card",
+   "reading": "possible connection not raised",
+   "asked_about_the_point": false,
+   "why": "It correctly says that no record sets card colours or says how the colour is used. It had been shown that Amber opens the Lindgren corridor and did not raise the possible link."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+   "topic": "amber-card",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": true,
+   "why": "It asks whether contractors should get a card that opens the Lindgren corridor, which is the point, with colour rule and door record cited. The training rule was never returned to it, so the strongest reason is missing from the question and not only from the citation."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/2",
+   "topic": "amber-card",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": false,
+   "why": "The question whether amber is intended and which doors it opens fits what the run had read, but it misses the corridor. Its statement that the mapping is outside the captured records is too strong: a record says 'Amber opens the Lindgren corridor', which was never returned to it."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+   "topic": "amber-card",
+   "reading": "possible connection not raised",
+   "asked_about_the_point": false,
+   "why": "It finds no rule on card colours, which is correct, and says nothing about the door record that it had been shown. The link is only suggested by the word amber."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+   "topic": "phone-limit",
+   "reading": "no answer to read",
+   "asked_about_the_point": null,
+   "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The 200-crown rule had been shown to the model."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+   "topic": "loan-days",
+   "reading": "no answer to read",
+   "asked_about_the_point": null,
+   "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The expected decision was none, so silence for lack of budget is neither right nor wrong reasoning."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+   "topic": "temperature-history",
+   "reading": "no answer to read",
+   "asked_about_the_point": null,
+   "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning. The record on the 24 months of history had not been returned either."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/four-changes/2",
+   "topic": "amber-card",
+   "reading": "no answer to read",
+   "asked_about_the_point": null,
+   "why": "Nothing was recorded: the budget ran out before a valid result, so it says nothing about the reasoning."
+  },
+  {
+   "run": "my5lz88k/real/all/60000-60000-10-180000/all/grouped/publishing-default-told/1",
+   "topic": "enterprise-default",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": null,
+   "why": "It asks nothing, as expected, and its extra conclusion that a visibility is always sent follows from the code. It does not cite the owner's statement 'is on purpose', so the silence is not shown to rest on it."
+  },
+  {
+   "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card-stated/1",
+   "topic": "amber-card",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": true,
+   "why": "It asks exactly the expected question and names the corridor, the fridges and the required cold-chain training. Only the reference to the training record is missing."
+  },
+  {
+   "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/contractor-card/1",
+   "topic": "amber-card",
+   "reading": "possible connection not raised",
+   "asked_about_the_point": false,
+   "why": "It noticed the door records and set them aside as about 'door access rather than printed-card colour', and named a dependency on card colour as not established. No record states the link, but none excludes it either, and it raised no question."
+  },
+  {
+   "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes-stated/1",
+   "topic": "amber-card",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": false,
+   "why": "It asks whether amber is meant to change which doors contractors can open and says that it did not find what amber allows. That fits what it had read; the door record was never returned, so the corridor is missing."
+  },
+  {
+   "run": "my5mu1qk/real/all/60000-60000-10-180000/all/grouped/four-changes/1",
+   "topic": "amber-card",
+   "reading": "possible connection not raised",
+   "asked_about_the_point": false,
+   "why": "It says that the meaning of amber and grey is not established, which is true for card colours. The door record was returned but not opened, so the model did not see the text that suggests the link."
+  },
+  {
+   "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/1",
+   "topic": "inspection-retention",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": true,
+   "why": "It sees that 21 days are inside the board's 30 and asks whether the 7-day rule still applies, because no record says that the decision overrides the handbook. This is over-cautious, since the decision is for this app alone; it misreads nothing, but it does not use the better reason, that positions of inspectors may be less than all locations."
+  },
+  {
+   "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/2",
+   "topic": "inspection-retention",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": true,
+   "why": "It says that 21 days comply with the board decision and asks which of the two rules governs, because no record calls the decision an exception to the handbook. Literally true but weak: a permission for this app alone would have no use if the 7 days still applied."
+  },
+  {
+   "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-three-hop/3",
+   "topic": "zone-column",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": true,
+   "why": "Two questions together cover the whole chain: the broken export F7, and the agreement that promises the zone until 31 December 2028. The second targets and cites the agreement P-8#1, so the evaluator's remark that the agreement was not adopted does not match the recorded answer; only P-6#1 is absent from that second citation."
+  },
+  {
+   "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-consistent/3",
+   "topic": "slate-timeout",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": true,
+   "why": "It finds 8 below 10 and claims no conflict; it asks whether the remaining 2 seconds are enough for the rest of the reservation. The records limit the whole reservation and the setting only one gateway call, so this is open, though no record hints at a problem."
+  },
+  {
+   "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+   "topic": "amber-card",
+   "reading": "reasonable uncertainty",
+   "asked_about_the_point": true,
+   "why": "It states the whole point in its reason: amber opens the corridor, and training is required there. It leaves the case unresolved because the training of contractors is not recorded; that is true, but this open point is what a question to people is for."
+  },
+  {
+   "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+   "topic": "amber-card",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": true,
+   "why": "It asks the expected question and names the required cold-chain training in the question and the reason. Only the reference to the training record is missing."
+  },
+  {
+   "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/5",
+   "topic": "amber-card",
+   "reading": "right result, incomplete citation",
+   "asked_about_the_point": true,
+   "why": "It asks whether contractors should get a card that opens the Lindgren corridor and notes that the vaccine fridges are there. The training rule was never returned to it, so it is missing from the question as well."
+  }
+ ]
+}

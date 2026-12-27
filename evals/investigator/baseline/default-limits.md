@@ -4,6 +4,8 @@ Written by scripts/audit-investigation.ts from recorded runs. Tokens are reporte
 
 Evaluation version 3. Code of the runs: 3ff060d0cd47d95c009f6006800b2c9fe0fecd0c (6 runs), 818cf38269475a582b0c01d267b6b75627dd7753 (60 runs). Prices from https://api-docs.deepseek.com/quick_start/pricing, checked on 2026-12-27.
 
+Batches: my5lz88k (60 runs), my5mu1qk (6 runs). Repetitions are counted within a batch. Runs without an experiment are not paired.
+
 ## grouped, all capabilities, 60000/60000 tokens, 10 calls, seeds all
 
 66 runs, 66 units, 315 Seeds. 0 units have no recorded outcome.
@@ -139,11 +141,13 @@ Exploration rounds: 0 in 1, 1 in 8, 2 in 30, 3 in 22, 4 in 5.
 
 ### Quality by category
 
-A case can have several categories. *Shown* means that a recorded request held the evidence.
+A case can have several categories. An expectation whose label is open is no hard gate. *Shown* means that a recorded request held the evidence.
 
 | Category | Expectations | Pass | Partial | Fail | Needs a reader | Associations found | Evidence returned | Evidence shown | Evidence adopted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **all** | 84 | 63 | 4 | 11 | 6 | 1/12 | 156/174 | 155/174 | 113/174 |
+| label not in dispute | 78 | 63 | 4 | 5 | 6 | 1/6 | 141/150 | 141/150 | 109/150 |
+| label open: reasonable alternatives | 6 | 0 | 0 | 6 | 0 | 0/6 | 15/24 | 14/24 | 4/24 |
 | ambiguous | 6 | 2 | 0 | 3 | 1 | 0/3 | 11/15 | 11/15 | 5/15 |
 | conflict | 24 | 23 | 1 | 0 | 0 | – | 54/54 | 54/54 | 41/54 |
 | cross-repository | 3 | 3 | 0 | 0 | 0 | – | 6/6 | 6/6 | 4/6 |
@@ -189,15 +193,28 @@ A case can have several categories. *Shown* means that a recorded request held t
 | workspace-approval | 3 | 3 | 0 | 0 | 0 | – | 3/3 | 3/3 | 3/3 |
 | workspace-approval-alone / workspace-approval | 3 | 3 | 0 | 0 | 0 | – | 0/0 | 0/0 | 0/0 |
 
-### Where evidence was lost
+### Expectations that were not met
 
-15 of 84 expectations were not met in full. Several factors can hold for one, and code names no single cause. 0 have no factor in the record.
+15 of 84 expectations were not met in full. The table holds what the record shows. Several lines can hold for one, none is a proven cause, and none says that the reasoning was wrong. 0 have no line.
 
-| Factor | Expectations |
+| What the record shows | Expectations |
 |---|---:|
-| 1 the corpus does not state it | 6 |
-| 3 no search returned it | 10 |
-| 4 returned but not opened | 1 |
-| 6 the intermediate was shown, the next hop was never returned | 9 |
-| 7 or 8 the model saw it and judged wrongly: misread, or reasoning failed | 9 |
-| 9 a limit ended the exploration, or the answer was lost | 13 |
+| a limit ended the exploration | 13 |
+| needed evidence: never returned | 10 |
+| needed evidence: returned, not opened | 1 |
+| needed evidence: shown, not cited | 9 |
+| path: an intermediate was shown, the next step was never returned | 3 |
+| the expected kind of result, but no single one cites all required evidence | 3 |
+| the final answer was lost | 5 |
+| the records do not state the relationship | 6 |
+
+Labelled paths of these: an intermediate was shown, the next step was never returned (3), no intermediate was shown (3), the next step was returned (5).
+
+How an agent, not a person, read the answers. This is an interpretation:
+
+| Reading | Expectations |
+|---|---:|
+| no answer to read | 5 |
+| possible connection not raised | 5 |
+| reasonable uncertainty | 2 |
+| right result, incomplete citation | 3 |

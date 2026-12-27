@@ -1,8 +1,8 @@
 # Baseline of the Investigator, 27 December 2026
 
-What an investigation spends, on what, and where it loses evidence, before anything is optimized. This is phase 0 of the [retrieval research](../../../docs/retrieval-research.md).
+What an investigation spends, on what, and how far its evidence gets, before anything is optimized. The rules of the [retrieval research](../../../docs/retrieval-research.md) apply.
 
-**In short.** Reasoning tokens are 73% of the cost, all input together 14%. Every direct question was found. Chains of two and three steps were found when a unit held one or two Seeds and the records state each step. In units of four and six Seeds they mostly were not, although the same Seeds mostly found them alone, at about 1.3 times the cost. That comparison is small and was added afterwards. Three of 66 final answers were cut off after they had spent the whole output allowance on reasoning. Less input, fewer planning calls or a local judge would each touch a small part of this.
+**In short.** Reasoning tokens are 73% of the cost, all input together 14%. Every direct question was found. Chains of two and three steps were found when a unit held one or two Seeds and the records state each step. In units of four and six Seeds they mostly were not, although the same Seeds mostly found them alone, at about 1.3 times the cost. That comparison is small and was added afterwards. Three of 66 final answers were cut off after they had spent the whole output allowance on reasoning. A reader found no expectation that was missed by a proven error of reasoning. Less input, fewer planning calls or a local judge would each touch a small part of this.
 
 ## What was run
 
@@ -16,14 +16,15 @@ What an investigation spends, on what, and where it loses evidence, before anyth
 Real model `deepseek-flash` with the default profile and limits (60,000 tokens, 10 calls, 180 s), local embeddings, code of `src/` as in `818cf38`. Off-peak hours of a Sunday. The files hold no prompt, answer or query.
 
 - **Interrupted once.** The spending cap of this work stopped the first set after 60 of 66 runs, while three were on their way. The six missing runs were made afterwards and appear as another run 1 in the files. They were missing because of their place in the queue, not because of a result.
-- **Labels.** An agent wrote them, those of version 3 before the first run. No person has confirmed them.
-- **No holdout.** Every case is known to whoever works on this repository.
+- **Labels.** An agent wrote them, those of version 3 before the first run. Another agent [reviewed](../label-review.md) those of version 3 and disputes one. Five expectations are therefore no hard gate. No person has confirmed any label.
+- **No holdout.** Every case of this report is known to whoever works on this repository.
+- **Corrected once.** The first version of this report attributed failures wrongly: it took any shown record for a step of the chain, and it called every miss with shown evidence a wrong judgment. The runs are the same, the attribution is new.
 
 ```sh
 docker compose up -d --wait db && export DEEPSEEK_API_KEY=…
 bun run eval:investigator run --out .inv/base --runs 3                                   # about 0.65 USD off-peak
 bun run eval:investigator run --out .inv/paths --version 3 --runs 3 --only path-two-hop,path-two-hop-consistent,path-two-hop-large,path-three-hop,path-temporal,path-exception,path-exception-outside,path-cross-region   # about 0.12 USD
-bun run audit:investigation --in .inv/base --out .inv/default-limits --version 3
+bun run audit:investigation --in .inv/base --out .inv/default-limits --version 3           # --reviews readings.json adds what a reader made of the misses
 bun scripts/probe-retrieval-scale.ts --out .inv/scale.json --sizes 0,500,2000,5000        # no key
 ```
 
@@ -66,15 +67,15 @@ The search itself is code. It embeds the query locally, asks the semantic and th
 | Operation | Today | Kind of judgment | Could move to |
 |---|---|---|---|
 | Choosing Seeds, budget, freshness | Code in Runtime | None | Stays |
-| First query per Seed | Code | None | Code, with better queries (phase 1) |
+| First query per Seed | Code | None | Code, with better queries |
 | Further queries | Generative plan | Rewording, and new hypotheses | Code for rewording. Hypotheses stay generative |
 | Open questions per Seed | Generative plan | Global | Stays, or a fixed list as a test |
 | Search, fusion, neighbours | Code and a local model | None | Stays |
-| Which hits to open | Code, by rank | Local: is this about the same thing? | Code first, a local judge as a candidate (phase 2) |
-| Which tool to use next | Generative round | Depends on goal and path | Stays, until phase 2 shows otherwise |
-| Following an intermediate | Generative round | Partly local | Code to expand (phase 3), a local judge for priority as a candidate |
+| Which hits to open | Code, by rank | Local: is this about the same thing? | Code first, a local judge as a candidate |
+| Which tool to use next | Generative round | Depends on goal and path | Stays, until an experiment shows otherwise |
+| Following an intermediate | Generative round | Partly local | Code to expand, a local judge for priority as a candidate |
 | Is this an exception to that rule? | Generative answer | Local if both texts are explicit | Local judge as a hint only. The answer stays generative |
-| What the final call sees | Code | None | Code (phase 4) |
+| What the final call sees | Code | None | Code |
 | Integration of evidence, ambiguity, sufficiency | Generative answer | Global | Stays |
 | When to stop | The model, or a limit in code | Global | Stays. A limit stays a limit |
 | Citations, exact references, contradictions | Code | None | Stays |
@@ -93,7 +94,7 @@ The search itself is code. It embeds the query locally, asks the semantic and th
 | A limit is visible as a limit | Holds in the trace, as `limit` of `investigation.outcome`. **Weak in the result**: an answer that was given after a limit has the termination `answered`, and only the trace tells it apart | [investigator.ts](../../../src/modules/investigation/investigator.ts) |
 | The audit reads and never changes a run | Holds. It reads recorded files, and nothing imports it | [audit-investigation.ts](../../../scripts/audit-investigation.ts) |
 
-**Where the proposal and the architecture touch.** None of the five phases needs a contract change. Three points need care:
+**Where the proposal and the architecture touch.** No phase of the [plan](https://github.com/GareArc/beliefloop/issues/130) needs a contract change. Three points need care:
 
 1. A local judge must not enter the Cognitive Interface as an optional capability, because the model would then decide when it runs. It belongs behind a private port of the investigation module.
 2. The Harness may expand from opened records with `search` and `get`. It may not decide “if there is a graph, use it”.
@@ -217,31 +218,51 @@ One task per Seed used 3.3 times the tokens and cost 1.3 times as much, because 
 
 **What this comparison does not show.** Two things change at once: a Seed alone has no neighbours in its context, and it has the whole limit of 60,000 tokens for itself. Which of them helps is open. Earlier runs with 150,000 tokens for a group found no more than those with 60,000, which speaks for the first. The set was also added after the results of the first one were known, for the two cases that had failed, so it raises a hypothesis and confirms none.
 
-## Where investigations fail
+## Expectations that were not met
 
-19 of 108 expectations were not met in full. Several factors can hold for one, and none of them is proven to be the cause.
+19 of 108 expectations of the first two sets were not met in full, and 3 of 17 with smaller units. This says that a run did not produce what a label expects. It does not say that the run reasoned wrongly.
 
-| Factor | Default limits, 15 | Paths, 4 |
-|---|---:|---:|
-| 1 The corpus does not state it | 6 | 0 |
-| 2 The projection was unavailable | 0 | 0 |
-| 3 No search returned it | 10 | 0 |
-| 4 Returned but not opened | 1 | 0 |
-| 5 Opened but in no request | 0 | 0 |
-| 6 The intermediate was shown, the next step was never returned | 9 | 0 |
-| 7 or 8 The model saw it and judged wrongly | 9 | 4 |
-| 9 A limit ended the exploration, or the answer was lost | 13 | 1 |
-| 10 The evidence cannot decide it | 0 | 0 |
+**What the record shows.** Code reads this from the trace. Several lines can hold for one expectation, and none is a proven cause:
 
-Factor 9 is common in failed units, but 28 of all 66 reached a limit, and the failed ones are also the largest. So it is a suspect and no proven cause.
+| | Default limits, 15 | Paths, 4 | Smaller units, 3 |
+|---|---:|---:|---:|
+| The records do not state the relationship | 6 | 0 | 0 |
+| Needed evidence was never returned | 10 | 0 | 1 |
+| Needed evidence was returned, but not opened | 1 | 0 | 0 |
+| Needed evidence was shown, but not cited | 9 | 0 | 3 |
+| All labelled evidence was cited, but the result is not the expected one | 0 | 3 | 0 |
+| The expected kind of result, but no single one cites all required evidence | 3 | 1 | 2 |
+| A limit ended the exploration | 13 | 1 | 2 |
+| The final answer was lost | 5 | 0 | 0 |
 
-**Read by an agent, not by a person.** Code cannot tell a misreading from bad reasoning, so the answers of the 19 were read:
+A limit is common in units that missed something, but 28 of all 66 reached one, and the ones that missed something are also the largest. So it is a suspect and no cause.
 
-- *Two units lost every Seed to an answer that was cut off.* `contractor-card-stated` and `four-changes`, one run each. The evidence was in the request. They explain 5 of the 15.
-- *The chain that nobody states* (`contractor-card`, `four-changes`, 6 of 6 missed). One was lost to the cut-off answer. In four the model wrote that it found no rule about the colour of a card. In the last it named the records about amber doors and rejected them, because they “concern door access rather than printed-card colour”. That is a missing hypothesis, not a missing hit. The model is strict where the records are silent.
-- *The same chain with the link stated* (6 runs). One was lost to the cut-off answer. The other five all asked about door access, which is the point. Two of them also named the training rule at the end of the chain, and one of these cited it. The structural score, one of six, is harsher than what a reader sees.
-- *Three needless questions* on `path-exception` and `path-two-hop-consistent`. The records were understood correctly and judged too strictly: an approval of 30 days beside a rule of 7 days was taken as unresolved, and 8 seconds within a limit of 10 as a strain. The instructions say that a general permission explains no difference, and the model may have taken the approval for one. No person has confirmed the two labels.
-- *One missing citation* on `publishing-default-told`: the right decision, and its text names the note that explains it.
+**How far the labelled chain was followed**, for the missed expectations that have one:
+
+| | Default limits, 11 | Paths, 1 | Smaller units, 3 |
+|---|---:|---:|---:|
+| No intermediate was shown | 3 | 0 | 0 |
+| An intermediate was shown, the next step was never returned | 3 | 0 | 1 |
+| The next step was returned | 5 | 1 | 2 |
+
+So the search stopped at a shown intermediate in three expectations, not in nine as the first version said. In five the next step was there.
+
+**How a reader understood the answers.** This is an interpretation. An agent that wrote neither cases, labels nor audit read all 22, with what each run had been shown. [readings.json](readings.json) has every one with its reason. No person has confirmed them:
+
+| Reading | Default limits | Paths | Smaller units |
+|---|---:|---:|---:|
+| Right result, incomplete citation | 3 | 1 | 2 |
+| Reasonable uncertainty | 2 | 3 | 1 |
+| A possible connection was not raised | 5 | 0 | 0 |
+| No answer to read | 5 | 0 | 0 |
+| Semantic error | 0 | 0 | 0 |
+
+- *No answer* is two units, not five separate events: a cut-off answer left nothing for a repair, and every Seed stayed unresolved. For three of the five all labelled evidence had been shown.
+- *Not raised* is the chain that nobody states (`contractor-card`, `four-changes`). A record says that Amber opens a corridor, and the change gives contractors an amber card. The same colour suggests a connection and does not establish one. No answer claimed anything false. One named the door records and set them aside, because they “concern door access rather than printed-card colour”. In one run the door record was returned and never opened, so the model did not see it.
+- *Incomplete citation.* In four of the six the answer asks the expected question. In two of these the training rule was never returned, so the strongest reason is missing from the question and not only from its evidence. One of the others covers its chain with two questions, while the score wants one that a reader understands alone. The sixth is silent as expected and does not cite the note that explains why.
+- *Uncertainty.* Three questions on `path-exception` and `path-two-hop-consistent` read the records correctly. One asks about a point that the [review of the labels](../label-review.md) finds open too. Two ask which of two rules governs, which is too cautious, because the permission is for this app alone. Two others say what they did not find, one of them in words that are too strong. The last explains the whole problem and leaves the Seed unresolved, where a question would have been the better form.
+
+Three things have to be told apart in every later comparison: raising a hypothesis that no record states, asking a fitting question about it, and supporting a conclusion. Only the last needs the whole chain in the evidence.
 
 ## What earlier runs showed, and what holds now
 
@@ -261,35 +282,23 @@ Factor 9 is common in failed units, but 28 of all 66 reached a limit, and the fa
 | 1 | Keep the final answer from being cut off, and bound its reasoning | 3 of 66 answers lost, 64% of the cost is final answers | Setting or request, code | A shorter answer may judge worse |
 | 2 | Count tokens toward the limit by what they cost | 47% of the counted tokens were cached | Code in the budget | Changes the meaning of a limit, so it needs approval. Earlier runs with 150,000 tokens found no more |
 | 3 | Smaller units, or fewer Seeds per final answer | The chain was named in 7 of 8 runs alone and in 2 of 6 in a group, at 1.3 times the cost | Code in Runtime or Harness | More calls, less sharing. Few runs of two cases, and the limit per Seed changed too |
-| 4 | Follow an opened record with a search by code | 9 of 15 failures miss the step after a shown one, and the second step disappears in larger collections | Code (phase 3B) | Fills the context |
-| 5 | Better queries by code | The plan and the first search each find 38 to 40% of the labelled evidence | Code (phase 1) | Dropping the plan can lose its share |
-| 6 | Less fixed text and fewer administrative fields | 48% and 8% of the input | Code (phase 4) | Saves at most a few percent of the cost, but buys rounds |
-| 7 | A local judge for relevance and exceptions | Only 1 returned piece of labelled evidence was not opened. 25% of the shown records were adopted | Jev or another judge (phase 2) | Nothing to rank until collections are larger. Two of the three needless questions concern an exception, and their label is unconfirmed |
+| 4 | Follow an opened record with a search by code | In 3 of 15 misses the step after a shown one was never returned, in 5 it was. The second step disappears in larger collections | Code | Fills the context. The evidence from failures is weaker than first reported |
+| 5 | Better queries by code | The plan and the first search each find 38 to 40% of the labelled evidence | Code | Dropping the plan can lose its share |
+| 6 | Less fixed text and fewer administrative fields | 48% and 8% of the input | Code | Saves at most a few percent of the cost, but buys rounds |
+| 7 | A local judge for relevance and exceptions | Only 1 returned piece of labelled evidence was not opened. 25% of the shown records were adopted | A local judge | Nothing to rank until collections are larger. Two of the three questions about an exception have a label that is open |
 
-Reasoning about several records together, a hypothesis that no record states, ambiguity and the decision that the evidence is enough stay with the generative model. The unstated chain shows why.
+Reasoning about several records together, a hypothesis that no record states, ambiguity and the decision that the evidence is enough stay with the generative model.
 
 ## What the numbers do not show
 
 - **Estimated, not measured:** the share of each part of a request (by characters), and the cost (list price). The account of the provider went down by 0.91 USD for all paid work of this phase, against 0.89 USD at list prices for the recorded runs with a pilot of two, and without the three interrupted ones. It books in cents and with a delay, so this is a check of the order of magnitude and no invoice.
-- **Not separable:** what reasoning was spent on, and which of misreading and bad reasoning (7 or 8) happened, without a reader.
+- **Not in the record:** what reasoning was spent on, and why an answer turned out as it did. A reader can only say how it reads.
 - **Not in these numbers:** extraction, the final review before publication, the comparison with open Tickets and Dream.
 - **Unknown:** quality in large collections, on real pull requests with labels, with other models, and on cases that nobody here has seen. Whether less context shortens the reasoning. How stable the provider's cache is under load.
 - **Small numbers:** three runs per case show that runs differ, not how much. A single case needs ten or more.
 
-**Missing instrumentation.** None of it blocks phase 1:
+**Missing instrumentation:**
 
 1. The trace names no operation finer than planning, judgment and repair. The audit derives rounds and final answers from the shape of a request.
 2. `models.yaml` has no prices, so a trace records no cost. The audit has a price list of its own with source and date.
 3. A result that was given after a limit looks like any other result. Only the trace has the limit.
-
-## Recommended Phase 1
-
-The first experiment needs no generative model: **which queries built by code return the evidence that the plan returns today?**
-
-1. **Before anything else,** a person or an agent outside this work writes the holdout, and larger collections are prepared, because the present ones are too easy for search.
-2. **Queries per Seed,** each with a recorded origin: subject and aspect, claim, names and rare terms of the claim, each with and without the scope. Then the subject of each opened record, as one step of expansion.
-3. **Measure without a model:** labelled evidence within the first 10 and 20 hits at the number of searches used today, separately for direct evidence, second steps and records of another scope, at 132 to 5,132 Beliefs. The target to meet is what the first search and the plan return together today.
-4. **Only if that holds,** compare live: as implemented, no planning call, planning only when the queries by code return nothing new, and planning with the better queries. At least five runs per case, paired.
-5. **Stop** if the queries by code return less labelled evidence in any category, or if the open questions of the plan turn out to matter for the answers.
-
-The [research plan](../../../docs/retrieval-research.md) proposes to look at limits and final answers (opportunities 1 to 3) first, because the evidence for them is the strongest.

@@ -6,11 +6,13 @@
 //   bun run eval:investigator score --out <dir> [--verdicts <file>]
 //   bun run eval:investigator selftest                     Shows that the evaluator catches every bad stub. No key
 //       `run` and `score` take --version 1|2|3, 2 by default. Version 1 is the frozen evaluation, and version 3 adds paths over several steps.
+//   bun run eval:investigator check --cases <folder>       Checks cases that are kept outside this repository. No key
 //   bun run eval:investigator drop --out <dir>             Drops the prepared databases of <dir>
 //
 // Exits with 2 if a model key is missing and with 3 if this checkout has no Investigator.
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
+import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import {
   ActorKind,
@@ -28,6 +30,7 @@ import {
   SEARCH_LIMIT,
 } from "../contracts"
 import {
+  checkIdentities,
   CorpusIndex,
   type FrozenCorpus,
   heldOutProblem,
@@ -83,8 +86,16 @@ const { values, positionals } = parseArgs({
     parallel: { type: "string", default: "2" },
     verdicts: { type: "string" },
     version: { type: "string", default: String(DEFAULT_VERSION) },
+    // A folder with corpus.json, scenarios.json and labels.json that adds cases to the version, such as a holdout.
+    cases: { type: "string" },
+    // What a run is compared with. Runs of two arms with the same repetition of the same case are a pair.
+    experiment: { type: "string" },
+    arm: { type: "string" },
+    "first-repeat": { type: "string", default: "1" },
   },
 })
+
+if (values.cases) values.cases = resolve(values.cases)
 
 const load = async <T>(path: string) => (await Bun.file(path).json()) as T
 const save = (path: string, value: unknown) => Bun.write(path, `${JSON.stringify(value, null, 2)}\n`)
@@ -329,17 +340,19 @@ async function run(out: string) {
   if (stub !== null && !(stub in STUBS)) throw new Error(`Unknown stub. Use ${Object.keys(STUBS).join(", ")}`)
   const configurations = values.configurations.split(",")
   for (const name of configurations) if (!(name in CONFIGURATIONS)) throw new Error(`Unknown configuration ${name}. Use ${Object.keys(CONFIGURATIONS).join(", ")}`)
+  const { experiment, arm } = values
+  if ((experiment === undefined) !== (arm === undefined)) throw new Error("--experiment and --arm belong together")
   const limits = limitsOf()
   const settings = { ...DEFAULT_SETTINGS, limits }
 
   const version = parseVersion(values.version)
-  const corpus = await loadCorpus(version)
+  const corpus = await loadCorpus(version, values.cases)
   await refuseHeldOut(corpus as Corpus)
-  const scenarios = await loadScenarios(version)
+  const scenarios = await loadScenarios(version, values.cases)
   const wanted = values.only?.split(",") ?? scenarios.map(({ id }) => id)
   const unknown = wanted.filter(id => !scenarios.some(scenario => scenario.id === id))
   if (unknown.length > 0) throw new Error(`Unknown scenarios: ${unknown.join(", ")}`)
-  const labels = await loadLabels(version)
+  const labels = await loadLabels(version, values.cases)
   labels.check(corpus, scenarios)
   const create = stub === null ? await realInvestigator() : null
 
@@ -355,13 +368,13 @@ async function run(out: string) {
   })
   await save(`${out}/bases.json`, bases)
 
-  const cells: Cell[] = Array.from({ length: Number(values.runs) }, (_, repeat) =>
-    configurations.flatMap(configuration => chosen.map(scenario => ({ scenario, configuration, repeat }))),
+  const cells: Cell[] = Array.from({ length: Number(values.runs) }, (_, position) =>
+    configurations.flatMap(configuration => chosen.map(scenario => ({ scenario, configuration, repeat: position + Number(values["first-repeat"]) - 1 }))),
   ).flat()
   const batch = Date.now().toString(36)
   const isolation: Isolation = mode === "solo" ? "unit" : "run"
   const provenance = { version, ...(await checkout()), embedding: JSON.stringify(encoder.space) }
-  const common = { investigator: kind, seeds: choice, mode, limits, batch, provenance, isolation }
+  const common = { investigator: kind, seeds: choice, mode, limits, batch, provenance, isolation, ...(experiment && arm && { comparison: { experiment, arm } }) }
   // Written first, so that `score` can count the runs that were lost.
   const plan: Plan = cells.map(({ scenario, configuration, repeat }) => ({ ...common, scenario: scenario.id, configuration, repeat }))
   await save(`${out}/plans/${batch}.json`, plan)
@@ -424,10 +437,11 @@ async function score(out: string) {
   const records = await recordsOf(out)
   if (records.length === 0) throw new Error("There is no run to score")
   const version = parseVersion(values.version)
-  const corpus = await loadCorpus(version)
+  const corpus = await loadCorpus(version, values.cases)
   await refuseHeldOut(corpus as Corpus)
+  checkIdentities(records)
   const verdicts = values.verdicts ? await load<Verdicts>(values.verdicts) : {}
-  const { summary, sheet, template, trajectories } = report(records, corpus, await loadLabels(version), verdicts, await plansOf(out))
+  const { summary, sheet, template, trajectories } = report(records, corpus, await loadLabels(version, values.cases), verdicts, await plansOf(out))
   await rm(`${out}/trajectories`, { recursive: true, force: true })
   await mkdir(`${out}/trajectories`, { recursive: true })
   await Promise.all([
@@ -484,6 +498,14 @@ const STEPS: Record<string, () => Promise<unknown>> = {
   },
   score: () => score(outDir()),
   selftest,
+  check: async () => {
+    if (!values.cases) throw new Error("--cases <folder> is required")
+    const version = parseVersion(values.version)
+    const [corpus, scenarios] = [await loadCorpus(version, values.cases), await loadScenarios(version, values.cases)]
+    await refuseHeldOut(corpus as Corpus)
+    ;(await loadLabels(version, values.cases)).check(corpus, scenarios)
+    console.log(`${scenarios.length - (await loadScenarios(version)).length} added cases fit their corpus and labels`)
+  },
   drop: () => drop(outDir()),
 }
 const step = STEPS[positionals[0] ?? ""]

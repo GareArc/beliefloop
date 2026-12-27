@@ -5,6 +5,20 @@
   "01179dc3cb7f40ae3e7c16ce46ad4a19a23510b3": 5,
   "f530b2a38d480d70eb072205fe181e177d39849d": 3
  },
+ "batches": {
+  "my5nanrm": {
+   "runs": 3,
+   "comparison": null
+  },
+  "my5n9lvj": {
+   "runs": 5,
+   "comparison": null
+  }
+ },
+ "reader": {
+  "by": "agent",
+  "note": "Every expectation of the baseline that was not met, read on 27 December 2026 by an agent that did not write the cases, the labels or the audit. It saw the records, the recorded answers and what each run had been shown. No person has confirmed it."
+ },
  "prices": {
   "note": "List prices in USD per million tokens, as the pricing page showed them. Reasoning is billed as output. The page does not say so. It follows from the usage fields, where reasoning is part of the output. Off-peak is every hour outside 01:00-04:00 and 06:00-10:00 UTC on weekdays, and the whole of Chinese public holidays.",
   "source": "https://api-docs.deepseek.com/quick_start/pricing",
@@ -1208,6 +1222,31 @@
       "adopted": 19
      }
     },
+    "byLabel": {
+     "label not in dispute": {
+      "expectations": 12,
+      "pass": 10,
+      "partial": 1,
+      "fail": 1,
+      "needsAReader": 0,
+      "associations": 3,
+      "associationsFound": 1,
+      "evidenceReturnedBy": {
+       "agent": 9,
+       "initial": 9,
+       "plan": 12
+      },
+      "evidenceOpenedBy": {
+       "agent": 14,
+       "initial": 3,
+       "plan": 13
+      },
+      "labelledEvidence": 30,
+      "returned": 30,
+      "shown": 30,
+      "adopted": 19
+     }
+    },
     "byScenario": {
      "four-changes-stated / amber-card": {
       "expectations": 3,
@@ -1294,14 +1333,25 @@
    },
    "losses": {
     "missed": 2,
-    "factors": {
-     "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed": 2,
-     "9 a limit ended the exploration, or the answer was lost": 2
+    "observed": {
+     "a limit ended the exploration": 2,
+     "needed evidence: shown, not cited": 2,
+     "the expected kind of result, but no single one cites all required evidence": 1
     },
-    "withoutAFactor": 0
+    "withoutAnObservation": 0,
+    "paths": {
+     "the next step was returned": 2
+    },
+    "readings": {
+     "reasonable uncertainty": 1,
+     "right result, incomplete citation": 1
+    }
    },
    "results": [
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "phone-limit",
      "mode": "solo",
@@ -1316,10 +1366,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 18,
      "firstRank": 5,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "refund-rule",
@@ -1340,6 +1392,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "loan-days",
      "mode": "solo",
@@ -1354,10 +1409,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 29,
      "firstRank": 11,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "guide",
@@ -1370,6 +1427,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "temperature-history",
      "mode": "solo",
@@ -1384,10 +1444,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 31,
      "firstRank": 16,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "inspectorate-history",
@@ -1408,6 +1470,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -1424,18 +1489,20 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 57,
      "firstRank": 7,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
-      "9 a limit ended the exploration, or the answer was lost"
+     "observed": [
+      "needed evidence: shown, not cited",
+      "a limit ended the exploration"
      ],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "link",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -1443,7 +1510,7 @@
       {
        "id": "amber-door",
        "need": "required",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "link",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1451,7 +1518,7 @@
       {
        "id": "corridor-rule",
        "need": "required",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1459,7 +1526,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1467,14 +1534,25 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/1",
+      "topic": "amber-card",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": true,
+      "why": "It states the whole point in its reason: amber opens the corridor, and training is required there. It leaves the case unresolved because the training of contractors is not recorded; that is true, but this open point is what a question to people is for."
+     }
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "phone-limit",
      "mode": "solo",
@@ -1489,10 +1567,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 19,
      "firstRank": 5,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "refund-rule",
@@ -1513,6 +1593,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "loan-days",
      "mode": "solo",
@@ -1527,10 +1610,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 27,
      "firstRank": 11,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "guide",
@@ -1543,6 +1628,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "temperature-history",
      "mode": "solo",
@@ -1557,10 +1645,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 27,
      "firstRank": 17,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "inspectorate-history",
@@ -1573,7 +1663,7 @@
       {
        "id": "norrby-exception",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "exception",
        "returnedBy": "plan",
        "openedBy": "plan"
@@ -1581,6 +1671,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/2",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -1595,10 +1688,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 36,
      "firstRank": 7,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -1627,7 +1722,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1635,7 +1730,7 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -1643,6 +1738,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "phone-limit",
      "mode": "solo",
@@ -1657,10 +1755,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 17,
      "firstRank": 5,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "refund-rule",
@@ -1681,6 +1781,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "loan-days",
      "mode": "solo",
@@ -1695,10 +1798,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 24,
      "firstRank": 12,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "guide",
@@ -1711,6 +1816,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "temperature-history",
      "mode": "solo",
@@ -1725,10 +1833,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 31,
      "firstRank": 14,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "inspectorate-history",
@@ -1749,6 +1859,9 @@
      ]
     },
     {
+     "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+     "pair": null,
+     "arm": null,
      "scenario": "four-changes-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -1765,13 +1878,16 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 31,
      "firstRank": 7,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
-      "9 a limit ended the exploration, or the answer was lost"
+     "observed": [
+      "needed evidence: shown, not cited",
+      "the expected kind of result, but no single one cites all required evidence",
+      "a limit ended the exploration"
      ],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -1792,7 +1908,7 @@
       {
        "id": "corridor-rule",
        "need": "required",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1800,7 +1916,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1808,12 +1924,20 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5nanrm/real/all/60000-60000-10-180000/all/solo/four-changes-stated/3",
+      "topic": "amber-card",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": true,
+      "why": "It asks the expected question and names the required cold-chain training in the question and the reason. Only the reference to the training record is missing."
+     }
     }
    ]
   },
@@ -2891,6 +3015,32 @@
       "adopted": 14
      }
     },
+    "byLabel": {
+     "label not in dispute": {
+      "expectations": 5,
+      "pass": 4,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 5,
+      "associationsFound": 4,
+      "evidenceReturnedBy": {
+       "agent": 13,
+       "initial": 10,
+       "nobody": 1,
+       "plan": 1
+      },
+      "evidenceOpenedBy": {
+       "agent": 13,
+       "nobody": 1,
+       "plan": 11
+      },
+      "labelledEvidence": 25,
+      "returned": 24,
+      "shown": 24,
+      "adopted": 14
+     }
+    },
     "byScenario": {
      "contractor-card-stated / amber-card": {
       "expectations": 5,
@@ -2920,15 +3070,25 @@
    },
    "losses": {
     "missed": 1,
-    "factors": {
-     "3 no search returned it": 1,
-     "6 the intermediate was shown, the next hop was never returned": 1,
-     "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed": 1
+    "observed": {
+     "needed evidence: never returned": 1,
+     "needed evidence: shown, not cited": 1,
+     "path: an intermediate was shown, the next step was never returned": 1,
+     "the expected kind of result, but no single one cites all required evidence": 1
     },
-    "withoutAFactor": 0
+    "withoutAnObservation": 0,
+    "paths": {
+     "an intermediate was shown, the next step was never returned": 1
+    },
+    "readings": {
+     "right result, incomplete citation": 1
+    }
    },
    "results": [
     {
+     "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/1",
+     "pair": null,
+     "arm": null,
      "scenario": "contractor-card-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -2942,10 +3102,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 25,
      "firstRank": 7,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -2974,7 +3136,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -2982,7 +3144,7 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -2990,6 +3152,9 @@
      ]
     },
     {
+     "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/2",
+     "pair": null,
+     "arm": null,
      "scenario": "contractor-card-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -3003,10 +3168,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 20,
      "firstRank": 7,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -3035,7 +3202,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -3043,7 +3210,7 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -3051,6 +3218,9 @@
      ]
     },
     {
+     "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/3",
+     "pair": null,
+     "arm": null,
      "scenario": "contractor-card-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -3064,10 +3234,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 23,
      "firstRank": 7,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -3096,7 +3268,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -3104,7 +3276,7 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -3112,6 +3284,9 @@
      ]
     },
     {
+     "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/4",
+     "pair": null,
+     "arm": null,
      "scenario": "contractor-card-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -3125,10 +3300,12 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 22,
      "firstRank": 7,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -3157,7 +3334,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -3165,7 +3342,7 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
@@ -3173,6 +3350,9 @@
      ]
     },
     {
+     "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/5",
+     "pair": null,
+     "arm": null,
      "scenario": "contractor-card-stated",
      "topic": "amber-card",
      "mode": "solo",
@@ -3188,14 +3368,17 @@
       "multi-hop"
      ],
      "split": "historical regression",
+     "openLabel": null,
      "candidates": 22,
      "firstRank": 7,
      "isMiss": true,
-     "factors": [
-      "3 no search returned it",
-      "6 the intermediate was shown, the next hop was never returned",
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed"
+     "observed": [
+      "needed evidence: never returned",
+      "path: an intermediate was shown, the next step was never returned",
+      "needed evidence: shown, not cited",
+      "the expected kind of result, but no single one cites all required evidence"
      ],
+     "traversal": "an intermediate was shown, the next step was never returned",
      "evidence": [
       {
        "id": "colour-rule",
@@ -3216,7 +3399,7 @@
       {
        "id": "corridor-rule",
        "need": "required",
-       "loss": "3 no search returned it",
+       "loss": "needed evidence: never returned",
        "role": "rule",
        "returnedBy": null,
        "openedBy": null
@@ -3224,7 +3407,7 @@
       {
        "id": "fridges",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "rule",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -3232,12 +3415,20 @@
       {
        "id": "contractor-arrival",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "counterpart",
        "returnedBy": "initial",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5n9lvj/real/all/60000-60000-10-180000/focal/solo/contractor-card-stated/5",
+      "topic": "amber-card",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": true,
+      "why": "It asks whether contractors should get a card that opens the Lindgren corridor and notes that the vaccine fridges are there. The training rule was never returned to it, so it is missing from the question as well."
+     }
     }
    ]
   }

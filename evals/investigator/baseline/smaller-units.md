@@ -4,6 +4,8 @@ Written by scripts/audit-investigation.ts from recorded runs. Tokens are reporte
 
 Evaluation version 3. Code of the runs: 01179dc3cb7f40ae3e7c16ce46ad4a19a23510b3 (5 runs), f530b2a38d480d70eb072205fe181e177d39849d (3 runs). Prices from https://api-docs.deepseek.com/quick_start/pricing, checked on 2026-12-27.
 
+Batches: my5nanrm (3 runs), my5n9lvj (5 runs). Repetitions are counted within a batch. Runs without an experiment are not paired.
+
 ## solo, all capabilities, 60000/60000 tokens, 10 calls, seeds all
 
 3 runs, 18 units, 18 Seeds. 0 units have no recorded outcome.
@@ -134,11 +136,12 @@ Exploration rounds: 1 in 4, 2 in 4, 3 in 6, 4 in 2, 5 in 2.
 
 ### Quality by category
 
-A case can have several categories. *Shown* means that a recorded request held the evidence.
+A case can have several categories. An expectation whose label is open is no hard gate. *Shown* means that a recorded request held the evidence.
 
 | Category | Expectations | Pass | Partial | Fail | Needs a reader | Associations found | Evidence returned | Evidence shown | Evidence adopted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **all** | 12 | 10 | 1 | 1 | 0 | 1/3 | 30/30 | 30/30 | 19/30 |
+| label not in dispute | 12 | 10 | 1 | 1 | 0 | 1/3 | 30/30 | 30/30 | 19/30 |
 | indirect | 12 | 10 | 1 | 1 | 0 | 1/3 | 30/30 | 30/30 | 19/30 |
 | multi-hop | 12 | 10 | 1 | 1 | 0 | 1/3 | 30/30 | 30/30 | 19/30 |
 | unrelated-seeds | 12 | 10 | 1 | 1 | 0 | 1/3 | 30/30 | 30/30 | 19/30 |
@@ -152,14 +155,24 @@ A case can have several categories. *Shown* means that a recorded request held t
 | four-changes-stated / phone-limit | 3 | 3 | 0 | 0 | 0 | – | 6/6 | 6/6 | 6/6 |
 | four-changes-stated / temperature-history | 3 | 3 | 0 | 0 | 0 | – | 6/6 | 6/6 | 5/6 |
 
-### Where evidence was lost
+### Expectations that were not met
 
-2 of 12 expectations were not met in full. Several factors can hold for one, and code names no single cause. 0 have no factor in the record.
+2 of 12 expectations were not met in full. The table holds what the record shows. Several lines can hold for one, none is a proven cause, and none says that the reasoning was wrong. 0 have no line.
 
-| Factor | Expectations |
+| What the record shows | Expectations |
 |---|---:|
-| 7 or 8 the model saw it and judged wrongly: misread, or reasoning failed | 2 |
-| 9 a limit ended the exploration, or the answer was lost | 2 |
+| a limit ended the exploration | 2 |
+| needed evidence: shown, not cited | 2 |
+| the expected kind of result, but no single one cites all required evidence | 1 |
+
+Labelled paths of these: the next step was returned (2).
+
+How an agent, not a person, read the answers. This is an interpretation:
+
+| Reading | Expectations |
+|---|---:|
+| reasonable uncertainty | 1 |
+| right result, incomplete citation | 1 |
 
 ## solo, all capabilities, 60000/60000 tokens, 10 calls, seeds focal
 
@@ -289,11 +302,12 @@ Exploration rounds: 2 in 1, 4 in 1, 5 in 2, 6 in 1.
 
 ### Quality by category
 
-A case can have several categories. *Shown* means that a recorded request held the evidence.
+A case can have several categories. An expectation whose label is open is no hard gate. *Shown* means that a recorded request held the evidence.
 
 | Category | Expectations | Pass | Partial | Fail | Needs a reader | Associations found | Evidence returned | Evidence shown | Evidence adopted |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **all** | 5 | 4 | 1 | 0 | 0 | 4/5 | 24/25 | 24/25 | 14/25 |
+| label not in dispute | 5 | 4 | 1 | 0 | 0 | 4/5 | 24/25 | 24/25 | 14/25 |
 | indirect | 5 | 4 | 1 | 0 | 0 | 4/5 | 24/25 | 24/25 | 14/25 |
 | multi-hop | 5 | 4 | 1 | 0 | 0 | 4/5 | 24/25 | 24/25 | 14/25 |
 
@@ -303,12 +317,21 @@ A case can have several categories. *Shown* means that a recorded request held t
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | contractor-card-stated / amber-card | 5 | 4 | 1 | 0 | 0 | 4/5 | 24/25 | 24/25 | 14/25 |
 
-### Where evidence was lost
+### Expectations that were not met
 
-1 of 5 expectations were not met in full. Several factors can hold for one, and code names no single cause. 0 have no factor in the record.
+1 of 5 expectations were not met in full. The table holds what the record shows. Several lines can hold for one, none is a proven cause, and none says that the reasoning was wrong. 0 have no line.
 
-| Factor | Expectations |
+| What the record shows | Expectations |
 |---|---:|
-| 3 no search returned it | 1 |
-| 6 the intermediate was shown, the next hop was never returned | 1 |
-| 7 or 8 the model saw it and judged wrongly: misread, or reasoning failed | 1 |
+| needed evidence: never returned | 1 |
+| needed evidence: shown, not cited | 1 |
+| path: an intermediate was shown, the next step was never returned | 1 |
+| the expected kind of result, but no single one cites all required evidence | 1 |
+
+Labelled paths of these: an intermediate was shown, the next step was never returned (1).
+
+How an agent, not a person, read the answers. This is an interpretation:
+
+| Reading | Expectations |
+|---|---:|
+| right result, incomplete citation | 1 |

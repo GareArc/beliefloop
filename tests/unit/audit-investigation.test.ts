@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { TraceEvent } from "../../contracts"
-import { auditUnit, composeRequest, costOf, Loss, lossesOf, Operation, PriceList, similarity, total, type UnitAudit } from "../../scripts/audit-investigation-units"
-import { DEFAULT_VERSION, type ExpectationScore, Expected, Finding, loadCorpus, loadLabels, loadScenarios, Outcome, Rigor } from "../../evals/investigator/evaluation"
+import { auditUnit, composeRequest, costOf, lossesOf, Observed, Operation, PriceList, similarity, total, Traversal, type UnitAudit } from "../../scripts/audit-investigation-units"
+import { checkIdentities, DEFAULT_VERSION, type ExpectationScore, Expected, Finding, loadCorpus, loadLabels, loadScenarios, Outcome, pairKeyOf, Rigor, runIdOf, type RunRecord, Trial } from "../../evals/investigator/evaluation"
 
 const record = (key: string, claim = "Amber opens the corridor.") => ({ key, subject: "Amber", aspect: "doors", claim, scope: "doors.md", for: ["S1"] })
 const line = (value: unknown) => JSON.stringify(value)
@@ -95,32 +95,103 @@ test("reasoning is not added to the output it is part of, and an unknown cached 
 })
 
 type Stages = ExpectationScore["evidence"][number]["stages"]
-const stages = (reached: "none" | "retrieved" | "opened" | "visible" | "adopted"): Stages => {
-  const at = ["none", "retrieved", "opened", "visible", "adopted"].indexOf(reached)
-  return { retrieved: at > 0, retrievedBy: null, opened: at > 1, openedBy: null, askedAgain: false, visible: at > 2, forItsSeeds: null, adopted: at > 3 }
+type Reach = "none" | "retrieved" | "opened" | "visible" | "adopted" | "unrecorded"
+const stages = (reached: Reach): Stages => {
+  const at = ["none", "retrieved", "opened", "visible", "adopted"].indexOf(reached === "unrecorded" ? "opened" : reached)
+  return { retrieved: at > 0, retrievedBy: null, opened: at > 1, openedBy: null, askedAgain: false, visible: reached === "unrecorded" ? null : at > 2, forItsSeeds: null, adopted: at > 3 }
 }
-const scored = (outcome: Outcome, reached: Parameters<typeof stages>[0][], association: Partial<ExpectationScore["association"]> | null = null) =>
-  ({ expected: Expected.Ask, outcome, association: association && { relationship: "stated", rigor: Rigor.Reader, notes: [], ...association }, evidence: reached.map((stage, position) => ({ id: `e${position}`, role: "rule", need: "required", stages: stages(stage) })) }) as unknown as ExpectationScore
+// Evidence is given as `name: how far it got`. A path names some of it.
+type Path = Partial<Record<"link" | "consequence" | "stated_by", string[]>>
+const lossesFor = (reached: Record<string, Reach | [Reach, "helpful"]>, { path, units = [unit(null)], ...changes }: { path?: Path; units?: UnitAudit[]; outcome?: Outcome; trial?: Trial; relationship?: string; finding?: Finding } = {}) => {
+  const entries = Object.entries(reached).map(([id, at]) => ({ id, need: Array.isArray(at) ? "helpful" : "required", stages: stages(Array.isArray(at) ? at[0] : at) }))
+  const { relationship = "stated", finding = Finding.Missed, outcome = Outcome.Fail, trial = Trial.Wrong } = changes
+  const score = { expected: Expected.Ask, outcome, trial, association: path ? { relationship, finding, rigor: Rigor.Reader, notes: [] } : null, evidence: entries.map(entry => ({ ...entry, role: "rule" })) } as unknown as ExpectationScore
+  const expectation = {
+    evidence: entries.map(({ id, need }) => ({ id, role: "rule", any: [id], need, why: "" })),
+    ...(path && { association: { relationship, link: [], consequence: [], stated_by: [], question: "", unsupported: [""], ...path } }),
+  } as unknown as Parameters<typeof lossesOf>[2]
+  return lossesOf(score, units, expectation)
+}
 const unit = (limit: string | null, unanswered = 0, failed = false) => ({ calls: [{ operation: Operation.Unfinished, failed }], ending: { termination: "answered", limit, rounds: 1 }, retrieval: { searches: 2, unansweredSearches: unanswered } }) as unknown as UnitAudit
 
-test("a loss is named from the last stage that the evidence reached, several can hold and a met expectation has none", () => {
-  const factors = (...args: [ExpectationScore, UnitAudit]) => lossesOf(args[0], [args[1]]).factors
-  expect(factors(scored(Outcome.Pass, ["none"]), unit("tokens"))).toEqual([])
-  expect(factors(scored(Outcome.Fail, ["none"]), unit(null))).toEqual([Loss.NotRetrieved])
-  expect(factors(scored(Outcome.Fail, ["none"]), unit(null, 2))).toEqual([Loss.Unavailable])
-  expect(factors(scored(Outcome.Fail, ["retrieved", "opened", "visible"]), unit("tokens"))).toEqual([Loss.NotOpened, Loss.NotShown, Loss.NotUsed, Loss.Budget])
-  // A needless question that rests on everything it should have seen.
-  expect(factors(scored(Outcome.Fail, ["adopted"]), unit(null))).toEqual([Loss.NotUsed])
-  // An answer that was cut off says nothing about how the evidence was read.
-  expect(factors(scored(Outcome.Fail, ["visible"]), unit(null, 0, true))).toEqual([Loss.Budget])
+test("a miss is described by the last stage that the evidence reached, several observations can hold and a met expectation has none", () => {
+  const observed = (...args: Parameters<typeof lossesFor>) => lossesFor(...args).observed
+  expect(observed({ a: "none" }, { outcome: Outcome.Pass, units: [unit("tokens")] })).toEqual([])
+  expect(observed({ a: "none" })).toEqual([Observed.NotReturned])
+  expect(observed({ a: "none" }, { units: [unit(null, 2)] })).toEqual([Observed.Unavailable])
+  expect(observed({ a: "retrieved", b: "opened", c: "visible" }, { units: [unit("tokens")] })).toEqual([Observed.NotOpened, Observed.NotShown, Observed.NotCited, Observed.Limit])
+  expect(observed({ a: "unrecorded" })).toEqual([Observed.StageUnknown])
   // A stall is no budget that ran out.
-  expect(factors(scored(Outcome.Fail, ["visible"]), unit("stalled"))).toEqual([Loss.NotUsed])
+  expect(observed({ a: "visible" }, { units: [unit("stalled")] })).toEqual([Observed.NotCited])
+  // An answer that was cut off says nothing about how the evidence was read.
+  expect(observed({ a: "visible" }, { units: [unit(null, 0, true)] })).toEqual([Observed.AnswerLost])
 })
 
-test("a missing next hop after a shown intermediate, and a relationship that no record states, are factors of their own", () => {
-  const factors = (score: ExpectationScore) => lossesOf(score, [unit(null)]).factors
-  expect(factors(scored(Outcome.Fail, ["visible", "none"], { finding: Finding.Missed }))).toEqual([Loss.NotRetrieved, Loss.NotExpanded, Loss.NotUsed])
-  expect(factors(scored(Outcome.Fail, ["visible"], { finding: Finding.Missed, relationship: "missing" }))).toEqual([Loss.Absent, Loss.NotUsed])
+test("the audit never says that the reasoning was wrong: cited evidence, a missing citation and shown evidence are told apart", () => {
+  // A question that rests on everything it should have seen. Whether it was needless is for a reader.
+  expect(lossesFor({ a: "adopted" }).observed).toEqual([Observed.AllCited])
+  expect(lossesFor({ a: "adopted", b: "visible" }, { outcome: Outcome.Partial, trial: Trial.Right }).observed).toEqual([Observed.NotCited, Observed.Citation])
+  expect(lossesFor({ a: "visible" }).observed).toEqual([Observed.NotCited])
+  for (const text of Object.values(Observed)) expect(text).not.toMatch(/wrong|misread|reasoning|failed/)
+})
+
+const PATH = { link: ["bridge"], consequence: ["next"], stated_by: ["bridge"] }
+
+test("an intermediate that was returned and never opened is no path that stopped after it", () => {
+  // The recorded case: the door was returned and not opened, and another record of the case was cited.
+  const { observed, traversal } = lossesFor({ bridge: "retrieved", next: "none", other: ["adopted", "helpful"] }, { path: { ...PATH, stated_by: [] }, relationship: "missing" })
+  expect(traversal).toBe(Traversal.Before)
+  expect(observed).toEqual([Observed.NotStated, Observed.NotReturned, Observed.NotOpened])
+})
+
+test("an unrelated visible record proves nothing about a path", () => {
+  expect(lossesFor({ bridge: "none", next: "none", other: "visible" }, { path: PATH })).toMatchObject({ traversal: Traversal.Before, observed: [Observed.NotReturned, Observed.NotCited] })
+})
+
+test("a path stopped after its intermediate only if the model saw that intermediate and no search returned the next step", () => {
+  expect(lossesFor({ bridge: "visible", next: "none" }, { path: PATH })).toMatchObject({ traversal: Traversal.Stopped, observed: [Observed.NotReturned, Observed.NextNotReturned, Observed.NotCited] })
+  expect(lossesFor({ bridge: "adopted", next: "none" }, { path: PATH }).traversal).toBe(Traversal.Stopped)
+  expect(lossesFor({ bridge: "visible", next: "retrieved" }, { path: PATH }).traversal).toBe(Traversal.Returned)
+})
+
+test("with several alternative intermediates, one that was shown is enough, and none is needed twice", () => {
+  const path = { link: ["left", "right"], consequence: ["next"], stated_by: ["left"] }
+  expect(lossesFor({ left: "none", right: "visible", next: "none" }, { path }).traversal).toBe(Traversal.Stopped)
+  expect(lossesFor({ left: "retrieved", right: "opened", next: "none" }, { path }).traversal).toBe(Traversal.Before)
+  // Either of two next steps continues the path.
+  expect(lossesFor({ left: "visible", next: "none", later: "retrieved" }, { path: { ...path, consequence: ["next", "later"] } }).traversal).toBe(Traversal.Returned)
+})
+
+test("where labels or the record do not prove a stop, the path stays unknown", () => {
+  const none = lossesFor({ bridge: "visible", next: "none" })
+  expect([none.traversal, none.observed.includes(Observed.NextNotReturned)]).toEqual([null, false])
+  // The record does not say whether the model saw the intermediate.
+  expect(lossesFor({ bridge: "unrecorded", next: "none" }, { path: PATH }).traversal).toBe(Traversal.Unknown)
+  // A separate record states the relationship and was not shown. The labels do not say which of the two comes first.
+  const apart = lossesFor({ bridge: "visible", stating: ["none", "helpful"], next: "none" }, { path: { ...PATH, stated_by: ["stating"] } })
+  expect([apart.traversal, apart.observed.includes(Observed.NextNotReturned)]).toEqual([Traversal.Unknown, false])
+  // The labels name no evidence for the next step, or no projection could answer.
+  expect(lossesFor({ bridge: "visible" }, { path: PATH }).traversal).toBe(Traversal.Unknown)
+  expect(lossesFor({ bridge: "visible", next: "none" }, { path: PATH, units: [unit(null, 2)] }).traversal).toBe(Traversal.Unknown)
+})
+
+const run = (changes: Partial<RunRecord> = {}) =>
+  ({ batch: "b1", investigator: "real", configuration: "all", limits: { tokensForOneSeed: 1, tokensForManySeeds: 2, modelCalls: 3, timeoutMs: 4 }, seeds: "all", mode: "grouped", scenario: "case", repeat: 0, ...changes }) as RunRecord
+
+test("a resumed run keeps its own identity, a repeated one is refused, and history is never paired", () => {
+  const [first, resumed] = [run(), run({ batch: "b2" })]
+  expect(runIdOf(first)).not.toBe(runIdOf(resumed))
+  expect([pairKeyOf(first), pairKeyOf(resumed)]).toEqual([null, null])
+  expect(() => checkIdentities([first, resumed, run({ repeat: 1 }), run({ mode: "solo" })])).not.toThrow()
+  expect(() => checkIdentities([first, run()])).toThrow("recorded more than once")
+})
+
+test("runs of two arms are a pair by case and repetition, and a resumed arm cannot take a place twice", () => {
+  const armed = (arm: string, changes: Partial<RunRecord> = {}) => run({ batch: `${arm}1`, comparison: { experiment: "grouping", arm }, ...changes })
+  expect(pairKeyOf(armed("A"))).toBe(pairKeyOf(armed("B", { mode: "solo" }))!)
+  expect(pairKeyOf(armed("A"))).not.toBe(pairKeyOf(armed("B", { repeat: 1 })))
+  expect(() => checkIdentities([armed("A"), armed("B"), armed("A", { batch: "A2", repeat: 1 })])).not.toThrow()
+  expect(() => checkIdentities([armed("A"), armed("A", { batch: "A2" })])).toThrow("--first-repeat")
 })
 
 test("version 3 only adds, its labels fit its corpus, and the suite names every case once and no holdout", async () => {
@@ -135,7 +206,8 @@ test("version 3 only adds, its labels fit its corpus, and the suite names every 
     if (!fixture.startsWith("P-")) continue
     expect(captures.find(capture => capture.fixture === fixture)!.text.split("\n")[Number(locator!.slice(1)) - 1]).toBe(cited)
   }
-  const { cases } = (await Bun.file(new URL("../../evals/investigator/suite.json", import.meta.url)).json()) as { cases: { scenario: string; split: string }[] }
+  const { cases } = (await Bun.file(new URL("../../evals/investigator/suite.json", import.meta.url)).json()) as { cases: { scenario: string; split: string; open_labels?: { topic: string }[] }[] }
   expect(cases.map(({ scenario }) => scenario).toSorted()).toEqual(after.map(({ id }) => id).toSorted())
   for (const { split } of cases) expect(["development", "historical regression"]).toContain(split)
+  for (const { scenario, open_labels = [] } of cases) for (const { topic } of open_labels) expect(labels.expectationsOf(scenario).map(expectation => expectation.topic)).toContain(topic)
 })

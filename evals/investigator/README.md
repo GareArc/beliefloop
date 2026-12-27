@@ -12,6 +12,8 @@ Asks whether an Investigator finds a material question in existing cognition, ve
 | `v3/` | What version 3 adds: eight cases with paths over one to three steps, and their captures. **`v3/labels.json` is evaluator only** |
 | [`suite.json`](suite.json) | **Evaluator only.** The split and the categories of every case of version 3, and what the suite does not cover |
 | [`prices.json`](prices.json) | List prices with their source and date, for the [cost and context audit](#cost-and-context-audit) |
+| [`label-review.md`](label-review.md) | **Evaluator only.** An independent review of the labels of version 3, and what a person still has to decide |
+| [`holdout/`](holdout/README.md) | The manifest of the private sets. Their content is not in this repository |
 | `outcomes.json`, `outcomes-expectations.json` | The [outcomes of a Seed](#outcomes-of-a-seed). The second is **evaluator only** |
 | `evaluation.ts` | **Evaluator only.** What Trace says about each read, and the scoring of one run. [eval-investigator-pairs.ts](../../scripts/eval-investigator-pairs.ts) compares the runs of two scenarios |
 
@@ -50,7 +52,7 @@ bun run eval:investigator score --out .inv
 bun run eval:investigator drop --out .inv
 ```
 
-`run` adds to `--out`, so one directory can hold several configurations, and `score` compares them. A run that breaks before it is recorded is named on stderr as `NOT RECORDED`, does not stop the others and makes the command exit with 1. A run whose error starts with `defect` or `unavailable` failed for a technical reason. It stays in the numbers: `run` writes the planned runs to `plans/` first, and `score` counts every planned one that has no record or no judgment. To replace such a run, repeat the whole configuration in a new `--out`. Do not delete single files. `run` exits with 2 without a key and with 3 if the checkout has no `createInvestigator` in `src/modules/investigation`.
+`run` adds to `--out`, so one directory can hold several configurations, and `score` compares them. Every start of `run` is a batch, and a repetition counts within its batch. `score` and the audit refuse two records of the same run. A run that breaks before it is recorded is named on stderr as `NOT RECORDED`, does not stop the others and makes the command exit with 1. A run whose error starts with `defect` or `unavailable` failed for a technical reason. It stays in the numbers: `run` writes the planned runs to `plans/` first, and `score` counts every planned one that has no record or no judgment. To replace such a run, repeat the whole configuration in a new `--out`. Do not delete single files. `run` exits with 2 without a key and with 3 if the checkout has no `createInvestigator` in `src/modules/investigation`.
 
 | Option of `run` | Values |
 |---|---|
@@ -61,6 +63,9 @@ bun run eval:investigator drop --out .inv
 | `--version` | `2`, `1` for the frozen evaluation, or `3` with the added paths. `score` takes it too |
 | `--limits` | `default` of `DEFAULT_SETTINGS`, or `enlarged`: 60,000 tokens for one seed, 150,000 for more, 14 calls, 10 minutes. `--tokens`, `--calls` and `--timeout-s` override either |
 | `--runs`, `--parallel` | Repeats, and runs at the same time, 2 by default. Each needs up to 20 of the 100 connections of a default PostgreSQL |
+| `--experiment`, `--arm` | Together: the names of a paired experiment and of this variant. Runs of two arms belong together if case, configuration and repetition are the same. Without them nothing is paired |
+| `--first-repeat` | The number of the first repetition, 1 by default, to continue an experiment |
+| `--cases` | A folder with more cases, outside the repository: `corpus.json`, `scenarios.json`, `labels.json` and `suite.json` as in `v3/`. `score` and `audit:investigation` take it too, and `check --cases <folder>` tells whether the parts fit |
 | `--investigator` | `real`, or `stub:<name>` for a scripted one that tests the evaluation |
 
 Each scenario is committed once through Lifecycle and indexed. Every run then works on its own copy of those databases, so all configurations and repeats see the same IDs and the same index. The two scenarios of a pair have separate databases with other IDs, so candidates with equal scores can be ordered differently between them.
@@ -71,7 +76,7 @@ In `solo` every Seed starts from its own copy, so nothing that another Seed comm
 
 ## Cost and context audit
 
-`bun run audit:investigation --in <out of run> --out <file> --version 3` reads recorded runs and says what each operation spent, what the requests were made of, how often something was searched, read or sent again, and at which stage labelled evidence was lost. It needs neither a key nor a database, changes nothing about a run and writes no prompt, answer or query. Version 3 has the labels of version 2 too, so it fits the runs of both. The [baseline](baseline/README.md) says which of its numbers are measured and which are estimates.
+`bun run audit:investigation --in <out of run> --out <file> --version 3` reads recorded runs and says what each operation spent, what the requests were made of, how often something was searched, read or sent again, and how far labelled evidence got. It names observations and no causes. `--reviews <file>` adds how a reader understood the answers, as an interpretation. It needs neither a key nor a database, changes nothing about a run and writes no prompt, answer or query. Version 3 has the labels of version 2 too, so it fits the runs of both. The [baseline](baseline/README.md) says which of its numbers are measured and which are estimates.
 
 `bun scripts/probe-retrieval-scale.ts --out <file>` shows rank and time of the default search along the paths of version 3 while synthetic Beliefs are added. It uses the local embedding model only.
 

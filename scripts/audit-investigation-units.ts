@@ -4,7 +4,7 @@
 // it are estimates. Costs are list prices applied to reported tokens, never a bill.
 import { z } from "zod"
 import type { TraceEvent } from "../contracts"
-import { callsOf, Expected, type ExpectationScore, Finding, Outcome, type RecordedCall } from "../evals/investigator/evaluation"
+import { type Association, callsOf, type Evidence, Expected, type Expectation, type ExpectationScore, Finding, Outcome, type RecordedCall, Trial } from "../evals/investigator/evaluation"
 
 // ---- Model calls
 
@@ -348,52 +348,108 @@ export function costOf({ inputTokens, cachedInputTokens, outputTokens }: Usage, 
 
 // ---- Where labelled evidence was lost
 
-// The categories of the research plan. Code can prove the first six and the ninth from the record. Whether evidence that the
-// model saw was misread or badly combined is in no record, so 7 and 8 stay one open finding until a person reads the answer.
-export const Loss = {
-  Absent: "1 the corpus does not state it",
-  Unavailable: "2 the projection was unavailable",
-  NotRetrieved: "3 no search returned it",
-  NotOpened: "4 returned but not opened",
-  NotShown: "5 opened but in no request",
-  NotExpanded: "6 the intermediate was shown, the next hop was never returned",
-  NotUsed: "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
-  Budget: "9 a limit ended the exploration, or the answer was lost",
-  Insufficient: "10 the evidence cannot decide it",
+// What the record shows about an expectation that was not met. Code can prove each of these. None of them is a cause, and none
+// says that the reasoning was wrong: the label can be disputable, the question reasonable, or the evidence short of a proof.
+// Only somebody who reads the answer can say that. See Reading.
+export const Observed = {
+  NotStated: "the records do not state the relationship",
+  Unavailable: "needed evidence: no projection answered a search",
+  NotReturned: "needed evidence: never returned",
+  NotOpened: "needed evidence: returned, not opened",
+  NotShown: "needed evidence: opened, in no request",
+  StageUnknown: "needed evidence: the record does not say how far it got",
+  NextNotReturned: "path: an intermediate was shown, the next step was never returned",
+  NotCited: "needed evidence: shown, not cited",
+  AllCited: "all labelled evidence was cited, the result is not the expected one",
+  Citation: "the expected kind of result, but no single one cites all required evidence",
+  AnswerLost: "the final answer was lost",
+  Limit: "a limit ended the exploration",
+  Uncertain: "the label expects uncertainty",
 } as const
-export type Loss = (typeof Loss)[keyof typeof Loss]
+export type Observed = (typeof Observed)[keyof typeof Observed]
 
-export type LossFinding = { isMiss: boolean; factors: Loss[]; evidence: { id: string; need: string; loss: Loss | null }[] }
+// How far a labelled path was followed. It needs a label that names the intermediate and the next step.
+export const Traversal = {
+  Returned: "the next step was returned",
+  Stopped: "an intermediate was shown, the next step was never returned",
+  Before: "no intermediate was shown",
+  Unknown: "unknown",
+} as const
+export type Traversal = (typeof Traversal)[keyof typeof Traversal]
 
-// Several factors can hold, and their order is no ranking. None is named for an expectation that was met.
-export function lossesOf(score: ExpectationScore, units: UnitAudit[]): LossFinding {
-  // Without a valid last answer nothing was adopted, and that says nothing about how the evidence was read.
+type Stages = ExpectationScore["evidence"][number]["stages"]
+export type LossFinding = { isMiss: boolean; observed: Observed[]; traversal: Traversal | null; evidence: { id: string; need: string; loss: Observed | null }[] }
+
+// Several observations can hold, and their order is no ranking. None is named for an expectation that was met.
+export function lossesOf(score: ExpectationScore, units: UnitAudit[], { evidence: labelled, association: path }: Pick<Expectation, "evidence" | "association">): LossFinding {
+  // Without a valid last answer nothing was cited, and that says nothing about how the evidence was read.
   const isAnswerLost = units.length > 0 && units.every(({ calls }) => calls.findLast(({ operation }) => operation !== Operation.Embedding)?.failed)
   const isSearchable = units.some(({ retrieval }) => retrieval.searches > retrieval.unansweredSearches)
-  const { expected, outcome, association } = score
+  const { expected, outcome, association, trial, grounded } = score
   const missedLink = association !== null && [Finding.Missed, Finding.Part].some(finding => finding === association.finding)
   const isMiss = outcome === Outcome.Fail || outcome === Outcome.Partial || missedLink
   const evidence = score.evidence.map(({ id, need, stages }) => ({ id, need, loss: lossOf(stages, isSearchable) }))
-  if (!isMiss) return { isMiss, factors: [], evidence }
-  const factors = new Set<Loss>()
+  const stagesOf = new Map(score.evidence.map(({ id, stages }) => [id, stages]))
+  const traversal = path ? traversalOf(path, labelled, stagesOf, isSearchable) : null
+  if (!isMiss) return { isMiss, observed: [], traversal, evidence }
+  const observed = new Set<Observed>()
   // Helpful evidence counts only where the change is reached through it.
   const counted = evidence.filter(({ need }) => need === "required" || missedLink)
-  for (const { loss } of counted) if (loss && !(isAnswerLost && loss === Loss.NotUsed)) factors.add(loss)
-  if (isAnswerLost) factors.add(Loss.Budget)
-  // Every labelled record was adopted and the decision is still wrong, such as a needless question.
-  else if (evidence.length > 0 && evidence.every(({ loss }) => loss === null)) factors.add(Loss.NotUsed)
-  if (association?.relationship === "missing") factors.add(Loss.Absent)
-  const shown = counted.some(({ loss }) => loss === null || loss === Loss.NotUsed)
-  if (missedLink && shown && counted.some(({ loss }) => loss === Loss.NotRetrieved)) factors.add(Loss.NotExpanded)
-  if (units.some(({ ending }) => ending?.limit && ending.limit !== "stalled")) factors.add(Loss.Budget)
-  if (expected === Expected.Uncertain) factors.add(Loss.Insufficient)
-  return { isMiss, factors: Object.values(Loss).filter(loss => factors.has(loss)), evidence }
+  for (const { loss } of counted) if (loss && !(isAnswerLost && loss === Observed.NotCited)) observed.add(loss)
+  if (isAnswerLost) observed.add(Observed.AnswerLost)
+  // Another output of the run can cite what the one that counts leaves out, so this is asked before the next.
+  else if (trial === Trial.Right && outcome === Outcome.Partial && !grounded) observed.add(Observed.Citation)
+  else if (evidence.length > 0 && evidence.every(({ loss }) => loss === null)) observed.add(Observed.AllCited)
+  if (association?.relationship === "missing") observed.add(Observed.NotStated)
+  if (traversal === Traversal.Stopped) observed.add(Observed.NextNotReturned)
+  if (units.some(({ ending }) => ending?.limit && ending.limit !== "stalled")) observed.add(Observed.Limit)
+  if (expected === Expected.Uncertain) observed.add(Observed.Uncertain)
+  return { isMiss, observed: Object.values(Observed).filter(name => observed.has(name)), traversal, evidence }
 }
 
-function lossOf({ retrieved, opened, visible, adopted }: ExpectationScore["evidence"][number]["stages"], isSearchable: boolean): Loss | null {
+function lossOf({ retrieved, opened, visible, adopted }: Stages, isSearchable: boolean): Observed | null {
   if (adopted) return null
-  if (visible) return Loss.NotUsed
-  if (opened) return Loss.NotShown
-  if (retrieved) return Loss.NotOpened
-  return isSearchable ? Loss.NotRetrieved : Loss.Unavailable
+  if (visible) return Observed.NotCited
+  if (opened) return visible === null ? Observed.StageUnknown : Observed.NotShown
+  if (retrieved) return Observed.NotOpened
+  return isSearchable ? Observed.NotReturned : Observed.Unavailable
 }
+
+// The labels name the intermediates (`link`, any one of which leads on), the next step (`consequence`) and the records that
+// state the relationship. They do not say where a separate stating record stands in the path. So a stop after the
+// intermediate is claimed only if every such record was shown too. Any other visible record proves nothing about the path.
+function traversalOf({ link, consequence, stated_by }: Association, labelled: Evidence[], stagesOf: Map<string, Stages>, isSearchable: boolean): Traversal {
+  const naming = (names: string[]) => labelled.filter(({ any }) => any.some(name => names.includes(name)))
+  const reached = (items: Evidence[]) => items.flatMap(({ id }) => stagesOf.get(id) ?? [])
+  const next = reached(naming(consequence))
+  if (next.some(({ retrieved }) => retrieved)) return Traversal.Returned
+  const between = naming(link)
+  if (next.length === 0 || between.length === 0 || !isSearchable) return Traversal.Unknown
+  const seen = reached(between)
+  if (seen.length > 0 && seen.every(({ opened, visible }) => !opened || visible === false)) return Traversal.Before
+  if (!seen.some(({ visible }) => visible === true)) return Traversal.Unknown
+  const apart = stated_by.filter(name => !link.includes(name) && !between.some(({ any }) => any.includes(name)))
+  const stating = naming(apart)
+  const isProven = apart.length === 0 || (stating.length > 0 && reached(stating).every(({ visible }) => visible === true))
+  return isProven ? Traversal.Stopped : Traversal.Unknown
+}
+
+// ---- What a reader made of a miss
+
+// An interpretation, never a finding of the audit. It says who read the answer.
+export const Reading = {
+  Semantic: "semantic error",
+  Hypothesis: "possible connection not raised",
+  Citation: "right result, incomplete citation",
+  Uncertainty: "reasonable uncertainty",
+  Label: "disputed or underspecified label",
+  Insufficient: "the evidence does not decide it",
+  NoAnswer: "no answer to read",
+  Unknown: "unknown",
+} as const
+export const ReviewFile = z.strictObject({
+  note: z.string(),
+  // Who read: an agent is not a person, and its reading confirms no label.
+  reader: z.enum(["agent", "person"]),
+  reviews: z.array(z.strictObject({ run: z.string(), topic: z.string(), reading: z.enum(Reading), asked_about_the_point: z.boolean().nullable(), why: z.string() })),
+})

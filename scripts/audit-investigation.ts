@@ -1,24 +1,30 @@
 // Turns recorded runs of the Investigator evaluation into a cost, context, retrieval and failure audit.
 //
-//   bun run audit:investigation --in <dir>[,<dir>] --out <file without extension> [--version 3]
+//   bun run audit:investigation --in <dir>[,<dir>] --out <file without extension> [--version 3] [--reviews <file>] [--cases <folder>]
 //
 // `--in` takes directories that `bun run eval:investigator run` wrote. Writes <out>.json and <out>.md. Neither holds a
 // prompt, an answer or a query, so both can be committed. Needs no key and no database.
+// `--reviews` adds what a reader made of the answers. It is printed apart from what the record shows.
 import { readdir } from "node:fs/promises"
+import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { z } from "zod"
-import { auditUnit, costOf, lossesOf, Operation, type ModelCall, type Part, PART_NAMES, PriceList, total, type UnitAudit } from "./audit-investigation-units"
-import { CorpusIndex, DEFAULT_VERSION, loadCorpus, loadLabels, Outcome, parseVersion, type RunRecord, scoreRun } from "../evals/investigator/evaluation"
+import { auditUnit, costOf, lossesOf, Observed, Operation, type ModelCall, type Part, PART_NAMES, PriceList, ReviewFile, total, type UnitAudit } from "./audit-investigation-units"
+import { checkIdentities, CorpusIndex, DEFAULT_VERSION, loadCorpus, loadLabels, Outcome, pairKeyOf, parseVersion, runIdOf, type RunRecord, scoreRun } from "../evals/investigator/evaluation"
 
-const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string" }, version: { type: "string", default: String(DEFAULT_VERSION) } } })
+const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string" }, version: { type: "string", default: String(DEFAULT_VERSION) }, reviews: { type: "string" }, cases: { type: "string" } } })
 if (!values.in || !values.out) throw new Error("--in <dir>[,<dir>] and --out <file> are required")
+if (values.cases) values.cases = resolve(values.cases)
 
 const file = async (name: string): Promise<unknown> => Bun.file(new URL(`../evals/investigator/${name}`, import.meta.url)).json()
-const Suite = z.object({ cases: z.array(z.object({ scenario: z.string(), split: z.string(), categories: z.array(z.string()) })) })
-const suite = new Map(Suite.parse(await file("suite.json")).cases.map(entry => [entry.scenario, entry]))
+const OpenLabel = z.object({ topic: z.string(), status: z.string(), why: z.string() })
+const Suite = z.object({ cases: z.array(z.object({ scenario: z.string(), split: z.string(), categories: z.array(z.string()), open_labels: z.array(OpenLabel).default([]) })) })
+const added = values.cases ? Suite.parse(await Bun.file(`${values.cases}/suite.json`).json()).cases : []
+const suite = new Map([...Suite.parse(await file("suite.json")).cases, ...added].map(entry => [entry.scenario, entry]))
+const reviews = values.reviews ? ReviewFile.parse(await Bun.file(values.reviews).json()) : null
 const prices = PriceList.parse(await file("prices.json"))
 const version = parseVersion(values.version)
-const [corpus, labels] = [await loadCorpus(version), await loadLabels(version)]
+const [corpus, labels] = [await loadCorpus(version, values.cases), await loadLabels(version, values.cases)]
 
 // ---- Numbers
 
@@ -148,14 +154,20 @@ function resultsOf(entries: Entry[]) {
     const firstBy = (stage: "returned" | "opened", names: string[], own: UnitAudit[]) =>
       ORIGINS.find(origin => own.some(({ origins }) => names.some(name => origins[stage].get(index.stored(name)) === origin))) ?? null
     return scoreRun(record, corpus, labels).expectations.map(score => {
-      const { evidence: labelled, focal } = expectations.find(({ topic }) => topic === score.topic)!
+      const expectation = expectations.find(({ topic }) => topic === score.topic)!
+      const { evidence: labelled, focal } = expectation
+      const run = runIdOf(record)
+      const review = reviews?.reviews.find(review => review.run === run && review.topic === score.topic) ?? null
       const own = units.filter((_, position) => record.units[position]!.seeds.some(seed => focal.includes(seed)))
-      const { evidence, ...losses } = lossesOf(score, own)
+      const { evidence, ...losses } = lossesOf(score, own, expectation)
       return {
-        scenario: record.scenario, topic: score.topic, mode: record.mode, repeat: record.repeat + 1, expected: score.expected, outcome: score.outcome, notes: score.notes,
+        run, pair: pairKeyOf(record), arm: record.comparison?.arm ?? null, scenario: record.scenario, topic: score.topic, mode: record.mode, repeat: record.repeat + 1, expected: score.expected, outcome: score.outcome, notes: score.notes,
         association: score.association?.finding ?? null, categories: suite.get(record.scenario)?.categories ?? [], split: suite.get(record.scenario)?.split ?? "not in the suite",
+        // Why this expectation is no hard gate, or null if it is one.
+        openLabel: suite.get(record.scenario)?.open_labels.find(({ topic }) => topic === score.topic)?.status ?? null,
         candidates: score.retrieval.candidates, firstRank: score.retrieval.firstRank, ...losses,
         evidence: evidence.map((entry, position) => ({ ...entry, role: labelled[position]!.role, returnedBy: firstBy("returned", labelled[position]!.any, own), openedBy: firstBy("opened", labelled[position]!.any, own) })),
+        ...(reviews && losses.isMiss && { reading: review && { by: reviews.reader, ...review } }),
       }
     })
   })
@@ -164,13 +176,14 @@ type Result = ReturnType<typeof resultsOf>[number]
 const quality = (results: Result[]) => {
   const labelled = results.flatMap(({ evidence }) => evidence)
   const of = (outcome: Outcome) => results.filter(result => result.outcome === outcome).length
-  const lost = (part: string) => labelled.filter(({ loss }) => loss?.startsWith(part)).length
+  const lost = (...stages: Observed[]) => labelled.filter(({ loss }) => stages.some(stage => stage === loss)).length
+  const neverReturned = lost(Observed.Unavailable, Observed.NotReturned)
   const associated = results.filter(({ association }) => association !== null)
   return {
     expectations: results.length, pass: of(Outcome.Pass), partial: of(Outcome.Partial), fail: of(Outcome.Fail), needsAReader: of(Outcome.Reader),
     associations: associated.length, associationsFound: associated.filter(({ association }) => association!.startsWith("found")).length,
     evidenceReturnedBy: tally(labelled.map(({ returnedBy }) => returnedBy ?? "nobody")), evidenceOpenedBy: tally(labelled.map(({ openedBy }) => openedBy ?? "nobody")),
-    labelledEvidence: labelled.length, returned: labelled.length - lost("3") - lost("2"), shown: labelled.length - lost("2") - lost("3") - lost("4") - lost("5"), adopted: labelled.filter(({ loss }) => loss === null).length,
+    labelledEvidence: labelled.length, returned: labelled.length - neverReturned, shown: labelled.length - neverReturned - lost(Observed.NotOpened, Observed.NotShown, Observed.StageUnknown), adopted: labelled.filter(({ loss }) => loss === null).length,
   }
 }
 const by = (results: Result[], keys: (result: Result) => string[]) =>
@@ -181,6 +194,7 @@ const by = (results: Result[], keys: (result: Result) => string[]) =>
 const records: RunRecord[] = (
   await Promise.all(values.in.split(",").map(async dir => Promise.all((await readdir(`${dir}/runs`)).filter(name => name.endsWith(".json")).sort().map(name => Bun.file(`${dir}/runs/${name}`).json()))))
 ).flat()
+checkIdentities(records)
 const unlabelled = records.filter(({ scenario }) => !labels.has(scenario)).map(({ scenario }) => scenario)
 if (unlabelled.length > 0) throw new Error(`Version ${version} has no labels for ${[...new Set(unlabelled)].join(", ")}`)
 const entries: Entry[] = records.map(record => ({ record, units: record.units.map(auditUnit) }))
@@ -191,6 +205,9 @@ const audit = {
   note: "Written by scripts/audit-investigation.ts from recorded runs. Tokens are reported by the vendor. Costs are list prices applied to them. Tokens per part of a request are estimates from characters.",
   evaluationVersion: version,
   code: tally(records.map(({ provenance }) => (provenance ? `${provenance.commit}${provenance.dirty ? " with uncommitted changes" : ""}` : "unknown"))),
+  // One entry for each batch: a resumed run starts another one and counts its repetitions anew.
+  batches: Object.fromEntries([...Map.groupBy(records, ({ batch }) => batch)].map(([batch, own]) => [batch, { runs: own.length, comparison: own[0]!.comparison ?? null }])),
+  reader: reviews && { by: reviews.reader, note: reviews.note },
   prices,
   groups: Object.fromEntries(
     settings.map(([name, own]) => {
@@ -198,8 +215,12 @@ const audit = {
       const missed = results.filter(({ isMiss }) => isMiss)
       return [name, {
         ...groupOf(own),
-        quality: { all: quality(results), byCategory: by(results, ({ categories }) => categories), bySplit: by(results, ({ split }) => [split]), byScenario: by(results, ({ scenario, topic }) => [scenario === topic ? scenario : `${scenario} / ${topic}`]) },
-        losses: { missed: missed.length, factors: tally(missed.flatMap(({ factors }) => factors)), withoutAFactor: missed.filter(({ factors }) => factors.length === 0).length },
+        quality: { all: quality(results), byCategory: by(results, ({ categories }) => categories), bySplit: by(results, ({ split }) => [split]), byLabel: by(results, ({ openLabel }) => [openLabel ? `label open: ${openLabel}` : "label not in dispute"]), byScenario: by(results, ({ scenario, topic }) => [scenario === topic ? scenario : `${scenario} / ${topic}`]) },
+        losses: {
+          missed: missed.length, observed: tally(missed.flatMap(({ observed }) => observed)), withoutAnObservation: missed.filter(({ observed }) => observed.length === 0).length,
+          paths: tally(missed.flatMap(({ traversal }) => traversal ?? [])),
+          readings: reviews ? tally(missed.map(({ reading }) => reading?.reading ?? "not read")) : null,
+        },
         results,
       }]
     }),

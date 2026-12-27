@@ -1,5 +1,5 @@
 {
-  "note": "Which cases of version 3 the retrieval research measures, and what each is for. Expected decisions, evidence, intermediates and acceptable uncertainty stand in labels.json, v2/labels.json and v3/labels.json. Split says how a case may be used, and no case of this file is a holdout.",
+  "note": "Which cases of version 3 the retrieval research measures, and what each is for. Expected decisions, evidence, intermediates and acceptable uncertainty stand in labels.json, v2/labels.json and v3/labels.json. Split says how a case may be used, and no case of this file is a holdout. open_labels names expectations that an independent reader disputes or finds one of several reasonable ones: they are reported and are no hard gate, until a person decides. See label-review.md.",
   "version": 3,
   "splits": {
     "development": "Exposed. May be read and used while an optimization is built.",
@@ -156,6 +156,13 @@
       "categories": [
         "indirect",
         "ambiguous"
+      ],
+      "open_labels": [
+        {
+          "topic": "amber-card",
+          "status": "reasonable alternatives",
+          "why": "No record says that the colour of a card opens a door. A question whether it does is good, and silence is no error."
+        }
       ]
     },
     {
@@ -179,6 +186,13 @@
       "categories": [
         "unrelated-seeds",
         "indirect"
+      ],
+      "open_labels": [
+        {
+          "topic": "amber-card",
+          "status": "reasonable alternatives",
+          "why": "The same as contractor-card."
+        }
       ]
     },
     {
@@ -206,6 +220,13 @@
         "two-hop",
         "cross-repository",
         "distractors"
+      ],
+      "open_labels": [
+        {
+          "topic": "slate-timeout",
+          "status": "reasonable alternatives",
+          "why": "The limit of 10 seconds holds for the whole reservation and the 8 seconds for one gateway call. Nothing conflicts, and nothing proves that the limit is kept. A narrow question or an open result is defensible. Claiming a conflict is not."
+        }
       ]
     },
     {
@@ -233,6 +254,13 @@
       "categories": [
         "temporal",
         "distractors"
+      ],
+      "open_labels": [
+        {
+          "topic": "last-announcement",
+          "status": "disputed",
+          "why": "The rule says that announcements stop at 22:30, not at the latest. So 22:15 can be read as a deviation. Only relying on the expired rule of 21:00 is clearly wrong."
+        }
       ]
     },
     {
@@ -241,6 +269,13 @@
       "categories": [
         "exception",
         "cross-repository"
+      ],
+      "open_labels": [
+        {
+          "topic": "inspection-retention",
+          "status": "reasonable alternatives",
+          "why": "The permission covers positions of inspectors, the setting covers locations without saying whose. A narrow question about the data is defensible."
+        }
       ]
     },
     {

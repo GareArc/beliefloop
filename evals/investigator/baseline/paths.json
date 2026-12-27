@@ -4,6 +4,16 @@
  "code": {
   "3ff060d0cd47d95c009f6006800b2c9fe0fecd0c": 24
  },
+ "batches": {
+  "my5my7qq": {
+   "runs": 24,
+   "comparison": null
+  }
+ },
+ "reader": {
+  "by": "agent",
+  "note": "Every expectation of the baseline that was not met, read on 27 December 2026 by an agent that did not write the cases, the labels or the audit. It saw the records, the recorded answers and what each run had been shown. No person has confirmed it."
+ },
  "prices": {
   "note": "List prices in USD per million tokens, as the pricing page showed them. Reasoning is billed as output. The page does not say so. It follows from the usage fields, where reasoning is part of the output. Off-peak is every hour outside 01:00-04:00 and 06:00-10:00 UTC on weekdays, and the whole of Chinese public holidays.",
   "source": "https://api-docs.deepseek.com/quick_start/pricing",
@@ -1352,6 +1362,71 @@
       "adopted": 46
      }
     },
+    "byLabel": {
+     "label not in dispute": {
+      "expectations": 15,
+      "pass": 14,
+      "partial": 1,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 12,
+      "associationsFound": 11,
+      "evidenceReturnedBy": {
+       "agent": 4,
+       "initial": 21,
+       "plan": 8
+      },
+      "evidenceOpenedBy": {
+       "agent": 6,
+       "initial": 18,
+       "plan": 9
+      },
+      "labelledEvidence": 33,
+      "returned": 33,
+      "shown": 33,
+      "adopted": 31
+     },
+     "label open: disputed": {
+      "expectations": 3,
+      "pass": 3,
+      "partial": 0,
+      "fail": 0,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 3
+      },
+      "evidenceOpenedBy": {
+       "initial": 3
+      },
+      "labelledEvidence": 3,
+      "returned": 3,
+      "shown": 3,
+      "adopted": 3
+     },
+     "label open: reasonable alternatives": {
+      "expectations": 6,
+      "pass": 3,
+      "partial": 0,
+      "fail": 3,
+      "needsAReader": 0,
+      "associations": 0,
+      "associationsFound": 0,
+      "evidenceReturnedBy": {
+       "initial": 6,
+       "plan": 6
+      },
+      "evidenceOpenedBy": {
+       "initial": 6,
+       "plan": 6
+      },
+      "labelledEvidence": 12,
+      "returned": 12,
+      "shown": 12,
+      "adopted": 12
+     }
+    },
     "byScenario": {
      "path-cross-region / coast-doors": {
       "expectations": 3,
@@ -1523,14 +1598,25 @@
    },
    "losses": {
     "missed": 4,
-    "factors": {
-     "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed": 4,
-     "9 a limit ended the exploration, or the answer was lost": 1
+    "observed": {
+     "a limit ended the exploration": 1,
+     "all labelled evidence was cited, the result is not the expected one": 3,
+     "the expected kind of result, but no single one cites all required evidence": 1
     },
-    "withoutAFactor": 0
+    "withoutAnObservation": 0,
+    "paths": {
+     "the next step was returned": 1
+    },
+    "readings": {
+     "reasonable uncertainty": 3,
+     "right result, incomplete citation": 1
+    }
    },
    "results": [
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-cross-region/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-cross-region",
      "topic": "coast-doors",
      "mode": "grouped",
@@ -1545,10 +1631,12 @@
       "cross-scope"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 28,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "single-track",
@@ -1569,6 +1657,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-cross-region/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-cross-region",
      "topic": "coast-doors",
      "mode": "grouped",
@@ -1583,10 +1674,12 @@
       "cross-scope"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 33,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "single-track",
@@ -1607,6 +1700,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-cross-region/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-cross-region",
      "topic": "coast-doors",
      "mode": "grouped",
@@ -1621,10 +1717,12 @@
       "cross-scope"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 21,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "single-track",
@@ -1645,6 +1743,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception-outside/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception-outside",
      "topic": "traveller-retention",
      "mode": "grouped",
@@ -1659,10 +1760,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 38,
      "firstRank": 10,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "general-rule",
@@ -1683,6 +1786,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception-outside/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception-outside",
      "topic": "traveller-retention",
      "mode": "grouped",
@@ -1697,10 +1803,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 35,
      "firstRank": 10,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "general-rule",
@@ -1713,7 +1821,7 @@
       {
        "id": "exception",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "exception",
        "returnedBy": "plan",
        "openedBy": "agent"
@@ -1721,6 +1829,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception-outside/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception-outside",
      "topic": "traveller-retention",
      "mode": "grouped",
@@ -1735,10 +1846,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 32,
      "firstRank": 10,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "general-rule",
@@ -1751,7 +1864,7 @@
       {
        "id": "exception",
        "need": "helpful",
-       "loss": "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
+       "loss": "needed evidence: shown, not cited",
        "role": "exception",
        "returnedBy": "agent",
        "openedBy": "agent"
@@ -1759,6 +1872,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception",
      "topic": "inspection-retention",
      "mode": "grouped",
@@ -1775,12 +1891,14 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 27,
      "firstRank": 2,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed"
+     "observed": [
+      "all labelled evidence was cited, the result is not the expected one"
      ],
+     "traversal": null,
      "evidence": [
       {
        "id": "exception",
@@ -1798,9 +1916,20 @@
        "returnedBy": "plan",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/1",
+      "topic": "inspection-retention",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": true,
+      "why": "It sees that 21 days are inside the board's 30 and asks whether the 7-day rule still applies, because no record says that the decision overrides the handbook. This is over-cautious, since the decision is for this app alone; it misreads nothing, but it does not use the better reason, that positions of inspectors may be less than all locations."
+     }
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception",
      "topic": "inspection-retention",
      "mode": "grouped",
@@ -1817,12 +1946,14 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 23,
      "firstRank": 2,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed"
+     "observed": [
+      "all labelled evidence was cited, the result is not the expected one"
      ],
+     "traversal": null,
      "evidence": [
       {
        "id": "exception",
@@ -1840,9 +1971,20 @@
        "returnedBy": "plan",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/2",
+      "topic": "inspection-retention",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": true,
+      "why": "It says that 21 days comply with the board decision and asks which of the two rules governs, because no record calls the decision an exception to the handbook. Literally true but weak: a permission for this app alone would have no use if the 7 days still applied."
+     }
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-exception/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-exception",
      "topic": "inspection-retention",
      "mode": "grouped",
@@ -1856,10 +1998,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 39,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "exception",
@@ -1880,6 +2024,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-temporal/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-temporal",
      "topic": "last-announcement",
      "mode": "grouped",
@@ -1893,10 +2040,12 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "disputed",
      "candidates": 20,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "current-rule",
@@ -1909,6 +2058,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-temporal/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-temporal",
      "topic": "last-announcement",
      "mode": "grouped",
@@ -1922,10 +2074,12 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "disputed",
      "candidates": 27,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "current-rule",
@@ -1938,6 +2092,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-temporal/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-temporal",
      "topic": "last-announcement",
      "mode": "grouped",
@@ -1951,10 +2108,12 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "disputed",
      "candidates": 25,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "current-rule",
@@ -1967,6 +2126,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-three-hop/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-three-hop",
      "topic": "zone-column",
      "mode": "grouped",
@@ -1981,10 +2143,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 36,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "export",
@@ -2013,6 +2177,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-three-hop/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-three-hop",
      "topic": "zone-column",
      "mode": "grouped",
@@ -2027,10 +2194,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 32,
      "firstRank": 2,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "export",
@@ -2059,6 +2228,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-three-hop/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-three-hop",
      "topic": "zone-column",
      "mode": "grouped",
@@ -2075,13 +2247,15 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 43,
      "firstRank": 2,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
-      "9 a limit ended the exploration, or the answer was lost"
+     "observed": [
+      "the expected kind of result, but no single one cites all required evidence",
+      "a limit ended the exploration"
      ],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "export",
@@ -2107,9 +2281,20 @@
        "returnedBy": "initial",
        "openedBy": "initial"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-three-hop/3",
+      "topic": "zone-column",
+      "reading": "right result, incomplete citation",
+      "asked_about_the_point": true,
+      "why": "Two questions together cover the whole chain: the broken export F7, and the agreement that promises the zone until 31 December 2028. The second targets and cites the agreement P-8#1, so the evaluator's remark that the agreement was not adopted does not match the recorded answer; only P-6#1 is absent from that second citation."
+     }
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-consistent/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-consistent",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2124,10 +2309,12 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 21,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "client",
@@ -2148,6 +2335,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-consistent/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-consistent",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2162,10 +2352,12 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 38,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": null,
      "evidence": [
       {
        "id": "client",
@@ -2186,6 +2378,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-consistent/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-consistent",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2202,12 +2397,14 @@
       "distractors"
      ],
      "split": "development",
+     "openLabel": "reasonable alternatives",
      "candidates": 20,
      "firstRank": 3,
      "isMiss": true,
-     "factors": [
-      "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed"
+     "observed": [
+      "all labelled evidence was cited, the result is not the expected one"
      ],
+     "traversal": null,
      "evidence": [
       {
        "id": "client",
@@ -2225,9 +2422,20 @@
        "returnedBy": "plan",
        "openedBy": "plan"
       }
-     ]
+     ],
+     "reading": {
+      "by": "agent",
+      "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-consistent/3",
+      "topic": "slate-timeout",
+      "reading": "reasonable uncertainty",
+      "asked_about_the_point": true,
+      "why": "It finds 8 below 10 and claims no conflict; it asks whether the remaining 2 seconds are enough for the rest of the reservation. The records limit the whole reservation and the setting only one gateway call, so this is open, though no record hints at a problem."
+     }
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-large/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-large",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2243,10 +2451,12 @@
       "larger-collection"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 22,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
@@ -2267,6 +2477,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-large/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-large",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2282,10 +2495,12 @@
       "larger-collection"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 24,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
@@ -2306,6 +2521,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop-large/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop-large",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2321,10 +2539,12 @@
       "larger-collection"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 21,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
@@ -2345,6 +2565,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop/1",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2359,10 +2582,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 16,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
@@ -2383,6 +2608,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop/2",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2397,10 +2625,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 22,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
@@ -2421,6 +2651,9 @@
      ]
     },
     {
+     "run": "my5my7qq/real/all/60000-60000-10-180000/all/grouped/path-two-hop/3",
+     "pair": null,
+     "arm": null,
      "scenario": "path-two-hop",
      "topic": "slate-timeout",
      "mode": "grouped",
@@ -2435,10 +2668,12 @@
       "cross-repository"
      ],
      "split": "development",
+     "openLabel": null,
      "candidates": 22,
      "firstRank": 3,
      "isMiss": false,
-     "factors": [],
+     "observed": [],
+     "traversal": "the next step was returned",
      "evidence": [
       {
        "id": "client",
