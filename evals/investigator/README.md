@@ -9,6 +9,9 @@ Asks whether an Investigator finds a material question in existing cognition, ve
 | `scenarios.json` | The runner. Which captures are known and which come in |
 | `labels.json` | **Evaluator only.** Expected decisions, important evidence, misleading evidence and counterfactual pairs, each with its reason |
 | `v2/` | What version 2 adds to `corpus.json`, `scenarios.json` and `labels.json`, with the same readers |
+| `v3/` | What version 3 adds: eight cases with paths over one to three steps, and their captures. **`v3/labels.json` is evaluator only** |
+| [`suite.json`](suite.json) | **Evaluator only.** The split and the categories of every case of version 3, and what the suite does not cover |
+| [`prices.json`](prices.json) | List prices with their source and date, for the [cost and context audit](#cost-and-context-audit) |
 | `outcomes.json`, `outcomes-expectations.json` | The [outcomes of a Seed](#outcomes-of-a-seed). The second is **evaluator only** |
 | `evaluation.ts` | **Evaluator only.** What Trace says about each read, and the scoring of one run. [eval-investigator-pairs.ts](../../scripts/eval-investigator-pairs.ts) compares the runs of two scenarios |
 
@@ -18,7 +21,7 @@ To see what a change to the code does without a key, use the [offline evaluation
 
 ## Versions
 
-The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1` or `2`, the default, and every report names the version. Version 2 changes this and nothing else:
+The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1`, `2`, the default, or `3`, and every report names the version. Version 3 only adds cases to version 2, for the [retrieval research](../../docs/retrieval-research.md). It is not the default, so that new cases do not change the numbers of earlier comparisons. Version 2 changes this and nothing else:
 
 | Case | Version 1 | Version 2 |
 |---|---|---|
@@ -55,7 +58,7 @@ bun run eval:investigator drop --out .inv
 | `--configurations` | `all`, `stable` (search, get and readSource only), `one-missing` (no semantic search), `embedding-down` (query embeddings fail), `substitute` (no Memory capability, one unknown self-describing test double). The Harness is the same in all of them |
 | `--seeds` | `all` Beliefs of the incoming capture, as Runtime would dispatch them, or only the `focal` ones that carry the change. `focal` helps the Investigator, so say so when you report it |
 | `--mode` | `grouped` in units of at most ten seeds, as in production, or `solo` with one task per seed, each on its own copy of the prepared databases |
-| `--version` | `2`, or `1` for the frozen evaluation. `score` takes it too |
+| `--version` | `2`, `1` for the frozen evaluation, or `3` with the added paths. `score` takes it too |
 | `--limits` | `default` of `DEFAULT_SETTINGS`, or `enlarged`: 60,000 tokens for one seed, 150,000 for more, 14 calls, 10 minutes. `--tokens`, `--calls` and `--timeout-s` override either |
 | `--runs`, `--parallel` | Repeats, and runs at the same time, 2 by default. Each needs up to 20 of the 100 connections of a default PostgreSQL |
 | `--investigator` | `real`, or `stub:<name>` for a scripted one that tests the evaluation |
@@ -65,6 +68,12 @@ Each scenario is committed once through Lifecycle and indexed. Every run then wo
 In `solo` every Seed starts from its own copy, so nothing that another Seed committed, indexed or published can reach it, and the order does not matter. The [isolation test](../../tests/integration/eval-investigator-isolation.test.ts) proves that with a stub that writes. Solo runs from before version 2 shared one copy. Reports mark them as `SHARED STATE`, so do not compare them with isolated ones.
 
 `score` writes `summary.md`, `review-sheet.md`, `verdicts.template.json` and one trajectory per run. The files in `runs/` hold whole traces with model answers. Keep them out of git. A trajectory holds the calls, the queries, what the reads returned by name and the recorded Judgment, but no model answer.
+
+## Cost and context audit
+
+`bun run audit:investigation --in <out of run> --out <file> --version 3` reads recorded runs and says what each operation spent, what the requests were made of, how often something was searched, read or sent again, and at which stage labelled evidence was lost. It needs neither a key nor a database, changes nothing about a run and writes no prompt, answer or query. Version 3 has the labels of version 2 too, so it fits the runs of both. The [baseline](baseline/README.md) says which of its numbers are measured and which are estimates.
+
+`bun scripts/probe-retrieval-scale.ts --out <file>` shows rank and time of the default search along the paths of version 3 while synthetic Beliefs are added. It uses the local embedding model only.
 
 ## Outcomes of a Seed
 
@@ -162,7 +171,7 @@ No code decides whether such a claim is wrong. That takes the meaning of the sen
 
 ## Limits of this evaluation
 
-- Twenty small scenarios, 22 in version 2, with 9 to 72 Beliefs. A pass rate here is not an accuracy, and a repeat measures variation of the model, not more cases.
+- Twenty small scenarios, 22 in version 2 and 30 in version 3, with 9 to 124 Beliefs. A pass rate here is not an accuracy, and a repeat measures variation of the model, not more cases.
 - An agent wrote the inputs and the labels. The project owner accepted them as provisional for the POC, with the corrections of version 2. Some labels are debatable, above all `uncertain`: a reasoned no-finding can be as honest as an unresolved seed.
 - One extraction per capture. Errors of the Providers are part of the corpus.
 - Citing a whole capture counts as adopting every Belief that cites it.

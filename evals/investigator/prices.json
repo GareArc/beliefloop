@@ -1,0 +1,20 @@
+{
+  "note": "List prices in USD per million tokens, as the pricing page showed them. Reasoning is billed as output. The page does not say so. It follows from the usage fields, where reasoning is part of the output. Off-peak is every hour outside 01:00-04:00 and 06:00-10:00 UTC on weekdays, and the whole of Chinese public holidays.",
+  "source": "https://api-docs.deepseek.com/quick_start/pricing",
+  "checked": "2026-12-27",
+  "unit": "USD per 1,000,000 tokens",
+  "models": {
+    "deepseek/deepseek-flash": {
+      "off-peak": {
+        "cachedInput": 0.003,
+        "uncachedInput": 0.15,
+        "output": 0.6
+      },
+      "peak": {
+        "cachedInput": 0.006,
+        "uncachedInput": 0.3,
+        "output": 1.2
+      }
+    }
+  }
+}

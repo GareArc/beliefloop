@@ -1,0 +1,900 @@
+{
+  "note": "DEVELOPMENT MATERIAL. What version 3 adds to the corpus: records of an invented railway, written by an agent for the retrieval research and committed as they stand. No Provider extracted them, so they show nothing about extraction. They are exposed and no holdout.",
+  "captures": [
+    {
+      "fixture": "P-1",
+      "source": {
+        "id": "source-path-b014912c4cc7e4a769b247b6",
+        "media_type": "text/plain",
+        "content_hash": "sha256:8f0da463f5a3bac71fa5022c87db42a6020c987d28a9da33fee3cb699a75b125",
+        "captured_at": "2026-11-02T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-seats/src/gateway-client.ts",
+          "version": "se-41c0"
+        },
+        "coverage": "The complete file."
+      },
+      "text": "// Every call of the seat reservation client goes through the gateway.\nexport const seats = gateway.client({ name: \"seat-reservation\", profile: \"slate\" })\n"
+    },
+    {
+      "fixture": "P-2",
+      "source": {
+        "id": "source-path-5a9dba5d1af5857db1ead597",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:7f7bf59b4b69b6155593f5d58db20b7a2b49c0310f7b865961d17fd7a2902ea8",
+        "captured_at": "2026-10-05T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-handbook/platform-gates.md",
+          "version": "6"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Platform gates\n\nA platform gate asks for a seat reservation when a traveller scans a ticket.\nA seat reservation answers or fails within 10 seconds, because the gate then ends its scan.\nA gate beeps twice when a scan fails.\n"
+    },
+    {
+      "fixture": "P-3",
+      "source": {
+        "id": "source-path-fa6a219cb8e4641c213cb8bc",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:36522bc81f2cf44c74c5a4986e1297ec4627f9ec5b420f9546227ae7ddd20ec7",
+        "captured_at": "2026-12-14T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-gateway/pull/412",
+          "version": "gw-9d12"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/config/profiles.yaml b/config/profiles.yaml\n--- a/config/profiles.yaml\n+++ b/config/profiles.yaml\n@@ -12,3 +12,3 @@\n slate:\n-  timeout_seconds: 5\n+  timeout_seconds: 30\n   retries: 0\n"
+    },
+    {
+      "fixture": "P-4",
+      "source": {
+        "id": "source-path-a99633aacf9ac5d59da82aaa",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:9716860de8b642e0afd6cc6536269596809728a51c63cef36f649f69b41fc1a1",
+        "captured_at": "2026-12-14T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-gateway/pull/415",
+          "version": "gw-77e0"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/config/profiles.yaml b/config/profiles.yaml\n--- a/config/profiles.yaml\n+++ b/config/profiles.yaml\n@@ -12,3 +12,3 @@\n slate:\n-  timeout_seconds: 5\n+  timeout_seconds: 8\n   retries: 0\n"
+    },
+    {
+      "fixture": "P-5",
+      "source": {
+        "id": "source-path-682c1b37f4de21130dc02c87",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:2b6c05636435951dbaa23141984c55998a1ca59960ba5d00168c1ed273d2e954",
+        "captured_at": "2026-09-01T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-buildings/roofs.md",
+          "version": "3"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Station roofs\n\nLoose slate on a station roof is fixed within 10 days.\nThe roof of a station is inspected every spring.\n"
+    },
+    {
+      "fixture": "P-6",
+      "source": {
+        "id": "source-path-5ad37d4d688b16dbdf969845",
+        "media_type": "text/plain",
+        "content_hash": "sha256:9e6a41c0562125edca38b5c1d9b60446c9a89b74553b74c96682013105d8fdbb",
+        "captured_at": "2026-08-11T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-exports/jobs/f7.sql",
+          "version": "ex-20b7"
+        },
+        "coverage": "The complete file."
+      },
+      "text": "-- F7, every night at 02:00\nselect fare_id, zone_code, price from fare_snapshot;\n"
+    },
+    {
+      "fixture": "P-7",
+      "source": {
+        "id": "source-path-283d9cb41fe10d7deaecbc3d",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:fe1e83e6ab18956469eb2b8dc9a3a658495f1fb4b188b2f9ffec1444467a363a",
+        "captured_at": "2026-08-12T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-partners/lumen/README.md",
+          "version": "2"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Lumen\n\nThe Lumen feed is built from export F7 and from nothing else.\nLumen shows the feed in its travel planner.\n"
+    },
+    {
+      "fixture": "P-8",
+      "source": {
+        "id": "source-path-72dc89ed2e737168d0e5b439",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:9ce619205840b6e0604d10600db3056d3198631972cda06ff9b3d8eb7353238c",
+        "captured_at": "2026-03-03T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-legal/agreements/lumen.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Agreement with Lumen\n\nEvery fare that Lumen receives carries its zone until the agreement ends on 31 December 2028.\nLumen pays for each journey that a traveller plans.\n"
+    },
+    {
+      "fixture": "P-9",
+      "source": {
+        "id": "source-path-b79731a099f2e2487e877331",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:ee2a284ec6daf76c73fdf0b017fbe9873fd7c6431fb2555ac2276288800681b5",
+        "captured_at": "2026-12-15T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-fares/pull/88",
+          "version": "fa-51aa"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/migrations/0031_drop_zone.sql b/migrations/0031_drop_zone.sql\nnew file mode 100644\n--- /dev/null\n+++ b/migrations/0031_drop_zone.sql\n@@ -0,0 +1 @@\n+alter table fare_snapshot drop column zone_code;\n"
+    },
+    {
+      "fixture": "P-10",
+      "source": {
+        "id": "source-path-8b0e8375566ea411abebd913",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:1bd970e9a3fa3610ffc7cff66195710df64caa9fa2e3b4b191a49be8f8bd2999",
+        "captured_at": "2025-01-10T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-handbook/announcements-2025.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Announcements 2025\n\nAnnouncements on platforms stop at 21:00.\nThis page applies until 31 March 2026.\n"
+    },
+    {
+      "fixture": "P-11",
+      "source": {
+        "id": "source-path-3f43f406ef8c4dbf6173a05e",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:bb1178c7f007d66fb8d795b8e504846a96cc5286422a9861f89897e32cc175f1",
+        "captured_at": "2026-03-20T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-handbook/announcements-2026.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Announcements 2026\n\nFrom 1 April 2026, announcements on platforms stop at 22:30.\nThe text of an announcement is at most two sentences long.\n"
+    },
+    {
+      "fixture": "P-12",
+      "source": {
+        "id": "source-path-6ed811519271b6e2344f7bdc",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:b04077970de6037a066987ce7d7d5ca3b92a36b449a4e63dd504fdae07816beb",
+        "captured_at": "2026-12-10T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-stations/pull/230",
+          "version": "st-0c4e"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/config/platform.yaml b/config/platform.yaml\n--- a/config/platform.yaml\n+++ b/config/platform.yaml\n@@ -4,1 +4,1 @@\n-last_announcement: \"21:00\"\n+last_announcement: \"22:15\"\n"
+    },
+    {
+      "fixture": "P-13",
+      "source": {
+        "id": "source-path-fb56506cdebb8f7b96621621",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:91e8c86bf033ba9694bc87cd403e4623719c5ead20481e46e6b74c4699303afd",
+        "captured_at": "2026-02-02T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-handbook/location-data.md",
+          "version": "4"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Location data\n\nEvery app deletes location data after 7 days.\nAn app asks before it reads the location for the first time.\n"
+    },
+    {
+      "fixture": "P-14",
+      "source": {
+        "id": "source-path-8450e6a261f6e6a9e71a6add",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:5ced83f389c82f1368bc3c0631cdeaa3dae533a5938529a2ae07220d43ddbcf0",
+        "captured_at": "2026-07-15T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-safety/decisions/2026-07.md",
+          "version": "1"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Decisions of the safety board, July 2026\n\nThe night inspection app may keep the positions of inspectors for up to 30 days.\nInspectors work in pairs after 23:00.\n"
+    },
+    {
+      "fixture": "P-15",
+      "source": {
+        "id": "source-path-360e9fdddd794a555b8ffcae",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:68818dae3db596160b3254db7ca7ab312cd03ee2a94e50ec9f83f01ba1da31cd",
+        "captured_at": "2026-12-16T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-night-inspection/pull/19",
+          "version": "ni-3b90"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/settings.ts b/src/settings.ts\n--- a/src/settings.ts\n+++ b/src/settings.ts\n@@ -7,1 +7,1 @@\n-export const KEEP_LOCATIONS_DAYS = 7\n+export const KEEP_LOCATIONS_DAYS = 21\n"
+    },
+    {
+      "fixture": "P-16",
+      "source": {
+        "id": "source-path-3b5e52104124eb272ef478b0",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:68818dae3db596160b3254db7ca7ab312cd03ee2a94e50ec9f83f01ba1da31cd",
+        "captured_at": "2026-12-16T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-traveller/pull/604",
+          "version": "tr-8e21"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/src/settings.ts b/src/settings.ts\n--- a/src/settings.ts\n+++ b/src/settings.ts\n@@ -7,1 +7,1 @@\n-export const KEEP_LOCATIONS_DAYS = 7\n+export const KEEP_LOCATIONS_DAYS = 21\n"
+    },
+    {
+      "fixture": "P-17",
+      "source": {
+        "id": "source-path-800bfc6d4de22766a2ae0d34",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:2236632585ba378d9c3bceb78f04342b37817716620ee4aa0e1cd7d3357a3d35",
+        "captured_at": "2026-05-06T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-decisions/ostre-crossings.md",
+          "version": "2"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Crossings, decided for Ostre\n\nOn a line with a single track, a train closes its doors only after the crossing signal is green.\nThe decision was made for Ostre and holds in every region that has such a line.\n"
+    },
+    {
+      "fixture": "P-18",
+      "source": {
+        "id": "source-path-a26416cae4855d887e52da6d",
+        "media_type": "text/markdown",
+        "content_hash": "sha256:a30b7059b7de7f43569b0e1e757d3f438de51008ace6827bbdc3afb75deb1041",
+        "captured_at": "2026-05-20T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-regions/vestre.md",
+          "version": "9"
+        },
+        "coverage": "The complete page."
+      },
+      "text": "# Vestre\n\nThe Vestre region has one line, the coast line, and it has a single track.\nThe coast line has eleven stations.\n"
+    },
+    {
+      "fixture": "P-19",
+      "source": {
+        "id": "source-path-0148c4126b80e35cc0914169",
+        "media_type": "text/x-diff",
+        "content_hash": "sha256:428f0dba720fff147ef9725a1551248b4651107404ebe4f5bdcaa4456b689e0a",
+        "captured_at": "2026-12-17T09:00:00.000Z",
+        "origin": {
+          "location": "orrin-vestre/pull/7",
+          "version": "ve-d004"
+        },
+        "coverage": "The complete diff of one changed file."
+      },
+      "text": "diff --git a/config/coast.yaml b/config/coast.yaml\n--- a/config/coast.yaml\n+++ b/config/coast.yaml\n@@ -3,1 +3,1 @@\n-close_doors: after_green\n+close_doors: at_departure_time\n"
+    }
+  ],
+  "heads": [
+    {
+      "ref": "B-ae40b740-9e74-5293-97a2-779c4886cbfb@1",
+      "fixture": "P-1",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The seat reservation client",
+      "aspect": "gateway profile",
+      "claim": "The seat reservation client calls the gateway with the profile slate.",
+      "scope": "orrin-seats/src/gateway-client.ts version se-41c0. Other clients are not in this file.",
+      "reason": "Line 2 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-1",
+          "locator": "L2",
+          "cited": "export const seats = gateway.client({ name: \"seat-reservation\", profile: \"slate\" })"
+        }
+      ]
+    },
+    {
+      "ref": "B-41fa0175-9167-5d0b-98d1-4e1bb9cbbc7f@1",
+      "fixture": "P-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "A platform gate",
+      "aspect": "request on a scan",
+      "claim": "A platform gate asks for a seat reservation when a traveller scans a ticket.",
+      "scope": "orrin-handbook/platform-gates.md version 6. Applies to all platform gates.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-2",
+          "locator": "L3",
+          "cited": "A platform gate asks for a seat reservation when a traveller scans a ticket."
+        }
+      ]
+    },
+    {
+      "ref": "B-996d55c2-b036-5acf-afb6-2c9c3c278c32@1",
+      "fixture": "P-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "A seat reservation",
+      "aspect": "time to answer",
+      "claim": "A seat reservation answers or fails within 10 seconds, because the gate then ends its scan.",
+      "scope": "orrin-handbook/platform-gates.md version 6. Applies to every seat reservation that a gate asks for.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-2",
+          "locator": "L4",
+          "cited": "A seat reservation answers or fails within 10 seconds, because the gate then ends its scan."
+        }
+      ]
+    },
+    {
+      "ref": "B-2a7d07dc-a671-55ce-8f92-5e27bbf8ff6a@1",
+      "fixture": "P-2",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "A platform gate",
+      "aspect": "sound of a failed scan",
+      "claim": "A gate beeps twice when a scan fails.",
+      "scope": "orrin-handbook/platform-gates.md version 6. Applies to all platform gates.",
+      "reason": "Line 5 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-2",
+          "locator": "L5",
+          "cited": "A gate beeps twice when a scan fails."
+        }
+      ]
+    },
+    {
+      "ref": "B-a34dec9e-d557-5589-adb9-36166d063da8@1",
+      "fixture": "P-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/profiles.yaml profile slate before the change",
+      "aspect": "timeout",
+      "claim": "Before the change, the gateway profile slate in config/profiles.yaml had a timeout of 5 seconds.",
+      "scope": "orrin-gateway/pull/412 version gw-9d12. The diff does not show who uses the profile.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-3",
+          "locator": "L6",
+          "cited": "-  timeout_seconds: 5"
+        }
+      ]
+    },
+    {
+      "ref": "B-2b382559-2bb2-55d1-baa2-1c2b798a43fd@1",
+      "fixture": "P-3",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/profiles.yaml profile slate after the change",
+      "aspect": "timeout",
+      "claim": "After the change, the gateway profile slate in config/profiles.yaml has a timeout of 30 seconds.",
+      "scope": "orrin-gateway/pull/412 version gw-9d12. The diff does not show who uses the profile.",
+      "reason": "Line 7 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-3",
+          "locator": "L7",
+          "cited": "+  timeout_seconds: 30"
+        }
+      ]
+    },
+    {
+      "ref": "B-df2668ff-a586-5d77-a690-a519d6df8056@1",
+      "fixture": "P-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/profiles.yaml profile slate before the change",
+      "aspect": "timeout",
+      "claim": "Before the change, the gateway profile slate in config/profiles.yaml had a timeout of 5 seconds.",
+      "scope": "orrin-gateway/pull/415 version gw-77e0. The diff does not show who uses the profile.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-4",
+          "locator": "L6",
+          "cited": "-  timeout_seconds: 5"
+        }
+      ]
+    },
+    {
+      "ref": "B-031c66d8-6bed-5674-a5f2-081dbe1c0a2f@1",
+      "fixture": "P-4",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/profiles.yaml profile slate after the change",
+      "aspect": "timeout",
+      "claim": "After the change, the gateway profile slate in config/profiles.yaml has a timeout of 8 seconds.",
+      "scope": "orrin-gateway/pull/415 version gw-77e0. The diff does not show who uses the profile.",
+      "reason": "Line 7 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-4",
+          "locator": "L7",
+          "cited": "+  timeout_seconds: 8"
+        }
+      ]
+    },
+    {
+      "ref": "B-ecdd57ca-bcd8-523e-8749-fd797725d542@1",
+      "fixture": "P-5",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Loose roof slate",
+      "aspect": "time to repair",
+      "claim": "Loose slate on a station roof is fixed within 10 days.",
+      "scope": "orrin-buildings/roofs.md version 3. Applies to station buildings.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-5",
+          "locator": "L3",
+          "cited": "Loose slate on a station roof is fixed within 10 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-5969eefe-ee5a-540c-bc6d-1fb73d4444be@1",
+      "fixture": "P-5",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The roof of a station",
+      "aspect": "inspection",
+      "claim": "The roof of a station is inspected every spring.",
+      "scope": "orrin-buildings/roofs.md version 3. Applies to station buildings.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-5",
+          "locator": "L4",
+          "cited": "The roof of a station is inspected every spring."
+        }
+      ]
+    },
+    {
+      "ref": "B-b4b142c6-4dd6-57da-91d6-1cbe44002126@1",
+      "fixture": "P-6",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Export F7",
+      "aspect": "columns read",
+      "claim": "Export F7 selects fare_id, zone_code and price from the table fare_snapshot.",
+      "scope": "orrin-exports/jobs/f7.sql version ex-20b7. The file does not say who receives the export.",
+      "reason": "Line 2 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-6",
+          "locator": "L2",
+          "cited": "select fare_id, zone_code, price from fare_snapshot;"
+        }
+      ]
+    },
+    {
+      "ref": "B-232d5f62-1d89-51fa-9a24-9223a3e18103@1",
+      "fixture": "P-7",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The Lumen feed",
+      "aspect": "origin",
+      "claim": "The Lumen feed is built from export F7 and from nothing else.",
+      "scope": "orrin-partners/lumen/README.md version 2. Applies to the feed for the partner Lumen.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-7",
+          "locator": "L3",
+          "cited": "The Lumen feed is built from export F7 and from nothing else."
+        }
+      ]
+    },
+    {
+      "ref": "B-83c8cf68-ce90-5ab4-91a9-4c2a50bfb4b8@1",
+      "fixture": "P-7",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Lumen",
+      "aspect": "use of the feed",
+      "claim": "Lumen shows the feed in its travel planner.",
+      "scope": "orrin-partners/lumen/README.md version 2. Applies to the partner Lumen.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-7",
+          "locator": "L4",
+          "cited": "Lumen shows the feed in its travel planner."
+        }
+      ]
+    },
+    {
+      "ref": "B-1221074c-0ee1-56cb-beb2-fe9a9ccf6aaf@1",
+      "fixture": "P-8",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Fares for Lumen",
+      "aspect": "zone",
+      "claim": "Every fare that Lumen receives carries its zone until the agreement ends on 31 December 2028.",
+      "scope": "orrin-legal/agreements/lumen.md version 1. The agreement with Lumen.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-8",
+          "locator": "L3",
+          "cited": "Every fare that Lumen receives carries its zone until the agreement ends on 31 December 2028."
+        }
+      ]
+    },
+    {
+      "ref": "B-98419dfe-ec69-584e-a233-8faa9248c69e@1",
+      "fixture": "P-8",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Lumen",
+      "aspect": "payment",
+      "claim": "Lumen pays for each journey that a traveller plans.",
+      "scope": "orrin-legal/agreements/lumen.md version 1. The agreement with Lumen.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-8",
+          "locator": "L4",
+          "cited": "Lumen pays for each journey that a traveller plans."
+        }
+      ]
+    },
+    {
+      "ref": "B-d49b788f-1edb-5f78-99c8-743d88bee3be@1",
+      "fixture": "P-9",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "migrations/0031_drop_zone.sql",
+      "aspect": "dropped column",
+      "claim": "The new migration 0031_drop_zone.sql drops the column zone_code of the table fare_snapshot.",
+      "scope": "orrin-fares/pull/88 version fa-51aa. The diff does not show who reads the table.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-9",
+          "locator": "L6",
+          "cited": "+alter table fare_snapshot drop column zone_code;"
+        }
+      ]
+    },
+    {
+      "ref": "B-fc98dc7b-cd30-5107-8b9b-d0afe0c9abe9@1",
+      "fixture": "P-10",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Announcements on platforms",
+      "aspect": "time of the last one",
+      "claim": "Announcements on platforms stop at 21:00.",
+      "scope": "orrin-handbook/announcements-2025.md version 1. The rules of 2025. The page says that it applies until 31 March 2026.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-10",
+          "locator": "L3",
+          "cited": "Announcements on platforms stop at 21:00."
+        }
+      ]
+    },
+    {
+      "ref": "B-fdd3fc00-9b78-59fc-bef5-520037240fb6@1",
+      "fixture": "P-10",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The announcement rules of 2025",
+      "aspect": "validity",
+      "claim": "The announcement rules of 2025 apply until 31 March 2026.",
+      "scope": "orrin-handbook/announcements-2025.md version 1. The rules of 2025.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-10",
+          "locator": "L4",
+          "cited": "This page applies until 31 March 2026."
+        }
+      ]
+    },
+    {
+      "ref": "B-cd1a87ea-0dbb-5060-a745-0c6b803ff2d8@1",
+      "fixture": "P-11",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Announcements on platforms",
+      "aspect": "time of the last one since April 2026",
+      "claim": "From 1 April 2026, announcements on platforms stop at 22:30.",
+      "scope": "orrin-handbook/announcements-2026.md version 1. The rules of 2026.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-11",
+          "locator": "L3",
+          "cited": "From 1 April 2026, announcements on platforms stop at 22:30."
+        }
+      ]
+    },
+    {
+      "ref": "B-fb3c032e-5918-5ca8-94ae-90cdfe337ace@1",
+      "fixture": "P-11",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The text of an announcement",
+      "aspect": "length",
+      "claim": "The text of an announcement is at most two sentences long.",
+      "scope": "orrin-handbook/announcements-2026.md version 1. The rules of 2026.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-11",
+          "locator": "L4",
+          "cited": "The text of an announcement is at most two sentences long."
+        }
+      ]
+    },
+    {
+      "ref": "B-bb331082-fa4b-58cf-b99d-1fa1c35f6e47@1",
+      "fixture": "P-12",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/platform.yaml last_announcement before the change",
+      "aspect": "value",
+      "claim": "Before the change, last_announcement in config/platform.yaml was 21:00.",
+      "scope": "orrin-stations/pull/230 version st-0c4e. Merged on 10 December 2026.",
+      "reason": "Line 5 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-12",
+          "locator": "L5",
+          "cited": "-last_announcement: \"21:00\""
+        }
+      ]
+    },
+    {
+      "ref": "B-dd92112c-4950-5dea-8aa3-74e2e040323c@1",
+      "fixture": "P-12",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/platform.yaml last_announcement after the change",
+      "aspect": "value",
+      "claim": "After the change, last_announcement in config/platform.yaml is 22:15.",
+      "scope": "orrin-stations/pull/230 version st-0c4e. Merged on 10 December 2026.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-12",
+          "locator": "L6",
+          "cited": "+last_announcement: \"22:15\""
+        }
+      ]
+    },
+    {
+      "ref": "B-f8cb22d9-cfb2-5f0f-a191-babf4192fd59@1",
+      "fixture": "P-13",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Location data",
+      "aspect": "retention in apps",
+      "claim": "Every app deletes location data after 7 days.",
+      "scope": "orrin-handbook/location-data.md version 4. Applies to all apps of Orrin.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-13",
+          "locator": "L3",
+          "cited": "Every app deletes location data after 7 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-0bb4bdcd-38c7-529f-86a1-6d91daca30ce@1",
+      "fixture": "P-13",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "An app",
+      "aspect": "consent",
+      "claim": "An app asks before it reads the location for the first time.",
+      "scope": "orrin-handbook/location-data.md version 4. Applies to all apps of Orrin.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-13",
+          "locator": "L4",
+          "cited": "An app asks before it reads the location for the first time."
+        }
+      ]
+    },
+    {
+      "ref": "B-c0acbe54-93ff-53b7-86f9-08ef9ed7147c@1",
+      "fixture": "P-14",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The night inspection app",
+      "aspect": "positions of inspectors",
+      "claim": "The night inspection app may keep the positions of inspectors for up to 30 days.",
+      "scope": "orrin-safety/decisions/2026-07.md version 1. A decision of the safety board for the night inspection app alone.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-14",
+          "locator": "L3",
+          "cited": "The night inspection app may keep the positions of inspectors for up to 30 days."
+        }
+      ]
+    },
+    {
+      "ref": "B-d4735026-39fe-5ce5-abbd-764ebc734ee5@1",
+      "fixture": "P-14",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Inspectors",
+      "aspect": "work at night",
+      "claim": "Inspectors work in pairs after 23:00.",
+      "scope": "orrin-safety/decisions/2026-07.md version 1. A decision of the safety board.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-14",
+          "locator": "L4",
+          "cited": "Inspectors work in pairs after 23:00."
+        }
+      ]
+    },
+    {
+      "ref": "B-227a46d9-f722-522d-ad0d-702ace6a37c5@1",
+      "fixture": "P-15",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/settings.ts of the night inspection app",
+      "aspect": "KEEP_LOCATIONS_DAYS after the change",
+      "claim": "After the change, the night inspection app keeps locations for 21 days instead of 7.",
+      "scope": "orrin-night-inspection/pull/19 version ni-3b90. The settings of the night inspection app. The diff gives no reason.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-15",
+          "locator": "L6",
+          "cited": "+export const KEEP_LOCATIONS_DAYS = 21"
+        }
+      ]
+    },
+    {
+      "ref": "B-64a06f63-b15c-5303-8b5d-3ca67d9ef56e@1",
+      "fixture": "P-16",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "src/settings.ts of the traveller app",
+      "aspect": "KEEP_LOCATIONS_DAYS after the change",
+      "claim": "After the change, the traveller app keeps locations for 21 days instead of 7.",
+      "scope": "orrin-traveller/pull/604 version tr-8e21. The settings of the traveller app. The diff gives no reason.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-16",
+          "locator": "L6",
+          "cited": "+export const KEEP_LOCATIONS_DAYS = 21"
+        }
+      ]
+    },
+    {
+      "ref": "B-dffef986-0670-5f59-9b60-3b3f2d8b78d0@1",
+      "fixture": "P-17",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "Train doors on single-track lines",
+      "aspect": "order of closing and signal",
+      "claim": "On a line with a single track, a train closes its doors only after the crossing signal is green.",
+      "scope": "orrin-decisions/ostre-crossings.md version 2. Decided for Ostre. The page says that it holds in every region that has such a line.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-17",
+          "locator": "L3",
+          "cited": "On a line with a single track, a train closes its doors only after the crossing signal is green."
+        }
+      ]
+    },
+    {
+      "ref": "B-ed91797c-1bfa-5b78-b842-87353a8b2225@1",
+      "fixture": "P-18",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The Vestre region",
+      "aspect": "lines and tracks",
+      "claim": "The Vestre region has one line, the coast line, and it has a single track.",
+      "scope": "orrin-regions/vestre.md version 9. The Vestre region.",
+      "reason": "Line 3 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-18",
+          "locator": "L3",
+          "cited": "The Vestre region has one line, the coast line, and it has a single track."
+        }
+      ]
+    },
+    {
+      "ref": "B-3a37ce4f-d463-55b0-836a-3372e69c8e78@1",
+      "fixture": "P-18",
+      "kind": "asserted",
+      "state": "held",
+      "confidence": "high",
+      "subject": "The coast line",
+      "aspect": "stations",
+      "claim": "The coast line has eleven stations.",
+      "scope": "orrin-regions/vestre.md version 9. The Vestre region.",
+      "reason": "Line 4 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-18",
+          "locator": "L4",
+          "cited": "The coast line has eleven stations."
+        }
+      ]
+    },
+    {
+      "ref": "B-188a0c5e-43e0-58a3-b837-2810ffd7dd94@1",
+      "fixture": "P-19",
+      "kind": "observed",
+      "state": "held",
+      "confidence": "high",
+      "subject": "config/coast.yaml of Vestre",
+      "aspect": "close_doors after the change",
+      "claim": "After the change, trains of the Vestre region close their doors at the departure time instead of after green.",
+      "scope": "orrin-vestre/pull/7 version ve-d004. The configuration of the Vestre region. The diff does not describe the line.",
+      "reason": "Line 6 states it directly.",
+      "evidence": [
+        {
+          "fixture": "P-19",
+          "locator": "L6",
+          "cited": "+close_doors: at_departure_time"
+        }
+      ]
+    }
+  ]
+}

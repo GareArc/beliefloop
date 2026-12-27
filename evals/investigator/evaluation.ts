@@ -37,10 +37,12 @@ import {
 const json = async (file: string) => JSON.parse(await readFile(new URL(file, import.meta.url), "utf8"))
 
 // Version 1 is the frozen evaluation that every score recorded before version 2 rests on. Version 2 is version 1 plus the
-// files in v2/: it adds fields, scenarios and one capture, and changes no word of version 1.
-export const VERSIONS = [1, 2] as const
+// files in v2/: it adds fields, scenarios and one capture, and changes no word of version 1. Version 3 is version 2 plus the
+// files in v3/, which only add. It is not the default, so that a plain run stays comparable with the recorded ones.
+export const VERSIONS = [1, 2, 3] as const
 export type Version = (typeof VERSIONS)[number]
-export const LATEST: Version = 2
+export const DEFAULT_VERSION: Version = 2
+const companionsOf = (version: Version) => VERSIONS.filter(added => added > 1 && added <= version).map(added => `./v${added}`)
 
 export function parseVersion(text: string): Version {
   const version = VERSIONS.find(version => String(version) === text)
@@ -61,7 +63,7 @@ export type Scenario = z.infer<typeof Scenario>
 
 export async function loadScenarios(version: Version): Promise<Scenario[]> {
   const read = async (file: string) => z.strictObject({ note: z.string(), scenarios: z.array(Scenario) }).parse(await json(file)).scenarios
-  return [...(await read("./scenarios.json")), ...(version === 1 ? [] : await read("./v2/scenarios.json"))]
+  return (await Promise.all([".", ...companionsOf(version)].map(folder => read(`${folder}/scenarios.json`)))).flat()
 }
 
 // A Belief of the frozen corpus by its capture and its position there, such as `R-1#2`.
@@ -228,16 +230,18 @@ export class Labels {
 
 export async function loadLabels(version: Version): Promise<Labels> {
   const file = LabelFile.parse(await json("./labels.json"))
-  if (version === 1) return new Labels(file, version)
-  const { amendments, scenarios } = Companion.parse(await json("./v2/labels.json"))
-  for (const { scenario, topic, add } of amendments) {
-    const expectation = file.scenarios[scenario]?.expectations.find(entry => "topic" in entry && entry.topic === topic)
-    if (!expectation) throw new Error(`An amendment names no expectation: ${scenario}/${topic}`)
-    Object.assign(expectation, add)
+  for (const folder of companionsOf(version)) {
+    const { amendments, scenarios } = Companion.parse(await json(`${folder}/labels.json`))
+    for (const { scenario, topic, add } of amendments) {
+      const expectation = file.scenarios[scenario]?.expectations.find(entry => "topic" in entry && entry.topic === topic)
+      if (!expectation) throw new Error(`An amendment names no expectation: ${scenario}/${topic}`)
+      Object.assign(expectation, add)
+    }
+    const repeated = Object.keys(scenarios).filter(id => id in file.scenarios)
+    if (repeated.length > 0) throw new Error(`${folder} may not replace ${repeated.join(", ")}`)
+    Object.assign(file.scenarios, scenarios)
   }
-  const repeated = Object.keys(scenarios).filter(id => id in file.scenarios)
-  if (repeated.length > 0) throw new Error(`Version 2 may not replace ${repeated.join(", ")}`)
-  return new Labels({ ...file, scenarios: { ...file.scenarios, ...scenarios } }, version)
+  return new Labels(file, version)
 }
 
 const capturesOf = ({ known, incoming, background }: Scenario) => new Set([...known, ...incoming, ...background])
@@ -282,9 +286,8 @@ export type FrozenCorpus = { note: string; captures: { fixture: string; source: 
 
 export async function loadCorpus(version: Version): Promise<FrozenCorpus> {
   const corpus = (await json("./corpus.json")) as FrozenCorpus
-  if (version === 1) return corpus
-  const added = (await json("./v2/corpus.json")) as FrozenCorpus
-  return { ...corpus, captures: [...corpus.captures, ...added.captures], heads: [...corpus.heads, ...added.heads] }
+  const added = (await Promise.all(companionsOf(version).map(folder => json(`${folder}/corpus.json`)))) as FrozenCorpus[]
+  return { ...corpus, captures: [corpus, ...added].flatMap(({ captures }) => captures), heads: [corpus, ...added].flatMap(({ heads }) => heads) }
 }
 
 // Translates between the names of the labels and the references in one database.

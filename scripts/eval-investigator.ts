@@ -5,7 +5,7 @@
 //   bun run eval:investigator run --out <dir> [options]    REAL MODEL unless --investigator names a stub
 //   bun run eval:investigator score --out <dir> [--verdicts <file>]
 //   bun run eval:investigator selftest                     Shows that the evaluator catches every bad stub. No key
-//       `run` and `score` take --version 1|2, the latest by default. Version 1 is the frozen evaluation.
+//       `run` and `score` take --version 1|2|3, 2 by default. Version 1 is the frozen evaluation, and version 3 adds paths over several steps.
 //   bun run eval:investigator drop --out <dir>             Drops the prepared databases of <dir>
 //
 // Exits with 2 if a model key is missing and with 3 if this checkout has no Investigator.
@@ -33,7 +33,7 @@ import {
   heldOutProblem,
   type Isolation,
   type Labels,
-  LATEST,
+  DEFAULT_VERSION,
   loadCorpus,
   loadLabels,
   loadScenarios,
@@ -82,7 +82,7 @@ const { values, positionals } = parseArgs({
     // Each run opens up to 20 connections, and PostgreSQL allows 100 for everybody.
     parallel: { type: "string", default: "2" },
     verdicts: { type: "string" },
-    version: { type: "string", default: String(LATEST) },
+    version: { type: "string", default: String(DEFAULT_VERSION) },
   },
 })
 
@@ -452,10 +452,10 @@ async function selftest() {
   const out = values.out ?? (await mkdtemp(`${tmpdir()}/eval-investigator-`))
   values.runs = "1"
   try {
-    values.version = String(LATEST)
+    values.version = String(DEFAULT_VERSION)
     for (const name of Object.keys(STUBS)) {
       values.investigator = `stub:${name}`
-      values.only = scenariosFor(name, await loadScenarios(LATEST), await loadLabels(LATEST)).join(",")
+      values.only = scenariosFor(name, await loadScenarios(DEFAULT_VERSION), await loadLabels(DEFAULT_VERSION)).join(",")
       if ((await run(out)).lost > 0) throw new Error("A run was not recorded, so the test is incomplete. Run it again.")
     }
     const { checkStubs } = await import("./eval-investigator-stubs")

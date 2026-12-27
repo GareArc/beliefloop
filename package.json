@@ -26,6 +26,7 @@
     "eval:joint": "bun scripts/eval-joint.ts",
     "score:joint": "bun scripts/score-joint.ts",
     "eval:investigator": "bun scripts/eval-investigator.ts",
+    "audit:investigation": "bun scripts/audit-investigation.ts",
     "eval:investigator:live": "bun scripts/eval-investigator-live.ts",
     "eval:skeptic": "bun scripts/eval-skeptic.ts",
     "eval:dream": "bun scripts/eval-dream.ts",

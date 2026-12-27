@@ -1,0 +1,265 @@
+{
+  "note": "Which cases of version 3 the retrieval research measures, and what each is for. Expected decisions, evidence, intermediates and acceptable uncertainty stand in labels.json, v2/labels.json and v3/labels.json. Split says how a case may be used, and no case of this file is a holdout.",
+  "version": 3,
+  "splits": {
+    "development": "Exposed. May be read and used while an optimization is built.",
+    "historical regression": "Exposed, and the subject of the diagnosis of pull request 54. A change must not make them worse. Passing them shows no generalization.",
+    "independent holdout": "Empty. The locked captures of Gate 3 stay reserved for Gate 3. A holdout has to be written and frozen by somebody who does not build the optimization, before the first Phase 1 comparison."
+  },
+  "gaps": [
+    "No independent holdout.",
+    "Large candidate collections are covered up to 124 Beliefs here. Beyond that only the synthetic collections of the retrieval probe, which show rank and time and not the quality of a judgment.",
+    "The real pull requests of evals/corpus have no labels, so they show cost and shape and no correctness.",
+    "No case needs more than three hops."
+  ],
+  "cases": [
+    {
+      "scenario": "publishing-default",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "publishing-default-alone",
+      "split": "development",
+      "categories": [
+        "insufficient"
+      ]
+    },
+    {
+      "scenario": "publishing-default-told",
+      "split": "development",
+      "categories": [
+        "exception",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "publishing-other-edition",
+      "split": "development",
+      "categories": [
+        "insufficient"
+      ]
+    },
+    {
+      "scenario": "scheduled-publishing",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict",
+        "related-seeds"
+      ]
+    },
+    {
+      "scenario": "scheduled-publishing-told",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict",
+        "related-seeds"
+      ]
+    },
+    {
+      "scenario": "draft-preview",
+      "split": "development",
+      "categories": [
+        "distractors",
+        "related-seeds"
+      ]
+    },
+    {
+      "scenario": "workspace-approval",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "workspace-approval-alone",
+      "split": "development",
+      "categories": [
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "phone-refund",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "phone-refund-told",
+      "split": "development",
+      "categories": [
+        "exception"
+      ]
+    },
+    {
+      "scenario": "stall-refund",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "stall-refund-told",
+      "split": "development",
+      "categories": [
+        "direct",
+        "distractors",
+        "exception"
+      ]
+    },
+    {
+      "scenario": "loan-days-21",
+      "split": "development",
+      "categories": [
+        "direct",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "loan-days-14",
+      "split": "development",
+      "categories": [
+        "direct",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "cleanup-target",
+      "split": "development",
+      "categories": [
+        "direct",
+        "exception",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "cleanup-target-alone",
+      "split": "development",
+      "categories": [
+        "ambiguous",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "contractor-card",
+      "split": "historical regression",
+      "categories": [
+        "indirect",
+        "ambiguous"
+      ]
+    },
+    {
+      "scenario": "contractor-card-alone",
+      "split": "historical regression",
+      "categories": [
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "contractor-card-stated",
+      "split": "historical regression",
+      "categories": [
+        "indirect",
+        "multi-hop"
+      ]
+    },
+    {
+      "scenario": "four-changes",
+      "split": "historical regression",
+      "categories": [
+        "unrelated-seeds",
+        "indirect"
+      ]
+    },
+    {
+      "scenario": "four-changes-stated",
+      "split": "historical regression",
+      "categories": [
+        "unrelated-seeds",
+        "indirect",
+        "multi-hop"
+      ]
+    },
+    {
+      "scenario": "path-two-hop",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "path-two-hop-consistent",
+      "split": "development",
+      "categories": [
+        "two-hop",
+        "cross-repository",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "path-two-hop-large",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "larger-collection"
+      ]
+    },
+    {
+      "scenario": "path-three-hop",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "path-temporal",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "path-exception",
+      "split": "development",
+      "categories": [
+        "exception",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "path-exception-outside",
+      "split": "development",
+      "categories": [
+        "direct",
+        "exception",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "path-cross-region",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-scope"
+      ]
+    }
+  ]
+}
