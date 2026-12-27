@@ -39,7 +39,7 @@ afterAll(async () => {
 })
 beforeEach(() => vendor.reset())
 
-// Starts an answer and holds it in the middle, after "Up to". The blank behind it waits, because a citation could follow.
+// Starts an answer and holds it in the middle, after "Up to".
 async function hold(process: AssistantProcess, member = "robin") {
   const { promise: held, resolve: release } = Promise.withResolvers<void>()
   const { promise: left, resolve: onLeave } = Promise.withResolvers<void>()
@@ -55,7 +55,7 @@ async function hold(process: AssistantProcess, member = "robin") {
 describe("an answer", () => {
   test("cites the exact records that it was given, in the stream and in what is stored", async () => {
     vendor.research = [["r1", "r2", "r3", "r4"].map(id => ({ name: "open", input: { id } })), [{ name: "search_findings", input: { query: "limit" } }]]
-    vendor.pieces = ["The rule says 20 MB [", "1", "]. A question about it is open [2] [77", "]."]
+    vendor.pieces = ["The rule says 20 MB [[cite:", "1", "]]. A question about it is open [[cite:2]] [[cite:77", "]], and `sizes[1]` of [1, 2] stays 😀."]
     const id = await process1.create()
     const events = await process1.answer(id, QUESTION)
     const records = vendor.records()
@@ -65,7 +65,7 @@ describe("an answer", () => {
     expect(events[0]).toMatchObject({ type: "started", question: { role: "member", text: QUESTION } })
     const last = events.at(-1) as Extract<AssistantEvent, { type: "completed" }>
     expect(last.type).toBe("completed")
-    expect(last.answer.text).toBe("The rule says 20 MB [1]. A question about it is open [2].")
+    expect(last.answer.text).toBe("The rule says 20 MB [[cite:1]]. A question about it is open [[cite:2]] [[cite:?]], and `sizes[1]` of [1, 2] stays 😀.")
     expect(events.flatMap(event => (event.type === "delta" ? [event.text] : [])).join("")).toBe(last.answer.text)
     expect(events.flatMap(event => (event.type === "citation" ? [event.citation] : []))).toEqual(last.answer.citations)
     for (const { number, link } of last.answer.citations) {
@@ -97,11 +97,11 @@ describe("an answer", () => {
     const empty = await startAssistant(own.url, vendor.url)
     try {
       await empty.app.memory.sync.catchUp()
-      vendor.pieces = ["I found no record about that [1]."]
+      vendor.pieces = ["I found no record about that [[cite:1]]."]
       const events = await empty.answer(await empty.create(), QUESTION)
       expect(vendor.records()).toEqual([])
       expect(typesOf(events)).toEqual(["started", "delta", "completed"])
-      expect(events.at(-1)).toMatchObject({ type: "completed", answer: { text: "I found no record about that.", citations: [] } })
+      expect(events.at(-1)).toMatchObject({ type: "completed", answer: { text: "I found no record about that [[cite:?]].", citations: [] } })
     } finally {
       await empty.app.close()
       await own.drop()
@@ -112,7 +112,7 @@ describe("an answer", () => {
     const other = await publishedBy(process1.app.interaction, await finding.approve({ resultIndex: 0, outputIndex: 2 }))
     await conclude(process1.app.interaction, other.id)
     vendor.research = [[{ name: "search_findings", input: { query: "scanner" } }]]
-    vendor.pieces = Array.from({ length: 12 }, (_, index) => `[${index + 1}]`)
+    vendor.pieces = ["Resolved ", ...Array.from({ length: 12 }, (_, index) => `[[cite:${index + 1}]]`)]
     const id = await process1.create()
     const last = (await process1.answer(id, "scanner")).at(-1) as Extract<AssistantEvent, { type: "completed" }>
     const cited = last.answer.citations.find(({ link }) => link.ref.kind === "ticket" && link.ref.ticketId === other.id)
@@ -182,7 +182,7 @@ describe("a conversation", () => {
 
   test("is no source, no search result and no activity, and its trace has no word of it", async () => {
     const secret = "kestrelquestion"
-    vendor.pieces = ["The kestrelanswer is 20 MB [1]."]
+    vendor.pieces = ["The kestrelanswer is 20 MB [[cite:1]]."]
     vendor.research = [[{ name: "search", input: { query: `${secret} attachments` } }]]
     const id = await process1.create("robin", "kestreltitle")
     const events = await process1.answer(id, `${secret}: ${QUESTION}`)
@@ -253,7 +253,7 @@ describe("one answer at a time", () => {
     await events.leave()
     // The part that is there is stored while it runs.
     const running = await eventually(() => process1.read(id), read => answerIn(read).text !== "")
-    expect(answerIn(running)).toMatchObject({ state: "running", text: "Up to" })
+    expect(answerIn(running)).toMatchObject({ state: "running", text: "Up to " })
     expect(running.conversation.isAnswering).toBe(true)
     release()
     expect(answerIn(await eventually(() => process1.read(id), read => !read.conversation.isAnswering))).toMatchObject({ state: "completed", text: "Up to 50 MB." })
@@ -264,7 +264,7 @@ describe("a stop", () => {
   test("keeps what was written, ends the stream once and reaches the provider", async () => {
     const { id, events, answerId, left } = await hold(process1)
     const stopped = await process1.stop(id, answerId)
-    expect(stopped).toMatchObject({ status: 200, body: { id: answerId, state: "interrupted", text: "Up to" } })
+    expect(stopped).toMatchObject({ status: 200, body: { id: answerId, state: "interrupted", text: "Up to " } })
     await left
     const all = await events.rest()
     expect(typesOf(all)).toEqual(["started", "delta", "interrupted"])
@@ -281,7 +281,7 @@ describe("a stop", () => {
     const second = await startAssistant(database.url, vendor.url)
     const { id, events, answerId, left } = await hold(process1)
     const stopped = await second.stop(id, answerId)
-    expect(stopped).toMatchObject({ status: 200, body: { state: "interrupted", text: "Up to" } })
+    expect(stopped).toMatchObject({ status: 200, body: { state: "interrupted", text: "Up to " } })
     await left
     expect((await events.rest()).at(-1)).toEqual({ type: "interrupted", answer: stopped.body })
     await second.app.close()
@@ -334,7 +334,7 @@ describe("a failure", () => {
     vendor.end = end
     const { answer, error } = await failed()
     expect(error.message).toBe(message)
-    expect(answer.text).toBe("Up to")
+    expect(answer.text).toBe("Up to ")
     expect(vendor.answers()).toHaveLength(1)
   })
 
@@ -445,7 +445,7 @@ describe("a process that ends", () => {
     expect((await events.rest()).at(-1)).toMatchObject({ type: "failed", error: { code: "unavailable", retryable: true } })
     expect((await ending.ask(id, "More?")).status).toBe(503)
     await ending.app.close()
-    expect(answerIn(await process1.read(id))).toMatchObject({ state: "failed", text: "Up to" })
+    expect(answerIn(await process1.read(id))).toMatchObject({ state: "failed", text: "Up to " })
   })
 
   test("or dies loses its answer once, to whoever looks first, and cannot take it back", async () => {

@@ -16,7 +16,7 @@ export function assistantExamples({ observed, finding, ruleSourceId }: Story) {
     cite(2, beliefOf(observed), observed.claim),
     cite(3, { kind: EntityKind.Ticket, ticketId: finding.id }, finding.question),
   ] as [Citation, Citation, Citation]
-  const parts = ["The rule allows uploads of up to 50 MB for every client [1]. ", "The web gateway refuses more than 20 MB [2]. ", "Whether that is intended is an open question [3]."] as [string, string, string]
+  const parts = ["The rule allows uploads of up to 50 MB for every client [[cite:1]]. ", "The web gateway refuses more than 20 MB [[cite:2]]. ", "Whether that is intended is an open question [[cite:3]]."] as [string, string, string]
   const text = parts.join("")
 
   const question: AssistantQuestion = { id: "message-1", role: "member", text: "How large may an upload be?", createdAt: at(0) }

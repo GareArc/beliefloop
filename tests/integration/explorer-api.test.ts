@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { type SQL, sql } from "drizzle-orm"
 import { ActorKind, type Basis, type BeliefRef, beliefKey, type Mutation } from "../../contracts"
-import { type ApiOperations, type EvidenceGraph, type FindingSummary, findGraphProblem, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { type ApiOperations, type BeliefImpact, type EvidenceGraph, type FindingSummary, findGraphProblem, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { type Application, compose } from "../../src/composition"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
@@ -343,7 +343,9 @@ describe("the impact of a Belief", () => {
     for (const [at, distance] of distances) for (const { type, from, to } of links) if (type === "rests_on" && to === at && !distances.has(from)) distances.set(from, distance + 1)
     const reached = [...distances].filter(([node]) => node !== root).map(([node, distance]) => [node.slice("belief:".length), distance])
     const about = asked.filter(({ target, basis }) => [target, ...basis.premise_refs].some(ref => distances.has(`belief:${beliefKey(ref)}`))).map(({ id }) => id)
-    return { reached: Object.fromEntries(reached), about: about.toSorted() }
+    // Every premise that stands one step nearer, and no other.
+    const via = (node: string) => links.filter(({ type, from, to }) => type === "rests_on" && from === node && distances.get(to) === distances.get(node)! - 1).map(({ to }) => to.slice("belief:".length))
+    return { reached: Object.fromEntries(reached), about: about.toSorted(), via: Object.fromEntries(reached.map(([id]) => [id, via(`belief:${id}`).toSorted()])) }
   }
 
   test("equals what the tables hold downstream of each Belief", async () => {
@@ -353,6 +355,7 @@ describe("the impact of a Belief", () => {
       const expected = expectedImpact(tables, `belief:${id}`)
       expect([id, Object.fromEntries(beliefs.map(({ belief, distance }) => [belief.ref.belief_id, distance]))]).toEqual([id, expected.reached])
       expect(beliefs).toHaveLength(Object.keys(expected.reached).length)
+      expect([id, Object.fromEntries(beliefs.map(({ belief, via }) => [belief.ref.belief_id, via.map(beliefKey).toSorted()]))]).toEqual([id, expected.via])
       expect([id, tickets.map(({ finding }) => finding.id).toSorted()]).toEqual([id, expected.about])
       expect(counts.beliefs.active + counts.beliefs.retired).toBe(beliefs.length)
       expect(counts.tickets.open + counts.tickets.resolved).toBe(tickets.length)
@@ -383,7 +386,61 @@ describe("the impact of a Belief", () => {
 
   test("nothing rests on a leaf, and lost evidence makes an impact incomplete", async () => {
     expect(await impactOf(refs.epilogue!)).toMatchObject({ beliefs: [], tickets: [], sources: [], isComplete: true })
-    expect((await impactOf(refs.change!)).isComplete).toBe(false)
+    // No limit was reached. A premise is gone.
+    const { isComplete, omitted, missing, unlisted } = await impactOf(refs.change!)
+    expect({ isComplete, omitted, unlisted }).toEqual({ isComplete: false, omitted: [], unlisted: 0 })
+    expect(missing).toMatchObject([{ what: "belief" }])
+  })
+
+  const stepsOf = ({ beliefs }: Pick<BeliefImpact, "beliefs">) => beliefs.map(({ belief, distance, via }) => [belief.claim.slice("Claim ".length), distance, via.map(ref => Object.keys(refs).find(name => beliefKey(refs[name]!) === beliefKey(ref)))])
+
+  test("`via` names the premises one step nearer, and every one of them", async () => {
+    // B stands two steps away through A, and C only one, although C rests on B as well.
+    const root = await observe("R", ["S-R"], ["S-R"])
+    const a = await infer("A", [root])
+    const b = await infer("B", [a])
+    const c = await infer("C", [b, root])
+    expect(stepsOf(await impactOf(root))).toEqual([["A", 1, ["R"]], ["C", 1, ["R"]], ["B", 2, ["A"]]])
+    // Two equally short ways meet in D. The way through B is longer, and E rests on two of the same distance.
+    const a2 = await infer("A2", [root])
+    const d = await infer("D", [a, b, a2])
+    await infer("E", [b, d])
+    // What was retired since is still a step of the way.
+    await retire(a)
+    const impact = await impactOf(root)
+    expect(stepsOf(impact)).toEqual([["A", 1, ["R"]], ["C", 1, ["R"]], ["A2", 1, ["R"]], ["B", 2, ["A"]], ["D", 2, ["A", "A2"]], ["E", 3, ["B", "D"]]])
+    expect(impact.beliefs[0]!.belief.state).toBe("retired")
+    // A Ticket names what it asks about and adopts, whatever the distances.
+    await publish("across", c, resting([b, root]))
+    expect((await impactOf(root)).tickets.map(({ finding, via }) => [finding.id, via])).toEqual([["across", [c, b, root]]])
+    // With a limit, whoever is shown keeps the whole of its nearest premises.
+    expect(stepsOf(await impactOf(root, 5))).toEqual(stepsOf(impact).slice(0, 5))
+  })
+
+  test("of several roots, the nearest one counts", async () => {
+    const first = await observe("first", ["S-roots"], ["S-roots"])
+    const second = await observe("second", ["S-roots"])
+    await infer("ofFirst", [first])
+    await infer("ofBoth", [refs.ofFirst!, second, first])
+    const { direct, downstream } = await get("getProvenance", "/api/provenance?sourceId=S-roots")
+    expect(direct.beliefs).toHaveLength(2)
+    expect(stepsOf(downstream)).toEqual([["ofFirst", 1, ["first"]], ["ofBoth", 1, ["second", "first"]]])
+  })
+
+  test("a long way costs a bounded number of reads in either direction, and says that it goes on", async () => {
+    const top = await observe("top", ["S-top"], ["S-top"])
+    const long = 60
+    let last = top
+    for (let index = 0; index < long; index++) last = await infer(`step ${index}`, [last])
+    const down = await impactOf(top)
+    expect([down.beliefs.length, down.beliefs.at(-1)!.distance, down.unlisted, down.omitted, down.missing, down.isComplete]).toEqual([20, 20, 1, ["beliefs"], [], false])
+    // The other premise of `heir` stands at the end of the same way.
+    const root = await observe("besides", ["S-besides"], ["S-besides"])
+    await infer("heir", [root, last])
+    const up = await impactOf(root)
+    expect([up.beliefs.length, up.unlisted, up.omitted, up.missing, up.isComplete]).toEqual([1, 0, ["sources"], [], false])
+    // From the middle, the end is in reach, and that is all there is.
+    expect(await impactOf(refs["step 45"]!)).toMatchObject({ unlisted: 0, omitted: [], isComplete: true })
   })
 })
 
@@ -463,5 +520,18 @@ test("a wide fan-out costs as many statements as a narrow one", async () => {
   const total = 1 + 1 + wide + 20
   expect([graph.nodes.length, graph.gaps.length, graph.unlisted]).toEqual([100, 100, total - 200])
   expect(new Set(graph.gaps.map(({ reason }) => reason))).toEqual(new Set(["node_limit"]))
-  expect(await impactOf(broad, 200)).toMatchObject({ unlisted: wide - 200, isComplete: false, counts: { beliefs: { active: 200, retired: 0 } } })
+  expect(await impactOf(broad, 200)).toMatchObject({ unlisted: wide - 200, omitted: ["beliefs"], isComplete: false, counts: { beliefs: { active: 200, retired: 0 }, tickets: { open: 20 } } })
+
+  // Beliefs, Tickets and captures are limited each on their own, and what is left out is always the same.
+  const small = await impactOf(broad, 10)
+  expect([small.beliefs.length, small.tickets.length, small.unlisted, small.omitted, small.missing]).toEqual([10, 10, wide - 10, ["beliefs", "tickets"], []])
+  expect(await impactOf(broad, 10)).toEqual(small)
+  expect(small.tickets).toEqual((await impactOf(broad, 200)).tickets.slice(0, 10))
+  const captures = Array.from({ length: 12 }, (_, index) => `S-many-${index}`)
+  await observe("many", captures, captures)
+  const shared = await observe("shared", ["S-shared"], ["S-shared"])
+  await infer("ofMany", [shared, refs.many!])
+  const cited = await impactOf(shared, 5)
+  expect([cited.beliefs.length, cited.sources.length, cited.unlisted, cited.omitted, cited.isComplete]).toEqual([1, 5, 0, ["sources"], false])
+  expect(await impactOf(shared, 12)).toMatchObject({ omitted: [], missing: [], isComplete: true })
 })

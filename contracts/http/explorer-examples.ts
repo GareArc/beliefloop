@@ -91,7 +91,7 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
   const counted = (known: number) => ({ known, unknownCalls: 0 })
   const interpretation: ModelUsageView = { model: "deepseek/deepseek-flash", purpose: "judgment", calls: 1, failed: 0, inputTokens: counted(2140), cachedInputTokens: counted(1024), outputTokens: counted(310), totalTokens: counted(2450) }
   const attempt = { runId: "run-3", actor: { kind: "provider" as const, id: "provider" }, startedAt: at(10), endedAt: at(11), status: "completed" as const, failure: null, usage: [interpretation] }
-  const nothingYet = { direct: { beliefs: [], tickets: [] }, downstream: { beliefs: [], tickets: [], unlisted: 0, isComplete: true }, missing: [], notShown: NOT_SHOWN }
+  const nothingYet = { direct: { beliefs: [], tickets: [], omitted: [] }, downstream: { beliefs: [], tickets: [], unlisted: 0, omitted: [], isComplete: true }, missing: [], notShown: NOT_SHOWN }
   const { ref: _, ...pullCapture } = citedSource(sources.pull, "L1")
   const provenance: Provenance = {
     record: { repository: "acme/gateway", number: 412 },
@@ -99,8 +99,8 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
     operationId: "pull-acme-gateway-412",
     attempts: [attempt],
     capture: { ref: { source_id: sources.pull.id }, ...pullCapture },
-    direct: { beliefs: [{ ref: refOf(observed), belief: summaryOf(observed), citations: observed.basis.source_refs, isAdmitted: true }], tickets: [{ finding: open, via: [refOf(observed)] }] },
-    downstream: { beliefs: [{ belief: summaryOf(inferred), distance: 1, via: [refOf(observed)] }], tickets: [], unlisted: 0, isComplete: true },
+    direct: { beliefs: [{ ref: refOf(observed), belief: summaryOf(observed), citations: observed.basis.source_refs, isAdmitted: true }], tickets: [{ finding: open, via: [refOf(observed)] }], omitted: [] },
+    downstream: { beliefs: [{ belief: summaryOf(inferred), distance: 1, via: [refOf(observed)] }], tickets: [], unlisted: 0, omitted: [], isComplete: true },
     usage: [interpretation],
     missing: [],
     notShown: NOT_SHOWN,
@@ -133,6 +133,8 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
         tickets: [{ finding: open, via: [refOf(inferred), refOf(rule)] }, { finding: ordinary, via: [refOf(rule)] }],
         sources: [citedSource(sources.pull, "L8-L9")],
         unlisted: 0,
+        omitted: [],
+        missing: [],
         isComplete: true,
         notShown: NOT_SHOWN,
       },
@@ -221,7 +223,7 @@ export function explorerExamples({ at, belief, rule, observed, inferred, answer,
       responses: {
         nothing: {
           summary: "Nothing rests on it",
-          value: { ref: refOf(answer), counts: { beliefs: { active: 0, retired: 0 }, tickets: { open: 0, resolved: 0 }, sources: 0 }, beliefs: [], tickets: [], sources: [], unlisted: 0, isComplete: true, notShown: NOT_SHOWN },
+          value: { ref: refOf(answer), counts: { beliefs: { active: 0, retired: 0 }, tickets: { open: 0, resolved: 0 }, sources: 0 }, beliefs: [], tickets: [], sources: [], unlisted: 0, omitted: [], missing: [], isComplete: true, notShown: NOT_SHOWN },
         },
       },
     },

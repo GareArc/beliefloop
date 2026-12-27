@@ -6369,7 +6369,7 @@ Response:
 
 ### GET /api/beliefs/:beliefId/impact
 
-What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs. Operation `getBeliefImpact`. Errors: `not_found`.
+What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps. Operation `getBeliefImpact`. Errors: `not_found`.
 
 Query: `nodes` = 100.
 
@@ -6502,6 +6502,8 @@ Response:
     }
   ],
   "unlisted": 0,
+  "omitted": [],
+  "missing": [],
   "isComplete": true,
   "notShown": [
     "private_reviews"
@@ -6867,7 +6869,7 @@ Response:
 
 ### GET /api/provenance
 
-What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`. Operation `getProvenance`. Errors: `not_found`.
+What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own. Operation `getProvenance`. Errors: `not_found`.
 
 Query: `sourceId`, `repository`, `number`, `document`, `version`, `ticketId`, `nodes` = 100.
 
@@ -7008,7 +7010,8 @@ Response:
           }
         ]
       }
-    ]
+    ],
+    "omitted": []
   },
   "downstream": {
     "beliefs": [
@@ -7039,6 +7042,7 @@ Response:
     ],
     "tickets": [],
     "unlisted": 0,
+    "omitted": [],
     "isComplete": true
   },
   "usage": [
@@ -8925,7 +8929,7 @@ Response:
       "role": "assistant",
       "createdAt": "2026-12-20T09:40:00.000Z",
       "state": "completed",
-      "text": "The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].",
+      "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].",
       "citations": [
         {
           "number": 1,
@@ -9051,22 +9055,22 @@ event: citation
 data: {"type":"citation","citation":{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."}}
 
 event: delta
-data: {"type":"delta","text":"The rule allows uploads of up to 50 MB for every client [1]. "}
+data: {"type":"delta","text":"The rule allows uploads of up to 50 MB for every client [[cite:1]]. "}
 
 event: citation
 data: {"type":"citation","citation":{"number":2,"link":{"key":"belief:belief-gateway","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway"}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefId":"belief-gateway"},"query":{}}},"excerpt":null}}
 
 event: delta
-data: {"type":"delta","text":"The web gateway refuses more than 20 MB [2]. "}
+data: {"type":"delta","text":"The web gateway refuses more than 20 MB [[cite:2]]. "}
 
 event: citation
 data: {"type":"citation","citation":{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}}
 
 event: delta
-data: {"type":"delta","text":"Whether that is intended is an open question [3]."}
+data: {"type":"delta","text":"Whether that is intended is an open question [[cite:3]]."}
 
 event: completed
-data: {"type":"completed","answer":{"id":"message-2","role":"assistant","createdAt":"2026-12-20T09:40:00.000Z","state":"completed","text":"The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].","citations":[{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."},{"number":2,"link":{"key":"belief:belief-gateway","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway"}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefId":"belief-gateway"},"query":{}}},"excerpt":null},{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}],"endedAt":"2026-12-20T09:40:06.000Z"}}
+data: {"type":"completed","answer":{"id":"message-2","role":"assistant","createdAt":"2026-12-20T09:40:00.000Z","state":"completed","text":"The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].","citations":[{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."},{"number":2,"link":{"key":"belief:belief-gateway","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway"}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefId":"belief-gateway"},"query":{}}},"excerpt":null},{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}],"endedAt":"2026-12-20T09:40:06.000Z"}}
 ```
 
 </details>
@@ -9091,7 +9095,7 @@ Response:
   "role": "assistant",
   "createdAt": "2026-12-20T09:40:00.000Z",
   "state": "interrupted",
-  "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+  "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
   "citations": [
     {
       "number": 1,

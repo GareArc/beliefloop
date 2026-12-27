@@ -1,5 +1,5 @@
-import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type TicketRecord } from "../../../contracts"
-import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance } from "../../../contracts/http"
+import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type Ticket, type TicketRecord } from "../../../contracts"
+import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance, ShortenedList } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { humanTaskIdOf, operationNamedBy, sourceIdOf } from "../../modules/ingestion"
 import type { Interaction } from "../../modules/interaction"
@@ -109,32 +109,34 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
   }
 
   // What cites the capture itself: one entry for each Belief, with all of its citations.
-  async function citing(sourceId: Id | null, operationId: Id | null) {
-    if (sourceId === null) return { beliefs: [], roots: [] }
-    const [citations, entries] = await Promise.all([catalog.citationsOf(sourceId), catalog.commitsOf(operationId ? [operationId] : [])])
+  async function citing(sourceId: Id | null, operationId: Id | null, limit: number) {
+    if (sourceId === null) return { beliefs: [], roots: [], isCut: false }
+    // One more than there is room for tells whether there are more.
+    const [citations, entries] = await Promise.all([catalog.citationsOf(sourceId, limit + 1), catalog.commitsOf(operationId ? [operationId] : [])])
     const created = new Set(entries.flatMap(({ commit }) => commit.changes.map(({ belief }) => belief.belief_id)))
-    const cited = [...Map.groupBy(citations, ({ belief }) => belief.id)].map(([, own]) => ({ belief: own[0]!.belief, citations: own.map(({ ref }): SourceRef => ref) }))
+    const all = [...Map.groupBy(citations, ({ belief }) => belief.id)]
+    const cited = all.slice(0, limit).map(([, own]) => ({ belief: own[0]!.belief, citations: own.map(({ ref }): SourceRef => ref) }))
     const shown = await views.summaries(cited.map(({ belief }) => belief))
     return {
       beliefs: cited.map(({ belief, citations }, index) => ({ ref: refOf(belief), belief: shown[index]!, citations, isAdmitted: created.has(belief.id) })),
       // A record can rest on any of them, also on one that was retired since.
       roots: cited.map(({ belief }) => refOf(belief)),
+      isCut: all.length > limit,
     }
   }
 
   return async ({ query, viewerId }) => {
     const { record, processing, operationId: named, sourceId } = await read(subjectOf(query), viewerId)
-    const [{ attempts, usage, partial, hasRuns }, { beliefs, roots }, captured] = await Promise.all([
+    const [{ attempts, usage, partial, hasRuns }, { beliefs, roots, isCut }, captured] = await Promise.all([
       attemptsAt(named),
-      citing(sourceId, named),
+      citing(sourceId, named, query.nodes),
       sourceId === null ? [] : views.sources([{ source_id: sourceId }]),
     ])
-    const [adopting, impact] = await Promise.all([
-      sourceId === null ? [] : interaction.citing(roots, [sourceId]).then(ids => findings.named(ids, viewerId)),
-      impactOf(roots, query.nodes, viewerId),
-    ])
+    const [adoptingIds, impact] = await Promise.all([sourceId === null ? [] : interaction.citing(roots, [sourceId], query.nodes + 1), impactOf(roots, query.nodes, viewerId)])
+    const adopting = await findings.named(adoptingIds.slice(0, query.nodes), viewerId)
     const isRoot = new Set(roots.map(beliefKey))
-    const isDirect = new Set(adopting.map(({ ticket }) => ticket.id))
+    // By what the Ticket says and not by the list, which a limit can shorten.
+    const isDirect = ({ target, basis }: Ticket) => [target, ...basis.premise_refs].some(ref => isRoot.has(beliefKey(ref))) || basis.source_refs.some(({ source_id }) => source_id === sourceId)
     const capture = captured[0]?.source ? captured[0] : null
     const isWaiting = processing?.state === IntakeState.Pending
     // The ID of a conclusion is fixed before anybody reads it, and says nothing until then.
@@ -151,12 +153,14 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
           finding,
           via: [...new Map([ticket.target, ...ticket.basis.premise_refs].map(ref => [beliefKey(ref), ref])).values()].filter(ref => isRoot.has(beliefKey(ref))),
         })),
+        omitted: [...(isCut ? [ShortenedList.Beliefs] : []), ...(adoptingIds.length > query.nodes ? [ShortenedList.Tickets] : [])],
       },
       downstream: {
         beliefs: await shownBeliefs(views, impact.beliefs),
-        tickets: impact.tickets.filter(({ ticket }) => !isDirect.has(ticket.id)).map(({ finding, via }) => ({ finding, via })),
+        tickets: impact.tickets.filter(({ ticket }) => !isDirect(ticket)).map(({ finding, via }) => ({ finding, via })),
         unlisted: impact.unlisted,
-        isComplete: impact.unlisted === 0,
+        omitted: impact.omitted,
+        isComplete: impact.omitted.length === 0 && !isCut,
       },
       usage,
       missing: [

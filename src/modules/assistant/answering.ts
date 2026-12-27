@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { type RunActor, type CapabilityDescriptor, type ExecutionContext, Id, type JsonValue, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunBudget, Text, type TextGateway, type ToolCall } from "../../../contracts"
-import { createCitationFilter } from "./citations"
+import { createCitationFilter, withoutCitations } from "./citations"
 import { createEvidence, type Evidence, type EvidencePorts, type Found } from "./evidence"
 import type { Citation, Said } from "./ports"
 import { ANSWER, RESEARCH } from "./prompts"
@@ -52,14 +52,13 @@ const ENDS_RESEARCH: ReadonlySet<OperationErrorCode> = new Set([
 ])
 
 const asData = (value: object) => JSON.stringify(value, null, 1)
-// The numbers of an earlier answer mean nothing in this one.
-const withoutNumbers = (text: string) => text.replace(/[ \t]*\[\d+\]/g, "")
 
 function earlierOf(said: Said[]): Said[] {
   const kept: Said[] = []
   let size = 0
   for (const { role, text } of said.toReversed()) {
-    const plain = role === "assistant" ? withoutNumbers(text) : text
+    // The numbers of an earlier answer mean nothing in this one.
+    const plain = role === "assistant" ? withoutCitations(text) : text
     size += plain.length
     if (size > MAX_EARLIER_CHARS) break
     if (plain.trim() !== "") kept.unshift({ role, text: plain })
@@ -104,7 +103,7 @@ export function createAnswering({ gateway, ...ports }: AnsweringPorts): WriteAns
     let hasWords = false
     const pass = (parts: ReturnType<typeof filter.push>) => {
       for (const part of parts) {
-        if (part.type === "text") hasWords ||= part.text.trim() !== ""
+        if (part.type === "text") hasWords ||= withoutCitations(part.text).trim() !== ""
         tell(part.type === "text" ? { type: "delta", text: part.text } : { type: "citation", citation: evidence.citation(part.number)! })
       }
     }

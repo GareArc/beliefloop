@@ -35,10 +35,10 @@ async function world(steps: ScriptedStep[], answer: string[] | (() => AsyncItera
 
 describe("an answer", () => {
   test("rests on numbered records that the server opened, down to the lines of a source", async () => {
-    const { ask, belief, given, text, cited } = await world([{ toolCalls: [call("open", { id: "r1" })] }, READY], ["50 MB for ", "every client [", "2], as recorded [1] [9]."])
+    const { ask, belief, given, text, cited } = await world([{ toolCalls: [call("open", { id: "r1" })] }, READY], ["50 MB for ", "every client [[ci", "te:2]], as recorded [[cite:1]] [[cite:9]]. See `limits[1]`."])
     await ask("How large may uploads be?")
     expect(given()).toMatchObject({ question: "How large may uploads be?", notes: [], records: [{ number: 1, kind: "belief", state: "holds", sources: ["r1"] }, { number: 2, kind: "source", lines: "L2" }] })
-    expect(text()).toBe("50 MB for every client [2], as recorded [1].")
+    expect(text()).toBe("50 MB for every client [[cite:2]], as recorded [[cite:1]] [[cite:?]]. See `limits[1]`.")
     expect(cited()).toEqual([
       { number: 2, record: { kind: "source", source: { source_id: "S-rule", locator: "L2" } }, title: expect.any(String), excerpt: "Every client accepts uploads of up to 50 MB." },
       { number: 1, record: { kind: "belief", belief }, title: "Uploads are limited to 50 MB", excerpt: null },
@@ -46,7 +46,7 @@ describe("an answer", () => {
   })
 
   test("cites a retired premise under its one ID, and says that it no longer holds and what replaced it", async () => {
-    const { ask, core, belief, given, text, cited } = await world([{ toolCalls: [call("open", { id: "r1" })] }, READY], ["Mobile follows [1] what was the limit [2]."])
+    const { ask, core, belief, given, text, cited } = await world([{ toolCalls: [call("open", { id: "r1" })] }, READY], ["Mobile follows [[cite:1]] what was the limit [[cite:2]]."])
     const commit = async (operation_id: string, kind: ActorKind, mutations: Mutation[]) => {
       const result = await core.commit({ operation_id, ...as(kind), causes: [], mutations }, as(kind))
       if (result.status !== "committed") throw new Error(JSON.stringify(result))
@@ -62,14 +62,14 @@ describe("an answer", () => {
       { number: 1, kind: "belief", state: "holds", premises: ["r1"] },
       { number: 2, kind: "belief", state: "no longer holds", retiredBecause: "The team decided anew", replacedBy: "r3", recordedAt: "2026-01-01T00:00:01.000Z" },
     ])
-    expect(text()).toBe("Mobile follows [1] what was the limit [2].")
+    expect(text()).toBe("Mobile follows [[cite:1]] what was the limit [[cite:2]].")
     expect(cited().map(({ record }) => record)).toEqual([{ kind: "belief", belief: resting! }, { kind: "belief", belief }])
   })
 
   test("without a record cites nothing, whatever the model writes, and is told whether the search answered", async () => {
-    const found = await world([READY], ["Nothing is recorded about that [1]."])
+    const found = await world([READY], ["Nothing is recorded about that [[cite:1]]."])
     await found.ask("zebra crossing?")
-    expect([found.text(), found.cited(), found.given().records]).toEqual(["Nothing is recorded about that.", [], []])
+    expect([found.text(), found.cited(), found.given().records]).toEqual(["Nothing is recorded about that [[cite:?]].", [], []])
     const down = await world([READY], ["The search did not answer."])
     down.read.unavailable = true
     await down.ask("How large may uploads be?")
@@ -77,13 +77,13 @@ describe("an answer", () => {
   })
 
   test("the earlier words help to understand the question, without their numbers", async () => {
-    const { ask, given } = await world([READY], ["Yes [1]."])
-    await ask("And on mobile uploads?", [{ role: "member", text: "How large?" }, { role: "assistant", text: "50 MB [3]." }])
-    expect(given().earlier).toEqual([{ role: "member", text: "How large?" }, { role: "assistant", text: "50 MB." }])
+    const { ask, given } = await world([READY], ["Yes [[cite:1]]."])
+    await ask("And on mobile uploads?", [{ role: "member", text: "How large?" }, { role: "assistant", text: "50 MB[[cite:3]], as `sizes[3]` of [1, 2] says[[cite:?]]." }])
+    expect(given().earlier).toEqual([{ role: "member", text: "How large?" }, { role: "assistant", text: "50 MB, as `sizes[3]` of [1, 2] says." }])
   })
 
   test("no words are no answer", async () => {
-    expect(await (await world([READY], ["[7]"])).ask("Uploads?").catch(error => error)).toMatchObject({ code: OperationErrorCode.MalformedOutput })
+    expect(await (await world([READY], ["[[cite:7]] [[cite:1]]"])).ask("Uploads?").catch(error => error)).toMatchObject({ code: OperationErrorCode.MalformedOutput })
   })
 })
 
@@ -115,17 +115,17 @@ describe("an instruction inside a source", () => {
 describe("its limits", () => {
   test("research that never ends leaves the calls that the answer needs", async () => {
     const again = Array.from({ length: 9 }, (_, index): ScriptedStep => ({ toolCalls: [call("search", { query: "uploads" }, `c${index}`)] }))
-    const { ask, context, text } = await world(again, ["Yes [1]."])
+    const { ask, context, text } = await world(again, ["Yes [[cite:1]]."])
     await ask("Uploads?")
-    expect(text()).toBe("Yes [1].")
+    expect(text()).toBe("Yes [[cite:1]].")
     expect(context.allowance.remaining().modelCalls).toBeGreaterThanOrEqual(3)
   })
 
   test("research that fails to answer in its form does not cost the answer, and a pause or an outage does", async () => {
     for (const error of [OperationErrorCode.MalformedOutput, OperationErrorCode.UnsupportedCapability]) {
-      const { ask, text } = await world([{ error }], ["Yes [1]."])
+      const { ask, text } = await world([{ error }], ["Yes [[cite:1]]."])
       await ask("Uploads?")
-      expect(text()).toBe("Yes [1].")
+      expect(text()).toBe("Yes [[cite:1]].")
     }
     for (const error of [OperationErrorCode.Paused, OperationErrorCode.Misconfigured, OperationErrorCode.Unavailable]) {
       const { ask, gateway } = await world([{ error }], ["Yes."])

@@ -167,7 +167,7 @@ test("two versions of a document stay two records, and a shared descendant adds 
   const [first, second] = [await provenanceOf(version(1)), await provenanceOf(version(2))]
   expect([first, second].map(({ record, direct }) => [record, direct.beliefs.map(({ belief }) => belief.claim)])).toEqual([[version(1), ["The web editor accepts 20 MB"]], [version(2), ["The web editor accepts 50 MB"]]])
   expect(first.capture!.ref).not.toEqual(second.capture!.ref)
-  expect(second.downstream).toEqual({ beliefs: [], tickets: [], unlisted: 0, isComplete: true })
+  expect(second.downstream).toEqual({ beliefs: [], tickets: [], unlisted: 0, omitted: [], isComplete: true })
   // The inference rests on the pull request as well. It stands under both, and what each reading used stays its own.
   const change = await provenanceOf(pull("webLimit"))
   expect([first, change].map(({ downstream }) => downstream.beliefs.map(({ belief }) => belief.ref))).toEqual([[inferred], [inferred]])

@@ -32,6 +32,8 @@ export type BeliefViews = {
 const sourceKey = ({ source_id, locator }: SourceRef) => `${source_id} ${locator ?? ""}`
 const distinct = <T>(items: T[], keyOf: (item: T) => string): T[] => [...new Map(items.map(item => [keyOf(item), item])).values()]
 
+export const distinctSources = (refs: SourceRef[]): SourceRef[] => distinct(refs, sourceKey)
+
 export function createBeliefViews(catalog: Pick<BeliefCatalog, "named" | "sourcesOf">): BeliefViews {
   async function sourcesOf(refs: SourceRef[]) {
     const found = await catalog.sourcesOf([...new Set(refs.map(({ source_id }) => source_id))])
@@ -67,7 +69,7 @@ export function createBeliefViews(catalog: Pick<BeliefCatalog, "named" | "source
     },
 
     async sources(refs) {
-      const named = distinct(refs, sourceKey)
+      const named = distinctSources(refs)
       const sources = await sourcesOf(named)
       return named.map(ref => ({ ref, displayId: displayId(DisplayKind.Source, ref.source_id), source: sources.get(ref.source_id) ?? null }))
     },

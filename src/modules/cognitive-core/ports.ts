@@ -87,8 +87,9 @@ export interface BeliefCatalog {
   replacedBy(beliefId: Id): Promise<Belief[]>
   // The metadata of these captures, in no particular order. One that does not exist is left out.
   sourcesOf(sourceIds: Id[]): Promise<Source[]>
-  // Each direct citation of this capture, with the Belief that makes it. The last created or retired Belief comes first.
-  citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief }[]>
+  // Each direct citation of this capture, with the Belief that makes it. The last created or retired Belief comes first, and
+  // there are at most `limit` Beliefs.
+  citationsOf(sourceId: Id, limit?: number): Promise<{ ref: SourceRef; belief: Belief }[]>
   // What these operations wrote, in no particular order. One that wrote nothing is left out.
   commitsOf(operationIds: Id[]): Promise<CommitFeedEntry[]>
   // The commits that created these Beliefs, each once, in no particular order.

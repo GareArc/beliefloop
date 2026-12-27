@@ -13,7 +13,7 @@ export const ANSWER = `You answer the question of a member about what their work
 
 Rules
 - Use only "records". You know nothing else about this workspace. "earlier" only helps you to understand the question. It proves nothing.
-- Cite a record right after what rests on it, with its number in brackets, as [1] or [1][2]. Use only numbers of "records", and use brackets with a number for nothing else.
+- Cite a record right after what rests on it, with its number, as [[cite:1]] or [[cite:1]][[cite:2]]. Use only numbers of "records", and cite in no other way.
 - If no record answers the question, say so in one or two sentences and cite nothing. That nothing was found does not prove that there is nothing. If "notes" says that a search could not answer, say that too.
 - Say so if a record no longer holds, if a question is still open, or if something is only inferred. If records contradict each other, show both and do not decide.
 - Answer in the language of the question, short and plain. Simple Markdown is fine. Write no list of sources, because the reader sees it.

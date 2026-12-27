@@ -202,14 +202,14 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return counts!
     },
 
-    async citing(beliefs, sourceIds) {
+    async citing(beliefs, sourceIds, limit) {
       if (beliefs.length + sourceIds.length === 0) return []
       const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
       const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
       const isWantedBelief = sql`${asJson(beliefs)} @> jsonb_build_array(ref)`
       const isWantedSource = sql`${asJson(sourceIds)} @> (ref -> 'source_id')`
-      const rows = await translated(() =>
-        db
+      const rows = await translated(() => {
+        const found = db
           .select({ id: tickets.id })
           .from(tickets)
           .where(
@@ -218,8 +218,9 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
               sql`exists (select from ${citedSources} as ref where ${isWantedSource})`,
             ),
           )
-          .orderBy(asc(tickets.publishedAt), asc(tickets.id)),
-      )
+          .orderBy(asc(tickets.publishedAt), asc(tickets.id))
+        return limit === undefined ? found : found.limit(limit)
+      })
       return rows.map(({ id }) => id)
     },
 

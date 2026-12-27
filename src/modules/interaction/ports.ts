@@ -107,8 +107,8 @@ export interface InteractionStore {
   // The last resolved first.
   handoffs(query: HandoffQuery): Promise<HandoffRecord[]>
   // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
-  // directly, the oldest first.
-  citing(beliefs: BeliefRef[], sourceIds: Id[]): Promise<Id[]>
+  // directly, the oldest first and at most `limit`.
+  citing(beliefs: BeliefRef[], sourceIds: Id[], limit?: number): Promise<Id[]>
   // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
   tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
   // Those of open Tickets only, by premise or target, those that share the most of these Beliefs first.

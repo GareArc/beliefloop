@@ -61,7 +61,7 @@ export function createTicketGraph({ catalog, interaction, findings, judgments, v
     if (read.status !== ReadStatus.Ok) throw new ApiError(ApiErrorCode.NotFound, "There is no such Ticket")
     const { target, basis } = read.value.ticket
     const answers = admittedBy(read.value)
-    const evidence = await evidenceFrom(catalog, [target, ...basis.premise_refs, ...answers])
+    const { nodes: evidence } = await evidenceFrom(catalog, [target, ...basis.premise_refs, ...answers])
     const known = evidence.flatMap(({ belief }) => belief ?? [])
     const later = reuse.flatMap(use => (use.ticketId ? [{ ticketId: use.ticketId, operationId: use.operationId }] : []))
     const [beliefs, sources, found, judged] = await Promise.all([

@@ -88,18 +88,18 @@ export const MessageState = { Running: "running", Completed: "completed", Interr
 export type MessageState = ValueOf<typeof MessageState>
 
 export const Citation = z.strictObject({
-  number: z.int().positive().describe("The text has it in brackets, as `[1]`, right after what rests on it"),
+  number: z.int().positive().describe("The text has it as `[[cite:1]]`, right after what rests on it"),
   link: EvidenceLink.describe("The Ticket, the Belief or the exact lines of a capture"),
   excerpt: Text.nullable().describe("The recorded words that it rests on. Null if the title has them"),
 })
 export type Citation = z.infer<typeof Citation>
 
-const ANSWER_TEXT = "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+const ANSWER_TEXT = "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
 const answer = {
   id: Id,
   role: z.literal("assistant"),
   text: z.string().describe(ANSWER_TEXT),
-  citations: z.array(Citation).describe("Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"),
+  citations: z.array(Citation).describe("Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"),
   createdAt: Timestamp,
 }
 const finished = { ...answer, endedAt: Timestamp }

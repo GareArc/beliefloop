@@ -1329,7 +1329,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs */
+        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps */
         get: operations["getBeliefImpact"];
         put?: never;
         post?: never;
@@ -1363,7 +1363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream` */
+        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own */
         get: operations["getProvenance"];
         put?: never;
         post?: never;
@@ -4413,20 +4413,27 @@ export interface components {
                 belief: components["schemas"]["BeliefSummary"];
                 /** @description 1 if it has this Belief as a premise. The shortest way counts */
                 distance: number;
-                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                /** @description Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it */
                 via: components["schemas"]["BeliefRef"][];
             }[];
-            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first */
             tickets: {
                 finding: components["schemas"]["FindingSummary"];
-                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                /** @description Which of them the Ticket names, as its subject or in its evidence, at any distance */
                 via: components["schemas"]["BeliefRef"][];
             }[];
             /** @description The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief */
             sources: components["schemas"]["CitedSource"][];
-            /** @description How many more Beliefs stand just behind the limit */
+            /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
             unlisted: number;
-            /** @description False if there is something unlisted, or if a record that is named here cannot be found */
+            /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+            omitted: ("beliefs" | "tickets" | "sources")[];
+            /** @description Every `belief` and `source` that a record of the answer names and that cannot be found */
+            missing: {
+                what: components["schemas"]["Text"];
+                id: components["schemas"]["Text"];
+            }[];
+            /** @description Whether no limit left anything out and nothing is missing */
             isComplete: boolean;
             notShown: components["schemas"]["NotShown"];
         };
@@ -4476,6 +4483,8 @@ export interface components {
                     /** @description Which of `beliefs` it names. Empty if it cites only the capture */
                     via: components["schemas"]["BeliefRef"][];
                 }[];
+                /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                omitted: ("beliefs" | "tickets" | "sources")[];
             };
             /** @description What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again */
             downstream: {
@@ -4484,18 +4493,20 @@ export interface components {
                     belief: components["schemas"]["BeliefSummary"];
                     /** @description 1 if it has this Belief as a premise. The shortest way counts */
                     distance: number;
-                    /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                    /** @description Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it */
                     via: components["schemas"]["BeliefRef"][];
                 }[];
-                /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+                /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first */
                 tickets: {
                     finding: components["schemas"]["FindingSummary"];
-                    /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                    /** @description Which of them the Ticket names, as its subject or in its evidence, at any distance */
                     via: components["schemas"]["BeliefRef"][];
                 }[];
-                /** @description How many more Beliefs stand just behind the limit */
+                /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
                 unlisted: number;
-                /** @description False if there is something unlisted, or if a record that is named here cannot be found */
+                /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                omitted: ("beliefs" | "tickets" | "sources")[];
+                /** @description Whether no limit left anything out here or in `direct.beliefs` */
                 isComplete: boolean;
             };
             /** @description Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment */
@@ -4716,9 +4727,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             /** @constant */
@@ -4727,9 +4738,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4739,9 +4750,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4751,9 +4762,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4767,7 +4778,7 @@ export interface components {
             };
         };
         Citation: {
-            /** @description The text has it in brackets, as `[1]`, right after what rests on it */
+            /** @description The text has it as `[[cite:1]]`, right after what rests on it */
             number: number;
             /** @description The Ticket, the Belief or the exact lines of a capture */
             link: components["schemas"]["EvidenceLink"];
@@ -4818,9 +4829,9 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
                 text: string;
-                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
                 createdAt: components["schemas"]["Timestamp"];
                 endedAt: components["schemas"]["Timestamp"];
@@ -4834,9 +4845,9 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
                 text: string;
-                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
                 createdAt: components["schemas"]["Timestamp"];
                 endedAt: components["schemas"]["Timestamp"];
@@ -14127,7 +14138,7 @@ export interface operations {
                      *       "role": "assistant",
                      *       "createdAt": "2026-12-20T09:40:00.000Z",
                      *       "state": "interrupted",
-                     *       "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                     *       "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                      *       "citations": [
                      *         {
                      *           "number": 1,

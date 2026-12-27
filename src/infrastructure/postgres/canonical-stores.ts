@@ -179,9 +179,10 @@ function bindCatalog({ db: queries }: Pick<Database, "db">): BeliefCatalog {
       return translated(async () => (await queries.select(metadata).from(sources).where(inArray(sources.id, sourceIds))).map(toSource))
     },
 
-    citationsOf: sourceId =>
+    citationsOf: (sourceId, limit) =>
       translated(async () => {
-        const citing = beliefsOf(await beliefsWhere(citesSource(sourceId)).orderBy(...lastChangedFirst))
+        const found = beliefsWhere(citesSource(sourceId)).orderBy(...lastChangedFirst)
+        const citing = beliefsOf(await (limit === undefined ? found : found.limit(limit)))
         const citations = new Map(citing.flatMap(belief => belief.basis.source_refs.filter(ref => ref.source_id === sourceId).map(ref => [`${belief.id} ${ref.locator ?? ""}`, { ref, belief }] as const)))
         return [...citations.values()]
       }),

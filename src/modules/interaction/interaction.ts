@@ -101,8 +101,8 @@ export type Interaction = TicketPublisher &
     search(query: FindingSearch): Promise<RankedRows>
     count(filters?: FindingFilters): Promise<FindingCounts>
     // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
-    // directly, the oldest first.
-    citing(beliefs: BeliefRef[], sourceIds?: Id[]): Promise<Id[]>
+    // directly, the oldest first and at most `limit`.
+    citing(beliefs: BeliefRef[], sourceIds?: Id[], limit?: number): Promise<Id[]>
     // For the topic catalog: the Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a
     // person none is unread.
     tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
@@ -284,7 +284,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
     list: async (filter = {}) => store.list(parse<FindingQuery>(QueryInput, filter)),
     search: query => store.search(query),
     count: async (filter = {}) => store.count(parse<FindingFilters>(FiltersInput, filter)),
-    citing: (beliefs, sourceIds = []) => store.citing(beliefs, sourceIds),
+    citing: (beliefs, sourceIds = [], limit) => store.citing(beliefs, sourceIds, limit),
     tagged: (tagIds, personId) => store.tagged(tagIds, personId),
     findOpen: (beliefs, limit) => store.findOpen(beliefs, limit),
 

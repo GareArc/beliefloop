@@ -26,19 +26,30 @@ export type TicketTracePorts = {
   views: BeliefViews
 }
 
+type Reached = { ref: BeliefRef; belief: Belief | null }
+
 // Every premise down to the last one, each once and level by level, so that a shared one costs nothing more. `belief` is
-// null for one that cannot be found. The way ends before those in `except`.
-export async function evidenceFrom(catalog: Pick<BeliefCatalog, "named">, roots: BeliefRef[], except: BeliefRef[] = []): Promise<{ ref: BeliefRef; belief: Belief | null }[]> {
-  const nodes = new Map<string, { ref: BeliefRef; belief: Belief | null }>()
+// null for one that cannot be found. The way ends before those in `except`. It reads at most `limit` Beliefs in at most
+// `steps` levels, the nearest first, and `isCut` says that there are more.
+export async function evidenceFrom(
+  catalog: Pick<BeliefCatalog, "named">,
+  roots: BeliefRef[],
+  { except = [], limit = Infinity, steps = Infinity }: { except?: BeliefRef[]; limit?: number; steps?: number } = {},
+): Promise<{ nodes: Reached[]; isCut: boolean }> {
+  const nodes = new Map<string, Reached>()
   const isLeftOut = new Set(except.map(beliefKey))
   const next = (refs: BeliefRef[]) => distinctRefs(refs).filter(ref => !nodes.has(beliefKey(ref)) && !isLeftOut.has(beliefKey(ref)))
   let level = next(roots)
-  while (level.length > 0) {
-    const found = new Map((await catalog.named(level.map(beliefKey))).map(belief => [belief.id, belief]))
-    for (const ref of level) nodes.set(beliefKey(ref), { ref, belief: found.get(beliefKey(ref)) ?? null })
-    level = next([...found.values()].flatMap(({ basis }) => basis.premise_refs))
+  for (let step = 0; level.length > 0 && step < steps && nodes.size < limit; step++) {
+    const taken = level.slice(0, limit - nodes.size)
+    const left = level.slice(taken.length)
+    const found = new Map((await catalog.named(taken.map(beliefKey))).map(belief => [belief.id, belief]))
+    const read = taken.map(ref => ({ ref, belief: found.get(beliefKey(ref)) ?? null }))
+    for (const node of read) nodes.set(beliefKey(node.ref), node)
+    // In the order of the references, so that a limit always leaves out the same ones.
+    level = [...left, ...next(read.flatMap(({ belief }) => belief?.basis.premise_refs ?? []))]
   }
-  return [...nodes.values()]
+  return { nodes: [...nodes.values()], isCut: level.length > 0 }
 }
 
 // The evidence of one published finding. It goes only along what the Ticket itself adopted, so nothing else that the same
@@ -77,7 +88,7 @@ export function createTicketTrace({ traces, catalog, interaction, views }: Ticke
     const { ticket } = read.value
     const { operationId } = ticket.candidate
     const roots = distinctRefs([ticket.target, ...ticket.basis.premise_refs])
-    const [evidence, judgment, attempts, reuse] = await Promise.all([
+    const [{ nodes: evidence }, judgment, attempts, reuse] = await Promise.all([
       evidenceFrom(catalog, roots),
       traces.findJudgment(operationId),
       traces.runsOf(operationId),

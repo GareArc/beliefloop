@@ -165,7 +165,12 @@ export const BeliefReplacements = z.strictObject({
 })
 export type BeliefReplacements = z.infer<typeof BeliefReplacements>
 
-const via = z.array(BeliefRef).min(1).describe("The Beliefs through which it does, each one step before it. Several if branches meet there")
+export const ShortenedList = { Beliefs: "beliefs", Tickets: "tickets", Sources: "sources" } as const
+export type ShortenedList = ValueOf<typeof ShortenedList>
+const omitted = z
+  .array(z.enum(ShortenedList))
+  .describe("Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`")
+const via = z.array(BeliefRef).min(1)
 export const BeliefImpact = z.strictObject({
   ref: BeliefRef,
   counts: z
@@ -175,11 +180,13 @@ export const BeliefImpact = z.strictObject({
       sources: Count.describe("Each capture once, however many of its lines are cited"),
     })
     .describe("Over what the lists hold. If `isComplete` is false, there are at least that many"),
-  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via })).describe("What rests on it, directly or through other Beliefs. The nearest first"),
-  tickets: z.array(z.strictObject({ finding: FindingSummary, via })).describe("Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"),
+  beliefs: z.array(z.strictObject({ belief: BeliefSummary, distance: z.int().positive().describe("1 if it has this Belief as a premise. The shortest way counts"), via: via.describe("Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it") })).describe("What rests on it, directly or through other Beliefs. The nearest first"),
+  tickets: z.array(z.strictObject({ finding: FindingSummary, via: via.describe("Which of them the Ticket names, as its subject or in its evidence, at any distance") })).describe("Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first"),
   sources: z.array(CitedSource).describe("The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief"),
-  unlisted: Count.describe("How many more Beliefs stand just behind the limit"),
-  isComplete: z.boolean().describe("False if there is something unlisted, or if a record that is named here cannot be found"),
+  unlisted: Count.describe("How many more Beliefs stand just behind the limit. They can have dependents of their own"),
+  omitted,
+  missing: TicketTrace.shape.missing.describe("Every `belief` and `source` that a record of the answer names and that cannot be found"),
+  isComplete: z.boolean().describe("Whether no limit left anything out and nothing is missing"),
   notShown: NotShown,
 })
 export type BeliefImpact = z.infer<typeof BeliefImpact>
@@ -218,9 +225,12 @@ export const Provenance = z.strictObject({
         }),
       ),
       tickets: z.array(z.strictObject({ finding: FindingSummary, via: z.array(BeliefRef).describe("Which of `beliefs` it names. Empty if it cites only the capture") })),
+      omitted,
     })
     .describe("What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture"),
-  downstream: BeliefImpact.pick({ beliefs: true, tickets: true, unlisted: true, isComplete: true }).describe("What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again"),
+  downstream: BeliefImpact.pick({ beliefs: true, tickets: true, unlisted: true, omitted: true })
+    .extend({ isComplete: z.boolean().describe("Whether no limit left anything out here or in `direct.beliefs`") })
+    .describe("What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again"),
   usage: z.array(ModelUsageView).describe("Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment"),
   missing: TicketTrace.shape.missing.describe("What is recorded only in part or was not found: a `run`, of which nothing or not everything is left, or the `trace` of an operation that has no run. The usage is then a lower bound"),
   notShown: NotShown,
@@ -253,7 +263,7 @@ export const EXPLORER_OPERATIONS = {
   getBeliefImpact: operation({
     method: HttpMethod.Get,
     path: "/api/beliefs/:beliefId/impact",
-    summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs",
+    summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps",
     params: beliefPath,
     query: { nodes },
     response: BeliefImpact,
@@ -270,7 +280,7 @@ export const EXPLORER_OPERATIONS = {
     method: HttpMethod.Get,
     path: "/api/provenance",
     summary:
-      "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`",
+      "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own",
     errors: [ApiErrorCode.NotFound],
     query: {
       sourceId: Id.optional(),

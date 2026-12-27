@@ -13782,7 +13782,7 @@
         "tags": [
           "Belief explorer"
         ],
-        "summary": "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs",
+        "summary": "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps",
         "x-access": "member",
         "x-implementation-status": "implemented",
         "parameters": [
@@ -13939,6 +13939,8 @@
                         }
                       ],
                       "unlisted": 0,
+                      "omitted": [],
+                      "missing": [],
                       "isComplete": true,
                       "notShown": [
                         "private_reviews"
@@ -13966,6 +13968,8 @@
                       "tickets": [],
                       "sources": [],
                       "unlisted": 0,
+                      "omitted": [],
+                      "missing": [],
                       "isComplete": true,
                       "notShown": [
                         "private_reviews"
@@ -14628,7 +14632,7 @@
         "tags": [
           "Belief explorer"
         ],
-        "summary": "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits the Beliefs in `downstream`",
+        "summary": "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own",
         "x-access": "member",
         "x-implementation-status": "implemented",
         "parameters": [
@@ -14831,7 +14835,8 @@
                               }
                             ]
                           }
-                        ]
+                        ],
+                        "omitted": []
                       },
                       "downstream": {
                         "beliefs": [
@@ -14862,6 +14867,7 @@
                         ],
                         "tickets": [],
                         "unlisted": 0,
+                        "omitted": [],
                         "isComplete": true
                       },
                       "usage": [
@@ -14899,12 +14905,14 @@
                     "value": {
                       "direct": {
                         "beliefs": [],
-                        "tickets": []
+                        "tickets": [],
+                        "omitted": []
                       },
                       "downstream": {
                         "beliefs": [],
                         "tickets": [],
                         "unlisted": 0,
+                        "omitted": [],
                         "isComplete": true
                       },
                       "missing": [],
@@ -14991,12 +14999,14 @@
                     "value": {
                       "direct": {
                         "beliefs": [],
-                        "tickets": []
+                        "tickets": [],
+                        "omitted": []
                       },
                       "downstream": {
                         "beliefs": [],
                         "tickets": [],
                         "unlisted": 0,
+                        "omitted": [],
                         "isComplete": true
                       },
                       "missing": [],
@@ -22249,7 +22259,7 @@
                           "role": "assistant",
                           "createdAt": "2026-12-20T09:40:00.000Z",
                           "state": "completed",
-                          "text": "The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].",
+                          "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].",
                           "citations": [
                             {
                               "number": 1,
@@ -22348,7 +22358,7 @@
                           "role": "assistant",
                           "createdAt": "2026-12-20T09:40:00.000Z",
                           "state": "running",
-                          "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                          "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                           "citations": [
                             {
                               "number": 1,
@@ -22404,7 +22414,7 @@
                           "role": "assistant",
                           "createdAt": "2026-12-20T09:40:00.000Z",
                           "state": "interrupted",
-                          "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                          "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                           "citations": [
                             {
                               "number": 1,
@@ -22461,7 +22471,7 @@
                           "role": "assistant",
                           "createdAt": "2026-12-20T09:40:00.000Z",
                           "state": "failed",
-                          "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                          "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                           "citations": [
                             {
                               "number": 1,
@@ -22649,15 +22659,15 @@
                 },
                 "examples": {
                   "default": {
-                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [1]. \"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":2,\"link\":{\"key\":\"belief:belief-gateway\",\"ref\":{\"kind\":\"belief\",\"belief\":{\"belief_id\":\"belief-gateway\"}},\"displayId\":\"B-KX4GV\",\"title\":\"The web gateway refuses request bodies above 20 MB.\",\"destination\":{\"operation\":\"getBelief\",\"params\":{\"beliefId\":\"belief-gateway\"},\"query\":{}}},\"excerpt\":null}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The web gateway refuses more than 20 MB [2]. \"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":3,\"link\":{\"key\":\"ticket:ticket-1\",\"ref\":{\"kind\":\"ticket\",\"ticketId\":\"ticket-1\"},\"displayId\":\"F-6YR4B\",\"title\":\"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?\",\"destination\":{\"operation\":\"getTicket\",\"params\":{\"ticketId\":\"ticket-1\"},\"query\":{}}},\"excerpt\":null}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"Whether that is intended is an open question [3].\"}\n\nevent: completed\ndata: {\"type\":\"completed\",\"answer\":{\"id\":\"message-2\",\"role\":\"assistant\",\"createdAt\":\"2026-12-20T09:40:00.000Z\",\"state\":\"completed\",\"text\":\"The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].\",\"citations\":[{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"},{\"number\":2,\"link\":{\"key\":\"belief:belief-gateway\",\"ref\":{\"kind\":\"belief\",\"belief\":{\"belief_id\":\"belief-gateway\"}},\"displayId\":\"B-KX4GV\",\"title\":\"The web gateway refuses request bodies above 20 MB.\",\"destination\":{\"operation\":\"getBelief\",\"params\":{\"beliefId\":\"belief-gateway\"},\"query\":{}}},\"excerpt\":null},{\"number\":3,\"link\":{\"key\":\"ticket:ticket-1\",\"ref\":{\"kind\":\"ticket\",\"ticketId\":\"ticket-1\"},\"displayId\":\"F-6YR4B\",\"title\":\"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?\",\"destination\":{\"operation\":\"getTicket\",\"params\":{\"ticketId\":\"ticket-1\"},\"query\":{}}},\"excerpt\":null}],\"endedAt\":\"2026-12-20T09:40:06.000Z\"}}\n\n"
+                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [[cite:1]]. \"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":2,\"link\":{\"key\":\"belief:belief-gateway\",\"ref\":{\"kind\":\"belief\",\"belief\":{\"belief_id\":\"belief-gateway\"}},\"displayId\":\"B-KX4GV\",\"title\":\"The web gateway refuses request bodies above 20 MB.\",\"destination\":{\"operation\":\"getBelief\",\"params\":{\"beliefId\":\"belief-gateway\"},\"query\":{}}},\"excerpt\":null}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The web gateway refuses more than 20 MB [[cite:2]]. \"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":3,\"link\":{\"key\":\"ticket:ticket-1\",\"ref\":{\"kind\":\"ticket\",\"ticketId\":\"ticket-1\"},\"displayId\":\"F-6YR4B\",\"title\":\"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?\",\"destination\":{\"operation\":\"getTicket\",\"params\":{\"ticketId\":\"ticket-1\"},\"query\":{}}},\"excerpt\":null}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"Whether that is intended is an open question [[cite:3]].\"}\n\nevent: completed\ndata: {\"type\":\"completed\",\"answer\":{\"id\":\"message-2\",\"role\":\"assistant\",\"createdAt\":\"2026-12-20T09:40:00.000Z\",\"state\":\"completed\",\"text\":\"The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].\",\"citations\":[{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"},{\"number\":2,\"link\":{\"key\":\"belief:belief-gateway\",\"ref\":{\"kind\":\"belief\",\"belief\":{\"belief_id\":\"belief-gateway\"}},\"displayId\":\"B-KX4GV\",\"title\":\"The web gateway refuses request bodies above 20 MB.\",\"destination\":{\"operation\":\"getBelief\",\"params\":{\"beliefId\":\"belief-gateway\"},\"query\":{}}},\"excerpt\":null},{\"number\":3,\"link\":{\"key\":\"ticket:ticket-1\",\"ref\":{\"kind\":\"ticket\",\"ticketId\":\"ticket-1\"},\"displayId\":\"F-6YR4B\",\"title\":\"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?\",\"destination\":{\"operation\":\"getTicket\",\"params\":{\"ticketId\":\"ticket-1\"},\"query\":{}}},\"excerpt\":null}],\"endedAt\":\"2026-12-20T09:40:06.000Z\"}}\n\n"
                   },
                   "interrupted": {
                     "summary": "Somebody stopped it with `stopAnswer`",
-                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [1]. \"}\n\nevent: interrupted\ndata: {\"type\":\"interrupted\",\"answer\":{\"id\":\"message-2\",\"role\":\"assistant\",\"createdAt\":\"2026-12-20T09:40:00.000Z\",\"state\":\"interrupted\",\"text\":\"The rule allows uploads of up to 50 MB for every client [1]. \",\"citations\":[{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}],\"endedAt\":\"2026-12-20T09:40:02.000Z\"}}\n\n"
+                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [[cite:1]]. \"}\n\nevent: interrupted\ndata: {\"type\":\"interrupted\",\"answer\":{\"id\":\"message-2\",\"role\":\"assistant\",\"createdAt\":\"2026-12-20T09:40:00.000Z\",\"state\":\"interrupted\",\"text\":\"The rule allows uploads of up to 50 MB for every client [[cite:1]]. \",\"citations\":[{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}],\"endedAt\":\"2026-12-20T09:40:02.000Z\"}}\n\n"
                   },
                   "failed": {
                     "summary": "It broke off after the first words",
-                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [1]. \"}\n\nevent: failed\ndata: {\"type\":\"failed\",\"error\":{\"code\":\"unavailable\",\"message\":\"The model did not answer in time\",\"retryable\":true}}\n\n"
+                    "value": "event: started\ndata: {\"type\":\"started\",\"question\":{\"id\":\"message-1\",\"role\":\"member\",\"text\":\"How large may an upload be?\",\"createdAt\":\"2026-12-20T09:40:00.000Z\"},\"answerId\":\"message-2\"}\n\nevent: citation\ndata: {\"type\":\"citation\",\"citation\":{\"number\":1,\"link\":{\"key\":\"source:source-upload-rules-1\",\"ref\":{\"kind\":\"source\",\"source\":{\"source_id\":\"source-upload-rules-1\",\"locator\":\"L3\"}},\"displayId\":\"S-YQ5AI\",\"title\":\"document:upload-rules.md\",\"destination\":{\"operation\":\"getSourceFragment\",\"params\":{\"sourceId\":\"source-upload-rules-1\"},\"query\":{\"locator\":\"L3\"}}},\"excerpt\":\"Every client accepts uploads of up to 50 MB.\"}}\n\nevent: delta\ndata: {\"type\":\"delta\",\"text\":\"The rule allows uploads of up to 50 MB for every client [[cite:1]]. \"}\n\nevent: failed\ndata: {\"type\":\"failed\",\"error\":{\"code\":\"unavailable\",\"message\":\"The model did not answer in time\",\"retryable\":true}}\n\n"
                   },
                   "withoutEvidence": {
                     "summary": "No record answers it. The answer says so and cites nothing",
@@ -22788,7 +22798,7 @@
                   "role": "assistant",
                   "createdAt": "2026-12-20T09:40:00.000Z",
                   "state": "interrupted",
-                  "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                  "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                   "citations": [
                     {
                       "number": 1,
@@ -39067,7 +39077,7 @@
                   "items": {
                     "$ref": "#/components/schemas/BeliefRef"
                   },
-                  "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                  "description": "Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it"
                 }
               },
               "required": [
@@ -39093,7 +39103,7 @@
                   "items": {
                     "$ref": "#/components/schemas/BeliefRef"
                   },
-                  "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                  "description": "Which of them the Ticket names, as its subject or in its evidence, at any distance"
                 }
               },
               "required": [
@@ -39102,7 +39112,7 @@
               ],
               "additionalProperties": false
             },
-            "description": "Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"
+            "description": "Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first"
           },
           "sources": {
             "type": "array",
@@ -39115,11 +39125,43 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "How many more Beliefs stand just behind the limit"
+            "description": "How many more Beliefs stand just behind the limit. They can have dependents of their own"
+          },
+          "omitted": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "beliefs",
+                "tickets",
+                "sources"
+              ]
+            },
+            "description": "Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`"
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "what": {
+                  "$ref": "#/components/schemas/Text"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/Text"
+                }
+              },
+              "required": [
+                "what",
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            "description": "Every `belief` and `source` that a record of the answer names and that cannot be found"
           },
           "isComplete": {
             "type": "boolean",
-            "description": "False if there is something unlisted, or if a record that is named here cannot be found"
+            "description": "Whether no limit left anything out and nothing is missing"
           },
           "notShown": {
             "$ref": "#/components/schemas/NotShown"
@@ -39132,6 +39174,8 @@
           "tickets",
           "sources",
           "unlisted",
+          "omitted",
+          "missing",
           "isComplete",
           "notShown"
         ],
@@ -39366,11 +39410,24 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "omitted": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "beliefs",
+                    "tickets",
+                    "sources"
+                  ]
+                },
+                "description": "Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`"
               }
             },
             "required": [
               "beliefs",
-              "tickets"
+              "tickets",
+              "omitted"
             ],
             "additionalProperties": false,
             "description": "What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture"
@@ -39398,7 +39455,7 @@
                       "items": {
                         "$ref": "#/components/schemas/BeliefRef"
                       },
-                      "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                      "description": "Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it"
                     }
                   },
                   "required": [
@@ -39424,7 +39481,7 @@
                       "items": {
                         "$ref": "#/components/schemas/BeliefRef"
                       },
-                      "description": "The Beliefs through which it does, each one step before it. Several if branches meet there"
+                      "description": "Which of them the Ticket names, as its subject or in its evidence, at any distance"
                     }
                   },
                   "required": [
@@ -39433,23 +39490,36 @@
                   ],
                   "additionalProperties": false
                 },
-                "description": "Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence"
+                "description": "Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first"
               },
               "unlisted": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many more Beliefs stand just behind the limit"
+                "description": "How many more Beliefs stand just behind the limit. They can have dependents of their own"
+              },
+              "omitted": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "beliefs",
+                    "tickets",
+                    "sources"
+                  ]
+                },
+                "description": "Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`"
               },
               "isComplete": {
                 "type": "boolean",
-                "description": "False if there is something unlisted, or if a record that is named here cannot be found"
+                "description": "Whether no limit left anything out here or in `direct.beliefs`"
               }
             },
             "required": [
               "beliefs",
               "tickets",
               "unlisted",
+              "omitted",
               "isComplete"
             ],
             "additionalProperties": false,
@@ -40429,14 +40499,14 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
               },
               "citations": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Citation"
                 },
-                "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
               },
               "createdAt": {
                 "$ref": "#/components/schemas/Timestamp"
@@ -40468,14 +40538,14 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
               },
               "citations": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Citation"
                 },
-                "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
               },
               "createdAt": {
                 "$ref": "#/components/schemas/Timestamp"
@@ -40511,14 +40581,14 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
               },
               "citations": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Citation"
                 },
-                "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
               },
               "createdAt": {
                 "$ref": "#/components/schemas/Timestamp"
@@ -40554,14 +40624,14 @@
               },
               "text": {
                 "type": "string",
-                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
               },
               "citations": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Citation"
                 },
-                "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
               },
               "createdAt": {
                 "$ref": "#/components/schemas/Timestamp"
@@ -40627,7 +40697,7 @@
             "type": "integer",
             "exclusiveMinimum": 0,
             "maximum": 9007199254740991,
-            "description": "The text has it in brackets, as `[1]`, right after what rests on it"
+            "description": "The text has it as `[[cite:1]]`, right after what rests on it"
           },
           "link": {
             "description": "The Ticket, the Belief or the exact lines of a capture",
@@ -40825,14 +40895,14 @@
                   },
                   "text": {
                     "type": "string",
-                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
                   },
                   "citations": {
                     "type": "array",
                     "items": {
                       "$ref": "#/components/schemas/Citation"
                     },
-                    "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                    "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
                   },
                   "createdAt": {
                     "$ref": "#/components/schemas/Timestamp"
@@ -40882,14 +40952,14 @@
                   },
                   "text": {
                     "type": "string",
-                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote. It has no link and no image in the form of Markdown. Show no HTML of it and load nothing that it names"
+                    "description": "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
                   },
                   "citations": {
                     "type": "array",
                     "items": {
                       "$ref": "#/components/schemas/Citation"
                     },
-                    "description": "Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"
+                    "description": "Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"
                   },
                   "createdAt": {
                     "$ref": "#/components/schemas/Timestamp"

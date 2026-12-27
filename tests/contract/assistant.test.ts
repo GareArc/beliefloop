@@ -24,7 +24,7 @@ describe("a streamed answer", () => {
       const known = new Set<number>()
       for (const event of events) {
         if (event.type === "citation") known.add(event.citation.number)
-        if (event.type === "delta") for (const [, number] of event.text.matchAll(/\[(\d+)\]/g)) expect(known).toContain(Number(number))
+        if (event.type === "delta") for (const [, number] of event.text.matchAll(/\[\[cite:(\d+)\]\]/g)) expect(known).toContain(Number(number))
       }
     }
   })
@@ -39,7 +39,7 @@ describe("a conversation", () => {
     const answers = conversations.flatMap(({ messages }) => messages).filter((message): message is AssistantAnswer => message.role === "assistant")
     expect(new Set(answers.map(({ state }) => state))).toEqual(new Set(["completed", "running", "interrupted", "failed"]))
     for (const { text, citations } of answers) {
-      expect([...text.matchAll(/\[(\d+)\]/g)].map(([, number]) => Number(number))).toEqual(citations.map(({ number }) => number))
+      expect([...text.matchAll(/\[\[cite:(\d+)\]\]/g)].map(([, number]) => Number(number))).toEqual(citations.map(({ number }) => number))
       for (const { link } of citations) expect(EvidenceRef.safeParse(link.ref).success).toBe(true)
     }
   })
