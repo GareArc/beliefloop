@@ -1,23 +1,27 @@
 # Criteria for the confirmation
 
-Written on 27 December 2026 after the exploratory runs on public cases, and committed before any run on a private set. Nothing here changes afterwards. A result that misses a criterion is reported as missed.
+Written on 27 December 2026 after the exploratory runs on public cases, and committed before any run on a private set. Nothing here changes afterwards. A result that misses a criterion is reported as missed. A first version asked every candidate for 40% fewer reasoning tokens. The live runs then showed two different kinds of candidate, so each now has its own claim. No private result was known at that time.
 
-**What is compared.** The control `group`, which is the Investigator as implemented, with the candidates named at the end of this page. Live investigations with their own searches, all Seeds of a capture, default limits, three runs per case, all arms in one batch in a mixed order.
+**What is compared.** The control `group`, the Investigator as implemented, with three candidates. Live investigations with their own searches, all Seeds of a capture, default limits, three runs per case, all arms in one batch in a mixed order.
 
-**Step 1, validation.** 8 cases, 17 expectations, so 51 per arm. It chooses at most one candidate. **Step 2, holdout.** The same size, once, with the control and the chosen candidate only. The evaluator returns totals and totals by category, nothing about a case.
+**Step 1, validation.** 8 cases, 17 expectations, so 51 per arm. **Step 2, holdout.** The same size, once, with the control and one candidate. That is the candidate that holds its claim in step 1. If several do, it is the one with the most passes, then the cheaper one. If none does, it is the one with the most passes that is not rejected, and the holdout then only reports. The evaluator returns totals and totals by category, nothing about a case.
 
-A candidate is **supported** if every line holds in both steps:
-
-| | Criterion, against the control in the same step |
+| Candidate | Claim |
 |---|---|
-| Outcomes | At most 2 of 51 expectations fewer pass |
-| Direct questions | None fewer passes |
-| Paths, counterevidence and exceptions, each | At most 1 fewer passes |
-| Needless questions on cases that expect none | At most 1 more |
-| Lost Seeds, and runs without a complete judgment | Not more |
-| Reasoning tokens per run | At least 40% fewer, and the whole 95% interval below 1 |
-| Cost per run | At least 30% lower, and the whole 95% interval below 1 |
+| `answers-low` | Exploration as today and a separate answer with low effort: equally good, at least 25% fewer reasoning tokens and at least 15% lower cost per run |
+| `shared-each-low` | One exploration, then one answer per Seed with low effort: more expectations pass than in the control, and a run costs no more |
+| `low-everywhere` | Low effort in every call: equally good, at least 40% fewer reasoning tokens and at least 30% lower cost per run |
 
-It is **rejected** if it loses more than 4 of 51 expectations, or a direct question in both steps. Anything between is **undecided** and needs more cases.
+**Equally good** means, against the control of the same step:
 
-**What this can show.** Eight cases per step find a large loss. They cannot exclude a small one: if both arms are equally good, a difference of 2 or 3 of 51 is common. "Supported" means that no loss was found at this size, not that there is none.
+| | At most |
+|---|---|
+| Passed expectations | 2 of 51 fewer |
+| Direct questions passed | None fewer |
+| Paths, and counterevidence with exceptions, each | 1 fewer |
+| Needless questions where none is expected | 1 more |
+| Lost Seeds, runs without a complete judgment | None more |
+
+A saving counts only if the whole 95% interval of the paired ratio is below 1. A candidate is **rejected** if it passes more than 4 of 51 fewer. Anything between is **undecided** and needs more cases. The targets of the research brief, 40% fewer reasoning tokens and 30% lower cost, are reported for every candidate.
+
+**What this can show.** Eight cases find a large loss and cannot exclude a small one. The exploratory runs hold an accidental test of that: `reserve` differs from `group` only when an answer is cut off, and still got 3 expectations better, 5 worse and 14% fewer reasoning tokens. So a difference of this size is noise, and the intervals are too narrow with so few cases. "Holds" means that no loss was found at this size.

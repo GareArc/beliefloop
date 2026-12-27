@@ -73,7 +73,7 @@ function judge(record: RunRecord) {
       scenario: record.scenario, repeat: record.repeat, topic: score.topic, expected: score.expected, outcome: score.outcome, trial: score.trial, asked: score.asked, decided: score.decided,
       isOpen: entry?.open_labels.some(({ topic }) => topic === score.topic) ?? false, categories: entry?.categories ?? [], split: entry?.split ?? "private",
       isPath: score.association !== null, finding: score.association?.finding ?? null, discovery: score.association?.discovery ?? null,
-      required: required.length, requiredCited: required.filter(({ stages }) => stages.adopted).length, labelled: score.evidence.length, cited: score.evidence.filter(({ stages }) => stages.adopted).length,
+      required: required.length, requiredCited: required.filter(({ stages }) => stages.adopted).length, requiredOpened: required.filter(({ stages }) => stages.opened).length, labelled: score.evidence.length, cited: score.evidence.filter(({ stages }) => stages.adopted).length,
       unnecessary: score.reviews.unnecessary, duplicate: score.reviews.duplicate, interference: score.interference.length,
     }
   })
@@ -95,6 +95,7 @@ function qualityOf(all: Judged[]) {
     rightDecision: count(all, ({ trial }) => trial === Trial.Right), noJudgment: count(all, ({ decided }) => !decided),
     missedQuestions: `${count(asks, ({ asked }) => !asked)}/${asks.length}`, needlessQuestions: `${count(nones, ({ asked }) => asked)}/${nones.length}`, uncertainPassed: `${count(open, ({ outcome }) => outcome === Outcome.Pass || outcome === Outcome.Reader)}/${open.length}`,
     pathsFound: `${count(paths, ({ finding }) => finding?.startsWith("found") ?? false)}/${paths.length}`, pathsInPart: count(paths, ({ finding }) => finding?.startsWith("part") ?? false),
+    requiredOpened: `${add(all.map(({ requiredOpened }) => requiredOpened))}/${add(all.map(({ required }) => required))}`,
     requiredCited: `${add(all.map(({ requiredCited }) => requiredCited))}/${add(all.map(({ required }) => required))}`,
     unnecessaryReviews: add(all.map(({ unnecessary }) => unnecessary)), interference: add(all.map(({ interference }) => interference)),
   }
@@ -175,8 +176,8 @@ const mean = (arm: (typeof summary)[string], field: (typeof NUMBERS)[number]) =>
 const spread = ({ ratio, low, high }: { ratio: number; low: number; high: number }) => `${ratio.toFixed(2)} (${low.toFixed(2)}–${high.toFixed(2)})`
 const markdown = [
   `# ${report.experiment.join(", ")}`, report.note, `Code: ${report.code.join(", ")}. Reference: \`${values.reference}\`. Runs that broke before the first model call and are left out: ${report.brokenBeforeTheFirstModelCall}.`,
-  "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence cited", "Pass without open labels"],
-    entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredCited, `${w.pass}/${w.expectations}`])),
+  "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence opened", "cited", "Pass without open labels"],
+    entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredOpened, q.requiredCited, `${w.pass}/${w.expectations}`])),
   "## Tokens, cost and time per run", table(["Arm", "Calls", "Input", "of it cached", "Output", "Reasoning, mean", "median", "min", "max", "SD", "P95", "Visible", "Cost ¢, mean", "SD", "P95", "¢ without cache", "¢ per pass", "One after the other s", "At once s"],
     entries.map(([name, arm]) => { const r = arm.perRun.reasoning!; const c = arm.perRun.cents!; return [name, mean(arm, "calls").toFixed(1), whole(mean(arm, "input")), whole(mean(arm, "cached")), whole(mean(arm, "output")), whole(r.mean), whole(r.median), whole(r.min), whole(r.max), whole(r.sd ?? 0), whole(r.p95), whole(mean(arm, "visible")), c.mean.toFixed(3), (c.sd ?? 0).toFixed(3), c.p95.toFixed(3), mean(arm, "coldCents").toFixed(3), arm.centsPerPass.toFixed(3), (mean(arm, "sequentialMs") / 1000).toFixed(0), (mean(arm, "concurrentMs") / 1000).toFixed(0)] })),
   "## Completion", table(["Arm", "Complete runs", "Lost Seeds", "Answers cut off", "Repairs", "Units at the token limit", "Failed units", "Questions per run"],
