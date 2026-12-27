@@ -8,12 +8,12 @@ import {
   type Belief,
   beliefKey,
   type BeliefRef,
+  BeliefState,
   type CanonicalReader,
   Decision,
   DiscussionTurn,
   type HumanSignal,
   Id,
-  isCurrent,
   type OpenTicketReader,
   OperationError,
   OperationErrorCode,
@@ -33,13 +33,17 @@ import {
   type ValueOf,
 } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
+import type { RankedRows } from "../../shared/ranked"
 import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import {
+  type CitedEvidence,
+  type CitingOptions,
   type FindingCounts,
   type FindingFilters,
   FindingOrder,
   type FindingPage,
   type FindingQuery,
+  type FindingSearch,
   type Handoff,
   type HandoffRecord,
   type HandoffState,
@@ -67,10 +71,9 @@ export type InteractionPorts = {
 
 export type FindingListFilter = Partial<FindingQuery>
 
-// One Belief that a finding or its discussion cites. `belief` is the exact revision that was cited and never changes.
-// `current` is the head of the same Belief today, so a retirement shows its reason and its replacement there. Both are
-// null if the reference leads nowhere.
-export type CitedBelief = { ref: BeliefRef; isActive: boolean; belief: Belief | null; current: Belief | null }
+// One Belief that a finding or its discussion cites, as it is now. What it says never changes, and a retirement shows its
+// reason and its replacement. `belief` is null if the reference leads nowhere.
+export type CitedBelief = { ref: BeliefRef; isActive: boolean; belief: Belief | null }
 export type FindingDetail = StoredFinding & { cited: CitedBelief[] }
 
 export type CommentInput = { personId: Id; text: string; mentions?: Id[]; references?: BeliefRef[] }
@@ -96,10 +99,12 @@ export type Interaction = TicketPublisher &
     findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
     // Newest first unless `order` says otherwise.
     list(filter?: FindingListFilter): Promise<FindingPage>
+    // The first ones for a list that mixes them with other records, and how many there are.
+    search(query: FindingSearch): Promise<RankedRows>
     count(filters?: FindingFilters): Promise<FindingCounts>
-    // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
-    // directly, the oldest first.
-    citing(beliefs: BeliefRef[], sourceIds?: Id[]): Promise<Id[]>
+    // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
+    // directly.
+    citing(evidence: CitedEvidence, options?: CitingOptions): Promise<Id[]>
     // For the topic catalog: the Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a
     // person none is unread.
     tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
@@ -121,7 +126,7 @@ export type Interaction = TicketPublisher &
     // stays pending.
     isHalted(): boolean
     // How far the handover of the resolutions got, the last resolved first.
-    handoffs(query: { state?: HandoffState; limit: number }): Promise<HandoffRecord[]>
+    handoffs(query: { state?: HandoffState; ticketId?: Id; limit: number }): Promise<HandoffRecord[]>
     // Makes a failed or rejected handoff due again, with the identical snapshot. Every other one stays as it is.
     // Not found if the Ticket has no resolution.
     retry(ticketId: Id): Promise<ReadOutcome<ResolutionIntake>>
@@ -209,10 +214,8 @@ export function createInteraction(ports: InteractionPorts): Interaction {
 
   async function inspectCited(ref: BeliefRef): Promise<CitedBelief> {
     const read = await beliefs.get(ref)
-    if (read.status !== ReadStatus.Ok) return { ref, isActive: false, belief: null, current: null }
-    const { belief, head } = read.value
-    const latest = await beliefs.get(head)
-    return { ref, isActive: isCurrent(read.value), belief, current: latest.status === ReadStatus.Ok ? latest.value.belief : null }
+    const belief = read.status === ReadStatus.Ok ? read.value : null
+    return { ref, isActive: belief?.state === BeliefState.Active, belief }
   }
 
   // Keeps the claim while `work` runs, so that a short lease is enough for a long extraction. After a stop the lease runs
@@ -258,7 +261,7 @@ export function createInteraction(ports: InteractionPorts): Interaction {
       }
       result = { ...result, failure }
     }
-    return (await store.settle(handoff, { admission: result })) ? result : null
+    return (await store.settle(handoff, { admission: result, settledAt: clock.now() })) ? result : null
   }
 
   return {
@@ -281,8 +284,9 @@ export function createInteraction(ports: InteractionPorts): Interaction {
     findByOperations: operationIds => store.findByOperations(operationIds),
 
     list: async (filter = {}) => store.list(parse<FindingQuery>(QueryInput, filter)),
+    search: query => store.search(query),
     count: async (filter = {}) => store.count(parse<FindingFilters>(FiltersInput, filter)),
-    citing: (beliefs, sourceIds = []) => store.citing(beliefs, sourceIds),
+    citing: (evidence, options) => store.citing(evidence, options),
     tagged: (tagIds, personId) => store.tagged(tagIds, personId),
     findOpen: (beliefs, limit) => store.findOpen(beliefs, limit),
 

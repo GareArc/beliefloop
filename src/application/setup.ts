@@ -48,8 +48,8 @@ const done = { state: "done" as const, needs: [] }
 const open = (...needs: NextAction[]) => ({ state: "open" as const, needs })
 const blocked = (...needs: NextAction[]) => ({ state: "blocked" as const, needs })
 
-// Everything that is read for the steps comes from the records of this moment. So a deployment from before the setup existed
-// shows as done what it has, and nothing has to be read again.
+// Everything that is read for the steps comes from the records of this moment, so a step shows as done however it was done,
+// here or at the command line.
 export function createSetupService({ workspaceId, store, records, people, process, now }: SetupPorts) {
   async function factsNow(): Promise<Facts> {
     const at = now()
@@ -96,8 +96,8 @@ export function createSetupService({ workspaceId, store, records, people, proces
     }
   }
 
-  // One input is enough, because a team can have only documents or only code. What is known already counts too, so that no
-  // earlier deployment has to hand anything in again.
+  // One input is enough, because a team can have only documents or only code. What is known already counts too, because
+  // `bun run ingest` brings in Beliefs without either.
   const hasInput = ({ intake, beliefs, repositories }: Facts) => intake.documentCount > 0 || repositories.connected > 0 || has(beliefs)
 
   function blockOf(facts: Facts, completion: Completion | null, { role }: Principal): CompletionBlock | null {
@@ -125,7 +125,7 @@ export function createSetupService({ workspaceId, store, records, people, proces
     return { acknowledgedAt, isFirstVisit: acknowledgedAt === null, isProfileComplete: missing.length === 0, missingProfileFields: [...missing] }
   }
 
-  const handlers: Handlers<typeof SETUP_OPERATIONS> = {
+  const handlers: Omit<Handlers<typeof SETUP_OPERATIONS>, "getReadiness"> = {
     async getSetup({ principal }) {
       const [facts, completion] = await Promise.all([factsNow(), store.completion(workspaceId)])
       return viewOf(facts, completion, principal)
@@ -142,5 +142,14 @@ export function createSetupService({ workspaceId, store, records, people, proces
     getOnboarding: async ({ viewerId }) => onboardingOf(viewerId, await store.acknowledgement(viewerId)),
     acknowledgeOnboarding: async ({ viewerId }) => onboardingOf(viewerId, await store.acknowledge(viewerId, now().toISOString())),
   }
-  return { handlers, welcome: (memberId: Id) => store.welcome(workspaceId, memberId) }
+  return {
+    handlers,
+    welcome: (memberId: Id) => store.welcome(workspaceId, memberId),
+    // For the readiness: the same view with the own welcome, and whether there is what a completion needs, which the view tells
+    // only an Admin.
+    async inspect(principal: Principal): Promise<{ setup: WorkspaceSetup; hasInput: boolean; acknowledgedAt: Timestamp | null }> {
+      const [facts, completion, acknowledgedAt] = await Promise.all([factsNow(), store.completion(workspaceId), store.acknowledgement(principal.memberId)])
+      return { setup: viewOf(facts, completion, principal), hasInput: hasInput(facts), acknowledgedAt }
+    },
+  }
 }

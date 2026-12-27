@@ -64,7 +64,7 @@ export type UsageLine = {
 }
 
 // Splits the model calls of recorded events by model, operation and purpose, in a fixed order. Pass the events of one run
-// or of a whole resolution. A call counts once, however many Reviews or Beliefs lead to it. Where everything is known, the
+// or of a whole resolution. A call counts once, however many Tickets or Beliefs lead to it. Where everything is known, the
 // lines of a run add up to its `usage`.
 export function breakDownUsage(events: TraceEvent[]): UsageLine[] {
   const groups = new Map<string, { line: Pick<UsageLine, "model" | "operation" | "purpose">; calls: RecordedCall[] }>()

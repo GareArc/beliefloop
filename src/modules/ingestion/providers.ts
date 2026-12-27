@@ -113,12 +113,12 @@ type HumanCapture = { text: string; lines: LineRule[]; contribution: { start: nu
 // that names its speaker and the Beliefs the speaker cited, with every line of the turn marked. Only the marked lines can be cited. A turn's text is
 // copied as it is, whatever it looks like.
 export function humanCapture(signal: HumanSignal): HumanCapture {
-  const { submissionId, author, reviewId, target, turns } = signal
-  const final = reviewId ? "the Final Resolution of the Review" : "the statement of this submission"
+  const { submissionId, author, ticketId, target, turns } = signal
+  const final = ticketId ? "the Final Resolution of the Ticket" : "the statement of this submission"
   const rows: { text: string; citable: boolean }[] = [
     `Submission: ${submissionId}`,
     `Author: ${actorKey(author)}`,
-    ...(reviewId ? [`Review: ${reviewId}`] : []),
+    ...(ticketId ? [`Ticket: ${ticketId}`] : []),
     ...(target ? [`Target: ${beliefKey(target)}`] : []),
     `Conversation: ${turns.length} ${turns.length === 1 ? "turn" : "turns"} in order. The final turn is ${final}.`,
   ].map(text => ({ text, citable: false }))
@@ -154,25 +154,25 @@ export const humanPlan = (reader: Pick<CanonicalReader, "get">): ProviderPlan<Hu
   parse: input => HumanSignal.parse(input),
   operationOf: async ({ submissionId }) => humanTaskIdOf(submissionId),
   capture(signal, operationId, now) {
-    const { turns, reviewId, submissionId, author } = signal
+    const { turns, ticketId, submissionId, author } = signal
     return capture(operationId, humanCapture(signal).text, {
       media_type: "text/plain",
       captured_at: now.toISOString(),
       origin: { location: `${HUMAN_ORIGIN}${submissionId}` },
-      coverage: `The complete conversation supplied with ${reviewId ? `the Final Resolution of Review ${reviewId}` : "the statement"} in submission ${submissionId}: ${turns.length} ${turns.length === 1 ? "turn" : "turns"} in order, the final one by ${actorKey(author)}.`,
+      coverage: `The complete conversation supplied with ${ticketId ? `the Final Resolution of Ticket ${ticketId}` : "the statement"} in submission ${submissionId}: ${turns.length} ${turns.length === 1 ? "turn" : "turns"} in order, the final one by ${actorKey(author)}.`,
     })
   },
   async interpretation(signal, trace) {
-    const { target, author, submissionId, reviewId } = signal
+    const { target, author, submissionId, ticketId } = signal
     const { lines, contribution } = humanCapture(signal)
     const found = target ? (await tracedCall(trace, "read.get", target, () => reader.get(target))).result : null
     const context =
       found?.status === ReadStatus.Ok
-        ? `The submission names ${beliefKey(target!)}: subject "${found.value.belief.subject}", aspect "${found.value.belief.aspect}", claim "${found.value.belief.claim}", scope "${found.value.belief.scope}". It cannot supply words that the conversation does not contain.`
+        ? `The submission names ${beliefKey(target!)}: subject "${found.value.subject}", aspect "${found.value.aspect}", claim "${found.value.claim}", scope "${found.value.scope}". It cannot supply words that the conversation does not contain.`
         : undefined
     const who = actorKey(author)
-    const final = reviewId
-      ? `The final turn, by ${who}, is the Final Resolution of Review ${reviewId}: the answer that ${who} explicitly confirmed.`
+    const final = ticketId
+      ? `The final turn, by ${who}, is the Final Resolution of Ticket ${ticketId}: the answer that ${who} explicitly confirmed.`
       : `The final turn, by ${who}, is the statement of this submission.`
     return {
       kinds: [BeliefKind.Asserted],

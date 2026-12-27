@@ -50,25 +50,25 @@ function setUp(policy: Partial<MaintenancePolicy> = {}) {
     }))
     const result = await core.commit({ operation_id: id, ...as(ActorKind.Provider), causes: [], sources: [capture], mutations }, as(ActorKind.Provider))
     if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-    return result.commit.changes.map(({ after }) => after)
+    return result.commit.changes.map(({ belief }) => belief)
   }
   async function infer(id: string, premise: BeliefRef): Promise<BeliefRef> {
     const mutation = { type: MutationType.Create, draft: draft({ claim: id, kind: "inferred", basis: { source_refs: [], premise_refs: [premise], reason: "Simulated" } }) }
     const result = await core.commit({ operation_id: id, ...as(ActorKind.Investigator), causes: [], mutations: [mutation] }, as(ActorKind.Investigator))
     if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-    return result.commit.changes[0]!.after
+    return result.commit.changes[0]!.belief
   }
   // Retires these Beliefs, as Dream does.
   async function write(targets: BeliefRef[], { taskId, actor, causes }: ExecutionContext): Promise<MaintenanceOutcome> {
     const mutations = targets.map(target => ({ type: MutationType.Retire, target, reason: "Simulated" }))
     const result = await core.commit({ operation_id: taskId, actor, causes, mutations }, { actor })
     if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-    return { ...unchanged, result: "retired", operationId: taskId, retired: result.commit.changes.map(({ after }) => after) }
+    return { ...unchanged, result: "retired", operationId: taskId, retired: result.commit.changes.map(({ belief }) => belief) }
   }
   const record = (targets: BeliefRef[], { taskId, trace }: ExecutionContext) =>
     trace.record({ name: TraceEventName.MaintenanceRecorded, data: { operationId: taskId, changes: targets.map(target => ({ mutation: { type: MutationType.Retire, target, reason: "Simulated" }, reads: [] })) } })
 
-  const heads = async () => (await core.snapshot()).heads
+  const beliefs = async () => (await core.snapshot()).beliefs
   // Another call is another process with the same storage.
   const create = () =>
     createMaintenance({
@@ -86,8 +86,8 @@ function setUp(policy: Partial<MaintenancePolicy> = {}) {
         },
       },
       catalog: {
-        citing: async id => (await heads()).filter(({ basis }) => basis.premise_refs.some(ref => ref.belief_id === id)),
-        sampleActive: async limit => (await heads()).filter(({ id, state }) => state === BeliefState.Active && (world.sampled.length === 0 || world.sampled.some(ref => ref.belief_id === id))).slice(0, limit),
+        citing: async id => (await beliefs()).filter(({ basis }) => basis.premise_refs.some(ref => ref.belief_id === id)),
+        sampleActive: async limit => (await beliefs()).filter(({ id, state }) => state === BeliefState.Active && (world.sampled.length === 0 || world.sampled.some(ref => ref.belief_id === id))).slice(0, limit),
       },
       feed: core,
       monitor: { waitFor: async () => [] },

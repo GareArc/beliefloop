@@ -42,7 +42,6 @@ import {
   indexCorpus,
   readBack,
   reduceCorpus,
-  refOf,
   refuseReserved,
   RESERVED_CAPTURES,
   selectReplay,
@@ -56,7 +55,7 @@ const LIMITS = [5, 10, 20]
 const SEMANTIC = "memory.semantic_search"
 const LEXICAL = "memory.lexical_search"
 
-// `refs` maps the reference a head has in the corpus file to the one it has in this database. A replay gives new IDs.
+// `refs` maps the label that a head has in the corpus file to its ID in this database. A replay gives new IDs.
 // `seed` is the fixture whose Beliefs are the seeds, and `without` names the fixtures that the replay left out.
 type Run = { databaseUrl: string; corpus: string; seed: string; without: string[]; refs: Record<string, string> }
 
@@ -104,7 +103,7 @@ async function freeze() {
     const record = async (fixture: string, taskId: string, deliver: () => Promise<AdmissionResult>) => {
       const { value: result, ms } = await timed(deliver)
       if (result.status !== AdmissionStatus.Admitted) throw new Error(`${fixture} was not admitted: ${result.status}`)
-      for (const { after } of result.commit.changes) admitted.push({ fixture, ref: after })
+      for (const { belief } of result.commit.changes) admitted.push({ fixture, ref: belief })
       deliveries.push({ fixture, status: result.status, beliefs: result.commit.changes.length, ms, calls: await callsOf(taskId), usage: await usageOf(taskId) })
       console.error(`${fixture}: ${result.commit.changes.length} Beliefs in ${Math.round(ms / 1000)} s`)
     }
@@ -171,7 +170,7 @@ async function open() {
   const seeds = corpus.heads.filter(head => head.fixture === run.seed)
   // Results name Beliefs as the corpus file does.
   const named = (refs: BeliefRef[]) => refs.map(ref => labelOf.get(beliefKey(ref)) ?? `unknown:${beliefKey(ref)}`)
-  return { run, corpus, app, seeds, named, stored: (head: Head) => refOf(run.refs[head.ref]!), canonical }
+  return { run, corpus, app, seeds, named, stored: (head: Head): BeliefRef => ({ belief_id: run.refs[head.ref]! }), canonical }
 }
 type Opened = Awaited<ReturnType<typeof open>>
 
@@ -213,7 +212,7 @@ async function query() {
   const opened = await open()
   try {
     const calls = await runQueries(opened, [...LIMITS, null, ...LIMITS.map(limit => limit + 1)])
-    // Every distinct hit resolves to its exact revision and to the bytes that it cites.
+    // Every distinct hit resolves to its Belief and to the bytes that it cites.
     const hits = new Set(calls.flatMap(call => call.hits))
     const byLabel = new Map(opened.corpus.heads.map(head => [head.ref, head]))
     for (const label of hits) {
@@ -236,23 +235,22 @@ async function clusters() {
   const { app, corpus, seeds, stored, named } = opened
   try {
     const { value: progress, ms: refreshMs } = await timed(() => app.memory.clusters.refresh())
-    const expand = async (capability: string, head: Head, revision: number) => {
-      const input = { ref: { ...stored(head), revision }, limit: 20 }
-      const { value, ms } = await timed(() => app.memory.read.invoke(capability, input, OUTSIDE))
-      return { seed: head.ref, ms, status: value.status, checkpoint: value.checkpoint, limitations: value.limitations, hits: named(value.hits), native: value.native_context }
+    const expand = async (capability: string, ref: BeliefRef) => {
+      const { value, ms } = await timed(() => app.memory.read.invoke(capability, { ref, limit: 20 }, OUTSIDE))
+      return { ms, status: value.status, checkpoint: value.checkpoint, limitations: value.limitations, hits: named(value.hits), native: value.native_context }
     }
     const result: Record<string, unknown> = { refreshMs, progress }
     for (const capability of ["memory.cluster", "memory.neighbors"]) {
       // One after another, so that the time of one call holds no other.
       const expansions = []
-      for (const head of seeds) expansions.push(await expand(capability, head, 1))
+      for (const head of seeds) expansions.push({ seed: head.ref, ...(await expand(capability, stored(head))) })
       result[capability] = expansions
-      // A revision that the index does not hold must not borrow the relationships of the one it holds.
-      result[`${capability} at an unindexed revision`] = await expand(capability, seeds[0]!, 2)
+      // A Belief that the index does not hold has no relationships, and the answer has to say so.
+      result[`${capability} of an unindexed Belief`] = await expand(capability, { belief_id: `B-${crypto.randomUUID()}` })
     }
     const membership: Record<string, string[]> = {}
     for (const head of corpus.heads) {
-      const { native } = await expand("memory.cluster", head, 1)
+      const { native } = await expand("memory.cluster", stored(head))
       const cluster = String((native as { cluster?: unknown }).cluster)
       membership[cluster] = [...(membership[cluster] ?? []), head.ref]
     }
@@ -299,15 +297,15 @@ async function combinations() {
     }
     const recent = {
       descriptor: {
-        name: "example.recent_heads",
-        description: "TEST DOUBLE. The newest Belief heads first, whatever they say. Candidates only, not evidence.",
+        name: "example.recent_beliefs",
+        description: "TEST DOUBLE. The newest Beliefs first, whatever they say. Candidates only, not evidence.",
         input_schema: { type: "object", properties: { limit: { type: "integer", minimum: 1 } } },
       },
       invoke: async () => ({
         projection: "example.recent",
         checkpoint: opened.canonical,
         status: ProjectionStatus.Ready,
-        coverage: "All heads",
+        coverage: "All Beliefs",
         limitations: ["Test double."],
         hits: [stored(opened.corpus.heads.at(-1)!)],
       }),
@@ -337,12 +335,12 @@ async function combinations() {
 async function rebuild() {
   const opened = await open()
   const { app, run } = opened
-  const heads = async (from: Application) =>
+  const indexed = async (from: Application) =>
     (await createProjectionStore(from.memoryStorage.database).graph())!.beliefs.map(({ ref }) => beliefKey(ref)).sort()
   const digest = async (from: Application) => new Bun.CryptoHasher("sha256").update(JSON.stringify(await contentsOf(from.database))).digest("hex")
   let before
   try {
-    before = { core: await digest(app), indexed: await heads(app), checkpoint: (await app.memory.read.waitFor(0, 0))[0], calls: await runQueries(opened, [10]) }
+    before = { core: await digest(app), indexed: await indexed(app), checkpoint: (await app.memory.read.waitFor(0, 0))[0], calls: await runQueries(opened, [10]) }
   } finally {
     await app.close()
   }
@@ -363,7 +361,7 @@ async function rebuild() {
       afterDrop: empty,
       rebuild: { ...report, ms },
       indexedRefs: before.indexed.length,
-      indexedRefsEqual: JSON.stringify(before.indexed) === JSON.stringify(await heads(again.app)),
+      indexedRefsEqual: JSON.stringify(before.indexed) === JSON.stringify(await indexed(again.app)),
       queriesCompared: calls.length,
       changed,
     }
@@ -374,7 +372,7 @@ async function rebuild() {
   }
 }
 
-// What a person says about a Review, submitted as M6 will submit it. M6 does not exist: the Review ID is a fixture.
+// What a person says about a Ticket, submitted as M6 submits it. There is no such Ticket: its ID is a fixture.
 async function feedback() {
   const { url, drop: dropDatabases } = await createEmptyDatabase()
   const app = await compose(configOf(url), { log })
@@ -391,7 +389,7 @@ async function feedback() {
       content: decode(bytes),
     })
     if (observed.status !== AdmissionStatus.Admitted) throw new Error("S-02 was not admitted")
-    const target = observed.commit.changes.at(-1)!.after
+    const target = observed.commit.changes.at(-1)!.belief
     const investigator = { kind: ActorKind.Agent, id: "investigator" }
     const person = (id: string) => ({ kind: ActorKind.Human, id })
     const question = {
@@ -401,7 +399,7 @@ async function feedback() {
     const confirmed: HumanSignal = {
       submissionId: "joint-confirmed",
       author: person("carol"),
-      reviewId: "fixture-review-1",
+      ticketId: "fixture-ticket-1",
       target,
       turns: [
         question,
@@ -416,14 +414,14 @@ async function feedback() {
     const uncertain: HumanSignal = {
       submissionId: "joint-uncertain",
       author: person("bob"),
-      reviewId: "fixture-review-2",
+      ticketId: "fixture-ticket-2",
       target,
       turns: [question, { speaker: person("bob"), text: "I am not sure. Let me check with the platform team." }],
     }
     const yes: HumanSignal = {
       submissionId: "joint-yes",
       author: person("carol"),
-      reviewId: "fixture-review-3",
+      ticketId: "fixture-ticket-3",
       target,
       turns: [question, { speaker: person("carol"), text: "Yes." }],
     }
@@ -451,7 +449,7 @@ async function feedback() {
       const { value: result, ms } = await timed(() => ingestion.human.deliver(signal))
       const after = await contentsOf(app.database)
       const beliefs =
-        result.status === AdmissionStatus.Admitted ? await Promise.all(result.commit.changes.map(async ({ after: ref }) => describe(ref))) : []
+        result.status === AdmissionStatus.Admitted ? await Promise.all(result.commit.changes.map(({ belief }) => describe(belief))) : []
       const { commit: _, ...outcome } = result as AdmissionResult & { commit?: unknown }
       results.push({
         case: name,

@@ -41,7 +41,7 @@ export type CognitiveInterfacePorts = {
 }
 
 // The one Cognitive Interface. Exact reads go to M1. Search asks every projection, keeps each answer as it came, fuses
-// the hits by rank and resolves every fused hit to its canonical revision before it returns it.
+// the hits by rank and looks every fused hit up in the canonical record before it returns it.
 export function createCognitiveInterface(ports: CognitiveInterfacePorts): CognitiveRead & ProjectionMonitor {
   const { canonical, projections, disclosed = [], capabilities = [], clock = systemClock } = ports
 
@@ -54,8 +54,8 @@ export function createCognitiveInterface(ports: CognitiveInterfacePorts): Cognit
     }
   }
 
-  // Checks each hit against M1. A hit without a canonical revision is rejected, and so is one whose head is retired when
-  // the caller did not ask for retired Beliefs. The answer that named it says so in its limitations.
+  // Checks each hit against M1. A hit without a canonical Belief is rejected, and so is one that is retired by now when the
+  // caller did not ask for retired Beliefs. The answer that named it says so in its limitations.
   async function resolve(hits: BeliefRef[], includeRetired: boolean, limit = Infinity) {
     const kept: BeliefRef[] = []
     const notes = new Map<string, string>()
@@ -64,18 +64,12 @@ export function createCognitiveInterface(ports: CognitiveInterfacePorts): Cognit
       const found = await canonical.get(hit)
       const key = beliefKey(hit)
       if (found.status === ReadStatus.NotFound) {
-        notes.set(key, `Rejected ${key}: no canonical revision exists.`)
+        notes.set(key, `Rejected ${key}: no canonical Belief exists.`)
         continue
       }
-      const { head } = found.value
-      if (head.revision !== hit.revision) {
-        const current = await canonical.get(head)
-        const retired = current.status === ReadStatus.Ok && current.value.belief.state === BeliefState.Retired
-        if (retired && !includeRetired) {
-          notes.set(key, `Dropped ${key}: its current head ${beliefKey(head)} is retired.`)
-          continue
-        }
-        notes.set(key, `${key} is not the current head (${beliefKey(head)}).`)
+      if (found.value.state === BeliefState.Retired && !includeRetired) {
+        notes.set(key, `Dropped ${key}: it is retired.`)
+        continue
       }
       kept.push(hit)
     }

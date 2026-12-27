@@ -6,10 +6,8 @@
 import { SQL } from "bun"
 import {
   ActorKind,
-  type Belief,
   beliefKey,
   type BeliefRef,
-  type CommitFeedEntry,
   type Mutation,
   MutationStatus,
   MutationType,
@@ -71,7 +69,7 @@ try {
       },
     }))
     const commit = await submit(`admit-${sourceId}`, ActorKind.Provider, mutations, [capture])
-    for (const change of commit.changes) sourceOfBelief.set(change.after.belief_id, sourceId)
+    for (const change of commit.changes) sourceOfBelief.set(change.belief.belief_id, sourceId)
     return commit
   }
 
@@ -82,7 +80,7 @@ try {
   for (const [sourceId, drafts] of Object.entries(OBSERVATIONS)) await admit(sourceId, byId.get(sourceId)!, drafts, "observed")
   const s07 = [...sourceOfBelief].find(([, source]) => source === RETIRED.capture)![0]
   await submit("retire-S-07", ActorKind.Dream, [
-    { type: MutationType.Retire, target: { belief_id: s07, revision: 1 }, reason: RETIRED.reason },
+    { type: MutationType.Retire, target: { belief_id: s07 }, reason: RETIRED.reason },
   ])
   await before.sync.catchUp()
   const partial = await memory.hybrid.projection.progress()
@@ -103,15 +101,15 @@ try {
 
   async function seedText(sourceId: string) {
     const [beliefId] = [...sourceOfBelief].find(([, source]) => source === sourceId)!
-    const read = await memory.read.get({ belief_id: beliefId, revision: 1 })
+    const read = await memory.read.get({ belief_id: beliefId })
     if (read.status !== ReadStatus.Ok) throw new Error("missing seed")
-    const { subject, aspect, claim, scope } = read.value.belief
+    const { subject, aspect, claim, scope } = read.value
     return { text: `${subject}. ${aspect}. ${claim} ${scope}`, seed: beliefId }
   }
 
   async function describeHit(ref: BeliefRef, rank: number, result: SearchResult) {
     const read = await memory.read.get(ref)
-    const belief = read.status === ReadStatus.Ok ? read.value.belief : null
+    const belief = read.status === ReadStatus.Ok ? read.value : null
     const [cited] = belief?.basis.source_refs ?? []
     const fragment = cited ? await memory.read.readSource(cited, { maxBytes: 300 }) : null
     const fused = (result.contributions[0]?.native_context as { fused?: { ref: string; ranks: object }[] } | undefined)?.fused
@@ -133,7 +131,7 @@ try {
     const result = await memory.read.search({ text: query.text, include_retired: testCase.includeRetired ?? false }, OUTSIDE)
     const searchMs = ms(started)
     const hits = await Promise.all(result.hits.map((ref, index) => describeHit(ref, index + 1, result)))
-    const others = hits.filter(hit => hit.ref.split("@")[0] !== query.seed)
+    const others = hits.filter(hit => hit.ref !== query.seed)
     const rankOf = (capture: string) => others.findIndex(hit => hit.capture === capture) + 1 || null
     const relevant = Object.fromEntries(testCase.relevant.map(capture => [capture, rankOf(capture)]))
     const missed = testCase.relevant.filter(capture => !rankOf(capture))
@@ -174,8 +172,8 @@ try {
   out("sync", { report: await memory.sync.catchUp(), ms: ms(started) })
   for (const testCase of CASES.filter(({ phase }) => phase === "after-feedback")) await run(testCase)
 
-  const feed: CommitFeedEntry[] = await core.read({ after: 0, limit: 100 })
-  out("space", { commits: feed.length, beliefs: feed.flatMap(entry => entry.revisions).map((belief: Belief) => beliefKey({ belief_id: belief.id, revision: belief.revision })).length })
+  const { watermark, beliefs } = await core.snapshot()
+  out("space", { commits: watermark, beliefs: beliefs.length })
 } finally {
   await app.close()
   if (!keep) {

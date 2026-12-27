@@ -33,4 +33,4 @@ services:
       retries: 30
     networks:
       default:
-        aliases: [accounts.google.com, api.github.com, api.deepseek.com]
+        aliases: [accounts.google.com, api.github.com, api.deepseek.com, huggingface.co]

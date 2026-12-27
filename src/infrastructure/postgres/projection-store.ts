@@ -1,8 +1,7 @@
-import { and, eq, ne, type SQL, sql } from "drizzle-orm"
+import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm"
 import {
   type BeliefRef,
   BeliefState,
-  currentState,
   type Id,
   OperationError,
   OperationErrorCode,
@@ -51,7 +50,7 @@ export function createProjectionStore(database: Database): ProjectionStore {
         return true
       }),
 
-    apply: (indexId, from, to, applied) =>
+    apply: (indexId, from, to, { created, retired }) =>
       database.transaction(async queries => {
         const moved = await queries
           .update(indexes)
@@ -59,7 +58,10 @@ export function createProjectionStore(database: Database): ProjectionStore {
           .where(and(eq(indexes.id, indexId), eq(indexes.checkpoint, from)))
           .returning()
         if (moved.length === 0) return false
-        await insert(queries, indexId, toIndex(moved[0]!).space, applied)
+        await insert(queries, indexId, toIndex(moved[0]!).space, created)
+        // After the insert, because one step can create a Belief and retire it.
+        const targets = and(eq(documents.indexId, indexId), inArray(documents.beliefId, retired))
+        if (retired.length > 0) await queries.update(documents).set({ state: BeliefState.Retired }).where(targets)
         return true
       }),
 
@@ -117,7 +119,6 @@ async function insert(queries: Queries, indexId: Id, space: VectorSpace, rows: I
     const values = rows.slice(start, start + ROWS_PER_INSERT).map(row => ({
       indexId,
       beliefId: row.ref.belief_id,
-      revision: row.ref.revision,
       state: row.state,
       text: row.text,
       premises: row.premises,
@@ -125,24 +126,8 @@ async function insert(queries: Queries, indexId: Id, space: VectorSpace, rows: I
       sourceIds: row.sources,
       embedding: row.vector,
     }))
-    const replace = (column: string) => sql.raw(`excluded.${column}`)
-    await queries
-      .insert(documents)
-      .values(values)
-      .onConflictDoUpdate({
-        target: [documents.indexId, documents.beliefId],
-        set: {
-          revision: replace("revision"),
-          state: replace("state"),
-          text: replace("text"),
-          premises: replace("premises"),
-          premiseIds: replace("premise_ids"),
-          sourceIds: replace("source_ids"),
-          embedding: replace("embedding"),
-        },
-        // A redelivered or older revision never replaces a newer one.
-        setWhere: sql`${documents.revision} < excluded.revision`,
-      })
+    // What a Belief says never changes, so a document that is there stays, with its state.
+    await queries.insert(documents).values(values).onConflictDoNothing()
   }
 }
 
@@ -154,12 +139,12 @@ async function findActive(queries: Queries, id?: Id): Promise<StoredIndex | null
 
 async function scored(queries: Queries, score: SQL, where: SQL, limit: number): Promise<Scored[]> {
   const rows = await queries
-    .select({ beliefId: documents.beliefId, revision: documents.revision, score: sql<number>`(${score})::float8` })
+    .select({ beliefId: documents.beliefId, score: sql<number>`(${score})::float8` })
     .from(documents)
     .where(where)
-    .orderBy(sql`3 desc`, documents.beliefId)
+    .orderBy(sql`2 desc`, documents.beliefId)
     .limit(limit)
-  return rows.map(({ beliefId, revision, score }) => ({ ref: { belief_id: beliefId, revision }, score: Number(score) }))
+  return rows.map(({ beliefId, score }) => ({ ref: { belief_id: beliefId }, score: Number(score) }))
 }
 
 // One hop along basis references from each starting Belief, in the order of the starting Beliefs.
@@ -167,12 +152,11 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
   if (from.length === 0) return { neighbors: [], matched: false }
   const ids = from.map(ref => ref.belief_id)
   const inIndex = eq(documents.indexId, indexId)
-  const rowsById = await queries
-    .select({ beliefId: documents.beliefId, revision: documents.revision, premiseIds: documents.premiseIds, sourceIds: documents.sourceIds })
+  const starts = await queries
+    .select({ beliefId: documents.beliefId, premiseIds: documents.premiseIds, sourceIds: documents.sourceIds })
     .from(documents)
     .where(and(inIndex, sql`${documents.beliefId} = any(${textArray(ids)})`))
-  const starts = rowsById.filter(row => from.some(ref => row.beliefId === ref.belief_id && row.revision === ref.revision))
-  if (!starts.length) return { neighbors: [], matched: false }
+  if (starts.length === 0) return { neighbors: [], matched: false }
   const premiseIds = starts.flatMap(start => start.premiseIds)
   const sourceIds = starts.flatMap(start => start.sourceIds)
   const linked = sql`(${documents.premiseIds} && ${textArray(ids)}
@@ -184,7 +168,7 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
 
   const found = new Map<Id, Neighbor & { order: number }>()
   from.forEach((via, position) => {
-    const start = starts.find(row => row.beliefId === via.belief_id && row.revision === via.revision)
+    const start = starts.find(row => row.beliefId === via.belief_id)
     if (!start) return
     for (const candidate of candidates) {
       if (candidate.ref.belief_id === via.belief_id) continue
@@ -213,12 +197,11 @@ function relationOf(candidate: IndexedBelief, via: BeliefRef, start: { premiseId
 const textArray = (values: string[]) => sql`array(select jsonb_array_elements_text(${JSON.stringify(values)}::text::jsonb))`
 
 const stateFilter = ({ includeRetired }: ChannelLimits) =>
-  includeRetired ? sql`true` : ne(documents.state, BeliefState.Retired)
+  includeRetired ? sql`true` : eq(documents.state, BeliefState.Active)
 
 const documentColumns = () => ({
   indexId: documents.indexId,
   beliefId: documents.beliefId,
-  revision: documents.revision,
   state: documents.state,
   text: documents.text,
   premises: documents.premises,
@@ -226,10 +209,9 @@ const documentColumns = () => ({
   embedding: documents.embedding,
 })
 
-function toBelief(row: { beliefId: Id; revision: number; state: string; text: string; premises: BeliefRef[]; sourceIds: Id[] }) {
-  const { beliefId, revision, state, text, premises, sourceIds } = row
-  // A document that was indexed before version 0.6 stays as it is until its Belief changes or the index is rebuilt.
-  return { ref: { belief_id: beliefId, revision }, state: currentState(state), text, premises, sources: sourceIds }
+function toBelief(row: { beliefId: Id; state: BeliefState; text: string; premises: BeliefRef[]; sourceIds: Id[] }): IndexedBelief {
+  const { beliefId, state, text, premises, sourceIds } = row
+  return { ref: { belief_id: beliefId }, state, text, premises, sources: sourceIds }
 }
 
 function toIndex(row: typeof indexes.$inferSelect): StoredIndex {

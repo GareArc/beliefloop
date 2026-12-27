@@ -2,6 +2,7 @@ import { and, eq, isNull, sql } from "drizzle-orm"
 import type { Id, Timestamp } from "../../../contracts"
 import type { Account, AccountsInTurn, MemberPolicy, MemberStore } from "../../modules/members"
 import type { SettingsStore } from "../../modules/settings"
+import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { members, memberSessions } from "./schema/members"
@@ -39,6 +40,9 @@ export async function takeTurn(queries: Queries, policyOf: PolicyOf): Promise<Ac
     },
     async endSessions(id) {
       await queries.delete(memberSessions).where(eq(memberSessions.memberId, id))
+    },
+    async record(event) {
+      await addAuditRecord(queries, event)
     },
   }
 }

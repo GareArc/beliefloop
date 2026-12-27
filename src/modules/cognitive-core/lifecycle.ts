@@ -20,11 +20,11 @@ import {
   OperationErrorCode,
   type PreparedSource,
   ReadStatus,
+  refOf,
   SourceRef,
-  type Timestamp,
 } from "../../../contracts"
 import type { BeliefStore, CommitLog, SourceStore, UnitOfWork, WriteTransaction } from "./ports"
-import { isRecorded, receive, type ReceivedCapture, type ReceivedRequest } from "./request"
+import { receive, type ReceivedCapture, type ReceivedRequest } from "./request"
 import { locate } from "./source-lines"
 
 export type CognitiveCorePorts = {
@@ -38,7 +38,6 @@ export type CognitiveCorePorts = {
 
 type Rejected<S extends MutationStatus> = Extract<MutationRejection, { status: S }>
 type Issue = Rejected<typeof MutationStatus.Invalid>["issues"][number]
-type Conflict = Rejected<typeof MutationStatus.Conflict>["conflicts"][number]
 type Path = Issue["path"]
 
 const NOT_FOUND = { status: ReadStatus.NotFound } as const
@@ -97,7 +96,7 @@ export function createCognitiveCore({
 }
 
 // Runs while no other writer can. The operation is looked up before anything else is judged: a late retry succeeds
-// although its target moved on, and a changed payload is a mismatch whatever else is wrong with it.
+// although its target is retired by then, and a changed payload is a mismatch whatever else is wrong with it.
 async function decide(
   transaction: WriteTransaction,
   request: ReceivedRequest,
@@ -108,7 +107,7 @@ async function decide(
   const { operation_id, actor, causes, mutations } = batch
   const recorded = await transaction.log.findOperation(operation_id)
   if (recorded.status === ReadStatus.Ok) {
-    return (await isRecorded(request, recorded.value))
+    return recorded.value.requestFingerprint === fingerprint
       ? { status: MutationStatus.Committed, commit: recorded.value.commit }
       : { status: MutationStatus.IdempotencyMismatch, operation_id }
   }
@@ -117,26 +116,26 @@ async function decide(
   if (problem) return forbidden(problem)
   const captureIssues = await findCaptureIssues(transaction, captures)
   if (captureIssues.length > 0) return invalid(captureIssues)
-  const { issues, conflicts, targets } = await readTargets(transaction, mutations)
+  const { issues, retired, targets } = await readTargets(transaction, mutations)
   if (issues.length > 0) return invalid(issues)
-  if (conflicts.length > 0) return { status: MutationStatus.Conflict, conflicts }
+  if (retired.length > 0) return { status: MutationStatus.Conflict, retired }
   const basisIssues = await findBasisIssues(transaction, mutations, captures)
   if (basisIssues.length > 0) return invalid(basisIssues)
 
-  const recordedAt = now().toISOString()
-  const revisions = mutations.map((mutation, index) => toRevision(mutation, targets[index], newIds, index, recordedAt))
-  const commit: Commit = {
-    operation_id,
-    watermark: transaction.nextWatermark,
-    actor,
-    causes,
-    changes: mutations.map((mutation, index) => ({
-      before: mutation.type === MutationType.Create ? null : mutation.target,
-      after: { belief_id: revisions[index]!.id, revision: revisions[index]!.revision },
-    })),
-  }
+  const at = now().toISOString()
+  const watermark = transaction.nextWatermark
+  const beliefs = mutations.map((mutation, index): Belief => {
+    if (mutation.type === MutationType.Create) {
+      return { id: newIds[index]!, ...mutation.draft, state: BeliefState.Active, created_at: at, created_watermark: watermark }
+    }
+    const { reason, replacement } = mutation
+    const replaced_by = replacement && ("ref" in replacement ? replacement.ref : { belief_id: newIds[replacement.mutationIndex]! })
+    return { ...targets[index]!, state: BeliefState.Retired, retirement: { at, watermark, reason, ...(replaced_by && { replaced_by }) } }
+  })
+  const changes = mutations.map(({ type }, index) => ({ type, belief: refOf(beliefs[index]!) }))
+  const commit: Commit = { operation_id, watermark, actor, causes, changes }
   await transaction.sources.add(captures)
-  await transaction.log.append({ commit, revisions, requestFingerprint: fingerprint })
+  await transaction.log.append({ commit, beliefs, requestFingerprint: fingerprint })
   return { status: MutationStatus.Committed, commit }
 }
 
@@ -151,54 +150,41 @@ async function findCaptureIssues({ sources }: WriteTransaction, captures: Receiv
   return issues
 }
 
-// `targets[i]` is the current revision that `mutations[i]` retires. A replacement by reference has to be current too: a
-// conflict on it is one for the producer, who chose it from a head that has moved.
+// `targets[i]` is the Belief that `mutations[i]` retires. Retirement is final and the first one wins, so a target or a
+// replacement that somebody else retired meanwhile is a conflict: the producer decided on something that is over.
 async function readTargets({ beliefs }: WriteTransaction, mutations: Mutation[]) {
   const issues: Issue[] = []
-  const conflicts: Conflict[] = []
+  const retired = new Map<Id, BeliefRef>()
   const targets: (Belief | undefined)[] = []
+  const read = async (ref: BeliefRef, path: Path): Promise<Belief | null> => {
+    const found = await beliefs.get(ref)
+    if (found.status === ReadStatus.NotFound) {
+      issues.push({ path, message: "does not exist" })
+      return null
+    }
+    if (found.value.state === BeliefState.Retired) retired.set(ref.belief_id, ref)
+    return found.value
+  }
   for (const [index, mutation] of mutations.entries()) {
     if (mutation.type === MutationType.Create) continue
     const { target, replacement } = mutation
-    const found = await beliefs.get(target)
-    if (found.status === ReadStatus.NotFound) {
-      issues.push({ path: ["mutations", index, "target"], message: "does not exist" })
-      continue
-    }
-    const { belief, head } = found.value
+    const belief = await read(target, ["mutations", index, "target"])
+    if (!belief) continue
     targets[index] = belief
-    if (head.revision !== target.revision) conflicts.push({ target, head })
-    else if (belief.state === BeliefState.Retired) {
-      issues.push({ path: ["mutations", index, "target"], message: "is already retired" })
-    }
 
     if (!replacement) continue
     const path = ["mutations", index, "replacement"]
-    let kind: BeliefKind
-    if ("ref" in replacement) {
-      const replacing = await beliefs.get(replacement.ref)
-      if (replacing.status === ReadStatus.NotFound) {
-        issues.push({ path, message: "does not exist" })
-        continue
-      }
-      const { belief: current, head: currentHead } = replacing.value
-      if (currentHead.revision !== current.revision) conflicts.push({ target: replacement.ref, head: currentHead })
-      else if (current.state === BeliefState.Retired) issues.push({ path, message: "is retired" })
-      kind = current.kind
-    } else {
-      const creating = mutations[replacement.mutationIndex]
-      if (creating?.type !== MutationType.Create) continue
-      kind = creating.draft.kind
-    }
+    const creating = "ref" in replacement ? null : mutations[replacement.mutationIndex]
+    const kind = "ref" in replacement ? (await read(replacement.ref, path))?.kind : creating?.type === MutationType.Create ? creating.draft.kind : undefined
     // An inference never takes the place of what was observed or stated.
     if (kind === BeliefKind.Inferred && belief.kind !== BeliefKind.Inferred) {
       issues.push({ path, message: `is inferred and cannot replace ${belief.kind} evidence` })
     }
   }
-  return { issues, conflicts, targets }
+  return { issues, retired: [...retired.values()], targets }
 }
 
-// Premises must exist, but need not be current. They cannot form a cycle, because they existed before this write.
+// Premises must exist, but can be retired: what was concluded from them was. They cannot form a cycle, because they existed before this write.
 async function findBasisIssues(
   { beliefs, sources }: WriteTransaction,
   mutations: Mutation[],
@@ -235,22 +221,6 @@ async function findBasisIssues(
     }
   }
   return issues
-}
-
-// `newIds[i]` is the ID of what `mutations[i]` creates. A retirement takes over the content exactly as it was.
-function toRevision(mutation: Mutation, target: Belief | undefined, newIds: Id[], index: number, recorded_at: Timestamp): Belief {
-  if (mutation.type === MutationType.Create) return { id: newIds[index]!, revision: 1, ...mutation.draft, recorded_at }
-  const { reason: retirement_reason, replacement } = mutation
-  const replaced_by =
-    replacement && ("ref" in replacement ? replacement.ref : { belief_id: newIds[replacement.mutationIndex]!, revision: 1 })
-  return {
-    ...target!,
-    revision: target!.revision + 1,
-    state: BeliefState.Retired,
-    retirement_reason,
-    ...(replaced_by && { replaced_by }),
-    recorded_at,
-  }
 }
 
 const isSameActor = (claimed: ActorRef, trusted: ActorRef) => claimed.kind === trusted.kind && claimed.id === trusted.id

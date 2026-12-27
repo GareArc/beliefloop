@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { type Id, type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import type { SecretVault, SettingsAction, SettingsActor, SettingsStore, SettingsWrite, StoredSettings } from "./ports"
@@ -29,6 +29,9 @@ export type CurrentSettings<V> = {
   secrets: Readonly<Record<string, string>>
   // Every secret that is stored, also one that another key sealed.
   stored: Readonly<Record<string, SecretReading>>
+  // The sealed text of every stored secret. It is another one each time that the secret is stored, also with the same value, so
+  // an owner can tell whether that happened. It stays in this process like the secret itself.
+  sealed: Readonly<Record<string, string>>
   updatedAt: Timestamp | null
   updatedBy: SettingsActor | null
 }
@@ -65,7 +68,8 @@ export type Settings<V extends JsonValue> = {
   importOnce(from: () => { values: V; secrets: Record<string, string | undefined> } | null): Promise<"imported" | "present" | "nothing" | "not_stored">
 }
 
-export type SettingsPorts = { store: SettingsStore; vault: SecretVault | null; clock: Clock; log: Log }
+// `correlationId` names the present request, or nothing outside of one.
+export type SettingsPorts = { store: SettingsStore; vault: SecretVault | null; clock: Clock; log: Log; correlationId?: () => Id | null }
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 const placeOf = (area: string, name: string) => `${area}.${name}`
@@ -77,15 +81,15 @@ function changedKeys(before: JsonValue, after: JsonValue, secrets: string[]): st
   return [...names.filter(name => !Bun.deepEquals(one[name], other[name])), ...secrets].toSorted()
 }
 
-export function createSettings({ store, vault, clock, log }: SettingsPorts) {
+export function createSettings({ store, vault, clock, log, correlationId = () => null }: SettingsPorts) {
   function define<V extends JsonValue>({ area, values: schema, defaults }: SettingsDefinition<V>): Settings<V> {
     // Only while no version is stored. See `importOnce`.
     let unstored: CurrentSettings<V> | null = null
-    const initial: CurrentSettings<V> = { version: 0, origin: "default", values: defaults, secrets: {}, stored: {}, updatedAt: null, updatedBy: null }
+    const initial: CurrentSettings<V> = { version: 0, origin: "default", values: defaults, secrets: {}, stored: {}, sealed: {}, updatedAt: null, updatedBy: null }
 
     function open(found: StoredSettings): CurrentSettings<V> {
       const parsed = schema.safeParse(found.values)
-      // An earlier version of this server wrote something that this one does not understand. No guess is safe here.
+      // Another version of this server wrote something that this one does not understand. No guess is safe here.
       if (!parsed.success) throw new OperationError(OperationErrorCode.Misconfigured, `The stored settings of ${area} cannot be read by this version`)
       const opened = Object.entries(found.secrets).map(([name, sealed]) => [name, vault?.open(placeOf(area, name), sealed) ?? null] as const)
       return {
@@ -94,6 +98,7 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
         values: parsed.data,
         secrets: Object.fromEntries(opened.flatMap(([name, value]) => (value === null ? [] : [[name, value]]))),
         stored: Object.fromEntries(opened.map(([name, value]) => [name, { isReadable: value !== null }])),
+        sealed: found.secrets,
         updatedAt: found.updatedAt,
         updatedBy: found.updatedBy,
       }
@@ -121,7 +126,7 @@ export function createSettings({ store, vault, clock, log }: SettingsPorts) {
       const [at, version] = [clock.now().toISOString(), expectedVersion + 1]
       const next: StoredSettings = { area, version, values: parsed.data, secrets: sealed, isImported: action === "imported", updatedAt: at, updatedBy: actor }
       const keys = changedKeys(before.values, parsed.data, changes.map(([name]) => name))
-      return { next: open(next), write: { expectedVersion, next, record: { area, at, actor, action, outcome: "applied", version, keys } } }
+      return { next: open(next), write: { expectedVersion, next, record: { area, at, actor, action, outcome: "applied", version, keys, correlationId: correlationId() } } }
     }
 
     async function commit({ next, write }: PreparedSettings<V>): Promise<CurrentSettings<V> | null> {

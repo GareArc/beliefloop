@@ -162,7 +162,7 @@ function resultsOf({ evidence, seeds }: Session, { settled, failed }: Progress, 
     const found = settled.get(seed)
     if (found) return found.result
     const ref = evidence.refOf(seed)!
-    if (!seeds.includes(seed)) return unresolved(ref, "This exact revision does not exist.")
+    if (!seeds.includes(seed)) return unresolved(ref, "This Belief does not exist.")
     return unresolved(ref, [ENDED[termination], failed.get(seed)].filter(Boolean).join(" "))
   })
 }

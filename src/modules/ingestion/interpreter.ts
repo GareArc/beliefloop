@@ -2,7 +2,6 @@ import { z } from "zod"
 import {
   type BeliefDraft,
   BeliefKind,
-  BeliefState,
   Confidence,
   type ExecutionContext,
   type ModelGateway,
@@ -264,7 +263,6 @@ function toDraft(belief: Extraction["beliefs"][number], sourceId: string): Belie
     claim: belief.claim,
     scope: belief.scope,
     kind: belief.kind,
-    state: BeliefState.Active,
     confidence: belief.confidence,
     basis: { source_refs: locators.map(locator => ({ source_id: sourceId, locator })), premise_refs: [], reason: belief.reason },
   }

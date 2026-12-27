@@ -7,6 +7,7 @@ import {
   type Timestamp,
   type ValueOf,
 } from "../../../contracts"
+import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // The only branch that is collected.
 export const COLLECTED_BRANCH = "main"
@@ -48,7 +49,21 @@ export interface GitHubReader {
   readPullRequest(repository: string, number: number, signal?: AbortSignal): Promise<PullRequestContent>
   // Resolves if GitHub knows this token, whichever one the other calls use. It costs nothing of the rate limit.
   checkToken(token: string, signal?: AbortSignal): Promise<TokenLimit>
+  // Whom the token belongs to. Rejects with TokenRefused if GitHub does not accept it.
+  readAccount(signal?: AbortSignal): Promise<GitHubAccount>
+  // One page of what the token was given access to, by name. The first page is 1.
+  listRepositories(query: { page: number; limit: number }, signal?: AbortSignal): Promise<RemoteRepositories>
+  // What GitHub says about one repository. A public one needs no token.
+  readRepository(repository: string, signal?: AbortSignal): Promise<RemoteRepository>
 }
+
+// What the scopes of a token open. GitHub names them for a classic token only.
+export const TokenReach = { PublicOnly: "public_only", PublicAndPrivate: "public_and_private", Unknown: "unknown" } as const
+export type TokenReach = ValueOf<typeof TokenReach>
+export type GitHubAccount = { login: string; kind: "user" | "organization" | "bot" | "other"; reach: TokenReach }
+// `repository` is in small letters, like every name here.
+export type RemoteRepository = { repository: string; defaultBranch: string; visibility: "public" | "private" | "internal"; isArchivedOnGitHub: boolean }
+export type RemoteRepositories = { repositories: RemoteRepository[]; hasNext: boolean; reach: TokenReach }
 
 // How many calls an hour the token allows, and how many are left.
 export type TokenLimit = { limit: number; remaining: number; resetsAt: Timestamp }
@@ -71,6 +86,13 @@ export class AccessRefused extends OperationError {
         ? "GitHub denied access. Check the token and its permissions."
         : "GitHub does not know this repository, or the token may not see it.",
     )
+  }
+}
+
+// GitHub does not accept the token itself, whatever was asked for.
+export class TokenRefused extends AccessRefused {
+  constructor() {
+    super(AccessStatus.Denied)
   }
 }
 
@@ -169,6 +191,25 @@ export type CollectionEnd = {
   pausedUntil: Date | null
   failure: OperationFailure | null
 }
+
+// One reading of the listing: what changed since the last one, or a backfill, which follows it. It is stored when it begins,
+// as cut off, and only the last page that had to be read makes a success of it. So a process that dies leaves no success.
+export type SyncRecord = {
+  id: number
+  repository: string
+  kind: "sync" | "backfill"
+  startedAt: Timestamp
+  // When it was over, or last known to be at work.
+  endedAt: Timestamp
+  // How many merged pull requests were new.
+  found: number
+  // Null if it came to its end.
+  failure: OperationFailure | null
+  // The last merged ones that it found, not all of them.
+  pullRequests: number[]
+}
+// The failure of a reading that nobody ended.
+export const CUT_OFF = new OperationError(OperationErrorCode.Cancelled, "It was cut off before its end").toFailure()
 
 export type PullRequestCounts = Record<DeliveryState, number>
 
@@ -293,13 +334,20 @@ export interface IntakeStore {
       leaseEnd: Date
     },
   ): Promise<number | null>
+  // Without a failure and not completed, it was stopped.
   endCollection(owner: Pick<ClaimedCollection, "repository" | "claim">, end: CollectionEnd): Promise<boolean>
+
+  // The readings of a repository that are still kept, the last begun first.
+  syncs(repository: string, page: { limit: number; offset: number }): Promise<{ items: SyncRecord[]; total: number }>
+  // The reading that found this pull request. Null if it is no longer kept.
+  syncThatFound(repository: string, number: number): Promise<Omit<SyncRecord, "pullRequests"> | null>
 
   // Claims one pending delivery, documents first. Pull requests of a disabled or paused repository wait.
   claimDelivery(times: { now: Date; leaseEnd: Date }): Promise<ClaimedDelivery | null>
   // Names the operation before the Provider is asked, so that a later attempt can find its commit.
   beginDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, operationId: Id): Promise<boolean>
   renewDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, leaseEnd: Date): Promise<boolean>
+  // Records a failure for good in the same transaction, so that a retry cannot erase that it happened.
   settleDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, settlement: Settlement, now: Date): Promise<boolean>
   // Tries a failed or waiting delivery again now, with a new set of attempts. False if there is nothing to retry.
   retryDelivery(id: Id, now: Date): Promise<boolean>
@@ -314,6 +362,8 @@ export interface IntakeStore {
   addVersion(name: string, content: DocumentContent, now: Date): Promise<AddedVersion | null>
   setGuidance(name: string, guidance: boolean): Promise<boolean>
   documents(name?: string): Promise<Document[]>
+  searchDocuments(query: DocumentSearch): Promise<RankedRows>
+  linesOf(documents: string[], words: string[]): Promise<Map<string, string>>
   versionText(key: VersionKey): Promise<string | null>
   // Admitted versions of present guidance documents that nobody acknowledged, the oldest first.
   unmaintained(): Promise<(VersionKey & { operationId: Id })[]>
@@ -322,7 +372,11 @@ export interface IntakeStore {
   acknowledge(key: VersionKey, now: Date): Promise<boolean>
 }
 
+// For a list that mixes documents with other records. The title is the name, and the newest version is searched too. The
+// time is when the document was added.
+export type DocumentSearch = RankedQuery & { from?: Timestamp; to?: Timestamp }
+
 // The published findings whose evidence cites any of these Beliefs, as Ticket IDs. M6 answers this.
 export interface FindingLookup {
-  citing(beliefs: BeliefRef[]): Promise<Id[]>
+  citing(evidence: { beliefs: BeliefRef[] }): Promise<Id[]>
 }

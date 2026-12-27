@@ -1,4 +1,4 @@
-import type { Belief, BeliefRef, Source, SourceRef } from "../../contracts"
+import { type Belief, beliefKey as keyOf, type BeliefRef, refOf, type Retirement, type Source, type SourceRef } from "../../contracts"
 import {
   ActivityType,
   ApiError,
@@ -18,18 +18,22 @@ import {
   MemberRole,
   type NextStep,
   type OperationResult,
+  type Origin,
   PERMISSIONS,
   type Principal,
+  type ReadinessAction,
   type SettingsArea,
   type SettingsSummary,
   ProcessingState,
   toGraph,
 } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
+import { fixtureAudit } from "./fixture-audit"
 import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"
 import { createFixtureModels } from "./fixture-models"
 import { createFixtureNotifications } from "./fixture-notifications"
+import { createFixtureSessions } from "./fixture-sessions"
 import { createFixtureOrganization } from "./fixture-organization"
 import { createFixtureRuntime } from "./fixture-runtime"
 import { fixtureHandlers } from "./fixtures"
@@ -54,8 +58,6 @@ export type FixtureOptions = { now?: () => number; processingMs?: number; answer
 const POLL_SECONDS = 3
 const minute = (value: number) => new Date(Date.UTC(2026, 11, 20, 9, value)).toISOString()
 const human = (id: string) => ({ kind: "human" as const, id })
-const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
-const keyOf = (ref: BeliefRef) => `${ref.belief_id}@${ref.revision}`
 const has = (refs: BeliefRef[], { id }: Belief) => refs.some(ref => ref.belief_id === id)
 const unique = <T>(items: T[], idOf: (item: T) => string) => [...new Map(items.map(item => [idOf(item), item])).values()]
 const linesOf = (text: string) => text.replace(/\n$/, "").split("\n")
@@ -102,8 +104,9 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   const capture = (id: string, location: string, text: string, at: string) =>
     sources.set(id, { source: { id, media_type: "text/plain", content_hash: ruleSource.content_hash, captured_at: at, origin: { location }, coverage: "The whole text." }, text })
 
-  // Every revision of every Belief, oldest first, and the operation that wrote it.
-  type Stored = { belief: Belief; operationId: string; actor: "provider" | "skeptic" | "dream"; ticketId: string | null }
+  // Every Belief as it is now, by its ID, with the operations that created and retired it.
+  type Stored = { belief: Belief; created: Origin; retired: Origin | null }
+  const originOf = (operationId: string, kind: "provider" | "skeptic" | "dream", at: string, ticketId: string | null = null): Origin => ({ operationId, actor: { kind, id: kind }, at, ticketId })
   const mobileOrigin = "https://github.com/acme/gateway/blob/main/mobile.conf"
   capture("source-mobile-config", mobileOrigin, "client_max_body_size 50m;\n", minute(2))
   const mobile: Belief = {
@@ -113,39 +116,45 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     claim: "The mobile gateway accepts request bodies of up to 50 MB.",
     scope: "Mobile client",
     basis: { source_refs: [{ source_id: "source-mobile-config", locator: "L1" }], premise_refs: [], reason: "The setting names the limit." },
-    recorded_at: minute(3),
+    created_at: minute(3),
+    created_watermark: 3,
   }
   // A guess that a later look at the same source proved wrong, for the archive.
+  const correction: Retirement = { at: minute(20), watermark: 20, reason: "The same pull request sets a limit further down.", replaced_by: refOf(observed) }
   const guess: Belief = {
     ...inferred,
     id: "belief-guess",
     claim: "The gateway may enforce no limit of its own.",
     confidence: "low",
     basis: { source_refs: [{ source_id: pullSource.id, locator: "L5-L6" }], premise_refs: [], reason: "The first lines name no limit." },
-    recorded_at: minute(12),
+    state: "retired",
+    created_at: minute(12),
+    created_watermark: 12,
+    retirement: correction,
   }
-  const retired: Belief = { ...guess, revision: 2, state: "retired", retirement_reason: "The same pull request sets a limit further down.", replaced_by: refOf(observed), recorded_at: minute(20) }
-  const beliefs: Stored[] = [
-    { belief: rule, operationId: "document-upload-rules-1", actor: "provider", ticketId: null },
-    { belief: mobile, operationId: "source-mobile-1", actor: "provider", ticketId: null },
-    { belief: observed, operationId: "pull-acme-gateway-412", actor: "provider", ticketId: null },
-    { belief: guess, operationId: "investigate-1-1", actor: "skeptic", ticketId: null },
-    { belief: inferred, operationId: example.judgment.summary.operationId, actor: "skeptic", ticketId: null },
-    { belief: retired, operationId: "dream-1", actor: "dream", ticketId: null },
-  ]
+  const beliefs = new Map<string, Stored>()
+  const record = (belief: Belief, operationId: string, kind: "provider" | "skeptic", ticketId: string | null = null, retired: Origin | null = null) =>
+    beliefs.set(belief.id, { belief, created: originOf(operationId, kind, belief.created_at, ticketId), retired })
+  record(rule, "document-upload-rules-1", "provider")
+  record(mobile, "source-mobile-1", "provider")
+  record(observed, "pull-acme-gateway-412", "provider")
+  record(guess, "investigate-1-1", "skeptic", null, originOf("dream-1", "dream", correction.at))
+  record(inferred, example.judgment.summary.operationId, "skeptic")
 
-  const currentOf = (id: string) => beliefs.findLast(({ belief }) => belief.id === id)?.belief ?? null
-  const exact = (ref: BeliefRef) => beliefs.find(({ belief }) => keyOf(refOf(belief)) === keyOf(ref)) ?? null
-  const heads = () => unique(beliefs, ({ belief }) => belief.id).map(({ belief }) => belief).sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))
+  const named = ({ belief_id }: BeliefRef) => beliefs.get(belief_id)?.belief ?? null
+  // The last created or retired first.
+  const changedAt = ({ created_at, retirement }: Belief) => retirement?.at ?? created_at
+  const allBeliefs = () => [...beliefs.values()].map(({ belief }) => belief).sort((a, b) => changedAt(b).localeCompare(changedAt(a)))
   const locationOf = (ref: SourceRef) => sources.get(ref.source_id)!.source.origin.location
-  // The words of the cited revision with the state of the present head.
   const summaryOf = (belief: Belief) => {
-    const head = currentOf(belief.id)!
-    const { kind, subject, aspect, claim, scope, confidence, basis } = belief
+    const { id, kind, state, subject, aspect, claim, scope, confidence, basis, created_at, retirement } = belief
     const origins = unique(basis.source_refs.map(locationOf), String)
-    return { ref: refOf(head), displayId: displayId("B", belief.id), kind, state: head.state, subject, aspect, claim, scope, confidence, recordedAt: head.recorded_at, origins }
+    return { ref: refOf(belief), displayId: displayId("B", id), kind, state, subject, aspect, claim, scope, confidence, createdAt: created_at, retiredAt: retirement?.at ?? null, origins }
   }
-  const citedBelief = (ref: BeliefRef) => ({ ref, belief: exact(ref) && summaryOf(exact(ref)!.belief) })
+  const citedBelief = (ref: BeliefRef) => {
+    const belief = named(ref)
+    return { ref, belief: belief && summaryOf(belief) }
+  }
   const citedSource = (ref: SourceRef) => ({ ref, displayId: displayId("S", ref.source_id), source: sources.get(ref.source_id)?.source ?? null })
 
   const tickets = new Map<string, FixtureTicket>()
@@ -175,17 +184,17 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     { by: "alex", conclusion: "The mobile gateway has to accept 50 MB, like every other client.", at: minute(8), attempts: 1, pendingUntil: 0 },
   )
   const ticketOf = (id: string) => found(tickets.get(id))
-  const answerOf = (ticketId: string): BeliefRef => ({ belief_id: `belief-answer-${ticketId}`, revision: 1 })
+  const answerOf = (ticketId: string): BeliefRef => ({ belief_id: `belief-answer-${ticketId}` })
   const transcriptOf = (ticketId: string) => `source-resolution-${ticketId}`
 
   // Stores the transcript and the answer as they were frozen.
   function admit(ticketId: string, { discussion, target }: TicketDetail, { by, conclusion, at }: FixtureResolution): void {
     const turns = [...discussion.map(({ speaker, text }) => `${speaker.id}: ${text}`), `${by}: ${conclusion}`].map(turn => turn.replaceAll("\n", " "))
     capture(transcriptOf(ticketId), `human:resolution-${ticketId}`, `${turns.join("\n")}\n`, at)
-    const { subject, scope } = currentOf(target.belief_id)!
+    const { subject, scope } = named(target)!
     const basis = { source_refs: [{ source_id: transcriptOf(ticketId), locator: `L${turns.length}` }], premise_refs: [], reason: "A person confirmed it in the discussion." }
-    const belief: Belief = { id: answerOf(ticketId).belief_id, revision: 1, subject, aspect: "Agreed answer", claim: conclusion, scope, kind: "asserted", state: "active", confidence: "high", basis, recorded_at: at }
-    beliefs.push({ belief, operationId: `human-${ticketId}`, actor: "provider", ticketId })
+    const belief: Belief = { id: answerOf(ticketId).belief_id, subject, aspect: "Agreed answer", claim: conclusion, scope, kind: "asserted", state: "active", confidence: "high", basis, created_at: at, created_watermark: Math.floor(Date.parse(at) / 1000) }
+    record(belief, `human-${ticketId}`, "provider", ticketId)
   }
 
   function processingOf({ detail, resolution }: FixtureTicket) {
@@ -195,7 +204,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     if (now() < pendingUntil) return { ...of(ProcessingState.Pending), attempts: attempts - 1 }
     if (conclusion.includes("#fail") && attempts === 1) return of(ProcessingState.Failed)
     if (conclusion.includes("#empty")) return of(ProcessingState.Empty)
-    if (!exact(answerOf(detail.finding.id))) admit(detail.finding.id, detail, resolution)
+    if (!named(answerOf(detail.finding.id))) admit(detail.finding.id, detail, resolution)
     return of(ProcessingState.Admitted)
   }
 
@@ -228,7 +237,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
         ...processing,
         lastFailure: processing.canRetry ? { code: "malformed_output", message: "The fixture fails because the conclusion says #fail", retryable: false } : null,
         nextAttemptAt: processing.state === ProcessingState.Pending ? new Date(resolution.pendingUntil).toISOString() : null,
-        beliefs: isAdmitted ? [{ ref: answerOf(id), displayId: displayId("B", answerOf(id).belief_id), belief: exact(answerOf(id))!.belief }] : [],
+        beliefs: isAdmitted ? [{ ref: answerOf(id), displayId: displayId("B", answerOf(id).belief_id), belief: named(answerOf(id)) }] : [],
         sources: isAdmitted ? [{ source_id: transcriptOf(id) }] : [],
       },
     }
@@ -244,16 +253,15 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       finding: findingOf(ticket, viewerId),
       cited: cited.map(ref => {
         const isIn = (refs: BeliefRef[]) => refs.some(other => keyOf(other) === keyOf(ref))
-        const current = currentOf(ref.belief_id)
+        const belief = named(ref)
         const roles = { target: isIn([detail.target]), premise: isIn(detail.premises), discussion: isIn(discussed) }
         return {
           ref,
           displayId: displayId("B", ref.belief_id),
           roles: (["target", "premise", "discussion"] as const).filter(role => roles[role]),
-          belief: exact(ref)?.belief ?? null,
-          sources: (exact(ref)?.belief.basis.source_refs ?? []).map(source => ({ ref: source, displayId: displayId("S", source.source_id), location: locationOf(source) })),
-          isActive: current?.state === "active" && current.revision === ref.revision,
-          current,
+          belief,
+          sources: (belief?.basis.source_refs ?? []).map(source => ({ ref: source, displayId: displayId("S", source.source_id), location: locationOf(source) })),
+          isActive: belief?.state === "active",
         }
       }),
       resolution: resolutionView(ticket),
@@ -275,9 +283,9 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       summary: { ...base.summary, displayId: displayId("J", summary.operationId), headline: mobile.claim, inferences: 0, ticketIds: [], ...summary },
       causes: [],
       results: [{ seed: refOf(mobile), belief: summaryOf(mobile), status: "covered", assessment: null, reason: null, premises: [], sources: [], outputs: [], ...result }],
-      runs: [{ ...run!, runId, startedAt: summary.recordedAt, endedAt: summary.recordedAt, searches: [], evidence: evidence.map(belief => ({ record: { belief }, stage: "adopted", seeds: [refOf(mobile)] })) }],
+      runs: [{ ...run!, runId, startedAt: summary.recordedAt, endedAt: summary.recordedAt, searches: [], evidence: evidence.map(belief => ({ record: { belief }, stage: "adopted", observed: { state: "active", at: summary.recordedAt }, seeds: [refOf(mobile)] })) }],
       recordedBy: runId,
-      beliefs: unique([refOf(mobile), ...evidence], keyOf).map(citedBelief),
+      beliefs: unique([refOf(mobile), ...evidence], keyOf).map(ref => ({ ...citedBelief(ref), observed: { state: "active", at: summary.recordedAt } })),
       sources: [],
     })
     const { operationId, recordedAt, actor } = example.aligned
@@ -292,10 +300,10 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     const { finding, target, premises, judgment } = ticketOf(ticketId).detail
     const nodes = new Map<string, Belief>()
     const visit = (ref: BeliefRef) => {
-      const record = exact(ref)
-      if (!record || nodes.has(keyOf(ref))) return
-      nodes.set(keyOf(ref), record.belief)
-      record.belief.basis.premise_refs.forEach(visit)
+      const belief = named(ref)
+      if (!belief || nodes.has(belief.id)) return
+      nodes.set(belief.id, belief)
+      belief.basis.premise_refs.forEach(visit)
     }
     const roots = unique([target, ...premises], keyOf)
     roots.forEach(visit)
@@ -306,7 +314,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       ...example.trace,
       ticketId,
       roots,
-      nodes: records.map(belief => ({ ref: refOf(belief), belief: summaryOf(belief), premises: belief.basis.premise_refs, sources: belief.basis.source_refs })),
+      nodes: records.map(belief => ({ ref: refOf(belief), belief: summaryOf(belief), observed: { state: "active", at: finding.publishedAt }, premises: belief.basis.premise_refs, sources: belief.basis.source_refs })),
       sources: unique(records.flatMap(({ basis }) => basis.source_refs), JSON.stringify).map(citedSource),
       proposal: { operationId: judgment.operationId, runId: analysis.recordedBy, actor: analysis.summary.actor },
       ...(ticketId !== example.trace.ticketId && { review: { ...example.trace.review, at: finding.publishedAt, reason: null } }),
@@ -325,10 +333,10 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     const ticket: EntityRef = { kind: EntityKind.Ticket, ticketId }
     const beliefOf = (belief: BeliefRef): EntityRef => ({ kind: EntityKind.Belief, belief })
     const judgmentOf = (operationId: string): EntityRef => ({ kind: EntityKind.Judgment, operationId })
-    const answers = exact(answerOf(ticketId)) ? [answerOf(ticketId)] : []
+    const answers = named(answerOf(ticketId)) ? [answerOf(ticketId)] : []
     const records: Belief[] = []
     for (const waiting = [...roots, ...answers]; waiting.length > 0; ) {
-      const record = exact(waiting.pop()!)?.belief
+      const record = named(waiting.pop()!)
       if (!record || records.includes(record)) continue
       records.push(record)
       waiting.push(...record.basis.premise_refs)
@@ -352,27 +360,24 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   }
 
   // The fixture has no longer chain than one replacement.
-  function replacementsOf(ref: BeliefRef): Result<"getBeliefReplacements"> {
-    const { belief } = found(exact(ref))
-    const head = currentOf(belief.id)!
-    const current = head.replaced_by ? currentOf(head.replaced_by.belief_id)! : head
-    const steps = beliefs
-      .filter(({ belief: { id, state, replaced_by } }) => state === "retired" && (id === belief.id || replaced_by?.belief_id === belief.id))
-      .map(({ belief: retired, operationId, actor, ticketId }) => ({
-        retired: summaryOf(retired),
-        replacedBy: retired.replaced_by ? citedBelief(retired.replaced_by) : null,
-        reason: retired.retirement_reason!,
-        retiredAt: retired.recorded_at,
-        origin: { operationId, actor: { kind: actor, id: actor }, at: retired.recorded_at, ticketId },
-      }))
-    return { ref, current: current.state === "active" ? summaryOf(current) : null, steps, missing: [] }
+  function replacementsOf(beliefId: string): Result<"getBeliefReplacements"> {
+    const ref = { belief_id: beliefId }
+    const belief = found(named(ref))
+    const replacement = belief.retirement?.replaced_by
+    const last = replacement ? named(replacement)! : belief
+    const steps = [...beliefs.values()].flatMap(({ belief: { id, retirement }, belief: each, retired: origin }) =>
+      retirement && (id === beliefId || retirement.replaced_by?.belief_id === beliefId)
+        ? [{ retired: summaryOf(each), replacedBy: retirement.replaced_by ? citedBelief(retirement.replaced_by) : null, reason: retirement.reason, retiredAt: retirement.at, origin }]
+        : [],
+    )
+    return { ref, current: last.state === "active" ? summaryOf(last) : null, steps, missing: [] }
   }
 
   const pinnedBy = new Set(["alex"])
   function topicView(viewerId: string): Result<"getTopic"> {
     const findings = findingsOf(viewerId, ({ finding }) => finding.topics.some(({ id }) => id === example.topic.id))
-    const adopted = unique(findings.flatMap(({ id }) => [ticketOf(id).detail.target, ...ticketOf(id).detail.premises]), ({ belief_id }) => belief_id)
-    const active = adopted.filter(({ belief_id }) => currentOf(belief_id)?.state === "active").length
+    const adopted = unique(findings.flatMap(({ id }) => [ticketOf(id).detail.target, ...ticketOf(id).detail.premises]), keyOf)
+    const active = adopted.filter(ref => named(ref)?.state === "active").length
     return {
       ...example.topic,
       findings: findings.length,
@@ -390,7 +395,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     })
     return [
       ...EXAMPLES.listActivity.response.items.filter(({ type }) => type === ActivityType.Intake),
-      { ...none, id: "maintenance:dream-1", type: ActivityType.Maintenance, at: retired.recorded_at, actor: { kind: "dream" as const, id: "dream" }, headline: retired.claim, outcome: "retired", beliefs: [refOf(retired)] },
+      { ...none, id: "maintenance:dream-1", type: ActivityType.Maintenance, at: correction.at, actor: { kind: "dream" as const, id: "dream" }, headline: guess.claim, outcome: "retired", beliefs: [refOf(guess)] },
       ...judgments().map(({ summary: { operationId, recordedAt, actor, headline, aligned, ticketIds } }) => ({
         ...none,
         id: `investigation:${operationId}`,
@@ -458,6 +463,16 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
   const handlers: Partial<Handlers<ApiOperations>> = {
     listNextSteps: async ({ principal }) => ({ steps: nextStepsOf(principal) }),
     getSetup: async ({ principal }) => setupOf(principal),
+    async getReadiness({ principal, viewerId }) {
+      const { isReady, stages, prerequisites } = EXAMPLES.getReadiness.response
+      const forCaller = <P extends { action: ReadinessAction | null }>(part: P): P => ({ ...part, action: part.action && { ...part.action, canAct: part.action.by === "member" || (part.action.by === "admin" && principal.role === MemberRole.Admin) } })
+      const { installation } = stages
+      return {
+        isReady,
+        stages: { installation, activation: completion ? installation : forCaller(stages.activation), welcome: acknowledged.has(viewerId) ? installation : forCaller(stages.welcome) },
+        prerequisites: prerequisites.map(forCaller),
+      }
+    },
     completeSetup: async ({ principal }) => {
       completion ??= { completedAt: present(), completedBy: principal.memberId }
       return setupOf(principal)
@@ -505,7 +520,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     addComment: async ({ params: { ticketId }, body: { text, mentions, references }, viewerId }) => {
       const { detail, resolution } = ticketOf(ticketId)
       if (resolution) throw conflict("The Ticket is resolved")
-      if (references.some(ref => !exact(ref))) throw new ApiError(ApiErrorCode.InvalidInput, "A reference names no Belief of the fixture")
+      if (references.some(ref => !named(ref))) throw new ApiError(ApiErrorCode.InvalidInput, "A reference names no Belief of the fixture")
       detail.discussion = [...detail.discussion, { speaker: human(viewerId), text, createdAt: present(), mentions: mentions.map(human), references }]
       return ticketView(ticketId, viewerId)
     },
@@ -529,7 +544,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
         if (repository) return record !== null && "repository" in record && record.repository === repository.toLowerCase() && (!number || record.number === number)
         return !document || (record !== null && "document" in record && record.document === document && (!version || record.version === version))
       }
-      const matching = heads()
+      const matching = allBeliefs()
         .filter(({ basis }) => (!sourceId && !repository && !document) || basis.source_refs.some(ref => (!sourceId || ref.source_id === sourceId) && isOf(ref.source_id)))
         .map(summaryOf)
         .filter(summary => mentions(summary, text))
@@ -540,28 +555,25 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       const items = matching.filter(summary => (!state || summary.state === state) && (!kind || summary.kind === kind))
       return { ...page(items, query), counts: { active: count("active"), retired: count("retired") } }
     },
-    getBelief: async ({ params: { beliefKey }, viewerId }) => {
-      const { belief } = found(exact(beliefKey))
-      const head = currentOf(belief.id)!
+    getBelief: async ({ params: { beliefId: { belief_id: beliefId } }, viewerId }) => {
+      const { belief, created, retired } = found(beliefs.get(beliefId))
+      const replacement = belief.retirement?.replaced_by
       return {
         belief,
         displayId: displayId("B", belief.id),
-        isCurrent: head.revision === belief.revision,
-        head: refOf(head),
-        revisions: beliefs
-          .filter(entry => entry.belief.id === belief.id)
-          .map(({ belief, operationId, actor, ticketId }) => ({ belief, origin: { operationId, actor: { kind: actor, id: actor }, at: belief.recorded_at, ticketId } })),
-        replacedBy: belief.replaced_by ? summaryOf(exact(belief.replaced_by)!.belief) : null,
-        replaces: heads().filter(({ replaced_by }) => replaced_by?.belief_id === belief.id).map(summaryOf),
+        created,
+        retired,
+        replacedBy: replacement ? summaryOf(named(replacement)!) : null,
+        replaces: allBeliefs().filter(({ retirement }) => retirement?.replaced_by?.belief_id === beliefId).map(summaryOf),
         premises: belief.basis.premise_refs.map(citedBelief),
         sources: belief.basis.source_refs.map(citedSource),
-        citedBy: heads().filter(({ basis }) => has(basis.premise_refs, belief)).map(summaryOf),
+        citedBy: allBeliefs().filter(({ basis }) => has(basis.premise_refs, belief)).map(summaryOf),
         findings: findingsOf(viewerId, isAbout(belief)),
       }
     },
     getSource: async ({ params: { sourceId }, viewerId }) => {
       const { source, text } = found(sources.get(sourceId))
-      const citations = heads().flatMap(belief => belief.basis.source_refs.filter(ref => ref.source_id === sourceId).map(ref => ({ ref, belief })))
+      const citations = allBeliefs().flatMap(belief => belief.basis.source_refs.filter(ref => ref.source_id === sourceId).map(ref => ({ ref, belief })))
       return {
         source,
         displayId: displayId("S", source.id),
@@ -594,7 +606,13 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     getJudgment: async ({ params }) => found(judgments().find(({ summary }) => summary.operationId === params.operationId)),
     getTicketTrace: async ({ params }) => traceOf(params.ticketId),
     getTicketGraph: async ({ params, viewerId }) => graphOf(params.ticketId, viewerId),
-    getBeliefReplacements: async ({ params }) => replacementsOf(params.beliefKey),
+    getBeliefReplacements: async ({ params }) => replacementsOf(params.beliefId.belief_id),
+    // The fixture has the attempts of this one pull request only.
+    getProvenance: async ({ query: { sourceId, repository, number } }) => {
+      const { response } = EXAMPLES.getProvenance
+      const isIts = sourceId === undefined ? repository === "acme/gateway" && number === 412 : sourceId === pullSource.id
+      return found(isIts ? response : undefined)
+    },
     listActivity: async ({ query, viewerId }) => {
       const events = activity(viewerId)
       const count = (type: ActivityType) => events.filter(event => event.type === type).length
@@ -610,7 +628,7 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
       }
       return {
         findings: matching("finding", findingsOf(viewerId)),
-        beliefs: matching("belief", heads().map(summaryOf)),
+        beliefs: matching("belief", allBeliefs().map(summaryOf)),
         judgments: matching("judgment", judgments().map(({ summary }) => summary)),
         topics: matching("topic", [topicView(viewerId)]),
       }
@@ -639,11 +657,13 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     ...fixtureHandlers,
     // Which operations are planned is told as a live server would, although a fixture answers them too.
     getCapabilities: async ({ principal }) => capabilitiesOf(EXAMPLES.getStatus.response, principal),
+    ...fixtureAudit,
     ...createFixtureIntake({ now }),
     ...createFixtureModels(now),
     ...createFixtureRuntime(now),
     ...organization.handlers,
     ...createFixtureNotifications(now),
+    ...createFixtureSessions(),
     ...createFixtureAssistant({ now, stepMs: answerStepMs }),
     ...Object.fromEntries(settling),
   })

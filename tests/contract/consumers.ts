@@ -23,7 +23,6 @@ import {
   ProjectionStatus,
   type Provider,
   ReadStatus,
-  type ReviewDesk,
   type SeedResult,
   SeedStatus,
   type SourceRef,
@@ -91,7 +90,6 @@ export type InvestigatorPorts = {
   model: ModelGateway
   lifecycle: LifecycleManager
   trace: Pick<TraceReader, "findJudgment">
-  desk: Pick<ReviewDesk, "publish">
 }
 
 export function createInvestigator(ports: InvestigatorPorts): Investigator {
@@ -99,18 +97,17 @@ export function createInvestigator(ports: InvestigatorPorts): Investigator {
     async investigate(unit, context) {
       const earlier = await ports.trace.findJudgment(context.taskId)
       const recorded = earlier.status === ReadStatus.Ok ? earlier.value : await decide(unit, context)
-      const commit = await write(recorded.record, context)
-      await ports.desk.publish({ judgment: recorded.trace, record: recorded.record, commit })
+      await write(recorded.record, context)
       return recorded.record
     },
   }
 
-  async function write(record: JudgmentRecord, context: ExecutionContext): Promise<Commit | null> {
+  async function write(record: JudgmentRecord, context: ExecutionContext): Promise<void> {
     const mutations = createsOf(record)
-    if (mutations.length === 0) return null
+    if (mutations.length === 0) return
     const { taskId: operation_id, actor, causes } = context
     const written = await ports.lifecycle.commit({ operation_id, actor, causes, mutations }, context)
-    if (written.status === MutationStatus.Committed) return written.commit
+    if (written.status === MutationStatus.Committed) return
     const { Unavailable, Forbidden, InvalidInput } = OperationErrorCode
     const code = [Unavailable, Forbidden].find(code => code === written.status) ?? InvalidInput
     throw new OperationError(code, `The write was ${written.status}`)
@@ -140,14 +137,14 @@ export function createInvestigator(ports: InvestigatorPorts): Investigator {
     const reads = traceReads(ports.reads, context)
     const opened = await reads.get(seed)
     if (opened.result.status !== ReadStatus.Ok) throw new Error(opened.result.status)
-    const { subject, aspect } = opened.result.value.belief
+    const { subject, aspect } = opened.result.value
     const found = await reads.search({ text: `${subject} ${aspect}` })
     const candidates = await Promise.all(found.result.hits.map(hit => reads.get(hit)))
     return {
       seed,
       answered: found.result.contributions.some(({ status }) => status !== ProjectionStatus.NotReady),
       reads: [opened, found, ...candidates].map(({ trace }) => trace),
-      beliefs: [opened, ...candidates].flatMap(({ result }) => (result.status === ReadStatus.Ok ? [result.value.belief] : [])),
+      beliefs: [opened, ...candidates].flatMap(({ result }) => (result.status === ReadStatus.Ok ? [result.value] : [])),
     }
   }
 

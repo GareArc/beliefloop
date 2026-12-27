@@ -6,7 +6,7 @@ import { as } from "../contract/examples"
 import { simulatedFacts } from "../doubles/canonical-facts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { simulatedExecution } from "../doubles/execution"
-import { RecordingReviewDesk } from "../doubles/interaction"
+import { RecordingTickets } from "../doubles/tickets"
 import { traceHarness } from "../trace-harness"
 import { accepted, either, fakeVendor, models, request, SECRET, slow, status } from "../unit/models/support"
 import { createMigratedDatabase } from "./support"
@@ -32,7 +32,7 @@ async function startRun(taskId: string, budget: Partial<RunBudget> = {}) {
     name: TraceEventName.RunStarted,
     data: { invocation: { taskId, causes, actor, budget: context.budget } },
   })
-  const reader = createTraceReader({ store, facts: simulatedFacts(new SimulatedCore()), reviews: new RecordingReviewDesk() })
+  const reader = createTraceReader({ store, facts: simulatedFacts(new SimulatedCore()), tickets: new RecordingTickets() })
   return { context, events: () => eventsOf(context.runId), usage: () => reader.usage(context.runId) }
 }
 

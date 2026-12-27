@@ -2,7 +2,6 @@ import type {
   ActorKind,
   Belief,
   BeliefKind,
-  BeliefRead,
   BeliefRef,
   BeliefState,
   Commit,
@@ -17,8 +16,8 @@ import type {
 } from "../../../contracts"
 
 export interface BeliefStore {
-  // Returns the exact revision, and reports the current head without substituting it.
-  get(ref: BeliefRef): Promise<ReadOutcome<BeliefRead>>
+  // The Belief as it is now, also if it is retired.
+  get(ref: BeliefRef): Promise<ReadOutcome<Belief>>
 }
 
 export interface SourceStore {
@@ -26,14 +25,15 @@ export interface SourceStore {
   findCapture(sourceId: Id): Promise<ReadOutcome<PreparedSource>>
 }
 
-// `requestFingerprint` says whether a retry is the same request. The store only keeps it. `states[i]` is the state of
-// `commit.changes[i].after` in the word that was stored, which can be one from before version 0.6.
-export type RecordedOperation = { commit: Commit; requestFingerprint: string; states: string[] }
+// `requestFingerprint` says whether a retry is the same request. The store only keeps it.
+export type RecordedOperation = { commit: Commit; requestFingerprint: string }
 
 export interface CommitLog extends CommitFeed {
   findCommit(operationId: Id): Promise<ReadOutcome<Commit>>
   findOperation(operationId: Id): Promise<ReadOutcome<RecordedOperation>>
-  findCommitOf(ref: BeliefRef): Promise<ReadOutcome<Commit>>
+  // The commit that created this Belief, and the one that retired it.
+  findCreation(ref: BeliefRef): Promise<ReadOutcome<Commit>>
+  findRetirement(ref: BeliefRef): Promise<ReadOutcome<Commit>>
 }
 
 export type WriteTransaction = {
@@ -41,7 +41,8 @@ export type WriteTransaction = {
   nextWatermark: Watermark
   beliefs: BeliefStore
   sources: SourceStore & { add(captures: PreparedSource[]): Promise<void> }
-  // Writes the commit with its revisions, moves the heads and advances the watermark.
+  // Writes the commit with what it creates and retires, and advances the watermark. It refuses to retire a Belief that is
+  // retired already.
   log: CommitLog & { append(entry: CommitFeedEntry & { requestFingerprint: string }): Promise<void> }
 }
 
@@ -59,7 +60,7 @@ export type BeliefQuery = {
   kind?: BeliefKind
   // Words that the claim, the subject, the aspect or the scope contains. All of them have to occur, in any case.
   text?: string
-  // Beliefs of which any revision cites this capture directly.
+  // Beliefs that cite this capture directly.
   sourceId?: Id
   // The same for any of these captures. No Belief matches an empty list.
   sourceIds?: Id[]
@@ -69,26 +70,28 @@ export type BeliefQuery = {
 export type BeliefCountsByKind = Record<BeliefKind, number>
 export type BeliefPage = { beliefs: Belief[]; total: number; counts: Record<BeliefState, BeliefCountsByKind> }
 
-// Canonical lists for screens and for maintenance. Everything here reads heads only, except where it says otherwise.
+// Canonical lists for screens and for maintenance. Every Belief is as it is now, retired ones included.
 export interface BeliefCatalog {
-  // The last recorded first. `counts` ignores `state` and `kind`.
+  // The last created or retired first. `counts` ignores `state` and `kind`.
   list(query: BeliefQuery): Promise<BeliefPage>
-  // Every revision of one Belief, the oldest first. Empty if there is none.
-  revisionsOf(beliefId: Id): Promise<Belief[]>
-  // The heads of all Beliefs of which any revision cites this one directly as a premise, in any revision.
+  // These Beliefs, in no particular order. One that does not exist is left out.
+  named(beliefIds: Id[]): Promise<Belief[]>
+  // All that have this one as a premise, the last created or retired first.
   citing(beliefId: Id): Promise<Belief[]>
+  // Those that have one of these as a premise, the first created first and at most `limit`.
+  restingOn(beliefIds: Id[], query: { except?: Id[]; limit: number }): Promise<Belief[]>
+  countRestingOn(beliefIds: Id[], query?: { except?: Id[] }): Promise<number>
   // The retired Beliefs whose replacement is this one.
   replacedBy(beliefId: Id): Promise<Belief[]>
-  // The heads of these Beliefs, in no particular order. One that does not exist is left out.
-  headsOf(beliefIds: Id[]): Promise<Belief[]>
-  // These exact revisions, in no particular order. One that does not exist is left out.
-  exactly(refs: BeliefRef[]): Promise<Belief[]>
   // The metadata of these captures, in no particular order. One that does not exist is left out.
   sourcesOf(sourceIds: Id[]): Promise<Source[]>
-  // Each way in which a revision cites this capture directly, once per Belief, with the head of that Belief.
-  citationsOf(sourceId: Id): Promise<{ ref: SourceRef; belief: Belief }[]>
+  // Each direct citation of this capture, with the Belief that makes it. The last created or retired Belief comes first, and
+  // there are at most `limit` Beliefs.
+  citationsOf(sourceId: Id, limit?: number): Promise<{ ref: SourceRef; belief: Belief }[]>
   // What these operations wrote, in no particular order. One that wrote nothing is left out.
   commitsOf(operationIds: Id[]): Promise<CommitFeedEntry[]>
+  // The commits that created these Beliefs, each once, in no particular order.
+  commitsCreating(beliefIds: Id[]): Promise<CommitFeedEntry[]>
   // What this role wrote, the last first, and how many operations of it wrote anything.
   commitsBy(kind: ActorKind, limit: number): Promise<{ entries: CommitFeedEntry[]; total: number }>
   // At most `limit` Active Beliefs, chosen at random. Two calls can return the same ones.

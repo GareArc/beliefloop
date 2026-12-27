@@ -1,4 +1,5 @@
 import {
+  type RunActor,
   type ExecutionContext,
   type Id,
   type InvocationContext,
@@ -26,9 +27,9 @@ export type RunnerPorts = {
 
 export interface StoppableRunner extends Runner {
   // An abort of `stop` cancels the attempt. Nothing is recorded if it aborted before the attempt began.
-  run<T>(
-    invocation: InvocationContext,
-    operation: (context: ExecutionContext) => Promise<T>,
+  run<T, A extends RunActor>(
+    invocation: InvocationContext<A>,
+    operation: (context: ExecutionContext<A>) => Promise<T>,
     stop?: AbortSignal,
   ): Promise<T>
 }

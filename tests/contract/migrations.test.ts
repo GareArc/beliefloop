@@ -5,13 +5,31 @@ import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migration
 const ROOT = new URL("../..", import.meta.url).pathname
 const FIRST_PARENT = "00000000-0000-0000-0000-000000000000"
 
-// Each database has its own schema files and its own migration history.
-const DATABASES = [
-  ["Core", "src/infrastructure/postgres/schema/*.ts", CORE_MIGRATIONS],
-  ["Memory", "src/infrastructure/postgres/memory-schema/*.ts", MEMORY_MIGRATIONS],
-] as const
+// Each database has its own schema files, its own migration history and its own statements that drizzle-kit cannot generate:
+// the extensions that its queries need, and in Core the first rows and the trigger that keeps every Belief as it was written.
+const DATABASES: [name: string, schemaFiles: string, folder: string, byHand: RegExp[]][] = [
+  [
+    "Core",
+    "src/infrastructure/postgres/schema/*.ts",
+    CORE_MIGRATIONS,
+    [
+      /^CREATE EXTENSION IF NOT EXISTS pg_trgm;$/,
+      /^INSERT INTO "belief_space" \("id", "watermark"\) VALUES \(1, 0\);$/,
+      /^INSERT INTO "dispatch_cursor" \("id", "watermark"\) VALUES \(1, 0\);$/,
+      /^INSERT INTO "paid_call_control" \("id", "is_paused"\) VALUES \('all', false\);$/,
+      /^(--.*\n)*CREATE FUNCTION "keep_belief"\(\) RETURNS trigger /,
+      /^CREATE TRIGGER "beliefs_keep" BEFORE UPDATE OR DELETE ON "beliefs" FOR EACH ROW EXECUTE FUNCTION "keep_belief"\(\);$/,
+    ],
+  ],
+  [
+    "Memory",
+    "src/infrastructure/postgres/memory-schema/*.ts",
+    MEMORY_MIGRATIONS,
+    [/^CREATE EXTENSION IF NOT EXISTS vector;$/, /^CREATE EXTENSION IF NOT EXISTS pg_trgm;$/],
+  ],
+]
 
-describe.each(DATABASES)("%s migrations", (_, schemaFiles, folder) => {
+describe.each(DATABASES)("%s migrations", (_, schemaFiles, folder, byHand) => {
   // `drizzle-kit generate` cannot be the check: it exits with 0 when it stops at an ambiguous rename.
   test("the latest migration snapshot matches the schema files", async () => {
     const files = [...new Bun.Glob(schemaFiles).scanSync(ROOT)]
@@ -28,16 +46,19 @@ describe.each(DATABASES)("%s migrations", (_, schemaFiles, folder) => {
     expect(snapshots.map(snapshot => snapshot.prevId)).toEqual([FIRST_PARENT, ...snapshots.slice(0, -1).map(({ id }) => id)])
   })
 
-  // The snapshots are not what runs. A migration may add hand-written statements, such as an extension or a first row.
-  test("every migration file holds the statements between its two snapshots", async () => {
+  // The snapshots are not what runs. So every file holds exactly what drizzle-kit generates between its two snapshots, and
+  // beside that only the statements that are listed above.
+  test("the files hold the generated statements in their order, and nothing else but what was written by hand", async () => {
     const { snapshots, statements } = await readMigrations(folder)
+    const others: string[] = []
     for (const [index, next] of snapshots.entries()) {
-      const previous = snapshots[index - 1]
-      if (!previous) continue
-      const expected = await generateMigration(previous, next)
-      expect(expected).not.toEqual([])
-      expect(statements[index]).toEqual(expect.arrayContaining(expected.map(statement => statement.trim())))
+      const generated = (await generateMigration(snapshots[index - 1] ?? generateDrizzleJson({}), next)).map(statement => statement.trim())
+      expect(generated).not.toEqual([])
+      const isGenerated = (statement: string) => generated.includes(statement)
+      expect(statements[index]!.filter(isGenerated)).toEqual(generated)
+      others.push(...statements[index]!.filter(statement => !isGenerated(statement)))
     }
+    expect(others).toEqual(byHand.map(statement => expect.stringMatching(statement)))
   })
 
   // Drizzle applies only migrations that are newer than the last one applied, and skips an older one silently.
@@ -56,7 +77,20 @@ test("the Core and Memory histories share no table, and Core holds nothing of a 
   expect(core.statements.flat().some(statement => /projection/i.test(statement))).toBe(false)
 })
 
-test("the Memory database installs the extensions its projection needs", async () => {
-  const { statements } = await readMigrations(MEMORY_MIGRATIONS)
-  expect(statements[0]).toEqual(["CREATE EXTENSION IF NOT EXISTS vector;", "CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
+// `belief_space` holds the watermark of the log.
+test("one table holds the Beliefs, without revisions, heads or reviews of their own", async () => {
+  const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
+  expect(core.tables.filter(table => /belief|review|revision/.test(table))).toEqual(["belief_space", "beliefs"])
+  const columns = [...core.snapshots, ...memory.snapshots].flatMap(({ tables }) => Object.values(tables).flatMap(table => Object.keys((table as unknown as { columns: object }).columns)))
+  expect(columns).toContain("belief_id")
+  expect(columns.filter(name => /revision|review_id/.test(name) && name !== "head_revision")).toEqual([])
+})
+
+test("each database installs the extensions that its queries need, before anything else", async () => {
+  const [core, memory] = await Promise.all([readMigrations(CORE_MIGRATIONS), readMigrations(MEMORY_MIGRATIONS)])
+  const installed = (statements: string[]) => statements.filter(statement => /create extension/i.test(statement))
+  // The search for similar Topics compares words in Core.
+  expect(installed(core.statements.flat())).toEqual(["CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
+  expect(core.statements[0]![0]).toBe("CREATE EXTENSION IF NOT EXISTS pg_trgm;")
+  expect(memory.statements[0]!.slice(0, 2)).toEqual(["CREATE EXTENSION IF NOT EXISTS vector;", "CREATE EXTENSION IF NOT EXISTS pg_trgm;"])
 })

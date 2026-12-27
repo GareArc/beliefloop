@@ -12,7 +12,6 @@ export const seeds = pgTable(
   {
     id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
     beliefId: exactText("belief_id").$type<Id>().notNull(),
-    revision: integer().notNull(),
     role: exactText().$type<InvestigatingRole>().notNull(),
     origin: exactText().$type<SeedOrigin>().notNull(),
     // The operation that created the Belief, and the place of the Belief in the feed. Null for exploration.

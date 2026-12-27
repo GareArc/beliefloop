@@ -3,7 +3,8 @@
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { DOCUMENTS } from "../../evals/development/scenario"
-import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus } from "../../contracts"
+import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus, refOf } from "../../contracts"
+import { SYNC_HISTORY } from "../../contracts/http"
 import { compose } from "../../src/composition"
 import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -54,7 +55,7 @@ function startProcess(github: FakeGitHub, steps: ScriptedStep[], options: Option
   const { clock = new ControlledClock(START), findings, gateway = new ScriptedModel(steps) } = options
   const core = (options.core ?? (same => same))(createStoredCore(migrated.database))
   const { ingestion } = ingestionHarness({ lifecycle: core, gateway, store: createPostgresTraceStore(migrated.database) })
-  const store = (options.store ?? (same => same))(createIntakeStore(migrated.database))
+  const store = (options.store ?? (same => same))(createIntakeStore(migrated.database, SYNC_HISTORY))
   const sources = createSources({ store, github, ingestion, canonical: core, clock, log: () => {}, findings, credentialVersion: options.credentialVersion })
   const statesOf = async () =>
     Object.fromEntries((await sources.pullRequests(REPOSITORY)).map(({ number, processing }) => [number, processing.state]))
@@ -90,7 +91,7 @@ test("a backfill ingests only what was merged into main, each pull request once 
 
   const [first, second] = await Promise.all([41, 42].map(number => sources.cognitionOf({ repository: REPOSITORY, number })))
   expect(first!.operationId).not.toBe(second!.operationId)
-  const { belief } = first!.beliefs[0]!
+  const belief = first!.beliefs[0]!
   const source = await core.readSource({ source_id: belief.basis.source_refs[0]!.source_id })
   expect(source.status === ReadStatus.Ok && source.value.source.origin).toEqual({ location: "example/harbor/pull/41", version: "a41f" })
   expect(source.status === ReadStatus.Ok && new TextDecoder().decode(source.value.bytes)).toBe(github.pullRequests.find(({ number }) => number === 41)!.diff)
@@ -422,7 +423,7 @@ const { rule, exception } = DOCUMENTS
 
 test("a new version is a Source of its own, and each version keeps its text, Beliefs and findings", async () => {
   const cited: BeliefRef[][] = []
-  const findings = { citing: async (beliefs: BeliefRef[]) => (cited.push(beliefs), ["T-1"]) }
+  const findings = { citing: async ({ beliefs }: { beliefs: BeliefRef[] }) => (cited.push(beliefs), ["T-1"]) }
   const line = (lines: string, quote: string) => answer(extracted({ claim: quote, evidence: [{ lines, quote }] }))
   const steps = [line("L2", "limited to 20 MB."), line("L5", "Uploads over 1 GB are refused.")]
   const { sources, core } = startProcess(new FakeGitHub([]), steps, { findings })
@@ -449,8 +450,8 @@ test("a new version is a Source of its own, and each version keeps its text, Bel
   ])
   expect([await sources.versionText(first), await sources.versionText(second)]).toEqual([rule.text, text])
   const [old, recent] = [(await sources.cognitionOf(first))!, (await sources.cognitionOf(second))!]
-  const [oldBelief, recentBelief] = [old.beliefs[0]!.belief, recent.beliefs[0]!.belief]
-  expect(cited).toEqual([oldBelief, recentBelief].map(({ id, revision }) => [{ belief_id: id, revision }]))
+  const [oldBelief, recentBelief] = [old.beliefs[0]!, recent.beliefs[0]!]
+  expect(cited).toEqual([oldBelief, recentBelief].map(belief => [refOf(belief)]))
   expect(old.findings).toEqual(["T-1"])
   // The evidence of each version names a line of that version's own text.
   const read = async ({ basis }: typeof oldBelief) => {
@@ -493,7 +494,7 @@ test("only admitted versions of guidance documents are handed to maintenance, un
   const key = { document: rule.name, version: 1 }
   const [pending, ...others] = await sources.pendingMaintenance()
   const cognition = (await sources.cognitionOf(key))!
-  const beliefs = cognition.beliefs.map(({ belief: { id, revision } }) => ({ belief_id: id, revision }))
+  const beliefs = cognition.beliefs.map(refOf)
   expect([pending, others]).toEqual([{ ...key, operationId: cognition.operationId, beliefs }, []])
 
   // The flag counts when the handoff is read. Off withdraws it, on offers what nobody acknowledged.

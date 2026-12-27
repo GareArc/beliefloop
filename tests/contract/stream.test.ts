@@ -89,6 +89,6 @@ describe("an answer in events", () => {
     expect(Object.keys(responses[200].content)).toEqual(["text/event-stream"])
     expect(responses[200].content["text/event-stream"].schema).toEqual({ $ref: "#/components/schemas/AssistantEvent" })
     expect(document.components.schemas.AssistantEvent.oneOf).toHaveLength(6)
-    expect(document.components.responses.Error_not_implemented.content).toHaveProperty("application/json")
+    expect(document.components.responses.Error_not_found.content).toHaveProperty("application/json")
   })
 })

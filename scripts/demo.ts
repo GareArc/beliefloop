@@ -12,6 +12,7 @@ import { SQL } from "bun"
 import { ExecutionMode } from "../contracts/http"
 import { OperationError, OperationErrorCode } from "../contracts"
 import { PULL_REQUESTS } from "../evals/development/scenario"
+import { presentTables } from "../evals/recordings"
 import { runCli } from "../src/cli"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createGitHubReader } from "../src/infrastructure/github/reader"
@@ -100,7 +101,7 @@ async function replay() {
   for (const { keyEnv } of Object.values(profiles)) if (keyEnv) delete process.env[keyEnv]
   await dropOwn(REPLAY)
   await createOwn(REPLAY)
-  await restoreTables(urlOf(REPLAY), snapshot.tables)
+  await restoreTables(urlOf(REPLAY), presentTables(snapshot.tables))
   const refuse = async () => {
     throw new OperationError(OperationErrorCode.Unavailable, "A replay asks no GitHub")
   }
@@ -108,7 +109,7 @@ async function replay() {
     log: logToConsole,
     identity: { kind: "simulated" },
     settings,
-    github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse, checkToken: refuse },
+    github: { checkAccess: refuse, listPullRequests: refuse, readPullRequest: refuse, checkToken: refuse, readAccount: refuse, listRepositories: refuse, readRepository: refuse },
     session: {
       mode: ExecutionMode.Replay,
       note: `Recorded on ${snapshot.recordedAt.slice(0, 10)} from build ${snapshot.revision.slice(0, 12)} with real models and invented inputs. No model runs now. What you write goes to a throwaway copy: a new conclusion or document stays pending.`,

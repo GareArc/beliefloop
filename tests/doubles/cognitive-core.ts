@@ -4,10 +4,8 @@ import {
   type Belief,
   type BeliefDraft,
   BeliefKind,
-  beliefKey,
   type BeliefRef,
   BeliefState,
-  type BeliefRead,
   type CanonicalReader,
   type Commit,
   type CommitFeed,
@@ -24,7 +22,7 @@ import {
   type PreparedSource,
   type ReadOutcome,
   ReadStatus,
-  type Replacement,
+  refOf,
   type SourceRead,
   type SourceRef,
   type Watermark,
@@ -49,8 +47,7 @@ const LINE_FEED = 10
 // It proves nothing about locks, rollback or durability.
 export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitFeed {
   private sources = new Map<Id, PreparedSource>()
-  private readonly revisions = new Map<string, Belief>()
-  private readonly heads = new Map<Id, BeliefRef>()
+  private readonly beliefs = new Map<Id, Belief>()
   private readonly operations = new Map<Id, { request: string; commit: Commit }>()
   private readonly log: CommitFeedEntry[] = []
   private issued = 0
@@ -77,10 +74,9 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     return commit ? { status: ReadStatus.Ok, value: commit } : { status: ReadStatus.NotFound }
   }
 
-  async get(ref: BeliefRef): Promise<ReadOutcome<BeliefRead>> {
-    const belief = this.revisions.get(beliefKey(ref))
-    const head = this.heads.get(ref.belief_id)
-    return belief && head ? { status: ReadStatus.Ok, value: { belief, head } } : { status: ReadStatus.NotFound }
+  async get(ref: BeliefRef): Promise<ReadOutcome<Belief>> {
+    const belief = this.beliefs.get(ref.belief_id)
+    return belief ? { status: ReadStatus.Ok, value: belief } : { status: ReadStatus.NotFound }
   }
 
   async readSource(ref: SourceRef, options: { maxBytes?: number } = {}): Promise<ReadOutcome<SourceRead>> {
@@ -98,9 +94,8 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
     return this.log.slice(after, after + limit)
   }
 
-  async snapshot(): Promise<{ watermark: Watermark; heads: Belief[] }> {
-    const heads = [...this.heads.values()].map(ref => this.revisions.get(beliefKey(ref))!)
-    return { watermark: this.log.length, heads }
+  async snapshot(): Promise<{ watermark: Watermark; beliefs: Belief[] }> {
+    return { watermark: this.log.length, beliefs: [...this.beliefs.values()] }
   }
 
   private apply(batch: MutationBatch, { actor }: ActorContext): Commit {
@@ -122,76 +117,47 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
 
     this.checkTargets(batch)
     const ids = batch.mutations.map(({ type }) => (type === MutationType.Create ? this.nextBeliefId() : null))
-    const revisions = batch.mutations.map((mutation, index): Belief => {
+    const watermark = this.log.length + 1
+    const beliefs = batch.mutations.map((mutation, index): Belief => {
       if (mutation.type === MutationType.Retire) {
-        const prior = this.revisions.get(beliefKey(mutation.target))!
         const { reason, replacement } = mutation
-        const replaced_by = replacement && ("ref" in replacement ? replacement.ref : { belief_id: ids[replacement.mutationIndex]!, revision: 1 })
-        const retired = { state: BeliefState.Retired, retirement_reason: reason, ...(replaced_by && { replaced_by }) }
-        return { ...prior, ...retired, revision: prior.revision + 1, recorded_at: this.now() }
+        const replaced_by = replacement && ("ref" in replacement ? replacement.ref : { belief_id: ids[replacement.mutationIndex]! })
+        const retirement = { at: this.now(), watermark, reason, ...(replaced_by && { replaced_by }) }
+        return { ...this.beliefs.get(mutation.target.belief_id)!, state: BeliefState.Retired, retirement }
       }
       this.checkBasis(mutation.draft, index, sources)
-      return { id: ids[index]!, revision: 1, ...mutation.draft, recorded_at: this.now() }
+      return { id: ids[index]!, ...mutation.draft, state: BeliefState.Active, created_at: this.now(), created_watermark: watermark }
     })
-
-    const changes = revisions.map(({ id, revision }, index) => {
-      const mutation = batch.mutations[index]!
-      return {
-        before: mutation.type === MutationType.Create ? null : mutation.target,
-        after: { belief_id: id, revision },
-      }
-    })
+    const changes = beliefs.map((belief, index) => ({ type: batch.mutations[index]!.type, belief: refOf(belief) }))
     const { operation_id, causes } = batch
-    const commit = { operation_id, watermark: this.log.length + 1, actor, causes, changes }
+    const commit = { operation_id, watermark, actor, causes, changes }
 
     this.sources = sources
-    for (const [index, { after }] of changes.entries()) {
-      this.revisions.set(beliefKey(after), revisions[index]!)
-      this.heads.set(after.belief_id, after)
-    }
+    for (const belief of beliefs) this.beliefs.set(belief.id, belief)
     this.operations.set(operation_id, { request, commit })
-    this.log.push({ commit, revisions })
+    this.log.push({ commit, beliefs })
     return commit
   }
 
   private checkTargets(batch: MutationBatch): void {
-    const conflicts: { target: BeliefRef; head: BeliefRef }[] = []
+    const retired = new Map<Id, BeliefRef>()
+    const read = (ref: BeliefRef, ...path: (string | number)[]) => {
+      const belief = this.beliefs.get(ref.belief_id)
+      if (!belief) throw invalid("does not exist", ...path)
+      if (belief.state === BeliefState.Retired) retired.set(ref.belief_id, ref)
+      return belief
+    }
     for (const [index, mutation] of batch.mutations.entries()) {
       if (mutation.type === MutationType.Create) continue
-      const { target } = mutation
-      const current = this.revisions.get(beliefKey(target))
-      const head = this.heads.get(target.belief_id)
-      if (!current || !head) throw invalid("target does not exist", "mutations", index, "target")
-      if (head.revision !== target.revision) conflicts.push({ target, head })
-      else if (current.state === BeliefState.Retired) throw invalid("target is already retired", "mutations", index, "target")
-      const { replacement } = mutation
+      const { target, replacement } = mutation
+      const { kind } = read(target, "mutations", index, "target")
       if (!replacement) continue
-      const problem = this.findReplacementProblem(batch, current, replacement, conflicts)
-      if (problem) throw invalid(problem, "mutations", index, "replacement")
+      const creating = "ref" in replacement ? undefined : batch.mutations[replacement.mutationIndex]
+      const draft = creating?.type === MutationType.Create ? creating.draft : undefined
+      const by = "ref" in replacement ? read(replacement.ref, "mutations", index, "replacement").kind : draft?.kind
+      if (by === BeliefKind.Inferred && kind !== BeliefKind.Inferred) throw invalid("an inference cannot replace evidence", "mutations", index, "replacement")
     }
-    if (conflicts.length > 0) throw new Rejection({ status: MutationStatus.Conflict, conflicts })
-  }
-
-  private findReplacementProblem(
-    { mutations }: MutationBatch,
-    replaced: Belief,
-    replacement: Replacement,
-    conflicts: { target: BeliefRef; head: BeliefRef }[],
-  ): string | null {
-    let kind: BeliefKind | undefined
-    if ("ref" in replacement) {
-      const { ref } = replacement
-      const [current, head] = [this.revisions.get(beliefKey(ref)), this.heads.get(ref.belief_id)]
-      if (!current || !head) return "replacement does not exist"
-      if (head.revision !== ref.revision) conflicts.push({ target: ref, head })
-      else if (current.state === BeliefState.Retired) return "replacement is retired"
-      kind = current.kind
-    } else {
-      const creating = mutations[replacement.mutationIndex]
-      kind = creating?.type === MutationType.Create ? creating.draft.kind : undefined
-    }
-    const isWeaker = kind === BeliefKind.Inferred && replaced.kind !== BeliefKind.Inferred
-    return isWeaker ? "an inference cannot replace evidence" : null
+    if (retired.size > 0) throw new Rejection({ status: MutationStatus.Conflict, retired: [...retired.values()] })
   }
 
   private checkBasis({ basis }: BeliefDraft, index: number, sources: Map<Id, PreparedSource>): void {
@@ -202,8 +168,8 @@ export class SimulatedCore implements LifecycleManager, CanonicalReader, CommitF
       if (!locate(stored, ref)) throw invalid("locator is outside the capture", ...path, "source_refs")
     }
     for (const ref of basis.premise_refs) {
-      if (!this.revisions.has(beliefKey(ref))) {
-        throw invalid(`premise ${beliefKey(ref)} does not exist`, ...path, "premise_refs")
+      if (!this.beliefs.has(ref.belief_id)) {
+        throw invalid(`premise ${ref.belief_id} does not exist`, ...path, "premise_refs")
       }
     }
   }

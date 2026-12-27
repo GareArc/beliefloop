@@ -140,3 +140,14 @@ test("preferences and saved filters belong to one member, and a saved filter fit
   expect((await send("DELETE", `/api/me/filters/${saved.id}`, {}, "robin")).body).toEqual({ deleted: saved.id })
   expect([await filtersOf("robin"), (await filtersOf("alex")).length]).toEqual([[], 2])
 })
+
+test("the own sessions can be ended, one or all others, and somebody else has their own", async () => {
+  const { send, get } = open()
+  const { items } = await get("listSessions", "/api/me/sessions")
+  expect(items.map(({ isCurrent }) => isCurrent)).toEqual([true, false])
+  expect((await send("DELETE", `/api/me/sessions/${items[1]!.id}`, {}, "robin")).status).toBe(404)
+  for (let times = 0; times < 2; times++) expect((await send("DELETE", `/api/me/sessions/${items[1]!.id}`, {})).body).toEqual({ ended: items[1]!.id })
+  expect((await send("POST", "/api/me/sessions/end-others", {})).body).toEqual({ ended: 0 })
+  expect((await get("listSessions", "/api/me/sessions")).items).toEqual([items[0]!])
+  expect((await get("listSessions", "/api/me/sessions", "robin")).total).toBe(1)
+})

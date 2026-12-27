@@ -4,7 +4,7 @@ import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
 
 const REFS: Record<EntityKind, EntityRef> = {
   ticket: { kind: "ticket", ticketId: "ticket-1" },
-  belief: { kind: "belief", belief: { belief_id: "belief-rule", revision: 2 } },
+  belief: { kind: "belief", belief: { belief_id: "belief-rule" } },
   source: { kind: "source", source: { source_id: "source-pull-412" } },
   document: { kind: "document", document: "upload-rules.md" },
   judgment: { kind: "judgment", operationId: "investigate-2-1" },
@@ -32,8 +32,8 @@ describe("a reference to a record", () => {
     expect(parsed(link.destination)).toEqual(VALID)
   })
 
-  test("the key names the exact revision, and never the lines of a capture", () => {
-    expect(entityKey(REFS.belief)).toBe("belief:belief-rule@2")
+  test("the key of a Belief is its ID alone, and that of a capture leaves out the lines", () => {
+    expect(entityKey(REFS.belief)).toBe("belief:belief-rule")
     const lines: EntityRef = { kind: "source", source: { source_id: "source-pull-412", locator: "L8-L9" } }
     expect(entityKey(lines)).toBe(entityKey(REFS.source))
     expect(destinationOf(lines)).toEqual({ operation: "getSourceFragment", params: { sourceId: "source-pull-412" }, query: { locator: "L8-L9" } })

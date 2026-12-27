@@ -33,7 +33,7 @@ async function arrangeRetry({ originalAt, retryAt }: { originalAt: string; retry
   drops.push(drop)
   const store = createDispatchStore(database)
   const traces = createPostgresTraceStore(database)
-  const unit = { seeds: [{ belief_id: "B-1", revision: 1 }], minWatermark: 1 }
+  const unit = { seeds: [{ belief_id: "B-1" }], minWatermark: 1 }
   await storeTask(database, { taskId: "task-1", unit, causes: ["evidence"] }, new Date(at(0)))
   const { claim } = (await store.claim({ now: new Date(at(0)), leaseEnd: new Date(at(59)) }))!
   const holder = store.tracesOf({ taskId: "task-1", claim }, createCallAdmission(isCharged))

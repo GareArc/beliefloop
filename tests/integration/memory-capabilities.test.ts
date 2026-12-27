@@ -48,9 +48,9 @@ async function arrangeSpace(options: Parameters<typeof arrangeMemory>[0] = {}) {
   const publish = await observe(core, "publish", { subject: "Community publishing", claim: "createPublication defaults visibility to public" })
   const workspace = await observe(core, "workspace", { subject: "Workspaces", claim: "Any member can create a workspace" })
   const legacy = await observe(core, "legacy", { subject: "Legacy export", claim: "Exports run nightly at two" })
-  const retired = await commit(core, "retire-legacy", ActorKind.Dream, [{ type: MutationType.Retire, target: legacy, reason: "Superseded" }])
+  await commit(core, "retire-legacy", ActorKind.Dream, [{ type: MutationType.Retire, target: legacy, reason: "Superseded" }])
   await memory.sync.catchUp()
-  return { ...arranged, publish, workspace, legacy, retiredHead: retired.changes[0]!.after }
+  return { ...arranged, publish, workspace, legacy }
 }
 
 test("discovery lists each optional capability with a schema and a description an unfamiliar agent can act on", async () => {
@@ -75,7 +75,7 @@ test("discovery lists each optional capability with a schema and a description a
   expect(listed.find(({ name }) => name === SEMANTIC)!.description).toContain("embedding call")
 })
 
-test("each channel answers on its own: ranked exact revisions, scores, checkpoint and coverage from one snapshot", async () => {
+test("each channel answers on its own: ranked Beliefs, scores, checkpoint and coverage from one snapshot", async () => {
   const encoder = new ScopedEncoder(encoderA())
   const { memory, publish, workspace } = await arrangeSpace({ encoder })
   encoder.texts = []
@@ -83,8 +83,8 @@ test("each channel answers on its own: ranked exact revisions, scores, checkpoin
   const lexical = await memory.read.invoke(LEXICAL, { text: "createPublication" }, OUTSIDE)
   expect(lexical).toMatchObject({ projection: "memory.hybrid", checkpoint: 4, status: ProjectionStatus.Ready })
   expect(lexical.hits[0]).toEqual(publish)
-  expect(lexical.coverage).toBe("Heads of every Belief committed through 4, retired ones excluded")
-  expect(lexical.limitations).toEqual(["Candidates only: lexical, cosine and reference proximity are not evidence. Read exact revisions."])
+  expect(lexical.coverage).toBe("Every Belief committed through 4, retired ones excluded")
+  expect(lexical.limitations).toEqual(["Candidates only: lexical, cosine and reference proximity are not evidence. Read the exact Beliefs."])
   expect(contextOf(lexical)).toMatchObject({ channel: LEXICAL, measure: "pg_trgm word_similarity" })
   const lexicalScores = contextOf(lexical).hits
   expect(lexicalScores.map(({ ref, rank }) => [ref, rank])).toEqual(lexical.hits.map((ref, index) => [beliefKey(ref), index + 1]))
@@ -107,29 +107,27 @@ test("each channel answers on its own: ranked exact revisions, scores, checkpoin
   expect(encoder.scopes.at(-1)).toBe(scope)
 })
 
-test("the retirement policy is that of search: retired heads only on request, and a stale revision is never passed off", async () => {
-  const { memory, core, retiredHead, publish } = await arrangeSpace()
+test("the retirement policy is that of search: retired Beliefs only on request, and one that the index still holds as active is dropped", async () => {
+  const { memory, core, legacy, publish } = await arrangeSpace()
   for (const name of [SEMANTIC, LEXICAL]) {
-    expect((await memory.read.invoke(name, { text: "Exports run nightly at two" }, OUTSIDE)).hits).not.toContainEqual(retiredHead)
+    expect((await memory.read.invoke(name, { text: "Exports run nightly at two" }, OUTSIDE)).hits).not.toContainEqual(legacy)
     const retired = await memory.read.invoke(name, { text: "Exports run nightly at two", include_retired: true }, OUTSIDE)
-    expect(retired.hits).toContainEqual(retiredHead)
+    expect(retired.hits).toContainEqual(legacy)
     expect(retired.coverage).toContain("retired ones included")
   }
-  // A revision the index still holds after Core moved on is checked against M1 and named.
+  // Every hit is checked against the canonical record, and one that Core retired in the meantime is named.
   const inferred = (claim: string) =>
     draft({ kind: "inferred", subject: "Imports", claim, basis: { source_refs: [], premise_refs: [publish], reason: "Follows" } })
   const created = await commit(core, "infer", ActorKind.Dream, [{ type: MutationType.Create, draft: inferred("Imported pages inherit createPublication defaults") }])
-  const old = created.changes[0]!.after
+  const old = created.changes[0]!.belief
   await memory.sync.catchUp()
-  const retired = await commit(core, "retire", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "The default changed" }])
-  const head = beliefKey(retired.changes[0]!.after)
+  await commit(core, "retire", ActorKind.Dream, [{ type: MutationType.Retire, target: old, reason: "The default changed" }])
   const text = "Imported pages inherit createPublication"
   const current = await memory.read.invoke(LEXICAL, { text }, OUTSIDE)
   expect(current.hits).not.toContainEqual(old)
-  expect(current.limitations).toContain(`Dropped ${beliefKey(old)}: its current head ${head} is retired.`)
+  expect(current.limitations).toContain(`Dropped ${beliefKey(old)}: it is retired.`)
   const stale = await memory.read.invoke(LEXICAL, { text, include_retired: true }, OUTSIDE)
   expect(stale.hits[0]).toEqual(old)
-  expect(stale.limitations).toContain(`${beliefKey(old)} is not the current head (${head}).`)
   expect(stale.limitations).toContain("The Belief Space has commits after 5 that this index does not cover yet.")
 })
 
@@ -163,21 +161,21 @@ test("any combination of capabilities can be offered, a substitute describes its
 
   // A capability of another projection, a test double, listed and invoked through the same interface.
   const substitute = {
-    descriptor: { name: "test.recent", description: "Most recent heads first. Candidates only.", input_schema: { type: "object" } },
+    descriptor: { name: "test.recent", description: "Most recent Beliefs first. Candidates only.", input_schema: { type: "object" } },
     invoke: async (): Promise<ProjectionReadResult> => ({
       projection: "test.recent",
       checkpoint: 4,
       status: ProjectionStatus.Ready,
       coverage: "Simulated",
       limitations: [],
-      hits: [{ belief_id: "B-fabricated", revision: 1 }],
+      hits: [{ belief_id: "B-fabricated" }],
     }),
   }
   const read = createCognitiveInterface({ canonical: core, projections: [], capabilities: [substitute] })
   expect(await read.listCapabilities()).toEqual([substitute.descriptor])
   const invoked = await read.invoke("test.recent", {}, OUTSIDE)
   expect(invoked.hits).toEqual([])
-  expect(invoked.limitations).toEqual(["Rejected B-fabricated@1: no canonical revision exists."])
+  expect(invoked.limitations).toEqual(["Rejected B-fabricated: no canonical Belief exists."])
 })
 
 test("without a usable index each channel says not_ready, returns nothing and scans nothing else", async () => {

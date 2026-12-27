@@ -1,17 +1,16 @@
-import type { ActorKind, EmbeddingModel, ModelGateway } from "../../../contracts"
+import type { RunKind, EmbeddingModel, ModelGateway, TextGateway } from "../../../contracts"
 import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
 import { createLocalEmbedding, createRemoteEmbedding } from "./embedding"
 import { createGenerationGateway } from "./generation"
 
-export { type ModelConfig, parseModelConfig } from "../../modules/models"
+export { type ModelConfig, parseModelConfig, runsLocally } from "../../modules/models"
 export { createEndpointChecker } from "./check"
-export { runsLocally } from "./embedding"
 
 export type Models = {
   // The model of the role. A gateway stays valid: with settings that can change, each call uses the committed ones.
-  generation(role: ActorKind): ModelGateway
+  generation(role: RunKind): ModelGateway & TextGateway
   embedding: EmbeddingModel
   // Names of the variables without a key at the start, for a command that ends if one is missing. A server asks
   // `ModelSettings.readiness` instead. What needs a key rejects every call with `misconfigured`, and the rest still works.
@@ -22,7 +21,8 @@ export type Models = {
 // Says what to call and with which key, at the moment of a call. Rejects with ModelConfigurationError if something is missing.
 export type ModelSource = Pick<ModelSettings, "generation" | "embedding">
 
-// The models of one fixed configuration, with the keys that the environment holds now.
+// The models of one fixed configuration, with the keys that the environment holds now. It has no prices, so its calls record
+// no estimate.
 export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE): Models {
   const { generation, roles, embedding, concurrentCalls } = config
   const remote = embedding.adapter === Adapter.OpenAICompatible ? [embedding] : []
@@ -31,7 +31,7 @@ export function createModels(config: ModelConfig, environment: Record<string, st
   const withKey = <P extends GenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
     const apiKey = keys.get(profile.keyEnv)
     if (!apiKey) throw keyMissing(profile)
-    return { profile, apiKey, concurrentCalls }
+    return { profile, apiKey, concurrentCalls, priceOf: () => null }
   }
   const source: ModelSource = {
     generation: async role => withKey(roles[role] ?? generation),
@@ -60,7 +60,7 @@ export function createModelsFrom(
       const model = createLocalEmbedding(embedding)
       return { model, close: () => model.close() }
     }
-    const keyNow = async () => sized(await source.embedding(embedding)).apiKey
-    return { model: createRemoteEmbedding(embedding, keyNow, slots, gate), close: async () => {} }
+    const bindingNow = async () => sized(await source.embedding(embedding))
+    return { model: createRemoteEmbedding(embedding, bindingNow, slots, gate), close: async () => {} }
   }
 }

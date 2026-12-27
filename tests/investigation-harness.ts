@@ -54,7 +54,7 @@ export async function admitLines(core: LifecycleManager, id: string, lines: (Par
     as(ActorKind.Provider),
   )
   if (result.status !== MutationStatus.Committed) throw new Error(`${id} was ${result.status}: ${JSON.stringify(result)}`)
-  return result.commit.changes.map(({ after }) => after)
+  return result.commit.changes.map(({ belief }) => belief)
 }
 
 const texts = (messages: ModelMessage[]) => messages.map(({ content }) => (typeof content === "string" ? content : JSON.stringify(content)))

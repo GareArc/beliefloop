@@ -88,7 +88,7 @@ beforeAll(async () => {
   const history = historian(app)
   const admit = async (kind: ActorKind, id: string, content: Partial<BeliefDraft>, basis: Omit<Basis, "reason">, source?: ReturnType<typeof prepared>) => {
     const record = draft({ subject: "Mobile app", aspect: "Attachment limit", ...content, basis: { ...basis, reason: "It says so" } })
-    return (await history.commit(kind, id, [{ type: "create", draft: record }], source && [source])).changes[0]!.after
+    return (await history.commit(kind, id, [{ type: "create", draft: record }], source && [source])).changes[0]!.belief
   }
   rule = await admit(ActorKind.Provider, "admit-rules", { claim: RULE, kind: "asserted" }, { source_refs: [{ source_id: RULES, locator: "L4" }], premise_refs: [] }, prepared(RULES, DOCUMENTS.rule.text))
   await admit(ActorKind.Provider, "admit-pull", { claim: CHANGE }, { source_refs: [LINES], premise_refs: [] }, prepared(PR, PULL_REQUESTS.mobileLimit.diff, { media_type: "text/x-diff" }))

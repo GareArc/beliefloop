@@ -1,6 +1,6 @@
-import { AdmissionStatus, type BeliefRef, type Id, type ResolutionIntake, type Text } from "../../contracts"
+import { AdmissionStatus, type Id, type ResolutionIntake, type Text, type Ticket } from "../../contracts"
 import { displayId, DisplayKind, FindingStatus, type FindingSummary, ProcessingState, type TopicRef } from "../../contracts/http"
-import type { Finding, Interaction } from "../modules/interaction"
+import type { CitedEvidence, Finding, Interaction } from "../modules/interaction"
 
 // What the other services need of Topics.
 export type TopicNames = {
@@ -14,9 +14,11 @@ export type TopicNames = {
 export type FindingViews = {
   // In the order of `ticketIds`, each once. An unknown one is left out.
   summaries(ticketIds: Id[], viewerId: Id): Promise<FindingSummary[]>
-  // Findings that are about one of these exact Beliefs, rest on one as a premise or cite one of these captures directly.
+  // The same with each Ticket itself, for a view that follows what it adopted.
+  named(ticketIds: Id[], viewerId: Id): Promise<{ ticket: Ticket; finding: FindingSummary }[]>
+  // Findings that are about one of these Beliefs, rest on one as a premise or cite one of these captures directly.
   // Newest first.
-  citing(evidence: { beliefs?: BeliefRef[]; sourceIds?: Id[] }, viewerId: Id): Promise<FindingSummary[]>
+  citing(evidence: CitedEvidence, viewerId: Id): Promise<FindingSummary[]>
   // Every word of `text` occurs in the question or in the reason. Newest first.
   search(text: Text, viewerId: Id, limit: number): Promise<{ items: FindingSummary[]; total: number }>
 }
@@ -59,20 +61,24 @@ export async function summariesOf(findings: Finding[], topics: TopicNames): Prom
 export type FindingViewsPorts = { interaction: Pick<Interaction, "list" | "citing">; topics: TopicNames }
 
 export function createFindingViews({ interaction, topics }: FindingViewsPorts): FindingViews {
-  async function summaries(ticketIds: Id[], viewerId: Id): Promise<FindingSummary[]> {
+  async function named(ticketIds: Id[], viewerId: Id) {
     const ids = [...new Set(ticketIds)]
     const found = new Map<Id, Finding>()
     for (let start = 0; start < ids.length; start += PAGE) {
       const { findings } = await interaction.list({ ids: ids.slice(start, start + PAGE), personId: viewerId, limit: PAGE })
       for (const finding of findings) found.set(finding.ticket.id, finding)
     }
-    return summariesOf(ids.flatMap(id => found.get(id) ?? []), topics)
+    const present = ids.flatMap(id => found.get(id) ?? [])
+    const shown = await summariesOf(present, topics)
+    return present.map(({ ticket }, index) => ({ ticket, finding: shown[index]! }))
   }
+  const summaries = async (ticketIds: Id[], viewerId: Id) => (await named(ticketIds, viewerId)).map(({ finding }) => finding)
 
   return {
+    named,
     summaries,
-    citing: async ({ beliefs = [], sourceIds = [] }, viewerId) =>
-      summaries((await interaction.citing(beliefs, sourceIds)).reverse(), viewerId),
+    citing: async (evidence, viewerId) =>
+      summaries((await interaction.citing(evidence)).reverse(), viewerId),
     async search(text, viewerId, limit) {
       const { findings, total } = await interaction.list({ text, personId: viewerId, limit })
       return { items: await summariesOf(findings, topics), total }

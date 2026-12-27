@@ -15,6 +15,7 @@ export function createCandidateStore({ db }: Pick<Database, "db">): CandidateSto
         ...candidate,
         ...output,
         operationId,
+        state: CandidateState.Waiting,
         round: 0,
         quietUntil: quietUntil.toISOString(),
       }))

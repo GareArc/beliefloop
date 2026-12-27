@@ -58,7 +58,7 @@ async function start() {
       script = next
       await investigate(taskId, seeds)
       const commit = (await commits()).find(({ commit }) => commit.operation_id === taskId)
-      return { created: commit?.commit.changes.map(({ after }) => after) ?? [], events: (await runsOf(taskId)).at(-1)! }
+      return { created: commit?.commit.changes.map(({ belief }) => belief) ?? [], events: (await runsOf(taskId)).at(-1)! }
     },
     async publishFrom(taskId: string) {
       vendor.reply(completion({ content: '{"answer":"yes"}' }))
@@ -82,7 +82,7 @@ async function start() {
       if (result.status !== MutationStatus.Committed) throw new Error(result.status)
       const { commit } = result
       tickets.resolve(resolution, { ticketId, admission: { status: AdmissionStatus.Admitted, commit, sources: [source] } })
-      return commit.changes[0]!.after
+      return commit.changes[0]!.belief
     },
   }
 }
@@ -102,7 +102,7 @@ const asking = (ref: BeliefRef, premise_refs: BeliefRef[], reads: TraceRef[]): J
 })
 const open = async (reads: TracedCognitiveRead, refs: BeliefRef[]) => Promise.all(refs.map(async ref => (await reads.get(ref)).trace))
 
-const beliefsOf = ({ beliefs }: TraceResolution) => beliefs.map(({ id, revision }) => `${id}@${revision}`).sort()
+const beliefsOf = ({ beliefs }: TraceResolution) => beliefs.map(({ id }) => id).sort()
 const keys = (refs: BeliefRef[]) => refs.map(beliefKey).sort()
 const runsIn = ({ events }: TraceResolution, name: string) => events.filter(event => event.name === name).length
 
@@ -110,8 +110,8 @@ const runsIn = ({ events }: TraceResolution, name: string) => events.filter(even
 async function findDifference() {
   const world = await start()
   const { core, judge, publishFrom } = world
-  const [rule, shared, other] = (await admitEvidence(core, "evidence", 3)).changes.map(({ after }) => after) as [BeliefRef, BeliefRef, BeliefRef]
-  const unused = (await admitEvidence(core, "unused")).changes[0]!.after
+  const [rule, shared, other] = (await admitEvidence(core, "evidence", 3)).changes.map(({ belief }) => belief) as [BeliefRef, BeliefRef, BeliefRef]
+  const unused = (await admitEvidence(core, "unused")).changes[0]!.belief
   const { created: [left, right] } = await judge("infer", [rule, other], async reads => {
     const [ofRule, ofShared, ofOther] = (await open(reads, [rule, shared, other])) as [TraceRef, TraceRef, TraceRef]
     return [
@@ -165,7 +165,7 @@ test("a resolution leads to the Beliefs that it gave and to the judgments that a
   const answer = await resolve(ticket.id, "The left one holds")
   // The answer is new evidence, so it is a Seed. Nothing came of it.
   await runtime.drain()
-  const later = (await admitEvidence(core, "later", 3)).changes.map(({ after }) => after) as [BeliefRef, BeliefRef, BeliefRef]
+  const later = (await admitEvidence(core, "later", 3)).changes.map(({ belief }) => belief) as [BeliefRef, BeliefRef, BeliefRef]
 
   const asked = await judge("reuse", [later[0]], async reads => {
     const opened = await open(reads, [later[0], answer])
@@ -208,7 +208,7 @@ test("a resolution leads to the Beliefs that it gave and to the judgments that a
 
 test("a read that served several Seeds is not said to belong to one of them", async () => {
   const { core, judge } = await start()
-  const [one, two, both, idle] = (await admitEvidence(core, "evidence", 4)).changes.map(({ after }) => after) as [BeliefRef, BeliefRef, BeliefRef, BeliefRef]
+  const [one, two, both, idle] = (await admitEvidence(core, "evidence", 4)).changes.map(({ belief }) => belief) as [BeliefRef, BeliefRef, BeliefRef, BeliefRef]
   const { events } = await judge("batch", [one, two], async reads => {
     const [ofOne, ofTwo, ofBoth] = (await open(reads, [one, two, both, idle])) as [TraceRef, TraceRef, TraceRef]
     return [covered(one, inferring([one, both], [ofOne, ofBoth], "First")), covered(two, inferring([two], [ofTwo, ofBoth], "Second"))]

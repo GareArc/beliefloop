@@ -1,9 +1,11 @@
-import { ActorKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { RunKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
 import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { ExecutionConfiguration } from "../../shared/paid-work"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
 import { Adapter, addressOf, createEndpointPolicy, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
 import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
+import type { ModelPrice, ModelPrices } from "./prices"
 
 // Which model each role uses, and with which key. models.yaml gives the defaults, and the settings hold what an Admin
 // changed. Nothing is cached, so the next call of every process uses the version that is committed.
@@ -20,6 +22,8 @@ export type ModelState = {
   keyOf(profile: Keyed): string | null
   // The key of a provider, or null. It leaves the server only on its way to that provider.
   credentialOf(provider: string): string | null
+  // The price of a model by its recorded name, or null if nobody entered one.
+  priceOf(model: string): ModelPrice | null
   problemOf(role: ModelRole): ModelProblem | null
   embeddingProblem(): ModelProblem | null
 }
@@ -30,8 +34,8 @@ export type ModelState = {
 // - address_not_approved: the stored address of its provider is not approved any more, so nothing is sent there.
 export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" | "address_not_approved" }
 
-// What a process needs to decide whether work can go on. `version` rises with every change, so whoever stopped after a
-// refusal can go on once it differs from the version that was refused.
+// What is wrong with the settings as they are, before any call. `version` and `changedAt` are about every change, also one of a
+// price. Whoever stopped after a refusal asks `configurationOf` instead.
 export type ModelReadiness = { version: number; changedAt: Timestamp | null; canStoreKeys: boolean; problems: ModelProblem[] }
 
 type Credentials = Record<string, SecretChange | undefined>
@@ -61,6 +65,7 @@ export type ModelSettingsPorts = {
 
 const AREA = "models"
 const MAX_ADDED_PROFILES = 50
+const MAX_PRICES = 200
 const ADDED_NAME = /^[a-z][a-z0-9-]{0,39}$/
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
@@ -92,6 +97,7 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
         if (current.version > 0) return current.secrets[name] ?? null
         return providers.get(name)?.variables.map(variable => inEnvironment.get(variable)).find(value => value !== undefined) ?? null
       },
+      priceOf: model => (Object.hasOwn(current.values.prices, model) ? current.values.prices[model]! : null),
       problemOf(role) {
         const { profile } = selection.roleOf(role)
         if (!profile) return { role, code: "profile_missing" }
@@ -169,8 +175,12 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     check: (after: ModelState) => void,
   ): Promise<ModelState | null> {
     // The rules were checked against `before`, so the change has to follow on it.
-    if (before.current.version !== expectedVersion) return null
     const input = { actor, expectedVersion, ...next }
+    if (before.current.version !== expectedVersion) {
+      // The settings record that it came too late, and store nothing of it.
+      if (!validateOnly && expectedVersion < before.current.version) await store.change(input)
+      return null
+    }
     if (!validateOnly) {
       const stored = await store.change(input, after => check(stateOf(after)))
       return stored && stateOf(stored)
@@ -215,10 +225,27 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       return change(request, { secrets: { [provider]: credential } }, before, () => {})
     },
 
-    // `keepKeys` confirms that a stored key may be sent to the built-in address again.
+    // Null removes a price. What was called before keeps the estimate that was recorded with it.
+    async setPrices(request: Change, patch: Record<string, ModelPrice | null>): Promise<ModelState | null> {
+      const before = await open()
+      let prices: ModelPrices = before.current.values.prices
+      for (const [model, price] of Object.entries(patch)) {
+        prices = without(prices, model)
+        if (price === null) continue
+        const [provider = "", ...name] = model.split("/")
+        if (name.join("/").trim() === "") throw invalid(`"${model}" does not name a model. Write <provider>/<model>`)
+        checkProvider(provider)
+        prices = { ...prices, [model]: price }
+      }
+      if (Object.keys(prices).length > MAX_PRICES) throw invalid(`At most ${MAX_PRICES} models can have a price`)
+      return change(request, { values: { ...before.current.values, prices } }, before, () => {})
+    },
+
+    // `keepKeys` confirms that a stored key may be sent to the built-in address again. The prices stay, because models.yaml
+    // has none to bring back.
     async reset(request: Change, { keepKeys }: { keepKeys: boolean }): Promise<ModelState | null> {
       const before = await open()
-      return change(request, { values: NO_OVERRIDES, action: "reset" }, before, after => checkAddresses(before, after, {}, () => keepKeys))
+      return change(request, { values: { ...NO_OVERRIDES, prices: before.current.values.prices }, action: "reset" }, before, after => checkAddresses(before, after, {}, () => keepKeys))
     },
 
     async readiness(): Promise<ModelReadiness> {
@@ -227,9 +254,21 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       return { version: state.current.version, changedAt: state.current.updatedAt, canStoreKeys, problems }
     },
 
+    // What a refusal of the role's calls can come from: the model and the address of its profile, with what the profile allows,
+    // and the key of the provider. So a change of a price, of the calls at once, or of a role, profile or provider that this role
+    // does not use is none for it. Neither is one of the embedding, whose refusal degrades a search and stops no work.
+    async configurationOf(role: ModelRole): Promise<ExecutionConfiguration> {
+      const { current, selection } = await read()
+      const { profile } = selection.roleOf(role)
+      // A key that is stored again counts as another one, because the account behind it may have credit by then. Those of the
+      // environment stay as they are while the process runs.
+      const key = profile && (current.sealed[profile.provider] ?? null)
+      return { version: current.version, effective: JSON.stringify([profile && { ...profile, name: null }, key]) }
+    },
+
     // What the next call of the role uses. Rejects with what is missing.
-    async generation(role: ActorKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number }> {
-      const { current, selection, keyOf } = await read()
+    async generation(role: RunKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
+      const { current, selection, keyOf, priceOf } = await read()
       const { name, profile } = selection.roleOf(role)
       if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })
       // Also a stored address: the approval may have ended since.
@@ -237,14 +276,14 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       if (!policy.isApproved(selection.providers.get(provider)!.baseUrl)) throw new ModelConfigurationError(notApproved(provider), { profile: name, provider, model })
       const apiKey = keyOf(profile)
       if (apiKey === null) throw keyMissing(profile, current.version > 0)
-      return { profile, apiKey, concurrentCalls: selection.concurrentCalls }
+      return { profile, apiKey, concurrentCalls: selection.concurrentCalls, priceOf }
     },
     // The model and the address of the embedding are fixed while the process runs. Only its key can change.
-    async embedding(profile: RemoteEmbeddingProfile): Promise<{ apiKey: string; concurrentCalls: number }> {
-      const { current, selection, keyOf } = await read()
+    async embedding(profile: RemoteEmbeddingProfile): Promise<{ apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
+      const { current, selection, keyOf, priceOf } = await read()
       const apiKey = keyOf(profile)
       if (apiKey === null) throw keyMissing(profile, current.version > 0)
-      return { apiKey, concurrentCalls: selection.concurrentCalls }
+      return { apiKey, concurrentCalls: selection.concurrentCalls, priceOf }
     },
 
     // Once for each start. Logs the names of variables that have a value and no effect.

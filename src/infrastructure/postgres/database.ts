@@ -2,7 +2,10 @@ import { SQL } from "bun"
 import { sql } from "drizzle-orm"
 import { drizzle } from "drizzle-orm/bun-sql"
 import { migrate } from "drizzle-orm/bun-sql/migrator"
+import { readMigrationFiles } from "drizzle-orm/migrator"
+import { OperationErrorCode } from "../../../contracts"
 import { CLOSE_TIMEOUT_SECONDS, createConnectionSlots } from "./connection-slots"
+import { DatabaseError } from "./errors"
 import { type Queries, runTransaction } from "./transaction"
 
 export const POOL_SIZE = 10
@@ -45,13 +48,28 @@ export async function migrateDatabase(url: string, migrationsFolder: string): Pr
   const client = new SQL(url, { max: 1, connectionTimeout: CONNECT_TIMEOUT_SECONDS })
   await client`select pg_advisory_lock(${MIGRATION_LOCK_KEY})`
   try {
+    await refuseForeignHistory(client, migrationsFolder)
     await migrate(drizzle({ client }), { migrationsFolder })
   } finally {
     await client.close({ timeout: CLOSE_TIMEOUT_SECONDS })
   }
 }
 
-// `required` names the extensions this database needs. The Core database needs none of its own.
+// Drizzle compares only times. A database that another version set up, such as one from before the baseline, would get as
+// far as the first table that exists already. This says what is wrong before anything runs.
+async function refuseForeignHistory(client: SQL, migrationsFolder: string): Promise<void> {
+  const [found] = await client`select to_regclass('drizzle.__drizzle_migrations') is not null as "hasHistory"`
+  if (!found.hasHistory) return
+  const known = new Set(readMigrationFiles({ migrationsFolder }).map(({ hash }) => hash))
+  const applied: { hash: string }[] = await client`select hash from drizzle.__drizzle_migrations`
+  if (applied.every(({ hash }) => known.has(hash))) return
+  throw new DatabaseError(
+    OperationErrorCode.Misconfigured,
+    "Another version of BeliefLoop set this database up, and this version cannot read or upgrade it. Nothing was changed. Configure an empty database, or run the version that belongs to this one.",
+  )
+}
+
+// `required` names the extensions this database needs. Core names none: its first migration installs pg_trgm.
 export async function probeDatabase(db: Queries, required: readonly string[] = []): Promise<DatabaseReadiness> {
   const installed = await readExtensions(db).catch(() => null)
   const extensions = Object.fromEntries(required.map(name => [name, installed?.get(name) ?? null]))

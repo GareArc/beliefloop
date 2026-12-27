@@ -1,7 +1,7 @@
 // Runs the units of one recorded run on copies of one prepared state, committed and indexed. With isolation `unit`, as for
 // solo Seeds, every unit gets a copy of its own, so nothing that an earlier unit commits, indexes or publishes can reach a
 // later one. With isolation `run`, the units follow each other on one copy, as in production.
-import { beliefKey, type BeliefRef, type EmbeddingModel, type Investigator, OperationError, ReadStatus } from "../contracts"
+import { beliefKey, type BeliefRef, BeliefState, type EmbeddingModel, type Investigator, OperationError, ReadStatus } from "../contracts"
 import type { Isolation, RunRecord } from "../evals/investigator/evaluation"
 import { type Application, compose, type Platform, type Settings } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
@@ -50,20 +50,20 @@ export type UnitsOptions = {
   encoder: EmbeddingModel
   log: (event: string) => void
   investigatorFor(app: Application): Promise<Investigator>
-  // Existing Beliefs whose heads may not move.
-  heads: BeliefRef[]
+  // Beliefs that the units find there. None of them may be retired by one.
+  existing: BeliefRef[]
 }
 
-export async function investigateUnits(options: UnitsOptions): Promise<{ units: Unit[]; moved: BeliefRef[] }> {
+export async function investigateUnits(options: UnitsOptions): Promise<{ units: Unit[]; withdrawn: BeliefRef[] }> {
   const { units, isolation } = options
   const shares = isolation === "unit" ? units.map(unit => [unit]) : [units]
   const results = []
   for (const share of shares) results.push(await onOneCopy(share, options))
-  const moved = new Map(results.flatMap(({ moved }) => moved).map(ref => [beliefKey(ref), ref]))
-  return { units: results.flatMap(({ units }) => units), moved: [...moved.values()] }
+  const withdrawn = new Map(results.flatMap(({ withdrawn }) => withdrawn).map(ref => [beliefKey(ref), ref]))
+  return { units: results.flatMap(({ units }) => units), withdrawn: [...withdrawn.values()] }
 }
 
-async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder, log, investigatorFor, heads }: UnitsOptions) {
+async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder, log, investigatorFor, existing }: UnitsOptions) {
   let investigator: Investigator | null = null
   const { app, database } = await patiently(what, async () => {
     const database = await copyOf(databaseUrl)
@@ -98,12 +98,12 @@ async function onOneCopy(share: Seeds[], { what, databaseUrl, settings, encoder,
         events: recorded.flatMap(found => found?.events ?? []),
       })
     }
-    const moved: BeliefRef[] = []
-    for (const ref of heads) {
-      const found = await patiently(`${what} heads`, () => app.core.get(ref))
-      if (found.status !== ReadStatus.Ok || beliefKey(found.value.head) !== beliefKey(ref)) moved.push(ref)
+    const withdrawn: BeliefRef[] = []
+    for (const ref of existing) {
+      const found = await patiently(`${what} existing Beliefs`, () => app.core.get(ref))
+      if (found.status !== ReadStatus.Ok || found.value.state !== BeliefState.Active) withdrawn.push(ref)
     }
-    return { units, moved }
+    return { units, withdrawn }
   } finally {
     await app.close()
     await database.drop()

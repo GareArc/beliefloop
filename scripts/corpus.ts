@@ -190,7 +190,7 @@ async function intakeReport(app: Application) {
   return Promise.all(
     deliveries.map(async ({ key, processing: { state, attempts, failure } }) => {
       const admitted = await app.sources.cognitionOf(key)
-      const beliefs = admitted?.beliefs.map(({ belief: { id, kind, subject, aspect, claim, scope, confidence, basis } }) => ({ id, kind, subject, aspect, claim, scope, confidence, lines: basis.source_refs.map(({ locator }) => locator ?? null) })) ?? []
+      const beliefs = admitted?.beliefs.map(({ id, kind, subject, aspect, claim, scope, confidence, basis }) => ({ id, kind, subject, aspect, claim, scope, confidence, lines: basis.source_refs.map(({ locator }) => locator ?? null) })) ?? []
       return { ...key, state, attempts, failure, beliefs }
     }),
   )

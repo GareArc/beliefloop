@@ -1,6 +1,7 @@
-import type { ANALYTICS_OPERATIONS, AnalyzedRole, RunTotals, TrendInterval, UsageTotals } from "./analytics"
+import type { ANALYTICS_OPERATIONS, AnalyzedRole, RunTotals, TrendInterval, UsageSourceKind, UsageTotals } from "./analytics"
 import { NOT_SHOWN } from "./entity"
 import type { Examples, NamedExamples } from "./examples"
+import { USAGE_EXCLUDES } from "./models"
 
 type Names = keyof typeof ANALYTICS_OPERATIONS
 type Usage = UsageTotals
@@ -25,16 +26,19 @@ const trend = (part: Parameters<typeof answerOf>[0]) => ({ ...answerOf(part), in
 const query = { ...period, interval: "day" as const }
 
 // The calls that the numbers of the usage are added up from: two roles, two models, one model without a price and one call
-// whose answer named no tokens.
-type Call = { role: AnalyzedRole; model: string; tokens: { input: number; cached: number; output: number } | null; cost: number | null }
+// whose answer named no tokens. One investigation looked at Beliefs from both sources, and one had no cause.
+type Source = { kind: UsageSourceKind; name: string }
+type Call = { role: AnalyzedRole; profile: string; taskId: string; sources: Source[]; model: string; tokens: { input: number; cached: number; output: number } | null; cost: number | null }
 const FLASH = "deepseek/deepseek-flash"
 const PRO = "deepseek/deepseek-pro"
+const RULES: Source = { kind: "document", name: "upload-rules.md" }
+const GATEWAY: Source = { kind: "repository", name: "acme/gateway" }
 export const SAMPLE_CALLS: Call[] = [
-  { role: "provider", model: FLASH, tokens: { input: 2100, cached: 0, output: 180 }, cost: 0.0004 },
-  { role: "provider", model: FLASH, tokens: { input: 1900, cached: 1024, output: 140 }, cost: 0.0003 },
-  { role: "investigator", model: PRO, tokens: { input: 9120, cached: 4096, output: 830 }, cost: null },
-  { role: "investigator", model: PRO, tokens: null, cost: null },
-  { role: "investigator", model: FLASH, tokens: { input: 3000, cached: 2048, output: 250 }, cost: 0.0005 },
+  { role: "provider", profile: "extraction", taskId: "document-upload-rules-1", sources: [RULES], model: FLASH, tokens: { input: 2100, cached: 0, output: 180 }, cost: 0.0004 },
+  { role: "provider", profile: "extraction", taskId: "pull-request-gateway-41", sources: [GATEWAY], model: FLASH, tokens: { input: 1900, cached: 1024, output: 140 }, cost: 0.0003 },
+  { role: "investigator", profile: "expert", taskId: "investigate-1-1", sources: [RULES, GATEWAY], model: PRO, tokens: { input: 9120, cached: 4096, output: 830 }, cost: null },
+  { role: "investigator", profile: "expert", taskId: "investigate-1-1", sources: [RULES, GATEWAY], model: PRO, tokens: null, cost: null },
+  { role: "investigator", profile: "standard", taskId: "explore-1-investigator-1", sources: [], model: FLASH, tokens: { input: 3000, cached: 2048, output: 250 }, cost: 0.0005 },
 ]
 function usageOf(calls: Call[]): Usage {
   const measured = (values: (number | null)[]) => {
@@ -53,8 +57,33 @@ function usageOf(calls: Call[]): Usage {
     estimatedCostUsd: measured(calls.map(({ cost }) => cost)),
   }
 }
-const groups = <K extends "role" | "model">(key: K) => [...new Set(SAMPLE_CALLS.map(call => call[key]))].map(value => ({ [key]: value, ...usageOf(SAMPLE_CALLS.filter(call => call[key] === value)) }) as Record<K, Call[K]> & Usage)
-const usage = { ...trend("usage"), buckets: bucketsOf(usageOf([]), usageOf(SAMPLE_CALLS), usageOf([])), totals: usageOf(SAMPLE_CALLS), byRole: groups("role"), byModel: groups("model") }
+const groups = <K extends "role" | "model" | "profile" | "taskId">(key: K) => [...new Set(SAMPLE_CALLS.map(call => call[key]))].map(value => ({ [key]: value, ...usageOf(SAMPLE_CALLS.filter(call => call[key] === value)) }) as Record<K, Call[K]> & Usage)
+const callsOf = (isWanted: (sources: Source[]) => boolean) => usageOf(SAMPLE_CALLS.filter(({ sources }) => isWanted(sources)))
+const splitOf = (
+  tasks: Examples["getUsageStatistics"]["response"]["byTask"]["tasks"],
+  sources: Examples["getUsageStatistics"]["response"]["bySource"]["sources"],
+  shared = usageOf([]),
+  unattributed = usageOf([]),
+) => ({
+  withoutRole: usageOf([]),
+  byTask: { tasks, others: { tasks: 0, ...usageOf([]) } },
+  bySource: { sources, others: { sources: 0, ...usageOf([]) }, shared, unattributed },
+  excludes: [...USAGE_EXCLUDES],
+})
+const usage = {
+  ...trend("usage"),
+  buckets: bucketsOf(usageOf([]), usageOf(SAMPLE_CALLS), usageOf([])),
+  totals: usageOf(SAMPLE_CALLS),
+  byRole: groups("role"),
+  byModel: groups("model").map(line => ({ ...line, isPaid: true })),
+  byProfile: groups("profile"),
+  ...splitOf(
+    groups("taskId").map(line => ({ ...line, role: SAMPLE_CALLS.find(({ taskId }) => taskId === line.taskId)!.role })),
+    [RULES, GATEWAY].map(source => ({ ...source, ...callsOf(([first, second]) => first === source && !second), sharedCalls: 2 })),
+    callsOf(({ length }) => length > 1),
+    callsOf(({ length }) => length === 0),
+  ),
+}
 
 const runs: RunTotals = { runs: 5, completed: 4, failed: 1, cancelled: 0, unfinished: 0, duration: { medianMs: 21_000, p95Ms: 118_000, longestMs: 120_000 } }
 const noRuns: RunTotals = { runs: 0, completed: 0, failed: 0, cancelled: 0, unfinished: 0, duration: null }
@@ -177,7 +206,7 @@ export const ANALYTICS_NAMED: NamedExamples = {
   },
   getUsageStatistics: {
     responses: {
-      empty: { summary: "No call. 0 is known here", value: { ...emptyTrend, buckets: emptyBuckets(usageOf([])), totals: usageOf([]), byRole: [], byModel: [] } },
+      empty: { summary: "No call. 0 is known here", value: { ...emptyTrend, buckets: emptyBuckets(usageOf([])), totals: usageOf([]), byRole: [], byModel: [], byProfile: [], ...splitOf([], []) } },
     },
   },
 }

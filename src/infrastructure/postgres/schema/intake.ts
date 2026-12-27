@@ -1,4 +1,4 @@
-import { boolean, foreignKey, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
+import { bigint, boolean, foreignKey, index, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
 import type { Id, OperationFailure } from "../../../../contracts"
 import type { AccessStatus, Backfill, DeliveryState, DocumentFormat } from "../../../modules/sources"
 import { exactText, instant, jsonb } from "../columns"
@@ -21,6 +21,26 @@ export const intakeRepositories = pgTable("intake_repositories", {
   // Null while it is shown. An archived repository is disabled, and everything that it brought in stays.
   archivedAt: instant("archived_at"),
 })
+
+// One reading of the listing of a repository, whether it came to its end or not. Only the last ones of each are kept.
+export const intakeSyncs = pgTable(
+  "intake_syncs",
+  {
+    id: bigint({ mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
+    repository: exactText().notNull(),
+    kind: exactText().$type<"sync" | "backfill">().notNull(),
+    startedAt: instant("started_at").notNull(),
+    endedAt: instant("ended_at").notNull(),
+    // How many merged pull requests were new.
+    found: integer().notNull(),
+    // Null if it came to its end.
+    failure: jsonb().$type<OperationFailure>(),
+  },
+  table => [
+    foreignKey({ name: "intake_syncs_repository_fk", columns: [table.repository], foreignColumns: [intakeRepositories.repository] }),
+    index("intake_syncs_repository_index").on(table.repository, table.id),
+  ],
+)
 
 // The processing of one pull request or one document version. `claimable_at` is when a pending one may be claimed: at
 // once, after a retry delay, or when the lease of its present `claim` runs out.

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorKind } from "../actor"
+import { ActorKind, RunKind } from "../actor"
 import { ModelPurpose } from "../model"
 import { Text, type ValueOf } from "../primitives"
 import { Access } from "./access"
@@ -20,7 +20,7 @@ import { changeOf, SecretChange, SecretState, settingsMeta } from "./settings"
 // The model for the embedding is shown and cannot be changed here. The search index holds vectors that only this one model
 // can compare, so another one needs a change of models.yaml, a restart and a rebuild of the index.
 
-export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream } as const
+export const ModelRole = { Provider: ActorKind.Provider, Investigator: ActorKind.Investigator, Skeptic: ActorKind.Skeptic, Dream: ActorKind.Dream, Assistant: RunKind.Assistant } as const
 export type ModelRole = ValueOf<typeof ModelRole>
 const Role = z.enum(ModelRole)
 const Count = z.int().nonnegative()
@@ -155,7 +155,7 @@ export type ModelProviderCheck = z.infer<typeof ModelProviderCheck>
 const Tokens = z.strictObject({ known: Count, unknownCalls: Count }).describe("`known` adds up what the provider reported. `unknownCalls` counts the calls that reported nothing, so `known` alone is no total while it is not 0")
 export const ModelUsageLine = z.strictObject({
   day: z.iso.date().describe("In UTC, by the start of the call"),
-  role: z.enum(ActorKind).nullable().describe("Null if the record does not say it"),
+  role: z.enum(RunKind).nullable().describe("Null if the record does not say it"),
   profile: Text.nullable().describe("The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it"),
   model: Text.describe("`<provider>/<model>`: the one that answered, or the one that was asked if none did"),
   purpose: z.enum(ModelPurpose).nullable().describe("Null if the role did not state one"),
@@ -168,20 +168,45 @@ export const ModelUsageLine = z.strictObject({
   outputTokens: Tokens,
   reasoningTokens: Tokens,
   totalTokens: Tokens,
-  estimatedCostUsd: z.strictObject({ known: z.number().nonnegative(), unknownCalls: Count }).nullable().describe("Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing"),
+  estimatedCostUsd: z
+    .strictObject({ known: z.number().nonnegative(), unknownCalls: Count })
+    .nullable()
+    .describe("Each call by the price that `getModelPrices` had when it was made, so a later price changes nothing here. It is no bill. Null: nobody knows, because the model had no price then or the provider reported no tokens. 0 if `isPaid` is false"),
 })
 export type ModelUsageLine = z.infer<typeof ModelUsageLine>
+
+export const USAGE_EXCLUDES = ["private_reviews", "index_maintenance"] as const
+export const UsageExcludes = z
+  .array(z.enum(USAGE_EXCLUDES))
+  .describe("What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher")
 
 export const MAX_USAGE_DAYS = 31
 export const ModelUsageReport = z.strictObject({
   from: z.iso.date(),
   to: z.iso.date().describe("Included"),
   lines: z.array(ModelUsageLine).describe("By day, role, profile, model and purpose. The last day first. A day without a call has no line"),
-  excludes: z
-    .array(z.enum(["private_reviews", "index_maintenance"]))
-    .describe("What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher"),
+  excludes: UsageExcludes,
 })
 export type ModelUsageReport = z.infer<typeof ModelUsageReport>
+
+const Usd = z.number().nonnegative().max(1_000_000)
+export const ModelPrice = z
+  .strictObject({
+    inputUsdPerMillion: Usd,
+    cachedInputUsdPerMillion: Usd.nullable().describe("For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost"),
+    outputUsdPerMillion: Usd.describe("Also for reasoning, which the output includes"),
+  })
+  .describe("US dollars for a million tokens, as an Admin entered them. The server knows no price of its own")
+export type ModelPrice = z.infer<typeof ModelPrice>
+const PricedModel = Text.describe("`<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for")
+
+export const ModelPrices = z.strictObject({
+  ...settingsMeta,
+  canChange: z.boolean().describe("As in `getModelSettings`"),
+  prices: z.array(z.strictObject({ model: PricedModel, ...ModelPrice.shape })).describe("By name. Each call is estimated once, by the price of the moment in which it is made"),
+  unpriced: z.array(Text).describe("The models of the present profiles that have no price. What they cost is unknown, and not 0"),
+})
+export type ModelPrices = z.infer<typeof ModelPrices>
 
 const ProviderPath = { provider: Name.describe("The name of a provider in `getModelSettings`") }
 
@@ -229,11 +254,27 @@ export const MODEL_OPERATIONS = {
   resetModelSettings: operation({
     method: HttpMethod.Post,
     path: "/api/settings/models/reset",
-    summary: "Brings back what models.yaml says, for everything but the keys. Added profiles are removed",
+    summary: "Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed",
     access: Access.Admin,
     body: changeOf({ keepKeys: z.boolean().default(false).describe("Confirms that a stored key may be sent to the address in models.yaml. Only needed if the address of a provider changes with it") }),
     errors: [ApiErrorCode.Conflict],
     response: ModelSettings,
+  }),
+  getModelPrices: operation({
+    method: HttpMethod.Get,
+    path: "/api/settings/models/prices",
+    summary: "The prices that the cost of a call is estimated by. None until an Admin enters one",
+    access: Access.Admin,
+    response: ModelPrices,
+  }),
+  updateModelPrices: operation({
+    method: HttpMethod.Patch,
+    path: "/api/settings/models/prices",
+    summary: "Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay",
+    access: Access.Admin,
+    body: changeOf({ prices: z.record(Name, ModelPrice.nullable()).describe("By `<provider>/<model>`. Null removes a price. A model that is left out keeps its own") }),
+    errors: [ApiErrorCode.Conflict],
+    response: ModelPrices,
   }),
   getModelUsage: operation({
     method: HttpMethod.Get,

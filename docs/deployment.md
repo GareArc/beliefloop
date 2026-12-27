@@ -122,22 +122,28 @@ An entry is one exact base URL with its path. There are no patterns, and a query
 | `signInError=account_disabled` | An Admin disabled the account |
 | `signInError=wrong_account` | The setup, a recovery or a replacement names one account, and another one signed in |
 | `signInError=settings_changed` | The sign-in was replaced meanwhile. Prepare the change again |
-| *The stored client secret of Google cannot be read* at `/readyz` | `SETTINGS_ENCRYPTION_KEY` is another one than before. Nobody new gets in and no work is done, while people with a session go on. Set the earlier key, or [recover](#9-another-domain-and-a-lost-admin). The status and the settings name other secrets that have to be entered again |
-| A change answers 503 *SETTINGS_ENCRYPTION_KEY is required* | An installation of an earlier version without the key. Set it and start again |
+| *The stored client secret of Google cannot be read* at `/readyz` | `SETTINGS_ENCRYPTION_KEY` is another one than before. Nobody new gets in and no work is done, while people with a session go on. Set the key from before, or [recover](#9-another-domain-and-a-lost-admin). The status and the settings name other secrets that have to be entered again |
+| A change answers 503 *SETTINGS_ENCRYPTION_KEY is required* | The server has no key. Set it and start again |
+| *Another version of BeliefLoop set this database up* in the log | See [data and versions](#8-data-and-versions) |
 | 403 on every write | The browser is at another origin than `PUBLIC_BASE_URL` |
-| `BOOTSTRAP_ADMIN_EMAIL is required` or `names a disabled account` at `/readyz` | The variables of an earlier version are not taken over yet, and nobody could administer the result. Set the address of the person who becomes an Admin and start again |
+| `BOOTSTRAP_ADMIN_EMAIL is required` or `names a disabled account` at `/readyz` | The sign-in variables of the environment are not taken over yet, and nobody could administer the result. Set the address of the person who becomes an Admin and start again |
 | *No active account of the allowed domain is an Admin* | [Recover](#9-another-domain-and-a-lost-admin) |
 | Nobody can reach the only Admin | [Another Admin](#9-another-domain-and-a-lost-admin) |
 | The Inbox is empty | That is no proof that all is well. `GET /api/status` tells apart: no source, no model key, work that waits, a failure, and finished work without a finding. Pull requests from before the registration need a backfill. A question waits about ten minutes for its review |
 | A repository brings nothing | Its state in `GET /api/integrations/github/repositories`: access refused, disabled, paused by a rate limit, or nothing was merged since it was added. `degraded` means that it works and that single pull requests failed: `GET …/pull-requests?state=failed` lists them, and an Admin retries them |
 
-## 8. Upgrading
+## 8. Data and versions
 
-`git pull`, add the new settings to `.env`, then `docker compose up --build --wait`. Migrations run at the start and only add. Never use `docker compose down --volumes`: it deletes the data. Take a copy first: `docker compose exec -T db pg_dump --username beliefloop --format custom beliefloop > beliefloop.dump`. There is no down migration: to go back, restore the copy and start the earlier version.
+Before production every installation starts empty. There is no upgrade from an earlier version. The first start sets both databases up, and a restart keeps all data.
 
-**From a version that held its sign-in, model key and token in `.env`.** Add `SETTINGS_ENCRYPTION_KEY` and leave the old variables in place for one start. They are taken over, and accounts, sessions and data stay. Then remove them. Without the new key the server goes on from the environment as before, and an Admin can change nothing there.
+**Backup.** `docker compose exec -T db pg_dump --username beliefloop --format custom beliefloop > beliefloop.dump`. It belongs to the version that wrote it. The Memory database needs none, because the server builds it again from this one.
 
-From a version without a sign-in: do the [first setup](#5-first-setup). Until then nobody gets in and no work is done. What the preset members wrote stays under their names. No account takes it over, also not one with the same name, and read state and pins start empty. Sources that were read are not read again. Keep `workspace.yaml`: it holds the names of the preset members.
+**"Another version of BeliefLoop set this database up, and this version cannot read or upgrade it. Nothing was changed."** The server found a database that an earlier or another version created. It changed and deleted nothing. If that is the Core database, the server does not start. If it is only the Memory database, the server starts without it, the log has `memory_unavailable`, and `/readyz` stays at 503. Two ways lead on:
+
+- *Start empty and keep the old data.* `docker compose down`, set another project name in `.env`, such as `COMPOSE_PROJECT_NAME=beliefloop2`, then `docker compose up --build --wait`. Compose creates a new volume, and the old one stays. With your own PostgreSQL, name an empty database in `DATABASE_URL` and another one in `MEMORY_DATABASE_URL`. Then do the [first setup](#5-first-setup).
+- *Keep working with the old data.* Run the version that wrote it.
+
+Nothing is ever deleted automatically. `docker compose down --volumes` deletes all data of the project for good. Use it only if you do not need them.
 
 ## 9. Another domain and a lost Admin
 

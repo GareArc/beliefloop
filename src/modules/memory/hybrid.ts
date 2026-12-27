@@ -24,7 +24,7 @@ export const HYBRID = "memory.hybrid"
 // Candidates each channel offers before fusion, and how many fused candidates seed the neighbor channel.
 const POOL = 2
 const NEIGHBOR_SEEDS = 5
-const CANDIDATES_ONLY = "Candidates only: lexical, cosine and reference proximity are not evidence. Read exact revisions."
+const CANDIDATES_ONLY = "Candidates only: lexical, cosine and reference proximity are not evidence. Read the exact Beliefs."
 
 export type HybridPorts = {
   store: ProjectionStore
@@ -48,7 +48,7 @@ export const NeighborsInput = z.strictObject({
 export const NEIGHBORS_CAPABILITY: CapabilityDescriptor = {
   name: "memory.neighbors",
   description:
-    "Belief heads whose basis cites the given exact revision's Belief, that it cites, or that cite the same capture. " +
+    "Beliefs whose basis cites the given Belief, that it cites, or that cite the same capture. " +
     "Proximity only, not evidence.",
   input_schema: z.toJSONSchema(NeighborsInput, { io: "input" }) as CapabilityDescriptor["input_schema"],
 }
@@ -58,10 +58,10 @@ export const SEMANTIC = "memory.semantic_search"
 export const LEXICAL = "memory.lexical_search"
 const searchSchema = z.toJSONSchema(SearchQuery, { io: "input" }) as CapabilityDescriptor["input_schema"]
 const CHANNEL_RESULT =
-  "Returns at most `limit` exact Belief revisions (belief_id@revision) of the current index heads, best first, with the " +
+  "Returns at most `limit` exact Beliefs (belief_id) of the current index, best first, with the " +
   "index checkpoint they were read at, coverage and limitations. native_context.hits holds each hit's rank and score. " +
   "Scores rank candidates within this one call only; they are not probabilities, not comparable across tools or " +
-  "queries, and not evidence. Read each revision with get and its cited source with readSource before relying on it. " +
+  "queries, and not evidence. Read each Belief with get and its cited source with readSource before relying on it. " +
   "Retired Beliefs are excluded unless include_retired is true. `scope`, if given, is appended to the text. " +
   "status not_ready with no hits means the channel could not answer; nothing else is searched in its place."
 
@@ -69,7 +69,7 @@ export const SEMANTIC_CAPABILITY: CapabilityDescriptor = {
   name: SEMANTIC,
   description:
     "Meaning-based search over Belief claims: embeds the text with the index's own embedding model and ranks every " +
-    "indexed head by cosine similarity. Use it for paraphrases, other wording or other languages, and when the exact " +
+    "indexed Belief by cosine similarity. Use it for paraphrases, other wording or other languages, and when the exact " +
     "terms are unknown. It ranks by topic and misses exact identifiers that lexical search finds, and it may cost an " +
     "embedding call charged to the caller's scope. " +
     CHANNEL_RESULT,
@@ -79,7 +79,7 @@ export const SEMANTIC_CAPABILITY: CapabilityDescriptor = {
 export const LEXICAL_CAPABILITY: CapabilityDescriptor = {
   name: LEXICAL,
   description:
-    "Spelling-based search over Belief text: ranks indexed heads by trigram word similarity (pg_trgm) to the text and " +
+    "Spelling-based search over Belief text: ranks indexed Beliefs by trigram word similarity (pg_trgm) to the text and " +
     `keeps only those with a similarity of at least ${LEXICAL_THRESHOLD}. Use it for exact names: identifiers, ` +
     "functions, settings, error messages, file or product names. It does not embed, costs no model call and finds no " +
     "paraphrase. " +
@@ -223,7 +223,7 @@ export function createHybridProjection(ports: HybridPorts) {
       checkpoint,
       coverage: coverageOf(view.index, include_retired),
       limitations: [
-        ...(view.matched ? [] : [`${beliefKey(ref)} was not an indexed head at commit ${checkpoint}.`]),
+        ...(view.matched ? [] : [`${beliefKey(ref)} was not indexed at commit ${checkpoint}.`]),
         ...(await lagNote(checkpoint)),
         CANDIDATES_ONLY,
       ],
@@ -289,7 +289,7 @@ function unavailable(progress: ProjectionProgress, reason: string): ProjectionRe
 }
 
 const coverageOf = (index: StoredIndex, includeRetired: boolean) =>
-  `Heads of every Belief committed through ${index.checkpoint}, ${includeRetired ? "retired ones included" : "retired ones excluded"}`
+  `Every Belief committed through ${index.checkpoint}, ${includeRetired ? "retired ones included" : "retired ones excluded"}`
 
 const describeSpace = ({ id, space }: StoredIndex) => `${space.model} (${id})`
 

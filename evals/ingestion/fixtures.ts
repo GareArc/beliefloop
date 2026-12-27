@@ -5,7 +5,7 @@ import { ActorRef, AdmissionStatus, type Belief, type BeliefRef, HumanSignal, pa
 
 export const HumanFixture = z.strictObject({
   author: ActorRef,
-  reviewId: z.string().optional(),
+  ticketId: z.string().optional(),
   turns: z.array(Turn).min(1),
   expect: z.strictObject({
     status: z.enum([AdmissionStatus.Admitted, AdmissionStatus.Empty]),
@@ -25,9 +25,9 @@ export async function loadHumanFixtures(): Promise<Record<string, HumanFixture>>
   )
 }
 
-// An Answer names the exact target of its Review, which the caller supplies.
-export function signalOf({ author, reviewId, turns }: HumanFixture, submissionId: string, target?: BeliefRef): HumanSignal {
-  return HumanSignal.parse({ submissionId, author, turns, ...(reviewId && { reviewId }), ...(target && { target }) })
+// An Answer names the exact target of its Ticket, which the caller supplies.
+export function signalOf({ author, ticketId, turns }: HumanFixture, submissionId: string, target?: BeliefRef): HumanSignal {
+  return HumanSignal.parse({ submissionId, author, turns, ...(ticketId && { ticketId }), ...(target && { target }) })
 }
 
 // What an admission did differently from the fixture's expectation. Empty when it matches. `finalTurnStart` is the

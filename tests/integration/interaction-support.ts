@@ -61,7 +61,7 @@ export async function createFinding(database: Database, operationId = "investiga
     const basis = { source_refs: [{ source_id, locator: lineOf(text, part) }], premise_refs: [], reason: "Stated in this line" }
     const created = draft({ scope: `As captured in ${name}`, ...content, basis })
     const { changes } = await commit(ActorKind.Provider, `admit-${operationId}-${name}`, [{ type: "create", draft: created }], [prepared(source_id, text)])
-    return changes[0]!.after
+    return changes[0]!.belief
   }
 
   const { rule, exception } = DOCUMENTS
@@ -103,7 +103,7 @@ export async function createFinding(database: Database, operationId = "investiga
   }
   const recorded = await judging.context.trace.recordJudgment({ seeds: [change], minWatermark: 2 }, judgment)
   const concluded = await commit(ActorKind.Investigator, operationId, createsOf(recorded.record))
-  const inferred = concluded.changes[0]!.after
+  const inferred = concluded.changes[0]!.belief
 
   // One review in a run of its own, as the recorder accepts it.
   async function review(attempt: string, decide: (reads: TraceRef[]) => Disposition): Promise<Approved> {

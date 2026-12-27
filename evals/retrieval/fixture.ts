@@ -6,7 +6,7 @@ import type { BeliefDraft } from "../../contracts"
 
 export type Observation = Omit<BeliefDraft, "basis" | "kind"> & { locator?: string; reason: string }
 
-const checked = { state: "active" as const, confidence: "high" as const }
+const checked = { confidence: "high" as const }
 
 // Keyed by capture ID. One Provider commit per capture, in this order, as the captures were dated.
 export const OBSERVATIONS: Record<string, Observation[]> = {
@@ -202,15 +202,15 @@ export const CASES: RetrievalCase[] = [
     phase: "initial",
   },
   {
-    name: "retired-head-default",
-    exercises: "a retired head stays out of default search",
+    name: "retired-default",
+    exercises: "a retired Belief stays out of default search",
     query: { text: "Can any member create a workspace without approval?" },
     relevant: ["S-08"],
     unrelated: ["S-07"],
     phase: "initial",
   },
   {
-    name: "retired-head-explicit",
+    name: "retired-explicit",
     exercises: "the same query with retired Beliefs included",
     query: { text: "Can any member create a workspace without approval?" },
     includeRetired: true,
@@ -228,6 +228,6 @@ export const CASES: RetrievalCase[] = [
   },
 ]
 
-// The setup retires the S-07 Belief as a Dream would after S-08, only to exercise retired heads. It is fixture setup,
+// The setup retires the S-07 Belief as a Dream would after S-08, only to exercise retired Beliefs. It is fixture setup,
 // not a judgment under evaluation.
 export const RETIRED = { capture: "S-07", reason: "Superseded: pull request 619 (S-08) adds an approval step." }

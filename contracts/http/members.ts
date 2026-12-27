@@ -27,8 +27,8 @@ export type Group = z.infer<typeof Group>
 export const Directory = z.strictObject({
   // Active accounts by name, then disabled ones. Mention only active ones.
   members: z.array(Member),
-  // Identities without an account that earlier records name, such as a preset member before the sign-in existed. They can
-  // be shown and filtered by, and never mentioned or signed in.
+  // Identities without an account that records name, such as a preset member. They can be shown and filtered by, and never
+  // mentioned or signed in.
   historical: z.array(z.strictObject({ id: Id, name: Text })),
   // By name.
   groups: z.array(Group),

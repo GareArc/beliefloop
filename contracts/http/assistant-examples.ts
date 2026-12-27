@@ -1,4 +1,4 @@
-import type { Belief } from "../cognition/belief"
+import { type Belief, refOf } from "../cognition/belief"
 import type { ASSISTANT_OPERATIONS, AssistantAnswer, AssistantEvent, AssistantQuestion, Citation, ConversationSummary } from "./assistant"
 import { EntityKind, type EvidenceRef, toLink } from "./entity"
 import type { Examples, NamedExamples } from "./examples"
@@ -10,13 +10,13 @@ const at = (second: number) => new Date(Date.UTC(2026, 11, 20, 9, 40, second)).t
 
 export function assistantExamples({ observed, finding, ruleSourceId }: Story) {
   const cite = (number: number, ref: EvidenceRef, title: string, excerpt: string | null = null): Citation => ({ number, link: toLink(ref, title), excerpt })
-  const beliefOf = ({ id, revision }: Belief) => ({ kind: EntityKind.Belief, belief: { belief_id: id, revision } })
+  const beliefOf = (belief: Belief) => ({ kind: EntityKind.Belief, belief: refOf(belief) })
   const citations = [
     cite(1, { kind: EntityKind.Source, source: { source_id: ruleSourceId, locator: "L3" } }, "document:upload-rules.md", "Every client accepts uploads of up to 50 MB."),
     cite(2, beliefOf(observed), observed.claim),
     cite(3, { kind: EntityKind.Ticket, ticketId: finding.id }, finding.question),
   ] as [Citation, Citation, Citation]
-  const parts = ["The rule allows uploads of up to 50 MB for every client [1]. ", "The web gateway refuses more than 20 MB [2]. ", "Whether that is intended is an open question [3]."] as [string, string, string]
+  const parts = ["The rule allows uploads of up to 50 MB for every client [[cite:1]]. ", "The web gateway refuses more than 20 MB [[cite:2]]. ", "Whether that is intended is an open question [[cite:3]]."] as [string, string, string]
   const text = parts.join("")
 
   const question: AssistantQuestion = { id: "message-1", role: "member", text: "How large may an upload be?", createdAt: at(0) }

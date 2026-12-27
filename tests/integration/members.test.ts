@@ -210,7 +210,7 @@ describe("administration", () => {
     expect((await directoryFor(cleo)).members.map(({ name, isActive: active }) => [name, active])).toEqual([["Ada Osei", true], ["Cleo Maas", true], ["Ben Ruiz", false]])
 
     // A sign-in that was under way when the account was disabled can leave a session. It does not count later either.
-    const left = { id: "left-behind", memberId: first.id, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-02-01T00:00:00.000Z" }
+    const left = { id: "left-behind", publicId: crypto.randomUUID(), memberId: first.id, createdAt: "2026-01-01T00:00:00.000Z", expiresAt: "2026-02-01T00:00:00.000Z" }
     await migrated.database.db.insert(memberSessions).values(left)
     expect(await isActive(true)).toMatchObject({ status: 200, body: { isActive: true } })
     for (const session of [first.session, second.session, left.id]) expect(errorOf(await send(session, "GET", "/api/session"))).toEqual([401, "unauthenticated"])

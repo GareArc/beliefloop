@@ -13,8 +13,6 @@ import {
   OutputType,
   ReadStatus,
   resolutionSignal,
-  type Review,
-  type ReviewDesk,
   type SeedResult,
   SeedStatus,
   type Source,
@@ -39,17 +37,13 @@ export type TraceReaderPorts = {
   tickets?: TicketReader
   // The operation ID under which M2 processes a submission, so that a processing without a commit can be found too.
   submissionTaskOf?: (submissionId: Id) => Id
-  // Reviews of the time before Tickets.
-  reviews?: Pick<ReviewDesk, "get" | "findByOperation">
 }
 
-type Asked = Pick<Review, "operationId" | "question" | "reason"> & { output: OutputPosition }
-
-// Whether this judgment is the one that asked the published question, at the position that the finding names.
-function asks({ operationId, results }: JudgmentRecord, { operationId: asked, output: position, question, reason }: Asked): boolean {
-  const output = results[position.resultIndex]?.outputs[position.outputIndex]
+// Whether this judgment is the one that asked the question of this Ticket, at the position that its candidate names.
+function asks({ operationId, results }: JudgmentRecord, { candidate, question, reason }: Ticket): boolean {
+  const output = results[candidate.output.resultIndex]?.outputs[candidate.output.outputIndex]
   return (
-    operationId === asked &&
+    operationId === candidate.operationId &&
     output?.type === OutputType.Review &&
     output.intent.question === question &&
     output.intent.reason === reason
@@ -58,10 +52,10 @@ function asks({ operationId, results }: JudgmentRecord, { operationId: asked, ou
 
 // What a resolution led to in the first place: the Beliefs of its admission.
 export const admittedBy = ({ intake }: TicketRecord): BeliefRef[] =>
-  intake?.admission?.status === AdmissionStatus.Admitted ? intake.admission.commit.changes.map(({ after }) => after) : []
+  intake?.admission?.status === AdmissionStatus.Admitted ? intake.admission.commit.changes.map(({ belief }) => belief) : []
 
-// Each place where one recorded judgment adopted one of these exact Beliefs. The exact Belief in a recorded Basis is the
-// only proof of a reuse. `published` are the Tickets of the judgment.
+// Each place where one recorded judgment adopted one of these Beliefs. The Belief in a recorded Basis is the only
+// proof of a reuse. `published` are the Tickets of the judgment.
 export function reusesIn({ runId, sequence, data }: TraceEvent, refs: BeliefRef[], published: TicketRecord[]): TraceReuse[] {
   const judgment = TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
   const { operationId, results } = judgment
@@ -89,12 +83,11 @@ const eventKey = ({ runId, sequence }: TraceRef) => `${runId} ${sequence}`
 // other work that this cause triggered, and never to a search hit that nothing adopted. Only from a Ticket as the target
 // it also goes forward, by one step: to the judgments that adopted what its resolution led to.
 export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget): Promise<TraceResolution> {
-  const { store, facts, reviews, tickets } = ports
+  const { store, facts, tickets } = ports
   const events = new Map<string, TraceEvent>()
   const beliefs = new Map<string, Belief>()
   const sources = new Map<Id, Source>()
   const commits = new Map<Id, Commit>()
-  const questions = new Map<Id, Review>()
   const findings = new Map<Id, TicketRecord>()
   const reuse: TraceReuse[] = []
   const unavailable = new Map<string, TraceResolution["unavailable"][number]>()
@@ -121,10 +114,6 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     const found: TraceEvent[] = []
     for (const runId of await store.runsOf(operationId)) found.push(...((await load(runId))?.events ?? []))
     return found
-  }
-  async function reviewsOf(operationId: Id): Promise<Review[]> {
-    const found = await reviews?.findByOperation(operationId)
-    return found?.status === ReadStatus.Ok ? found.value : []
   }
   const ticketsOf = async (operationId: Id) => (await tickets?.findByOperation(operationId)) ?? []
 
@@ -171,7 +160,6 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       // The commit first: a run exists before its commit, so an operation that starts in between is found by its run.
       const committed = await facts.log.findCommit(operationId)
       if (committed.status === ReadStatus.Ok) addCommit(committed.value)
-      for (const review of await reviewsOf(operationId)) questions.set(review.id, review)
       for (const record of await ticketsOf(operationId)) findings.set(record.ticket.id, record)
       const attempts = await store.runsOf(operationId)
       attempts.forEach(visitRun)
@@ -189,55 +177,34 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     once("belief", beliefKey(ref), async () => {
       const found = await facts.beliefs.get(ref)
       if (found.status !== ReadStatus.Ok) return missing({ belief: ref })
-      beliefs.set(beliefKey(ref), found.value.belief)
-      visitBasis(found.value.belief.basis)
-      if (found.value.belief.replaced_by) visitBelief(found.value.belief.replaced_by)
+      const belief = found.value
+      beliefs.set(beliefKey(ref), belief)
+      visitBasis(belief.basis)
 
-      const committed = await facts.log.findCommitOf(ref)
-      if (committed.status !== ReadStatus.Ok) return
-      const commit = committed.value
-      addCommit(commit)
-      const index = commit.changes.findIndex(({ after }) => beliefKey(after) === beliefKey(ref))
-      const before = commit.changes[index]?.before
-      if (before) visitBelief(before)
-      const production = productionOf(commit, index, found.value.belief, await eventsOf(commit.operation_id))
-      production?.reads.forEach(visitEvent)
-      if (production?.seed) visitBelief(production.seed)
-
-      // An answer is caused by the operation that asked. Of its questions, only those that this Belief answers matter.
-      for (const cause of commit.causes) {
-        for (const { id, replies } of await reviewsOf(cause)) {
-          const admitted = replies.flatMap(reply => reply.admitted?.beliefs ?? [])
-          if (admitted.some(belief => beliefKey(belief) === beliefKey(ref))) visitReview(id)
-        }
-        for (const record of await ticketsOf(cause)) {
-          if (admittedBy(record).some(belief => beliefKey(belief) === beliefKey(ref))) visitTicket(record.ticket.id)
+      const created = await facts.log.findCreation(ref)
+      if (created.status === ReadStatus.Ok) {
+        await visitChange(created.value, belief)
+        // An answer is caused by the operation that asked. Of its questions, only those that this Belief answers matter.
+        for (const cause of created.value.causes) {
+          for (const record of await ticketsOf(cause)) {
+            if (admittedBy(record).some(admitted => beliefKey(admitted) === beliefKey(ref))) visitTicket(record.ticket.id)
+          }
         }
       }
+      if (!belief.retirement) return
+      if (belief.retirement.replaced_by) visitBelief(belief.retirement.replaced_by)
+      const retired = await facts.log.findRetirement(ref)
+      if (retired.status === ReadStatus.Ok) await visitChange(retired.value, belief)
     })
   }
 
-  function visitReview(reviewId: Id): void {
-    once("review", reviewId, async () => {
-      const found = await reviews?.get(reviewId)
-      if (found?.status !== ReadStatus.Ok) return missing({ reviewId })
-      const review = found.value
-      questions.set(review.id, review)
-      visitBelief(review.target)
-      visitOperation(review.operationId)
-      const named = (await load(review.judgment.runId))?.events.filter(
-        ({ sequence }) => sequence === review.judgment.sequence,
-      )
-      const asking = dataOf(named ?? [], TraceEventName.JudgmentRecorded).find(judgment => asks(judgment, review))
-      if (asking) {
-        visitEvent(review.judgment)
-        visitOutput(asking, review.output)
-      } else missing(review.judgment)
-      for (const { admitted } of review.replies) {
-        admitted?.sources.forEach(visitSource)
-        admitted?.beliefs.forEach(visitBelief)
-      }
-    })
+  // The commit that created or retired this Belief, and what led to that one change.
+  async function visitChange(commit: Commit, belief: Belief): Promise<void> {
+    addCommit(commit)
+    const index = commit.changes.findIndex(change => change.belief.belief_id === belief.id)
+    const production = productionOf(commit, index, belief, await eventsOf(commit.operation_id))
+    production?.reads.forEach(visitEvent)
+    if (production?.seed) visitBelief(production.seed)
   }
 
   function visitTicket(ticketId: Id): void {
@@ -265,11 +232,10 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
 
   // The judgment that asked, with the evidence of this one question. The Ticket repeats the evidence, so the way to the
   // sources stays open even if the judgment is lost.
-  async function visitQuestion({ candidate: { operationId, output }, question, reason }: Ticket): Promise<void> {
+  async function visitQuestion(ticket: Ticket): Promise<void> {
+    const { operationId, output } = ticket.candidate
     visitOperation(operationId)
-    const asking = dataOf(await eventsOf(operationId), TraceEventName.JudgmentRecorded).find(judgment =>
-      asks(judgment, { operationId, output, question, reason }),
-    )
+    const asking = dataOf(await eventsOf(operationId), TraceEventName.JudgmentRecorded).find(judgment => asks(judgment, ticket))
     const recorded = await store.findJudgment(operationId)
     if (!asking || !recorded) return missing({ operationId })
     visitEvent({ runId: recorded.runId, sequence: recorded.sequence })
@@ -333,17 +299,14 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
       disposition.reads.forEach(visitEvent)
     }
     const committed = await facts.log.findCommit(operationId)
-    if (committed.status === ReadStatus.Ok) committed.value.changes.forEach(({ after }) => visitBelief(after))
-    for (const { id } of await reviewsOf(operationId)) visitReview(id)
+    if (committed.status === ReadStatus.Ok) committed.value.changes.forEach(({ belief }) => visitBelief(belief))
     for (const { ticket } of await ticketsOf(operationId)) visitTicket(ticket.id)
   }
 
-  if ("reviewId" in target) visitReview(target.reviewId)
-  else if ("ticketId" in target) {
+  if ("ticketId" in target) {
     visitTicket(target.ticketId)
     pending.push(() => visitReuse(target.ticketId))
-  }
-  else if ("belief" in target) visitBelief(target.belief)
+  } else if ("belief" in target) visitBelief(target.belief)
   else {
     visitRun(target.runId)
     const run = await load(target.runId)
@@ -356,7 +319,6 @@ export async function resolveTrace(ports: TraceReaderPorts, target: TraceTarget)
     beliefs: [...beliefs.values()],
     sources: [...sources.values()],
     commits: [...commits.values()],
-    reviews: [...questions.values()],
     tickets: [...findings.values()],
     reuse,
     unavailable: [...unavailable.values()],

@@ -14,6 +14,8 @@ Asks whether an Investigator finds a material question in existing cognition, ve
 
 Never put a label, a scenario name or their wording in a prompt, a Belief, a Source or a trace. The runner gives tasks random IDs for that reason. Do not show `labels.json` or the summary to whoever tunes a prompt.
 
+To see what a change to the code does without a key, use the [offline evaluation](../offline/README.md).
+
 ## Versions
 
 The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1` or `2`, the default, and every report names the version. Version 2 changes this and nothing else:
@@ -88,9 +90,9 @@ Two of the three wrongly unresolved Seeds were `mixed`: an agreement that was no
 
 `run` replays a frozen extraction, so it cannot show that the whole path works. `bun run eval:investigator:live --out live.json` does, once and with nothing replayed. The real Providers read the refund captures, Runtime chooses the Seeds and dispatches them with `drain`, and doubles stand in for the final review and the Tickets. The result says itself what this shows. It is not scored: the Beliefs differ on every run, so no label fits them. Read the file. Keep it out of git.
 
-- **The double shows** that published Reviews arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
-- **Still to build**: the Ticket that shows the question, the feedback session on it and the explicit confirmation of what is submitted. Here a script writes the submission, with a text from `inputs.json`. No person takes part.
-- **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. `HumanSignal.reviewId` and `Review.state` are transitional parts of the present contract. In this file a Review means the question that an Investigator proposes for a Ticket.
+- **The double shows** that published questions arrive with their question, target, delivery and grounds, and that one typed feedback submission goes once through the real Human Provider and becomes ordinary Beliefs.
+- **It leaves out** the Ticket that shows the question, its discussion and its resolution. A script writes the submission, with a text from `inputs.json`. No person takes part.
+- **A resolved Ticket is no evidence of learning.** Only a later Judgment that adopts the new Beliefs is. In this file a Review means the question that an Investigator proposes for a Ticket.
 
 ## Definitions
 
@@ -114,7 +116,7 @@ The table is version 1. See [Versions](#versions) for what version 2 leaves to a
 | Opened by code | The Harness read it exactly, by its own bounded rule. That includes the best hits after a search of the agent. It shows no initiative |
 | Opened at the agent's request | The agent's own `get` or `readSource` was the first exact read. Asking again for an open record is counted apart |
 | In a model request | A recorded request held its words |
-| Adopted | The recorded Judgment names that exact revision or those lines |
+| Adopted | The recorded Judgment names that Belief or those lines |
 | Influence | Only a counterfactual pair can show it. Adoption is what the Judgment names, not what changed it |
 
 Who asked comes from the recorded `investigation.retrieve` steps. A trace without them gives `unknown`, never a guess. In a grouped unit the first stages belong to the whole unit, except where a step names its Seeds.

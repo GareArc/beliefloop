@@ -38,7 +38,7 @@ curl -fsS http://127.0.0.1:3000/readyz
 
 **Open [the integration harness](http://localhost:3000/harness) and sign in.** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are built separately on the [generated API contract](openapi/README.md). An empty Inbox is expected on a fresh database, and `GET /api/status` says why.
 
-**A server for your team** needs HTTPS and a domain name: see [deployment](docs/deployment.md), which also covers roles, the setup of the workspace, upgrades and troubleshooting. Keep the ports of the app and the database on the loopback interface.
+**A server for your team** needs HTTPS and a domain name: see [deployment](docs/deployment.md), which also covers roles, the setup of the workspace, backup and troubleshooting. Keep the ports of the app and the database on the loopback interface.
 
 Stop with `docker compose down` to keep the database volume. Adding `--volumes` deletes the data.
 
@@ -110,7 +110,7 @@ New to the project? Read these in order.
 
 Then pick a task from the GitHub issues.
 
-See the [quick start](#quick-start-with-docker-compose) or [other commands](AGENTS.md#build-test-verify).
+See the [quick start](#quick-start-with-docker-compose) or [other commands](AGENTS.md#build-and-verify).
 
 <br>
 

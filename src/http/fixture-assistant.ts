@@ -19,7 +19,7 @@ type Options = { now(): number; stepMs: number }
 const MAX_MESSAGES = 200
 const example = EXAMPLES.getConversation.response
 const PARTS = EXAMPLES.askAssistant.response.filter(({ type }) => type === "citation" || type === "delta")
-const WITHOUT_EVIDENCE: AssistantEvent[] = [{ type: "delta", text: "The fixture has no record that answers this." }]
+const WITHOUT_EVIDENCE: AssistantEvent[] = [{ type: "delta", text: "The fixture has no record that answers this. A model could still have cited one [[cite:?]]." }]
 const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
 
 // Conversations in memory, each for its member alone. An answer is always the one of the examples, piece by piece. It goes

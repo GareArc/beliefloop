@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorKind, Text } from "../../../contracts"
+import { RunKind, Text } from "../../../contracts"
 import { ConfigurationError, EndpointUrl } from "../../shared/config"
 import { LOCAL_MODELS, type LocalModelName } from "./local-models"
 
@@ -47,7 +47,7 @@ const Selection = z.strictObject({
   profiles: z.record(z.string(), z.unknown()),
   generation: Text,
   embedding: Text,
-  roles: z.partialRecord(z.enum(ActorKind), Text).default({}),
+  roles: z.partialRecord(z.enum(RunKind), Text).default({}),
   concurrentCalls: z.int().positive().default(DEFAULT_CONCURRENT_CALLS),
 })
 
@@ -60,7 +60,7 @@ export type LocalEmbeddingProfile = Extract<EmbeddingProfile, { adapter: typeof 
 export type ModelConfig = {
   generation: GenerationProfile
   embedding: EmbeddingProfile
-  roles: Partial<Record<ActorKind, GenerationProfile>>
+  roles: Partial<Record<RunKind, GenerationProfile>>
   concurrentCalls: number
 }
 

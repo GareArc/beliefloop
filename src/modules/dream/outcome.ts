@@ -24,7 +24,7 @@ export const MaintenanceResult = {
   Retired: "retired",
   // Equivalent inferences became one.
   Consolidated: "consolidated",
-  // A record moved while Dream looked at it, so nothing was written.
+  // Somebody else retired a record while Dream looked at it, so nothing was written.
   Skipped: "skipped",
 } as const
 export type MaintenanceResult = ValueOf<typeof MaintenanceResult>
@@ -34,7 +34,7 @@ export const MaintenanceOutcome = z.strictObject({
   reason: Text,
   // The operation that wrote the change. It is the task ID of the run. Null if nothing was written.
   operationId: Id.nullable(),
-  // The retired revisions and the new Beliefs of that commit.
+  // The Beliefs that this commit retired, and those that it created.
   retired: z.array(BeliefRef),
   created: z.array(BeliefRef),
 })

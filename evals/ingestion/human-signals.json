@@ -1,8 +1,8 @@
 {
-  "_note": "INVENTED, sanitized human submissions for the Human Provider (docs/architecture.md#human-interaction). Each is a HumanSignal without its submission ID and target, which the evaluation and tests fill in. `turns` is earliest first and the final turn is the author's. An Answer is the Final Resolution of a Review: the question, the Discussion that M6 kept and the confirmed answer as the final turn. `expect` is checked by eval:ingestion and the unit tests: the admission status, the exact Belief count where it is certain, and whether every Belief must also cite an earlier turn.",
+  "_note": "INVENTED, sanitized human submissions for the Human Provider (docs/architecture.md#human-interaction). Each is a HumanSignal without its submission ID and target, which the evaluation and tests fill in. `turns` is earliest first and the final turn is the author's. An Answer is the Final Resolution of a Ticket: the question, the Discussion that M6 kept and the confirmed answer as the final turn. `expect` is checked by eval:ingestion and the unit tests: the admission status, the exact Belief count where it is certain, and whether every Belief must also cite an earlier turn.",
   "answer-yes": {
     "author": { "kind": "human", "id": "product-owner" },
-    "reviewId": "review-eval-1",
+    "ticketId": "ticket-eval-1",
     "turns": [
       {
         "speaker": { "kind": "investigator", "id": "investigator" },
@@ -14,7 +14,7 @@
   },
   "confirmed-over-disagreement": {
     "author": { "kind": "human", "id": "gareth" },
-    "reviewId": "review-eval-3",
+    "ticketId": "ticket-eval-3",
     "turns": [
       {
         "speaker": { "kind": "investigator", "id": "investigator" },
@@ -56,7 +56,7 @@
   },
   "ambiguous": {
     "author": { "kind": "human", "id": "product-owner" },
-    "reviewId": "review-eval-2",
+    "ticketId": "ticket-eval-2",
     "turns": [
       {
         "speaker": { "kind": "investigator", "id": "investigator" },

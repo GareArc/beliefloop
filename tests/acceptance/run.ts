@@ -4,27 +4,26 @@ import { join } from "node:path"
 import { parseArgs } from "node:util"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, type ModelUsageReport } from "../../contracts/http"
+import { EXAMPLES } from "../../contracts/http/examples"
 import { requestOf } from "../requests"
 import { type Browser, createBrowsers } from "./client"
+import { completeness } from "./completeness"
 import { ACCEPTANCE } from "./people"
 
 // The integrated acceptance of the product. It builds the image, starts it with Docker Compose in a project of its own,
 // walks through the product over HTTP as several people, and removes everything again.
-//   bun run accept:foundation                          a fresh installation, which gets three settings of the deployment and
-//                                                      everything else over the API
-//   bun run accept:foundation --from <image>           an image of an earlier version writes data first, then this one
-//                                                      starts on the same volume and takes its environment over
-//   --out <file>                                       writes the results as JSON
+//   bun run accept:foundation [--out <file>] [--keep]
+// It is a fresh installation, which gets three settings of the deployment and everything else over the API. `--out` writes
+// the results as JSON, and `--keep` leaves the containers and the volume for a look at them.
 // SIMULATED: Google, GitHub and the model, see doubles.ts. So this shows how the parts work together. It is no evidence
 // that a real Google client, a real repository or a real model works. One thing is shortened: the ten minutes that a
 // question waits before its review are set back in the database.
 
-const { values } = parseArgs({ options: { from: { type: "string" }, out: { type: "string" }, keep: { type: "boolean", default: false } } })
+const { values } = parseArgs({ options: { out: { type: "string" }, keep: { type: "boolean", default: false } } })
 const ROOT = join(import.meta.dir, "../..")
-const isUpgrade = values.from !== undefined
-const PORT = Number(process.env.ACCEPT_PORT ?? (isUpgrade ? 3920 : 3910))
+const PORT = Number(process.env.ACCEPT_PORT ?? 3910)
 const DOUBLES_PORT = PORT + 1
-const PROJECT = `beliefloop-accept-${isUpgrade ? "upgrade" : "fresh"}`
+const PROJECT = "beliefloop-accept"
 const IMAGE = `${PROJECT}-app`
 const BASE = `http://localhost:${PORT}`
 const DOUBLES = `http://127.0.0.1:${DOUBLES_PORT}`
@@ -48,18 +47,9 @@ const environment: Record<string, string | undefined> = {
   SETTINGS_ENCRYPTION_KEY: ACCEPTANCE.settingsKey,
   MODEL_ENDPOINT_ALLOWLIST: "https://api.deepseek.com/approved",
 }
-// What an earlier version had in its environment. A new installation gets none of it.
-const LEGACY = {
-  DEEPSEEK_API_KEY: ACCEPTANCE.modelKeys[0],
-  GITHUB_TOKEN: ACCEPTANCE.githubToken,
-  GOOGLE_CLIENT_ID: ACCEPTANCE.clientId,
-  GOOGLE_CLIENT_SECRET: ACCEPTANCE.clientSecret,
-  GOOGLE_ALLOWED_DOMAIN: ACCEPTANCE.domain,
-  BOOTSTRAP_ADMIN_EMAIL: ACCEPTANCE.admin,
-}
-const leaveOut = () => Object.assign(environment, Object.fromEntries(Object.keys(LEGACY).map(name => [name, ""])))
-leaveOut()
-if (isUpgrade) Object.assign(environment, LEGACY)
+// Whoever runs this may have them set. A new installation gets none of them from its environment.
+const LEFT_OUT = ["DEEPSEEK_API_KEY", "GITHUB_TOKEN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_ALLOWED_DOMAIN", "BOOTSTRAP_ADMIN_EMAIL"]
+for (const name of LEFT_OUT) environment[name] = ""
 
 async function run(command: string[], changes: Record<string, string> = {}): Promise<string> {
   const child = Bun.spawn(command, { cwd: ROOT, env: { ...environment, ...changes }, stdout: "pipe", stderr: "pipe" })
@@ -71,7 +61,7 @@ const compose = (...command: string[]) => run(["docker", "compose", ...command])
 const query = async (text: string) => (await compose("exec", "-T", "db", "psql", "--username", "beliefloop", "--dbname", "beliefloop", "--tuples-only", "--no-align", "--command", text)).trim()
 
 async function makeCertificates(): Promise<void> {
-  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com"].map(name => `DNS:${name}`).join(",")
+  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com", "huggingface.co"].map(name => `DNS:${name}`).join(",")
   const at = (file: string) => join(tls, file)
   await run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=Acceptance test CA", "-keyout", at("ca.key"), "-out", at("ca.pem")])
   await run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=doubles", "-keyout", at("server.key"), "-out", at("server.csr")])
@@ -114,7 +104,7 @@ async function until<T>(what: string, probe: () => Promise<T | null | undefined 
 }
 
 const statusOf = async (path: string, init?: RequestInit) => (await fetch(`${BASE}${path}`, { redirect: "manual", ...init })).status
-const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[] }
+const calls = async () => (await (await fetch(`${DOUBLES}/control/calls`)).json()) as { model: number; asked: Record<string, number>; github: Record<string, number>; githubRequests: number; githubWithToken: number; modelCalls: { key: number; model: string }[]; waiting: number }
 // A question waits ten minutes for its review. The run does not.
 const skipQuietWindow = () => query("update candidates set quiet_until = now() - interval '1 second' where state = 'waiting'")
 const rowsOf = (tables: string[]) =>
@@ -124,9 +114,19 @@ const rowsOf = (tables: string[]) =>
 const digestsOf = (tables: string[]) =>
   Promise.all(tables.map(async table => [table, (await query(`select md5(t::text) from ${table} t`)).split("\n").filter(Boolean)] as const)).then(rows => Object.fromEntries(rows) as Record<string, string[]>)
 
-const { browser, used, forget } = createBrowsers(BASE, DOUBLES)
+const { browser, used } = createBrowsers(BASE, DOUBLES)
 const ana = browser()
 const ben = browser()
+
+async function restart(): Promise<void> {
+  await compose("restart", "app")
+  await compose("up", "--detach", "--no-build", "--wait")
+}
+// As a crash or a loss of power: nothing in the process gets a chance to end.
+async function kill(): Promise<void> {
+  await compose("kill", "app")
+}
+const product = completeness({ ana, ben, browser, check, equal, holds, until, query, rowsOf, restart, kill, calls, control: async path => (await fetch(`${DOUBLES}/control/${path}`)).json() })
 
 async function publishedFinding(viewer: Browser, except: string[] = []) {
   return until("a published finding", async () => {
@@ -147,10 +147,19 @@ async function fresh(): Promise<void> {
   await settings()
   await sources()
   await cognition()
+  await product.evidence(ticketId, laterId)
+  await product.discovery(ticketId)
+  await product.inbox(ticketId)
+  await product.assistant()
+  await product.measurement()
+  await product.preferences()
   await persistence()
   await dynamicSettings()
   await pausing()
+  await product.recovery()
   await frontend()
+  await product.audit()
+  await product.isolation()
   await leaving()
   await configuration()
 }
@@ -247,8 +256,7 @@ async function dynamicSettings(): Promise<void> {
     equal("a change of an old version", (await ana.refused("updateModelSettings", { body: { expectedVersion: version, concurrentCalls: 2 } })).code, "conflict")
   })
   await check("B2", "a restart keeps the settings, and the usage is told by model and role", async () => {
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     equal("after the restart", await readOne("fourth.md"), { key: 1, model: ACCEPTANCE.models[1] })
     const usage: ModelUsageReport = await ana.call("getModelUsage")
     const text = JSON.stringify(usage)
@@ -288,8 +296,7 @@ async function pausing(): Promise<void> {
     return waiting.join(", ")
   })
   await check("C2", "neither a restart nor other settings end the pause", async () => {
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     const { version } = await ana.call("getModelSettings")
     await ana.call("setModelCredential", { params: { provider: "deepseek" }, body: { expectedVersion: version, credential: replaceBy(ACCEPTANCE.modelKeys[0]) } })
     await Bun.sleep(8_000)
@@ -306,14 +313,16 @@ async function pausing(): Promise<void> {
     const { model, github } = await calls()
     equal("one call for each input", model - held, 2)
     equal("reads of the diff", github[`example/harbor#${PULL_REQUESTS.uncovered.number}`], 1)
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     await Bun.sleep(8_000)
     equal("after another restart", (await calls()).model, model)
   })
 }
 
-// Scenarios E and F: every operation as somebody who may not call it, and every planned one as somebody who may.
+// The operations that only answered 501 before #113.
+const ONCE_PLANNED = ["getBeliefGraph", "getBeliefImpact", "getAnalyticsOverview", "getTicketTrends", "getBeliefTrends", "getSourceStatistics", "getTopicDistribution", "getRunStatistics", "getUsageStatistics", "discover", "suggest", "listRelated", "listConversations", "createConversation", "getConversation", "deleteConversation", "askAssistant", "stopAnswer", "listNotifications", "countUnreadNotifications", "markNotificationRead", "markAllNotificationsRead", "getNotificationPreferences", "updateNotificationPreferences", "getPreferences", "updatePreferences", "listSavedFilters", "createSavedFilter", "updateSavedFilter", "deleteSavedFilter"] as const satisfies (keyof ApiOperations)[]
+
+// Scenarios E and F: every operation as somebody who may not call it, and those that were planned as somebody who may.
 async function frontend(): Promise<void> {
   const names = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
   const outcomeOf = async (name: keyof ApiOperations, cookie: string | undefined) => {
@@ -322,14 +331,23 @@ async function frontend(): Promise<void> {
     const response = await fetch(new Request(request, { headers }))
     return { status: response.status, body: await response.json(), mode: response.headers.get("X-Execution-Mode") }
   }
-  await check("E", "every planned operation says 501 to a request that is right, and never answers with an example", async () => {
-    const planned = names.filter(name => API_OPERATIONS[name].status === ImplementationStatus.Planned)
-    for (const name of planned) {
-      equal(name, await outcomeOf(name, ana.session()), { status: 501, body: { error: { code: "not_implemented", message: "Feature pending", retryable: false } }, mode: "live" })
-    }
+  await check("E", "nothing is planned any more, and what was planned before answers live and never with an example", async () => {
+    equal("planned", names.filter(name => !([ImplementationStatus.Implemented] as string[]).includes(API_OPERATIONS[name].status)), [])
     const { features } = await ana.call("getCapabilities")
-    equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations).toSorted(), planned.toSorted())
-    return `${planned.length} of ${names.length} operations`
+    equal("what the capabilities call planned", features.flatMap(({ plannedOperations }) => plannedOperations), [])
+    const alex = browser()
+    await alex.signIn("alex")
+    const outcomes: Record<number, number> = {}
+    for (const name of ONCE_PLANNED) {
+      const { status, body, mode } = await outcomeOf(name, alex.session())
+      holds(`${name} answers with ${status}`, [200, 404].includes(status) && mode === "live")
+      // The records of the examples do not exist here, so nothing of them can be found.
+      // Only what a person who chose nothing has is the same everywhere. G and D check these two with other values.
+      const isDefault = name === "getNotificationPreferences" || name === "getPreferences"
+      if (API_OPERATIONS[name].method === HttpMethod.Get && !isDefault) holds(`${name} is no example`, !Bun.deepEquals(body, (EXAMPLES[name] as { response?: unknown }).response))
+      outcomes[status] = (outcomes[status] ?? 0) + 1
+    }
+    return `${ONCE_PLANNED.length} operations: ${Object.entries(outcomes).map(([status, times]) => `${times} × ${status}`).join(", ")}`
   })
   await check("F1", "without a session every operation is refused, and a Member is refused every administration", async () => {
     for (const name of names) equal(name, (await outcomeOf(name, undefined)).status, 401)
@@ -461,6 +479,7 @@ async function sources(): Promise<void> {
     equal("diffs that were read", (await calls()).github, before.github)
     return "one admitted, one empty"
   })
+  await product.repositories()
   await check("15", "a person who did not do it sees how far the processing got", async () => {
     const { github, model, pullRequests, investigation } = await ben.call("getStatus")
     const { items } = await ben.call("listPullRequests", { params: REPOSITORY })
@@ -531,12 +550,11 @@ async function cognition(): Promise<void> {
   })
 }
 
-const HISTORY = ["members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
+const HISTORY = ["audit_events", "notification_events", "notifications", "members", "tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "beliefs", "sources", "workspace_setups", "member_onboardings", "settings", "settings_changes", "groups", "group_members"]
 async function persistence(): Promise<void> {
   await check("20", "a restart keeps accounts, sessions, setup and history", async () => {
     const [before, asked] = [await rowsOf(HISTORY), await calls()]
-    await compose("restart", "app")
-    await compose("up", "--detach", "--no-build", "--wait")
+    await restart()
     equal("the rows", await rowsOf(HISTORY), before)
     equal("the same session", (await ben.call("getSession")).member.name, "Benno Roth")
     holds("the Ticket", (await ben.call("getTicket", { params: { ticketId } })).resolution)
@@ -569,7 +587,8 @@ const authProblems = async () => {
 }
 
 async function configuration(): Promise<void> {
-  const WAITING = [...HISTORY, "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
+  // The sign-in that fails here is recorded, and nothing else.
+  const WAITING = [...HISTORY.filter(table => table !== "audit_events"), "commits", "intake_deliveries", "intake_repositories", "intake_pull_requests", "seeds", "dispatches", "candidates", "trace_events"]
   const { name, text } = DOCUMENTS.exception
   const storeKey = async (credential: { action: "clear" } | ReturnType<typeof replaceBy>) => {
     const { version } = await ana.call("getModelSettings")
@@ -587,7 +606,7 @@ async function configuration(): Promise<void> {
     await ana.call("resolveTicket", { params: { ticketId: laterId }, body: { conclusion: CONCLUSIONS.empty.text } })
     equal("the status", (await ana.call("getStatus")).model.reason, "model_key_missing")
     await compose("stop", "app")
-    const [before, asked] = [await rowsOf(WAITING), await calls()]
+    const [before, asked, audited] = [await rowsOf(WAITING), await calls(), (await digestsOf(["audit_events"])).audit_events!]
     // Under another key no stored secret can be read, that of the client at Google included. Nobody gets in any more, and
     // whoever has a session keeps it.
     await restartWith({ SETTINGS_ENCRYPTION_KEY: "another-settings-key-of-32-characters" })
@@ -603,6 +622,8 @@ async function configuration(): Promise<void> {
     for (const path of ["/api/session", "/api/findings", "/api/auth/google/login"]) equal(path, await statusOf(path), 503)
     equal("requests to GitHub and the model", await calls(), asked)
     equal("the rows", await rowsOf(WAITING), before)
+    const after = (await digestsOf(["audit_events"])).audit_events!
+    equal("the audit log", [audited.filter(row => !after.includes(row)).length, after.length - audited.length], [0, 1])
     return `15 seconds, ${WAITING.length} tables unchanged, still ${asked.model} model calls and ${asked.githubRequests} requests to GitHub`
   })
   await check("25", "the corrected start and a new key work all of it off, once", async () => {
@@ -619,7 +640,7 @@ async function configuration(): Promise<void> {
     const reads = ({ github }: typeof read) => github[`${repository}#${number}`] ?? 0
     // Once at the start without the key, which halts the work and uses up no attempt, and once with it.
     equal("diffs that were read", reads(read) - reads(before), 2)
-    equal("attempts of each input", await query("select distinct attempts from intake_deliveries"), "1")
+    equal("attempts of each input", await query("select distinct attempts from intake_deliveries where id not in ('document/during-an-outage.md/1', 'document/during-a-crash.md/1')"), "1")
     // The simulated model finds nothing to record in the document and in the pull request. That is no failure.
     const { version } = await ana.call("getDocumentVersion", { params: { document: name, version: 1 } })
     const { pullRequests } = await ana.call("getRepository", { params: REPOSITORY })
@@ -661,129 +682,10 @@ async function configuration(): Promise<void> {
   })
 }
 
-// What an earlier version wrote, over its own API, as two people. Before accounts existed they were preset members.
-let hasAccounts = false
-let people: [string, string] = ["alex", "robin"]
-async function seedBefore(): Promise<void> {
-  hasAccounts = (await statusOf("/api/session", { headers: { "X-Member-Id": "alex" } })) === 401
-  if (hasAccounts) {
-    await ana.signIn("ana")
-    await ben.signIn("ben")
-    const [a, b] = await Promise.all([ana, ben].map(async each => (await each.raw("GET", "/api/session")).member.id as string))
-    people = [a!, b!]
-  }
-  const as = async (memberId: string, method: string, path: string, body?: object) => {
-    if (hasAccounts) return (memberId === "alex" ? ana : ben).raw(method, path, body)
-    const response = await fetch(`${BASE}${path}`, { method, headers: { "X-Member-Id": memberId, "Content-Type": "application/json" }, ...(body && { body: JSON.stringify(body) }) })
-    const answer = (await response.json()) as any
-    if (!response.ok) throw new Error(`The earlier version answered ${path} with ${response.status}: ${JSON.stringify(answer)}`)
-    return answer
-  }
-  await as("alex", "POST", "/api/documents", { name: DOCUMENTS.rule.name, guidance: true, content: { text: DOCUMENTS.rule.text } })
-  await until("the document is read", async () => (await as("alex", "GET", `/api/documents/${DOCUMENTS.rule.name}`)).versions[0].processing.state === "admitted")
-  await as("alex", "POST", "/api/integrations/github/repositories", { repository: "example/harbor" })
-  await as("alex", "POST", "/api/integrations/github/repositories/example/harbor/backfill", { since: "2026-03-01T00:00:00.000Z" })
-  const finding = await until("the finding of the earlier version", async () => {
-    await skipQuietWindow()
-    return (await as("alex", "GET", "/api/findings")).items[0]
-  })
-  ticketId = finding.id
-  await as("alex", "PUT", "/api/findings/read", { ticketIds: [ticketId], read: true })
-  await as("alex", "POST", `/api/tickets/${ticketId}/comments`, { text: "Written before the upgrade.", mentions: [people[1]] })
-  await as("robin", "POST", `/api/tickets/${ticketId}/resolution`, { conclusion: CONCLUSIONS.scoped.text })
-  await until("the answer is read", async () => (await as("robin", "GET", `/api/tickets/${ticketId}`)).resolution.processing.state === "admitted")
-}
-
-async function upgrade(): Promise<void> {
-  let before: Record<string, string[]> = {}
-  let asked = await Promise.resolve({ model: 0, github: {} as Record<string, number>, githubRequests: 0, githubWithToken: 0, modelCalls: [] as { key: number; model: string }[] })
-  const KEPT = ["tickets", "ticket_turns", "ticket_resolutions", "ticket_receipts", "belief_revisions", "belief_heads", "sources", "commits", "trace_events", "intake_document_versions"]
-  await check("U1", "the earlier version runs on a new volume and leaves data of two people", async () => {
-    await run(["docker", "tag", values.from!, IMAGE])
-    await compose("up", "--detach", "--no-build", "--wait")
-    await seedBefore()
-    // Whatever still works in the background ends before the rows are compared.
-    await until("nothing runs", async () => {
-      const now = JSON.stringify(await calls())
-      await Bun.sleep(5000)
-      return JSON.stringify(await calls()) === now
-    })
-    await compose("stop", "app")
-    ;[before, asked] = [await digestsOf(KEPT), await calls()]
-    forget()
-    return `${hasAccounts ? "with accounts" : "with preset members"}, ${ticketId}`
-  })
-  await check("22a", "docker compose up --build --wait upgrades the volume, and no recorded row changes", async () => {
-    await compose("up", "--build", "--detach", "--wait")
-    const after = await digestsOf(KEPT)
-    holds("earlier rows", KEPT.every(table => before[table]?.length))
-    for (const table of KEPT) equal(`rows of ${table} that changed or went`, before[table]!.filter(row => !after[table]!.includes(row)).length, 0)
-    // The new version works on, for example on a check that the stop had cut off.
-    return KEPT.map(table => `${table} ${before[table]!.length}${after[table]!.length > before[table]!.length ? ` (and ${after[table]!.length - before[table]!.length} new)` : ""}`).join(", ")
-  })
-  await check("2", "the preset members are no way in", async () => {
-    for (const memberId of ["alex", "robin"]) equal(memberId, await statusOf("/api/session", { headers: { "X-Member-Id": memberId } }), 401)
-  })
-  await check("22b", "earlier evidence, discussion and answer resolve, and no account takes them over", async () => {
-    // A session of the earlier version goes on.
-    if (hasAccounts) equal("the session", (await ana.call("getSession")).member.id, people[0])
-    else await ana.signIn("ana")
-    const alex = browser()
-    await alex.signIn("alex")
-    const ticket = await ana.call("getTicket", { params: { ticketId } })
-    equal("who spoke", [ticket.discussion[0]!.speaker.id, ticket.resolution!.resolver.id], people)
-    const { members, historical } = await ana.call("listMembers")
-    equal("the names of the past", historical.map(({ id }) => id).toSorted(), hasAccounts ? [] : ["alex", "robin"])
-    const account = members.find(({ name }) => name === "Alex Chen")!
-    holds("an ID of its own", account.id !== "alex")
-    // The preset Alex had read the finding. The account has not.
-    equal("read state", (await alex.call("getTicket", { params: { ticketId } })).finding.isRead, false)
-    const cited = ticket.cited.flatMap(({ sources }) => sources)
-    for (const { ref } of cited) holds(ref.source_id, (await ana.call("getSourceFragment", { params: { sourceId: ref.source_id }, query: ref.locator ? { locator: ref.locator } : {} })).lines.length)
-    const trace = await ana.call("getTicketTrace", { params: { ticketId } })
-    return `${cited.length} citations and ${trace.nodes.length} records of the trace`
-  })
-  await check("11", "the existing data counts for the setup, and nothing is read again", async () => {
-    const { steps } = await ana.call("getSetup")
-    const states = Object.entries(steps).map(([step, { state }]) => `${step} ${state}`)
-    holds("every step is done", states.every(state => state.endsWith(" done")))
-    holds("the completion", (await ana.call("completeSetup")).completedAt)
-    equal("diffs that were read", (await calls()).github, asked.github)
-    return states.join(", ")
-  })
-  await check("16", "a new change is judged against the earlier answer", async () => {
-    await fetch(`${DOUBLES}/control/merge/mobileLimit`)
-    await ana.call("syncRepository", { params: REPOSITORY })
-    const later = await publishedFinding(ana, [ticketId])
-    holds("the reuse", (await ana.call("getTicketTrace", { params: { ticketId } })).reuse.some(({ ticketId: id }) => id === later.id))
-    return later.question
-  })
-  await check("U2", "the environment was taken over once, and the server goes on without it", async () => {
-    const { areas } = await ana.call("listSettings")
-    const taken = areas.filter(({ origin }) => origin === "environment").map(({ area }) => area)
-    equal("the areas", taken.toSorted(), ["github", "models", "sign_in"])
-    leaveOut()
-    await compose("up", "--detach", "--no-build", "--wait")
-    equal("the session", (await ana.call("getSession")).member.role, "admin")
-    const back = browser()
-    equal("a new sign-in", await back.signIn("ben"), "/")
-    const before = await calls()
-    await ana.call("addDocument", { body: { name: "after-the-upgrade.md", content: { text: "Nothing to record here.\n" } } })
-    await until("the document is read", async () => (await ana.call("getDocumentVersion", { params: { document: "after-the-upgrade.md", version: 1 } })).version.processing.state === "empty")
-    equal("the key", (await calls()).modelCalls.at(-1)!.key, 0)
-    await ana.call("syncRepository", { params: REPOSITORY })
-    await until("GitHub is asked with the token", async () => {
-      const now = await calls()
-      return now.githubWithToken > before.githubWithToken && now.githubRequests - before.githubRequests === now.githubWithToken - before.githubWithToken
-    })
-    return taken.join(", ")
-  })
-}
-
 const started = performance.now()
 try {
   await makeCertificates()
-  await (isUpgrade ? upgrade() : fresh())
+  await fresh()
   await check("23", "every answer kept to the contract, and every status stands in the OpenAPI document", async () => {
     const statuses = [...used].map(([name, seen]) => `${name} ${[...seen].toSorted().join("/")}`)
     holds("answers", statuses.length > 5)
@@ -803,6 +705,6 @@ try {
   }
 }
 const failed = results.filter(({ isPassed }) => !isPassed).length
-if (values.out) await Bun.write(values.out, `${JSON.stringify({ kind: isUpgrade ? "upgrade" : "fresh", seconds: Math.round((performance.now() - started) / 1000), results }, null, 2)}\n`)
+if (values.out) await Bun.write(values.out, `${JSON.stringify({ seconds: Math.round((performance.now() - started) / 1000), results }, null, 2)}\n`)
 console.log(`${results.length - failed} passed, ${failed} failed in ${Math.round((performance.now() - started) / 1000)} s`)
 process.exit(failed === 0 ? 0 : 1)

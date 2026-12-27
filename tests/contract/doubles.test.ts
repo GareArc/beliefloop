@@ -118,7 +118,7 @@ test("interleaved runs keep their own sequences", async () => {
 
 test("the first judgment of an operation wins", async () => {
   const trace = new SimulatedTrace()
-  const seed = { belief_id: "B-1", revision: 1 }
+  const seed = { belief_id: "B-1" }
   const attempt = (number: number, reason: string) =>
     execution(trace, { attempt: number }).trace.recordJudgment(
       { seeds: [seed], minWatermark: 0 },
@@ -168,12 +168,12 @@ test("a search hides retired Beliefs unless it asks for them", async () => {
   const reads = new SimulatedRead(core)
   const admitted = await core.commit(batch(), as(ActorKind.Provider))
   if (admitted.status !== MutationStatus.Committed) throw new Error(admitted.status)
-  const target = admitted.commit.changes[0]!.after
+  const target = admitted.commit.changes[0]!.belief
   expect((await reads.search({ text: "publishing" })).hits).toEqual([target])
 
   const retire = { type: MutationType.Retire, target, reason: "Superseded" }
   const dream = as(ActorKind.Dream)
   await core.commit(batch({ ...dream, operation_id: "op-2", sources: undefined, mutations: [retire] }), dream)
   expect((await reads.search({ text: "publishing" })).hits).toEqual([])
-  expect((await reads.search({ text: "publishing", include_retired: true })).hits).toEqual([{ ...target, revision: 2 }])
+  expect((await reads.search({ text: "publishing", include_retired: true })).hits).toEqual([target])
 })

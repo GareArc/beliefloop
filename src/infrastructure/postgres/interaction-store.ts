@@ -1,12 +1,13 @@
 import { and, asc, desc, eq, exists, gte, inArray, isNull, lt, lte, not, or, type SQL, sql } from "drizzle-orm"
 import {
   ActorKind,
+  type AdmissionResult,
   AdmissionStatus,
   type BeliefRef,
+  BeliefState,
   Classification,
   type DiscussionTurn,
   type Id,
-  isCurrent,
   PublicationStatus,
   ReadStatus,
   ReviewDelivery,
@@ -14,10 +15,13 @@ import {
   type TicketRecord,
   type Timestamp,
 } from "../../../contracts"
-import { type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
+import { type CitedEvidence, type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
+import { wordsOf } from "../../shared/ranked"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
+import { contains, rankedSearch } from "./ranked-search"
+import { failureOccurrences } from "./schema/failures"
 import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
 import type { Queries } from "./transaction"
 
@@ -68,7 +72,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       proposer && eq(tickets.proposerKind, proposer),
       admission && exists(admittedAs(admission)),
       unread === undefined || personId === undefined ? undefined : having(!unread, exists(receiptOf(personId))),
-      ...wordsOf(text).map(word => or(contains(tickets.question, word), contains(tickets.reason, word))),
+      ...wordsOf(text).map(word => or(contains(sql`${tickets.question}`, word), contains(sql`${tickets.reason}`, word))),
       anyOf && carriesOneOf(anyOf),
       noneOf && not(carriesOneOf(noneOf)),
       participant ? or(exists(turnsWith(participant)), exists(resolutionBy(participant))) : undefined,
@@ -146,8 +150,15 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         return { findings: rows.map(toFinding), total: await queries.$count(tickets, matches) }
       }),
 
-    async handoffs({ state, limit, now }) {
-      const { admission, claim, claimableAt, lastFailure, attempts, snapshot } = ticketResolutions
+    search: ({ text, exact, isTyped, order, limit, ...filters }) =>
+      rankedSearch(
+        { transaction },
+        { from: sql`${tickets}`, filters: matching(filters), id: sql`${tickets.id}`, at: sql`${tickets.publishedAt}`, title: sql`${tickets.question}`, texts: [sql`${tickets.reason}`] },
+        { text, exact, isTyped, order, limit },
+      ),
+
+    async handoffs({ state, ticketId, limit, now }) {
+      const { admission, claim, claimableAt, lastFailure, attempts, snapshot, settledAt } = ticketResolutions
       const resolvedAt = sql<Timestamp>`(${snapshot} ->> 'resolvedAt')`
       const present = sql<HandoffState>`case
         when ${admission} is null and ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then ${HandoffState.Running}
@@ -156,10 +167,10 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
         else ${HandoffState.Succeeded} end`
       const rows = await translated(() =>
         db
-          .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt })
+          .select({ ticketId: tickets.id, question: tickets.question, resolvedAt, state: present, attempts, admission, lastFailure, claimableAt, settledAt })
           .from(ticketResolutions)
           .innerJoin(tickets, eq(tickets.id, ticketResolutions.ticketId))
-          .where(state && eq(present, state))
+          .where(and(state && eq(present, state), ticketId === undefined ? undefined : eq(tickets.id, ticketId)))
           .orderBy(sql`${resolvedAt}::timestamptz desc`, desc(tickets.id))
           .limit(limit),
       )
@@ -191,24 +202,18 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return counts!
     },
 
-    async citing(beliefs, sourceIds) {
-      if (beliefs.length + sourceIds.length === 0) return []
-      const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-      const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
-      const isWantedBelief = sql`${asJson(beliefs)} @> jsonb_build_array(ref)`
-      const isWantedSource = sql`${asJson(sourceIds)} @> (ref -> 'source_id')`
-      const rows = await translated(() =>
-        db
+    async citing(evidence, { except = {}, limit, order = FindingOrder.Oldest } = {}) {
+      const named = isNaming(evidence)
+      if (!named) return []
+      const refused = isNaming(except)
+      const rows = await translated(() => {
+        const found = db
           .select({ id: tickets.id })
           .from(tickets)
-          .where(
-            or(
-              sql`exists (select from ${citedBeliefs} as ref where ${isWantedBelief})`,
-              sql`exists (select from ${citedSources} as ref where ${isWantedSource})`,
-            ),
-          )
-          .orderBy(asc(tickets.publishedAt), asc(tickets.id)),
-      )
+          .where(and(named, refused && not(refused)))
+          .orderBy(...SORTING[order])
+        return limit === undefined ? found : found.limit(limit)
+      })
       return rows.map(({ id }) => id)
     },
 
@@ -313,30 +318,35 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return renewed.length > 0
     },
 
-    async settle(handoff, settlement) {
+    settle(handoff, settlement) {
       const change =
         "admission" in settlement
-          ? { admission: settlement.admission, lastFailure: null }
+          ? { admission: settlement.admission, settledAt: settlement.settledAt.toISOString(), lastFailure: null }
           : {
               ...(settlement.lastFailure && { lastFailure: settlement.lastFailure }),
               claimableAt: settlement.claimableAt.toISOString(),
               ...(!settlement.countsAttempt && { attempts: sql`${ticketResolutions.attempts} - 1` }),
             }
-      const settled = await translated(() =>
-        db
+      return transaction(async queries => {
+        const settled = await queries
           .update(ticketResolutions)
           .set({ ...change, claim: null })
           .where(presentClaim(handoff))
-          .returning({ ticketId: ticketResolutions.ticketId }),
-      )
-      return settled.length > 0
+          .returning({ ticketId: ticketResolutions.ticketId })
+        if (settled.length === 0) return false
+        if ("admission" in settlement && isFailure(settlement.admission)) {
+          const { admission, settledAt } = settlement
+          await queries.insert(failureOccurrences).values({ at: settledAt.toISOString(), failed: { type: "conclusion_failed", ticketId: handoff.ticket.id, admission } })
+        }
+        return true
+      })
     },
 
     async restart(ticketId, now) {
       await translated(() =>
         db
           .update(ticketResolutions)
-          .set({ admission: null, attempts: 0, claimableAt: now.toISOString() })
+          .set({ admission: null, settledAt: null, attempts: 0, claimableAt: now.toISOString() })
           .where(and(eq(ticketResolutions.ticketId, ticketId), isFailedAdmission)),
       )
     },
@@ -346,8 +356,8 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
 // How many of these Beliefs a Ticket is about or rests on as a premise.
 function sharedWith(beliefs: BeliefRef[]): SQL {
   const cited = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-  const wanted = sql.join(beliefs.map(ref => sql`(${ref.belief_id}::text, ${ref.revision}::int)`), sql`, `)
-  return sql`(select count(distinct ref) from ${cited} as ref where (ref ->> 'belief_id', (ref ->> 'revision')::int) in (${wanted}))`
+  const wanted = sql.join(beliefs.map(ref => sql`${ref.belief_id}::text`), sql`, `)
+  return sql`(select count(distinct ref) from ${cited} as ref where ref ->> 'belief_id' in (${wanted}))`
 }
 
 async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<BeliefRef[]> {
@@ -355,7 +365,7 @@ async function findOutdated(queries: Queries, premises: BeliefRef[]): Promise<Be
   const outdated: BeliefRef[] = []
   for (const ref of premises) {
     const read = await beliefs.get(ref)
-    if (read.status !== ReadStatus.Ok || !isCurrent(read.value)) outdated.push(ref)
+    if (read.status !== ReadStatus.Ok || read.value.state === BeliefState.Retired) outdated.push(ref)
   }
   return outdated
 }
@@ -369,18 +379,22 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
   return rows.map(({ turn }) => turn)
 }
 
+// Whether a Ticket names any of this evidence. Undefined if there is none to look for.
+function isNaming({ beliefs = [], sourceIds = [] }: CitedEvidence): SQL | undefined {
+  const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
+  const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
+  return or(
+    beliefs.length > 0 ? sql`exists (select from ${citedBeliefs} as ref where ${asJson(beliefs)} @> jsonb_build_array(ref))` : undefined,
+    sourceIds.length > 0 ? sql`exists (select from ${citedSources} as ref where ${asJson(sourceIds)} @> (ref -> 'source_id'))` : undefined,
+  )
+}
 const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
 
+const isFailure = ({ status }: AdmissionResult) => status === AdmissionStatus.Failed || status === AdmissionStatus.Rejected
 const isFailedAdmission = sql`${ticketResolutions.admission} ->> 'status' in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`
-
-const wordsOf = (text: string): string[] => text.split(/\s+/).filter(word => word !== "")
 
 const carriesOneOf = (tagIds: Id[]): SQL =>
   sql`exists (select from jsonb_array_elements(${tickets.tags}) as tag where ${asJson(tagIds)} @> tag)`
-
-// Not LIKE, so that no character of the text is a wildcard.
-const contains = (column: typeof tickets.question | typeof tickets.reason, text: string): SQL =>
-  sql`strpos(lower(${column}), lower(${text}::text)) > 0`
 
 const toRecord = (ticket: TicketRow, resolution: ResolutionRow | null): TicketRecord => ({
   ticket: toTicket(ticket),
@@ -391,10 +405,11 @@ const toRecord = (ticket: TicketRow, resolution: ResolutionRow | null): TicketRe
 type FindingRow = { ticket: TicketRow; resolution: ResolutionRow | null; isRead: boolean | null; comments: number }
 const toFinding = ({ ticket, resolution, isRead, comments }: FindingRow): Finding => ({ ...toRecord(ticket, resolution), isRead, comments })
 
-const toProcessing = ({ attempts, lastFailure, admission, claim, claimableAt }: ResolutionRow): Processing => ({
+const toProcessing = ({ attempts, lastFailure, admission, claim, claimableAt, settledAt }: ResolutionRow): Processing => ({
   attempts,
   lastFailure,
   nextAttemptAt: admission === null && claim === null ? claimableAt : null,
+  settledAt,
 })
 
 function toTicket(row: TicketRow): Ticket {

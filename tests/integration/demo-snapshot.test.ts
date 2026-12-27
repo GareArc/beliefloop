@@ -2,6 +2,7 @@ import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { gunzipSync } from "node:zlib"
 import { SQL } from "bun"
 import { ActorKind, TraceEventName } from "../../contracts"
+import { presentTables } from "../../evals/recordings"
 import { checkSnapshot, readTables, restoreTables, type Snapshot } from "../../scripts/demo-snapshot"
 import { compose } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -37,7 +38,7 @@ test("a capture restores the same records and leaves out what models were sent a
   const text = JSON.stringify(tables)
   for (const hidden of ["SENT TO THE MODEL", "ANSWER OF THE MODEL"]) expect(text).not.toContain(hidden)
   for (const kept of ["a search", "a hit", "a target of Dream", "an outcome of Dream"]) expect(text).toContain(kept)
-  expect(tables.belief_revisions?.length).toBeGreaterThan(0)
+  expect(tables.beliefs?.length).toBeGreaterThan(0)
 
   await restoreTables(copy.url, tables)
   expect(await readTables(copy.url)).toEqual(tables)
@@ -47,7 +48,7 @@ test("the committed run answers every list of the workspace", async () => {
   const { url, drop } = await createEmptyDatabase()
   drops.push(drop)
   const snapshot = JSON.parse(gunzipSync(await Bun.file(new URL("../../evals/demo/replay.json.gz", import.meta.url)).bytes()).toString()) as Snapshot
-  await restoreTables(url, snapshot.tables)
+  await restoreTables(url, presentTables(snapshot.tables))
   const config = { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 }
   const app = await compose(config, { identity: SIMULATED_IDENTITY, log: () => {}, encoder: encoderA(), github: new FakeGitHub([]) })
   drops.unshift(app.close)

@@ -2,6 +2,7 @@ import type { OperationErrorCode, Timestamp } from "../../contracts"
 import {
   capabilitiesOf,
   type CAPABILITY_OPERATIONS,
+  type FeaturePart,
   type Handlers,
   type NextAction,
   STATUS_REASONS,
@@ -77,8 +78,11 @@ export type ProcessFacts = {
   // Whether the provider refused the configuration to the readers of sources, and of conclusions. They stop until it changes.
   areSourcesHalted(): boolean
   areConclusionsHalted(): boolean
-  // The same for a role that investigates. Other roles have models of their own and do not count.
+  // The same for a role that investigates, and for Dream. Other roles have models of their own and do not count.
   isInvestigationHalted(): Promise<boolean>
+  isMaintenanceHalted(): Promise<boolean>
+  // The same for the assistant, whose model only answers members. Only the capabilities tell it.
+  isAssistantHalted(): Promise<boolean>
 }
 
 // What an Admin set for every process.
@@ -158,7 +162,7 @@ export function modelOf({ problems }: ModelReadiness, roles: Roles): Omit<Model,
 }
 
 // An Admin corrects the models if the server can store what they change, and otherwise only an operator can.
-export function modelAction(action: NextAction | null, { canStoreKeys }: ModelReadiness): NextAction | null {
+export function modelAction(action: NextAction | null, { canStoreKeys }: Pick<ModelReadiness, "canStoreKeys">): NextAction | null {
   if (!canStoreKeys) return action
   return action === ACTIONS.setModelKey ? ACTIONS.storeModelKey : action === ACTIONS.correctModel ? ACTIONS.changeModels : action
 }
@@ -227,7 +231,9 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
   }
 }
 
-function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems, changedAt }: ModelReadiness, isPaused: boolean): SystemStatus["model"] {
+// About the models that the shared work needs. What only the assistant lacks holds up nothing of it.
+function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, { isPaused, isHalted }: { isPaused: boolean; isHalted: boolean }): SystemStatus["model"] {
+  const problems = all.filter(({ role }) => role !== "assistant")
   const missingSettings = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const reason = (() => {
     if (isPaused) return "paused"
@@ -236,8 +242,9 @@ function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problem
     if (!lastCall) return "never_called"
     if (lastCall.failureCode === null) return "last_call_succeeded"
     if (lastCall.failureCode !== "misconfigured") return "last_call_failed"
-    // An earlier refusal says nothing about the models as they are now.
-    if (changedAt !== null && lastCall.at <= changedAt) return "not_called_since_change"
+    // An earlier refusal says nothing about the models as they are now, unless the change was about something else, such as a
+    // price. Then whoever was refused still stands still.
+    if (!isHalted && changedAt !== null && lastCall.at <= changedAt) return "not_called_since_change"
     return lastCall.at < startedAt.toISOString() ? "not_called_since_restart" : "model_rejected"
   })()
   return {
@@ -284,7 +291,7 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 export function createStatusHandlers({ records, probe, process, control, now }: StatusPorts): { getStatus(): Promise<SystemStatus> } & Handlers<typeof CAPABILITY_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
-    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, isInvestigating }, hasGitHubToken, isInvestigationHalted] = await Promise.all([
+    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, isInvestigating }, hasGitHubToken, isInvestigationHalted, isMaintenanceHalted] = await Promise.all([
       process.models(),
       probe(),
       records.repositories(at),
@@ -297,6 +304,7 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
       control(),
       process.hasGitHubToken(),
       process.isInvestigationHalted(),
+      process.isMaintenanceHalted(),
     ])
     const mode = process.backgroundWork
     const isServing = mode !== null
@@ -308,7 +316,7 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
     const documents = workStatus(intake.documents, sourceModel, isServing, { add: ACTIONS.addDocument, retry: ACTIONS.retryDocuments })
     const pullRequests = workStatus(intake.pullRequests, sourceModel, isServing, { add: null, retry: ACTIONS.retryPullRequests })
     const concluded = workStatus(conclusions, { ...reader, isHalted: reader.isHalted || process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })
-    const model = modelStatus(lastCall, process.startedAt, readiness, isPaused)
+    const model = modelStatus(lastCall, process.startedAt, readiness, { isPaused, isHalted: process.areSourcesHalted() || process.areConclusionsHalted() || isInvestigationHalted || isMaintenanceHalted })
     const investigation = investigationStatus(investigated, needs(INVESTIGATING), isInvestigationHalted, mode, isInvestigating)
     const isBusy = [github, documents, pullRequests, concluded, investigation].some(({ reason }) => reason === "working" || reason === "queued" || reason === "sync_due")
     const backgroundMode = mode ?? "unknown"
@@ -338,6 +346,20 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
     (reading ??= read().finally(() => {
       reading = null
     }))
-  // The capabilities add the role and what is built, and nothing else.
-  return { getStatus: status, getCapabilities: async ({ principal }) => capabilitiesOf(await status(), principal) }
+  async function assistantPart(): Promise<FeaturePart | undefined> {
+    const [readiness, { arePaidCallsPaused: isPaused }, isRefused] = await Promise.all([process.models(), control(), process.isAssistantHalted()])
+    const { isMissing, isHalted } = modelOf(readiness, ["assistant"])
+    const reason = isPaused ? "paused" : isMissing ? "model_key_missing" : isHalted || isRefused ? "model_rejected" : null
+    if (!reason) return undefined
+    const found = part(reason)
+    return { part: { ...found, action: modelAction(found.action, readiness) }, configured: !isMissing && !isHalted }
+  }
+  // The capabilities add the role, what is built and whether the assistant can answer, and nothing else.
+  return {
+    getStatus: status,
+    async getCapabilities({ principal }) {
+      const [now, assistant] = await Promise.all([status(), assistantPart()])
+      return capabilitiesOf(now, principal, { assistant })
+    },
+  }
 }

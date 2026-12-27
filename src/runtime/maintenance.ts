@@ -10,6 +10,7 @@ import {
   Maintenance,
   OperationErrorCode,
   type ProjectionMonitor,
+  refOf,
   TRACE_EVENT_DATA,
   type TraceEvent,
   TraceEventName,
@@ -133,9 +134,9 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
     const inferences = citing.filter(({ kind }) => kind === BeliefKind.Inferred)
     const distinct = [...new Map(inferences.map(belief => [belief.id, belief])).values()].sort((a, b) => (a.id < b.id ? -1 : 1))
     // The limit comes before the filter, so that a repetition finds the same ones whatever was retired since.
-    return distinct.slice(0, policy.dependents).filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({
-      taskId: `recheck-${operationId}-${id}`,
-      target: { belief_id: id, revision },
+    return distinct.slice(0, policy.dependents).filter(({ state }) => state === BeliefState.Active).map(belief => ({
+      taskId: `recheck-${operationId}-${belief.id}`,
+      target: refOf(belief),
       trigger: MaintenanceTrigger.Dependent,
       guidance: null,
       causes: [operationId],
@@ -211,10 +212,10 @@ export function createMaintenance(ports: MaintenancePorts): MaintenanceRuntime {
   async function checkSample(sampleId: string, size: number, pass: Pass): Promise<boolean> {
     const beliefs = await catalog.sampleActive(size)
     let isSettled = beliefs.length > 0
-    for (const [index, { id, revision }] of beliefs.entries()) {
+    for (const [index, belief] of beliefs.entries()) {
       const taskId = maintenanceTaskId(sampleId, index)
       const earlier = runsIn(await historyOf(ports.traces, taskId))[0]
-      const target = earlier?.target ?? { belief_id: id, revision }
+      const target = earlier?.target ?? refOf(belief)
       const settled = await settle({ taskId, target, trigger: MaintenanceTrigger.Sample, guidance: null, causes: [] }, pass)
       if (settled === "waiting") isSettled = false
     }

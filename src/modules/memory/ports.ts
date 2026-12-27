@@ -10,8 +10,8 @@ import type {
   Watermark,
 } from "../../../contracts"
 
-// One Belief head as the index holds it. Derived from a canonical revision and never written back.
-// `premises` are the exact revisions its basis cites, `sources` the IDs of the captures it cites.
+// One Belief as the index holds it. Derived from the canonical record and never written back.
+// `premises` are the Beliefs its basis cites, `sources` the IDs of the captures it cites.
 export type IndexedBelief = {
   ref: BeliefRef
   state: BeliefState
@@ -21,6 +21,9 @@ export type IndexedBelief = {
 }
 
 export type IndexedDocument = IndexedBelief & { vector: number[] }
+
+// What a run of commits did. A retirement changes the state of a document and nothing else.
+export type IndexChanges = { created: IndexedDocument[]; retired: Id[] }
 
 // One generation of the index, bound to one vector space. `checkpoint` is null until its snapshot is loaded. At most
 // one generation is active, and only an active one serves reads.
@@ -67,21 +70,21 @@ export type ViewQuery = ChannelLimits & {
 // Index storage of M3. Every write is one short transaction. No method writes canonical tables.
 export interface ProjectionStore {
   indexes(): Promise<StoredIndex[]>
-  // Creates the generation unless it exists, loads the snapshot heads and sets its checkpoint, in one transaction.
+  // Creates the generation unless it exists, loads the Beliefs of the snapshot and sets its checkpoint, in one transaction.
   // Returns false and changes nothing if the generation already has a checkpoint.
   load(index: Omit<StoredIndex, "checkpoint" | "active">, at: Watermark, documents: IndexedDocument[]): Promise<boolean>
-  // Applies the documents and moves the checkpoint from `from` to `to` in one transaction. A document replaces only an
-  // older revision of its Belief. Returns false and changes nothing if the checkpoint is no longer `from`.
-  apply(indexId: Id, from: Watermark, to: Watermark, documents: IndexedDocument[]): Promise<boolean>
+  // Applies the changes and moves the checkpoint from `from` to `to` in one transaction. Returns false and changes nothing
+  // if the checkpoint is not at `from`.
+  apply(indexId: Id, from: Watermark, to: Watermark, changes: IndexChanges): Promise<boolean>
   // Makes this generation the active one and deletes every other, in one transaction.
   activate(indexId: Id): Promise<void>
   drop(indexId: Id): Promise<void>
   // Lexical, cosine and neighbor candidates of one generation, read in one snapshot. Null unless it is the active one.
   view(query: ViewQuery): Promise<IndexView | null>
-  // Heads that cite, are cited by or share a capture with `from`, in the given generation.
-  // matched means at least one exact starting revision was indexed in that snapshot. Null if this generation is no longer active.
+  // Beliefs that cite, are cited by or share a capture with `from`, in the given generation.
+  // matched means at least one starting Belief was indexed in that snapshot. Null if this generation is no longer active.
   neighbors(indexId: Id, from: BeliefRef[], limits: ChannelLimits): Promise<{ index: StoredIndex; neighbors: Neighbor[]; matched: boolean } | null>
-  // Every head of the active generation without vectors, with its checkpoint, from one snapshot.
+  // Every Belief of the active generation without vectors, with its checkpoint, from one snapshot.
   graph(): Promise<{ index: StoredIndex; beliefs: IndexedBelief[] } | null>
 }
 

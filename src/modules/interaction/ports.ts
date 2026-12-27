@@ -15,6 +15,7 @@ import type {
   Timestamp,
   ValueOf,
 } from "../../../contracts"
+import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // By the time of publication, or the last resolved first and the open ones at the end.
 export const FindingOrder = { Newest: "newest", Oldest: "oldest", LastResolved: "last_resolved" } as const
@@ -44,6 +45,8 @@ export type FindingFilters = {
   from?: Timestamp
   to?: Timestamp
 }
+// For a list that mixes Tickets with other records. The title of a Ticket is its question, and the reason is searched too.
+export type FindingSearch = RankedQuery & Omit<FindingFilters, "text">
 export type FindingQuery = FindingFilters & { order: FindingOrder; limit: number; offset: number }
 
 // `isRead` is null if the query named no person. `comments` counts the turns of the discussion.
@@ -63,13 +66,18 @@ export type FindingCounts = {
 
 // How far the Human Provider got with a resolution, beside its `intake`. `nextAttemptAt` is null while an attempt runs
 // and once the outcome is final. `attempts` counts from the resolution or from the last `retry`.
-export type Processing = { attempts: number; lastFailure: OperationFailure | null; nextAttemptAt: Timestamp | null }
+export type Processing = { attempts: number; lastFailure: OperationFailure | null; nextAttemptAt: Timestamp | null; settledAt: Timestamp | null }
 
 export const HandoffState = { Pending: "pending", Running: "running", Succeeded: "succeeded", Failed: "failed" } as const
 export type HandoffState = ValueOf<typeof HandoffState>
 // The handoff of one resolution, for a list of work. One whose process died is pending once its lease is over.
 export type HandoffRecord = Processing & { ticketId: Id; question: string; resolvedAt: Timestamp; state: HandoffState }
-export type HandoffQuery = { state?: HandoffState; limit: number; now: Date }
+// The Beliefs that a Ticket is about or rests on, and the captures that it cites directly.
+export type CitedEvidence = { beliefs?: BeliefRef[]; sourceIds?: Id[] }
+// At most `limit` of them, the first in `order`, and none that names anything of `except`. The oldest come first by default.
+export type CitingOptions = { except?: CitedEvidence; limit?: number; order?: typeof FindingOrder.Oldest | typeof FindingOrder.Newest }
+// `ticketId` asks for the one of this Ticket.
+export type HandoffQuery = { state?: HandoffState; ticketId?: Id; limit: number; now: Date }
 
 export type StoredFinding = Finding & { discussion: DiscussionTurn[]; processing: Processing | null }
 
@@ -88,7 +96,7 @@ export type TaggedFinding = { id: Id; tags: Id[]; adopted: BeliefRef[]; isUnread
 
 export type Handoff = { ticket: Ticket; resolution: Resolution; attempts: number; claim: Id }
 // A retry that does not count was no fault of the handoff. Without a `lastFailure` the earlier one stays.
-export type Settlement = { admission: AdmissionResult } | { lastFailure?: OperationFailure; claimableAt: Date; countsAttempt: boolean }
+export type Settlement = { admission: AdmissionResult; settledAt: Date } | { lastFailure?: OperationFailure; claimableAt: Date; countsAttempt: boolean }
 
 export interface InteractionStore {
   // Checks `premises` and stores the Ticket in one transaction that no canonical write can come between. Returns the
@@ -98,12 +106,13 @@ export interface InteractionStore {
   // Those of one judgment stand together, in output order.
   findByOperations(operationIds: Id[]): Promise<TicketRecord[]>
   list(query: FindingQuery): Promise<FindingPage>
+  search(query: FindingSearch): Promise<RankedRows>
   count(filters: FindingFilters): Promise<FindingCounts>
   // The last resolved first.
   handoffs(query: HandoffQuery): Promise<HandoffRecord[]>
-  // The Tickets that are about any of these exact Beliefs, rest on one as a premise or cite one of these captures
-  // directly, the oldest first.
-  citing(beliefs: BeliefRef[], sourceIds: Id[]): Promise<Id[]>
+  // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
+  // directly.
+  citing(evidence: CitedEvidence, options?: CitingOptions): Promise<Id[]>
   // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
   tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
   // Those of open Tickets only, by premise or target, those that share the most of these Beliefs first.
@@ -119,6 +128,7 @@ export interface InteractionStore {
   claim(input: { now: Date; leaseEnd: Date }): Promise<Handoff | null>
   // Both do nothing and return false if the claim is no longer the present one.
   renew(handoff: Pick<Handoff, "ticket" | "claim">, leaseEnd: Date): Promise<boolean>
+  // Records a failure for good in the same transaction, so that a retry cannot erase that it happened.
   settle(handoff: Pick<Handoff, "ticket" | "claim">, settlement: Settlement): Promise<boolean>
   // Makes a handoff that ended without an admission pending again. Changes nothing for any other.
   restart(ticketId: Id, now: Date): Promise<void>

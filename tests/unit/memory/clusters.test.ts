@@ -3,14 +3,14 @@ import { CapabilityDescriptor } from "../../../contracts"
 import { CLUSTER_CAPABILITY, components, createClusters, type IndexedBelief, NEIGHBORS_CAPABILITY } from "../../../src/modules/memory"
 
 const belief = (id: string, links: { premises?: string[]; sources?: string[]; state?: IndexedBelief["state"] } = {}): IndexedBelief => ({
-  ref: { belief_id: id, revision: 1 },
+  ref: { belief_id: id },
   state: links.state ?? "active",
   text: id,
-  premises: (links.premises ?? []).map(premise => ({ belief_id: premise, revision: 1 })),
+  premises: (links.premises ?? []).map(premise => ({ belief_id: premise })),
   sources: links.sources ?? [],
 })
 
-test("clusters join premises and shared captures, leave retired heads out and number stably", () => {
+test("clusters join premises and shared captures, leave retired Beliefs out and number stably", () => {
   const { clusterOf, members } = components([
     belief("B-4", { sources: ["S-2"] }),
     belief("B-1", { sources: ["S-1"] }),
@@ -19,7 +19,7 @@ test("clusters join premises and shared captures, leave retired heads out and nu
     belief("B-5", { premises: ["B-9"] }),
     belief("B-6", { sources: ["S-1"], state: "retired" }),
   ])
-  expect(Object.fromEntries(clusterOf)).toEqual({ "B-1@1": 1, "B-2@1": 1, "B-3@1": 2, "B-4@1": 2, "B-5@1": 3 })
+  expect(Object.fromEntries(clusterOf)).toEqual({ "B-1": 1, "B-2": 1, "B-3": 2, "B-4": 2, "B-5": 3 })
   expect(members.get(2)!.map(ref => ref.belief_id)).toEqual(["B-3", "B-4"])
 })
 
@@ -33,35 +33,27 @@ test("membership is published with the checkpoint of the graph it came from, and
   graph.index.checkpoint = 9
   // Until the next refresh, what was published stays as it was.
   expect(clusters.progress().checkpoint).toBe(7)
-  const members = await clusters.invoke({ ref: { belief_id: "B-1", revision: 1 } })
-  expect(members).toMatchObject({ checkpoint: 7, hits: [{ belief_id: "B-2", revision: 1 }], native_context: { cluster: 1, size: 2 } })
-  const described = await clusters.disclosed.describe([{ belief_id: "B-2", revision: 1 }, { belief_id: "B-3", revision: 1 }])
-  expect(described).toMatchObject({ checkpoint: 7, hits: [], native_context: { labels: [{ ref: "B-2@1", cluster: 1 }] } })
+  const members = await clusters.invoke({ ref: { belief_id: "B-1" } })
+  expect(members).toMatchObject({ checkpoint: 7, hits: [{ belief_id: "B-2" }], native_context: { cluster: 1, size: 2 } })
+  const described = await clusters.disclosed.describe([{ belief_id: "B-2" }, { belief_id: "B-3" }])
+  expect(described).toMatchObject({ checkpoint: 7, hits: [], native_context: { labels: [{ ref: "B-2", cluster: 1 }] } })
 })
 
-test("cluster labels and expansion follow the exact revision across a refresh", async () => {
-  const old = belief("B-1", { sources: ["S-1"] })
-  const next = { ...belief("B-1", { sources: ["S-2"] }), ref: { belief_id: "B-1", revision: 2 } }
-  const a = belief("B-2", { sources: ["S-1"] })
-  const b = belief("B-3", { sources: ["S-2"] })
-  const graph = { index: { id: "g", space: undefined as never, checkpoint: 7, active: true }, beliefs: [old, a, b] }
+test("cluster labels and expansion leave a Belief out once a refresh sees it retired", async () => {
+  const [held, other] = [belief("B-1", { sources: ["S-1"] }), belief("B-2", { sources: ["S-1"] })]
+  const graph = { index: { id: "g", space: undefined as never, checkpoint: 7, active: true }, beliefs: [held, other] }
   const clusters = createClusters({ graph: async () => graph })
   await clusters.refresh()
-  const refs = [old.ref, next.ref]
-  expect(await clusters.disclosed.describe(refs)).toMatchObject({
-    checkpoint: 7, native_context: { labels: [{ ref: "B-1@1", cluster: 1 }] },
-  })
-  expect((await clusters.invoke({ ref: old.ref })).hits).toEqual([a.ref])
-  expect(await clusters.invoke({ ref: next.ref })).toMatchObject({ checkpoint: 7, hits: [], native_context: { cluster: null } })
+  const refs = [held.ref, other.ref]
+  expect(await clusters.disclosed.describe(refs)).toMatchObject({ checkpoint: 7, native_context: { labels: [{ ref: "B-1", cluster: 1 }, { ref: "B-2", cluster: 1 }] } })
+  expect((await clusters.invoke({ ref: held.ref })).hits).toEqual([other.ref])
 
   graph.index.checkpoint = 9
-  graph.beliefs = [next, a, b]
+  graph.beliefs = [{ ...held, state: "retired" }, other]
   await clusters.refresh()
-  expect(await clusters.disclosed.describe(refs)).toMatchObject({
-    checkpoint: 9, native_context: { labels: [{ ref: "B-1@2", cluster: 1 }] },
-  })
-  expect((await clusters.invoke({ ref: old.ref })).hits).toEqual([])
-  expect((await clusters.invoke({ ref: next.ref })).hits).toEqual([b.ref])
+  expect((await clusters.disclosed.describe(refs)).native_context).toEqual({ index: "g", labels: [{ ref: "B-2", cluster: 1 }] })
+  expect(await clusters.invoke({ ref: held.ref })).toMatchObject({ checkpoint: 9, hits: [], native_context: { cluster: null } })
+  expect((await clusters.invoke({ ref: other.ref })).hits).toEqual([])
 })
 
 test("both native capabilities describe themselves in the shared descriptor shape", () => {
@@ -84,9 +76,9 @@ test("a failed refresh keeps the last membership and its checkpoint", async () =
   expect(await clusters.refresh()).toEqual({ projection: "memory.cluster", checkpoint: 4, status: "ready" })
   failing = true
   await expect(clusters.refresh()).rejects.toThrow("The database did not answer")
-  expect(await clusters.invoke({ ref: { belief_id: "B-1", revision: 1 } })).toMatchObject({
+  expect(await clusters.invoke({ ref: { belief_id: "B-1" } })).toMatchObject({
     checkpoint: 4,
     status: "ready",
-    hits: [{ belief_id: "B-2", revision: 1 }],
+    hits: [{ belief_id: "B-2" }],
   })
 })

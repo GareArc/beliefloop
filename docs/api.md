@@ -11,6 +11,7 @@ The schemas there are the contract. The server checks every request and every an
 - A list takes `limit` (up to 200) and `offset` and returns `items`, `total`, `limit` and `offset`. Remove duplicates by ID while you poll.
 - Poll every `pollSeconds` of `GET /api/session`, on focus and after a write. Nothing is pushed. Only an operation that answers with `text/event-stream` sends events, for the length of its answer.
 - An error is `{ "error": { "code", "message", "retryable" } }`: `invalid_input` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `unsupported` (422), `not_implemented` (501), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. After `unauthenticated`, offer the sign-in.
+- Every answer of a live server has `X-Request-Id`. The audit log names what the request did with the same ID.
 - `mode` of `GET /api/session` is `live`, `replay` or `fixture`. Show the last two visibly.
 - `bun run dev:fixtures` serves these examples without a database or a sign-in. `bun run start` serves the real ones.
 
@@ -372,7 +373,224 @@ Response:
 
 </details>
 
+### GET /api/me/sessions
+
+Where the member is signed in now: the present session first, then the latest. A simulated member has no session, and the list is empty. Operation `listSessions`.
+
+Query: `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "session-2",
+      "startedAt": "2026-12-20T08:30:00.000Z",
+      "expiresAt": "2026-12-27T08:30:00.000Z",
+      "isCurrent": true
+    },
+    {
+      "id": "session-1",
+      "startedAt": "2026-12-18T08:00:00.000Z",
+      "expiresAt": "2026-12-25T08:00:00.000Z",
+      "isCurrent": false
+    }
+  ],
+  "total": 2,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
+### DELETE /api/me/sessions/:sessionId
+
+Ends one of the own sessions. Again, it changes nothing and answers the same as long as a recorded sign-in names the session. Anything else is `not_found`, also a session of somebody else. Ending the present one signs out. `unsupported` for a simulated member. Operation `endSession`. Errors: `forbidden`, `not_found`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "ended": "session-1"
+}
+```
+
+</details>
+
+### POST /api/me/sessions/end-others
+
+Ends every own session but the present one, which stays signed in. Again, it changes nothing. `unsupported` for a simulated member. Operation `endOtherSessions`. Errors: `forbidden`, `unsupported`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{}
+```
+
+Response:
+
+```json
+{
+  "ended": 1
+}
+```
+
+</details>
+
+### GET /api/me/sign-ins
+
+The recorded sign-ins to the own account, the last first, with those that were refused. One before the record began is missing. Empty for a simulated member. Operation `listSignIns`.
+
+Query: `limit` = 50, `offset` = 0.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "at": "2026-12-20T08:30:00.000Z",
+      "outcome": "applied",
+      "reason": null,
+      "sessionId": "session-2"
+    },
+    {
+      "at": "2026-12-19T17:05:00.000Z",
+      "outcome": "refused",
+      "reason": "account_disabled",
+      "sessionId": null
+    },
+    {
+      "at": "2026-12-18T08:00:00.000Z",
+      "outcome": "applied",
+      "reason": null,
+      "sessionId": "session-1"
+    }
+  ],
+  "total": 3,
+  "limit": 50,
+  "offset": 0
+}
+```
+
+</details>
+
 ## Setup and status
+
+### GET /api/setup/readiness
+
+What first use needs: each prerequisite with its state, what holds it up and who can do what about it. For every member. Reads records only and calls no model and no other service. Operation `getReadiness`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "isReady": true,
+  "stages": {
+    "installation": {
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    "activation": {
+      "state": "open",
+      "blocker": null,
+      "action": {
+        "code": "complete_setup",
+        "by": "admin",
+        "operation": "completeSetup",
+        "canAct": true
+      }
+    },
+    "welcome": {
+      "state": "open",
+      "blocker": null,
+      "action": {
+        "code": "acknowledge_welcome",
+        "by": "member",
+        "operation": "acknowledgeOnboarding",
+        "canAct": true
+      }
+    }
+  },
+  "prerequisites": [
+    {
+      "id": "admin_sign_in",
+      "requirement": "required",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "first_input",
+      "requirement": "required",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "model_credential",
+      "requirement": "optional",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "source_connection",
+      "requirement": "optional",
+      "state": "open",
+      "blocker": "nothing_added",
+      "action": {
+        "code": "add_repository",
+        "by": "admin",
+        "operation": "addRepository",
+        "canAct": true
+      }
+    },
+    {
+      "id": "first_ingestion",
+      "requirement": "optional",
+      "state": "in_progress",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "first_belief",
+      "requirement": "optional",
+      "state": "in_progress",
+      "blocker": null,
+      "action": null
+    },
+    {
+      "id": "processing",
+      "requirement": "optional",
+      "state": "done",
+      "blocker": null,
+      "action": null
+    }
+  ]
+}
+```
+
+</details>
 
 ### GET /api/setup
 
@@ -762,11 +980,8 @@ Response:
     },
     {
       "id": "explorer",
-      "supported": "some",
-      "plannedOperations": [
-        "getBeliefGraph",
-        "getBeliefImpact"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -775,12 +990,8 @@ Response:
     },
     {
       "id": "search",
-      "supported": "some",
-      "plannedOperations": [
-        "discover",
-        "suggest",
-        "listRelated"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -789,20 +1000,12 @@ Response:
     },
     {
       "id": "analytics",
-      "supported": "none",
-      "plannedOperations": [
-        "getAnalyticsOverview",
-        "getTicketTrends",
-        "getBeliefTrends",
-        "getSourceStatistics",
-        "getTopicDistribution",
-        "getRunStatistics",
-        "getUsageStatistics"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
-      "state": null,
-      "reason": null,
+      "state": "idle",
+      "reason": "ready",
       "action": null
     },
     {
@@ -907,15 +1110,8 @@ Response:
     },
     {
       "id": "assistant",
-      "supported": "some",
-      "plannedOperations": [
-        "listConversations",
-        "createConversation",
-        "getConversation",
-        "deleteConversation",
-        "askAssistant",
-        "stopAnswer"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
       "state": "idle",
@@ -924,25 +1120,12 @@ Response:
     },
     {
       "id": "notifications",
-      "supported": "none",
-      "plannedOperations": [
-        "listNotifications",
-        "countUnreadNotifications",
-        "markNotificationRead",
-        "markAllNotificationsRead",
-        "getNotificationPreferences",
-        "updateNotificationPreferences",
-        "getPreferences",
-        "updatePreferences",
-        "listSavedFilters",
-        "createSavedFilter",
-        "updateSavedFilter",
-        "deleteSavedFilter"
-      ],
+      "supported": "all",
+      "plannedOperations": [],
       "permitted": "all",
       "configured": true,
-      "state": null,
-      "reason": null,
+      "state": "idle",
+      "reason": "ready",
       "action": null
     }
   ]
@@ -1159,25 +1342,21 @@ Response:
     "displayId": "J-OG4XB"
   },
   "target": {
-    "belief_id": "belief-gap",
-    "revision": 1
+    "belief_id": "belief-gap"
   },
   "premises": [
     {
-      "belief_id": "belief-rule",
-      "revision": 1
+      "belief_id": "belief-rule"
     },
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ],
   "sources": [],
   "cited": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "roles": [
@@ -1185,10 +1364,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gap",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
+        "created_at": "2026-12-20T09:14:00.000Z",
+        "created_watermark": 14,
         "subject": "Upload size",
         "aspect": "Limit in the web client",
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -1198,50 +1377,21 @@ Response:
           "source_refs": [],
           "premise_refs": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "reason": "The gateway is stricter than the rule."
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gap",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit in the web client",
-        "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-        "scope": "Web client",
-        "kind": "inferred",
-        "basis": {
-          "source_refs": [],
-          "premise_refs": [
-            {
-              "belief_id": "belief-rule",
-              "revision": 1
-            },
-            {
-              "belief_id": "belief-gateway",
-              "revision": 1
-            }
-          ],
-          "reason": "The gateway is stricter than the rule."
-        }
-      },
       "sources": []
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "displayId": "B-4AT09",
       "roles": [
@@ -1249,10 +1399,10 @@ Response:
       ],
       "belief": {
         "id": "belief-rule",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
+        "created_at": "2026-12-20T09:01:00.000Z",
+        "created_watermark": 1,
         "subject": "Upload size",
         "aspect": "Limit",
         "claim": "Every client accepts uploads of up to 50 MB.",
@@ -1270,28 +1420,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-rule",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit",
-        "claim": "Every client accepts uploads of up to 50 MB.",
-        "scope": "All clients",
-        "kind": "asserted",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-upload-rules-1",
-              "locator": "L3"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The document states the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1305,8 +1433,7 @@ Response:
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "displayId": "B-KX4GV",
       "roles": [
@@ -1315,10 +1442,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gateway",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
+        "created_at": "2026-12-20T09:11:00.000Z",
+        "created_watermark": 11,
         "subject": "Web gateway",
         "aspect": "Upload limit",
         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -1336,28 +1463,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gateway",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
-        "subject": "Web gateway",
-        "aspect": "Upload limit",
-        "claim": "The web gateway refuses request bodies above 20 MB.",
-        "scope": "acme/gateway main at 9f1c2d3",
-        "kind": "observed",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-pull-412",
-              "locator": "L8-L9"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The diff sets the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1386,8 +1491,7 @@ Response:
       ],
       "references": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ]
     }
@@ -1415,8 +1519,7 @@ Request:
   ],
   "references": [
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ]
 }
@@ -1455,25 +1558,21 @@ Response:
     "displayId": "J-OG4XB"
   },
   "target": {
-    "belief_id": "belief-gap",
-    "revision": 1
+    "belief_id": "belief-gap"
   },
   "premises": [
     {
-      "belief_id": "belief-rule",
-      "revision": 1
+      "belief_id": "belief-rule"
     },
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ],
   "sources": [],
   "cited": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "roles": [
@@ -1481,10 +1580,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gap",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
+        "created_at": "2026-12-20T09:14:00.000Z",
+        "created_watermark": 14,
         "subject": "Upload size",
         "aspect": "Limit in the web client",
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -1494,50 +1593,21 @@ Response:
           "source_refs": [],
           "premise_refs": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "reason": "The gateway is stricter than the rule."
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gap",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit in the web client",
-        "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-        "scope": "Web client",
-        "kind": "inferred",
-        "basis": {
-          "source_refs": [],
-          "premise_refs": [
-            {
-              "belief_id": "belief-rule",
-              "revision": 1
-            },
-            {
-              "belief_id": "belief-gateway",
-              "revision": 1
-            }
-          ],
-          "reason": "The gateway is stricter than the rule."
-        }
-      },
       "sources": []
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "displayId": "B-4AT09",
       "roles": [
@@ -1545,10 +1615,10 @@ Response:
       ],
       "belief": {
         "id": "belief-rule",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
+        "created_at": "2026-12-20T09:01:00.000Z",
+        "created_watermark": 1,
         "subject": "Upload size",
         "aspect": "Limit",
         "claim": "Every client accepts uploads of up to 50 MB.",
@@ -1566,28 +1636,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-rule",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit",
-        "claim": "Every client accepts uploads of up to 50 MB.",
-        "scope": "All clients",
-        "kind": "asserted",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-upload-rules-1",
-              "locator": "L3"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The document states the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1601,8 +1649,7 @@ Response:
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "displayId": "B-KX4GV",
       "roles": [
@@ -1611,10 +1658,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gateway",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
+        "created_at": "2026-12-20T09:11:00.000Z",
+        "created_watermark": 11,
         "subject": "Web gateway",
         "aspect": "Upload limit",
         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -1632,28 +1679,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gateway",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
-        "subject": "Web gateway",
-        "aspect": "Upload limit",
-        "claim": "The web gateway refuses request bodies above 20 MB.",
-        "scope": "acme/gateway main at 9f1c2d3",
-        "kind": "observed",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-pull-412",
-              "locator": "L8-L9"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The diff sets the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1682,8 +1707,7 @@ Response:
       ],
       "references": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ]
     }
@@ -1742,25 +1766,21 @@ Response:
     "displayId": "J-OG4XB"
   },
   "target": {
-    "belief_id": "belief-gap",
-    "revision": 1
+    "belief_id": "belief-gap"
   },
   "premises": [
     {
-      "belief_id": "belief-rule",
-      "revision": 1
+      "belief_id": "belief-rule"
     },
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ],
   "sources": [],
   "cited": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "roles": [
@@ -1768,10 +1788,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gap",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
+        "created_at": "2026-12-20T09:14:00.000Z",
+        "created_watermark": 14,
         "subject": "Upload size",
         "aspect": "Limit in the web client",
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -1781,50 +1801,21 @@ Response:
           "source_refs": [],
           "premise_refs": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "reason": "The gateway is stricter than the rule."
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gap",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit in the web client",
-        "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-        "scope": "Web client",
-        "kind": "inferred",
-        "basis": {
-          "source_refs": [],
-          "premise_refs": [
-            {
-              "belief_id": "belief-rule",
-              "revision": 1
-            },
-            {
-              "belief_id": "belief-gateway",
-              "revision": 1
-            }
-          ],
-          "reason": "The gateway is stricter than the rule."
-        }
-      },
       "sources": []
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "displayId": "B-4AT09",
       "roles": [
@@ -1832,10 +1823,10 @@ Response:
       ],
       "belief": {
         "id": "belief-rule",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
+        "created_at": "2026-12-20T09:01:00.000Z",
+        "created_watermark": 1,
         "subject": "Upload size",
         "aspect": "Limit",
         "claim": "Every client accepts uploads of up to 50 MB.",
@@ -1853,28 +1844,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-rule",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit",
-        "claim": "Every client accepts uploads of up to 50 MB.",
-        "scope": "All clients",
-        "kind": "asserted",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-upload-rules-1",
-              "locator": "L3"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The document states the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1888,8 +1857,7 @@ Response:
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "displayId": "B-KX4GV",
       "roles": [
@@ -1898,10 +1866,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gateway",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
+        "created_at": "2026-12-20T09:11:00.000Z",
+        "created_watermark": 11,
         "subject": "Web gateway",
         "aspect": "Upload limit",
         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -1919,28 +1887,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gateway",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
-        "subject": "Web gateway",
-        "aspect": "Upload limit",
-        "claim": "The web gateway refuses request bodies above 20 MB.",
-        "scope": "acme/gateway main at 9f1c2d3",
-        "kind": "observed",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-pull-412",
-              "locator": "L8-L9"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The diff sets the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -1969,8 +1915,7 @@ Response:
       ],
       "references": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ]
     }
@@ -2043,25 +1988,21 @@ Response:
     "displayId": "J-OG4XB"
   },
   "target": {
-    "belief_id": "belief-gap",
-    "revision": 1
+    "belief_id": "belief-gap"
   },
   "premises": [
     {
-      "belief_id": "belief-rule",
-      "revision": 1
+      "belief_id": "belief-rule"
     },
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ],
   "sources": [],
   "cited": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "roles": [
@@ -2069,10 +2010,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gap",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
+        "created_at": "2026-12-20T09:14:00.000Z",
+        "created_watermark": 14,
         "subject": "Upload size",
         "aspect": "Limit in the web client",
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -2082,50 +2023,21 @@ Response:
           "source_refs": [],
           "premise_refs": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "reason": "The gateway is stricter than the rule."
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gap",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:14:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit in the web client",
-        "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-        "scope": "Web client",
-        "kind": "inferred",
-        "basis": {
-          "source_refs": [],
-          "premise_refs": [
-            {
-              "belief_id": "belief-rule",
-              "revision": 1
-            },
-            {
-              "belief_id": "belief-gateway",
-              "revision": 1
-            }
-          ],
-          "reason": "The gateway is stricter than the rule."
-        }
-      },
       "sources": []
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "displayId": "B-4AT09",
       "roles": [
@@ -2133,10 +2045,10 @@ Response:
       ],
       "belief": {
         "id": "belief-rule",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
+        "created_at": "2026-12-20T09:01:00.000Z",
+        "created_watermark": 1,
         "subject": "Upload size",
         "aspect": "Limit",
         "claim": "Every client accepts uploads of up to 50 MB.",
@@ -2154,28 +2066,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-rule",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:01:00.000Z",
-        "subject": "Upload size",
-        "aspect": "Limit",
-        "claim": "Every client accepts uploads of up to 50 MB.",
-        "scope": "All clients",
-        "kind": "asserted",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-upload-rules-1",
-              "locator": "L3"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The document states the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -2189,8 +2079,7 @@ Response:
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "displayId": "B-KX4GV",
       "roles": [
@@ -2199,10 +2088,10 @@ Response:
       ],
       "belief": {
         "id": "belief-gateway",
-        "revision": 1,
         "state": "active",
         "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
+        "created_at": "2026-12-20T09:11:00.000Z",
+        "created_watermark": 11,
         "subject": "Web gateway",
         "aspect": "Upload limit",
         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -2220,28 +2109,6 @@ Response:
         }
       },
       "isActive": true,
-      "current": {
-        "id": "belief-gateway",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
-        "subject": "Web gateway",
-        "aspect": "Upload limit",
-        "claim": "The web gateway refuses request bodies above 20 MB.",
-        "scope": "acme/gateway main at 9f1c2d3",
-        "kind": "observed",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-pull-412",
-              "locator": "L8-L9"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The diff sets the limit."
-        }
-      },
       "sources": [
         {
           "ref": {
@@ -2270,8 +2137,7 @@ Response:
       ],
       "references": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ]
     }
@@ -2292,16 +2158,15 @@ Response:
       "beliefs": [
         {
           "ref": {
-            "belief_id": "belief-answer",
-            "revision": 1
+            "belief_id": "belief-answer"
           },
           "displayId": "B-48O2P",
           "belief": {
             "id": "belief-answer",
-            "revision": 1,
             "state": "active",
             "confidence": "high",
-            "recorded_at": "2026-12-20T09:31:00.000Z",
+            "created_at": "2026-12-20T09:31:00.000Z",
+            "created_watermark": 31,
             "subject": "Web gateway",
             "aspect": "Upload limit",
             "claim": "The web gateway has to accept uploads of up to 50 MB.",
@@ -2337,7 +2202,7 @@ Response:
 
 ### GET /api/beliefs
 
-Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision. Operation `listBeliefs`.
+Beliefs, the last created or retired first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly. Operation `listBeliefs`.
 
 Query: `state` (active, retired), `kind` (observed, asserted, inferred), `text`, `sourceId`, `repository`, `number`, `document`, `version`, `limit` = 50, `offset` = 0.
 
@@ -2350,8 +2215,7 @@ Response:
   "items": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "kind": "inferred",
@@ -2361,13 +2225,13 @@ Response:
       "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
       "scope": "Web client",
       "confidence": "high",
-      "recordedAt": "2026-12-20T09:14:00.000Z",
+      "createdAt": "2026-12-20T09:14:00.000Z",
+      "retiredAt": null,
       "origins": []
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "displayId": "B-KX4GV",
       "kind": "observed",
@@ -2377,15 +2241,15 @@ Response:
       "claim": "The web gateway refuses request bodies above 20 MB.",
       "scope": "acme/gateway main at 9f1c2d3",
       "confidence": "high",
-      "recordedAt": "2026-12-20T09:11:00.000Z",
+      "createdAt": "2026-12-20T09:11:00.000Z",
+      "retiredAt": null,
       "origins": [
         "https://github.com/acme/gateway/pull/412"
       ]
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "displayId": "B-4AT09",
       "kind": "asserted",
@@ -2395,7 +2259,8 @@ Response:
       "claim": "Every client accepts uploads of up to 50 MB.",
       "scope": "All clients",
       "confidence": "high",
-      "recordedAt": "2026-12-20T09:01:00.000Z",
+      "createdAt": "2026-12-20T09:01:00.000Z",
+      "retiredAt": null,
       "origins": [
         "document:upload-rules.md"
       ]
@@ -2421,9 +2286,9 @@ Response:
 
 </details>
 
-### GET /api/beliefs/:beliefKey
+### GET /api/beliefs/:beliefId
 
-One exact revision with its evidence and history. Operation `getBelief`. Errors: `not_found`.
+One Belief with its evidence, its origin and its retirement. Operation `getBelief`. Errors: `not_found`.
 
 <details><summary>Example</summary>
 
@@ -2433,10 +2298,10 @@ Response:
 {
   "belief": {
     "id": "belief-gateway",
-    "revision": 1,
     "state": "active",
     "confidence": "high",
-    "recorded_at": "2026-12-20T09:11:00.000Z",
+    "created_at": "2026-12-20T09:11:00.000Z",
+    "created_watermark": 11,
     "subject": "Web gateway",
     "aspect": "Upload limit",
     "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -2454,46 +2319,16 @@ Response:
     }
   },
   "displayId": "B-KX4GV",
-  "isCurrent": true,
-  "head": {
-    "belief_id": "belief-gateway",
-    "revision": 1
+  "created": {
+    "operationId": "pull-acme-gateway-412",
+    "actor": {
+      "kind": "provider",
+      "id": "provider"
+    },
+    "at": "2026-12-20T09:11:00.000Z",
+    "ticketId": null
   },
-  "revisions": [
-    {
-      "belief": {
-        "id": "belief-gateway",
-        "revision": 1,
-        "state": "active",
-        "confidence": "high",
-        "recorded_at": "2026-12-20T09:11:00.000Z",
-        "subject": "Web gateway",
-        "aspect": "Upload limit",
-        "claim": "The web gateway refuses request bodies above 20 MB.",
-        "scope": "acme/gateway main at 9f1c2d3",
-        "kind": "observed",
-        "basis": {
-          "source_refs": [
-            {
-              "source_id": "source-pull-412",
-              "locator": "L8-L9"
-            }
-          ],
-          "premise_refs": [],
-          "reason": "The diff sets the limit."
-        }
-      },
-      "origin": {
-        "operationId": "pull-acme-gateway-412",
-        "actor": {
-          "kind": "provider",
-          "id": "provider"
-        },
-        "at": "2026-12-20T09:11:00.000Z",
-        "ticketId": null
-      }
-    }
-  ],
+  "retired": null,
   "replacedBy": null,
   "replaces": [],
   "premises": [],
@@ -2520,8 +2355,7 @@ Response:
   "citedBy": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "displayId": "B-JDXYX",
       "kind": "inferred",
@@ -2531,7 +2365,8 @@ Response:
       "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
       "scope": "Web client",
       "confidence": "high",
-      "recordedAt": "2026-12-20T09:14:00.000Z",
+      "createdAt": "2026-12-20T09:14:00.000Z",
+      "retiredAt": null,
       "origins": []
     }
   ],
@@ -2600,8 +2435,7 @@ Response:
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "displayId": "B-4AT09",
         "kind": "asserted",
@@ -2611,7 +2445,8 @@ Response:
         "claim": "Every client accepts uploads of up to 50 MB.",
         "scope": "All clients",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:01:00.000Z",
+        "createdAt": "2026-12-20T09:01:00.000Z",
+        "retiredAt": null,
         "origins": [
           "document:upload-rules.md"
         ]
@@ -2786,13 +2621,11 @@ Response:
   "results": [
     {
       "seed": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "displayId": "B-KX4GV",
         "kind": "observed",
@@ -2802,7 +2635,8 @@ Response:
         "claim": "The web gateway refuses request bodies above 20 MB.",
         "scope": "acme/gateway main at 9f1c2d3",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:11:00.000Z",
+        "createdAt": "2026-12-20T09:11:00.000Z",
+        "retiredAt": null,
         "origins": [
           "https://github.com/acme/gateway/pull/412"
         ]
@@ -2817,8 +2651,7 @@ Response:
           "type": "inferred",
           "belief": {
             "ref": {
-              "belief_id": "belief-gap",
-              "revision": 1
+              "belief_id": "belief-gap"
             },
             "displayId": "B-JDXYX",
             "kind": "inferred",
@@ -2828,18 +2661,17 @@ Response:
             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
             "scope": "Web client",
             "confidence": "high",
-            "recordedAt": "2026-12-20T09:14:00.000Z",
+            "createdAt": "2026-12-20T09:14:00.000Z",
+            "retiredAt": null,
             "origins": []
           },
           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
           "premises": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "sources": [],
@@ -2853,12 +2685,10 @@ Response:
           "delivery": "notify",
           "premises": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "sources": [],
@@ -2891,12 +2721,10 @@ Response:
           "query": "upload size limit",
           "hits": [
             {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             },
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ],
           "contributions": [
@@ -2913,15 +2741,17 @@ Response:
         {
           "record": {
             "belief": {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             }
           },
           "stage": "adopted",
+          "observed": {
+            "state": "active",
+            "at": "2026-12-20T09:13:00.000Z"
+          },
           "seeds": [
             {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           ]
         },
@@ -2933,6 +2763,7 @@ Response:
             }
           },
           "stage": "opened",
+          "observed": null,
           "seeds": "unknown"
         }
       ],
@@ -2966,13 +2797,11 @@ Response:
   "beliefs": [
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "displayId": "B-KX4GV",
         "kind": "observed",
@@ -2982,21 +2811,24 @@ Response:
         "claim": "The web gateway refuses request bodies above 20 MB.",
         "scope": "acme/gateway main at 9f1c2d3",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:11:00.000Z",
+        "createdAt": "2026-12-20T09:11:00.000Z",
+        "retiredAt": null,
         "origins": [
           "https://github.com/acme/gateway/pull/412"
         ]
+      },
+      "observed": {
+        "state": "active",
+        "at": "2026-12-20T09:13:00.000Z"
       }
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "displayId": "B-4AT09",
         "kind": "asserted",
@@ -3006,21 +2838,24 @@ Response:
         "claim": "Every client accepts uploads of up to 50 MB.",
         "scope": "All clients",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:01:00.000Z",
+        "createdAt": "2026-12-20T09:01:00.000Z",
+        "retiredAt": null,
         "origins": [
           "document:upload-rules.md"
         ]
+      },
+      "observed": {
+        "state": "active",
+        "at": "2026-12-20T09:13:00.000Z"
       }
     },
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         "displayId": "B-JDXYX",
         "kind": "inferred",
@@ -3030,9 +2865,11 @@ Response:
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
         "scope": "Web client",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:14:00.000Z",
+        "createdAt": "2026-12-20T09:14:00.000Z",
+        "retiredAt": null,
         "origins": []
-      }
+      },
+      "observed": null
     }
   ],
   "sources": [
@@ -3073,28 +2910,23 @@ Response:
   "ticketId": "ticket-1",
   "roots": [
     {
-      "belief_id": "belief-gap",
-      "revision": 1
+      "belief_id": "belief-gap"
     },
     {
-      "belief_id": "belief-rule",
-      "revision": 1
+      "belief_id": "belief-rule"
     },
     {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     }
   ],
   "nodes": [
     {
       "ref": {
-        "belief_id": "belief-gap",
-        "revision": 1
+        "belief_id": "belief-gap"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         "displayId": "B-JDXYX",
         "kind": "inferred",
@@ -3104,30 +2936,31 @@ Response:
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
         "scope": "Web client",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:14:00.000Z",
+        "createdAt": "2026-12-20T09:14:00.000Z",
+        "retiredAt": null,
         "origins": []
+      },
+      "observed": {
+        "state": "active",
+        "at": "2026-12-20T09:25:00.000Z"
       },
       "premises": [
         {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ],
       "sources": []
     },
     {
       "ref": {
-        "belief_id": "belief-rule",
-        "revision": 1
+        "belief_id": "belief-rule"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "displayId": "B-4AT09",
         "kind": "asserted",
@@ -3137,10 +2970,15 @@ Response:
         "claim": "Every client accepts uploads of up to 50 MB.",
         "scope": "All clients",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:01:00.000Z",
+        "createdAt": "2026-12-20T09:01:00.000Z",
+        "retiredAt": null,
         "origins": [
           "document:upload-rules.md"
         ]
+      },
+      "observed": {
+        "state": "active",
+        "at": "2026-12-20T09:25:00.000Z"
       },
       "premises": [],
       "sources": [
@@ -3152,13 +2990,11 @@ Response:
     },
     {
       "ref": {
-        "belief_id": "belief-gateway",
-        "revision": 1
+        "belief_id": "belief-gateway"
       },
       "belief": {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "displayId": "B-KX4GV",
         "kind": "observed",
@@ -3168,10 +3004,15 @@ Response:
         "claim": "The web gateway refuses request bodies above 20 MB.",
         "scope": "acme/gateway main at 9f1c2d3",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:11:00.000Z",
+        "createdAt": "2026-12-20T09:11:00.000Z",
+        "retiredAt": null,
         "origins": [
           "https://github.com/acme/gateway/pull/412"
         ]
+      },
+      "observed": {
+        "state": "active",
+        "at": "2026-12-20T09:25:00.000Z"
       },
       "premises": [],
       "sources": [
@@ -3235,13 +3076,12 @@ Response:
       "id": "skeptic"
     },
     "at": "2026-12-20T09:26:00.000Z",
-    "reason": "Both records are current, and nothing explains the lower limit."
+    "reason": "Both records are Active, and nothing explains the lower limit."
   },
   "reuse": [
     {
       "belief": {
-        "belief_id": "belief-answer",
-        "revision": 1
+        "belief_id": "belief-answer"
       },
       "judgment": {
         "runId": "run-12",
@@ -3330,8 +3170,7 @@ Response:
       ],
       "beliefs": [
         {
-          "belief_id": "belief-answer",
-          "revision": 1
+          "belief_id": "belief-answer"
         }
       ],
       "intake": null
@@ -3367,8 +3206,7 @@ Response:
       "ticketIds": [],
       "beliefs": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ],
       "intake": {
@@ -3436,8 +3274,7 @@ Response:
     "items": [
       {
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "displayId": "B-4AT09",
         "kind": "asserted",
@@ -3447,15 +3284,15 @@ Response:
         "claim": "Every client accepts uploads of up to 50 MB.",
         "scope": "All clients",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:01:00.000Z",
+        "createdAt": "2026-12-20T09:01:00.000Z",
+        "retiredAt": null,
         "origins": [
           "document:upload-rules.md"
         ]
       },
       {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "displayId": "B-KX4GV",
         "kind": "observed",
@@ -3465,7 +3302,8 @@ Response:
         "claim": "The web gateway refuses request bodies above 20 MB.",
         "scope": "acme/gateway main at 9f1c2d3",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:11:00.000Z",
+        "createdAt": "2026-12-20T09:11:00.000Z",
+        "retiredAt": null,
         "origins": [
           "https://github.com/acme/gateway/pull/412"
         ]
@@ -3689,6 +3527,177 @@ Response:
   "total": 5,
   "limit": 50,
   "offset": 0
+}
+```
+
+</details>
+
+## Audit log
+
+### GET /api/settings/audit-events
+
+Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing. Operation `listAuditEvents`. Only for an Admin. Errors: `forbidden`.
+
+Query: `by`, `byKind` (member, operator, server, unknown), `action` (session.signed_in, access.refused, setup.code_issued, setup.code_redeemed, setup.completed, sign_in.prepared, sign_in.discarded, settings.imported, settings.updated, settings.reset, settings.activated, member.registered, member.role_changed, member.disabled, member.enabled, group.created, group.updated, group.deleted, group.member_added, group.member_removed, repository.added, repository.enabled, repository.disabled, repository.archived, repository.restored, repository.checked, repository.sync_requested, repository.backfill_requested, pull_request.retried, document.added, document.version_added, document.guidance_changed, document.retried, paid_calls.paused, paid_calls.resumed, work.triggered), `outcome` (started, applied, unchanged, refused, failed), `targetKind` (member, group, repository, pull_request, document, work, operation, settings, workspace), `target`, `from`, `to`, `after`, `limit` = 50.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": "audit:7",
+      "at": "2026-12-20T09:40:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "work",
+        "id": "collection"
+      },
+      "outcome": "started",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-40",
+      "endedAt": null,
+      "action": "work.triggered"
+    },
+    {
+      "id": "audit:6",
+      "at": "2026-12-20T09:30:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "repository",
+        "id": "acme/gateway"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-30",
+      "endedAt": "2026-12-20T09:30:00.000Z",
+      "action": "repository.added"
+    },
+    {
+      "id": "settings:5",
+      "at": "2026-12-20T09:21:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "robin"
+      },
+      "target": {
+        "kind": "settings",
+        "id": "models"
+      },
+      "outcome": "refused",
+      "reason": "conflict",
+      "details": {
+        "version": null,
+        "keys": [
+          "roles"
+        ]
+      },
+      "correlationId": "request-21",
+      "endedAt": "2026-12-20T09:21:00.000Z",
+      "action": "settings.updated"
+    },
+    {
+      "id": "audit:5",
+      "at": "2026-12-20T09:15:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "alex"
+      },
+      "outcome": "refused",
+      "reason": "last_admin",
+      "details": {},
+      "correlationId": "request-15",
+      "endedAt": "2026-12-20T09:15:00.000Z",
+      "action": "member.disabled"
+    },
+    {
+      "id": "audit:4",
+      "at": "2026-12-20T09:12:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "robin"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {
+        "from": "member",
+        "to": "admin"
+      },
+      "correlationId": "request-12",
+      "endedAt": "2026-12-20T09:12:00.000Z",
+      "action": "member.role_changed"
+    },
+    {
+      "id": "audit:3",
+      "at": "2026-12-20T09:10:00.000Z",
+      "actor": {
+        "kind": "member",
+        "memberId": "alex"
+      },
+      "target": {
+        "kind": "member",
+        "id": "alex"
+      },
+      "outcome": "applied",
+      "reason": null,
+      "details": {},
+      "correlationId": "request-10",
+      "endedAt": "2026-12-20T09:10:00.000Z",
+      "action": "session.signed_in"
+    },
+    {
+      "id": "audit:2",
+      "at": "2026-12-20T09:05:00.000Z",
+      "actor": {
+        "kind": "unknown",
+        "memberId": null
+      },
+      "target": null,
+      "outcome": "refused",
+      "reason": "domain_not_allowed",
+      "details": {},
+      "correlationId": "request-5",
+      "endedAt": "2026-12-20T09:05:00.000Z",
+      "action": "session.signed_in"
+    },
+    {
+      "id": "audit:1",
+      "at": "2026-12-20T09:01:00.000Z",
+      "actor": {
+        "kind": "operator",
+        "memberId": null
+      },
+      "target": null,
+      "outcome": "applied",
+      "reason": null,
+      "details": {
+        "purpose": "bootstrap"
+      },
+      "correlationId": null,
+      "endedAt": "2026-12-20T09:01:00.000Z",
+      "action": "setup.code_issued"
+    }
+  ],
+  "limit": 50,
+  "nextAfter": null
 }
 ```
 
@@ -4233,6 +4242,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4248,7 +4265,8 @@ Response:
       },
       "usedBy": [
         "investigator",
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -4393,6 +4411,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4407,7 +4433,8 @@ Response:
         "maxRequestBytes": 262144
       },
       "usedBy": [
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -4552,6 +4579,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "problem": null
+    },
+    {
+      "role": "assistant",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
     }
   ],
   "profiles": [
@@ -4567,7 +4602,8 @@ Response:
       },
       "usedBy": [
         "investigator",
-        "dream"
+        "dream",
+        "assistant"
       ]
     },
     {
@@ -4690,7 +4726,7 @@ Response:
 
 ### POST /api/settings/models/reset
 
-Brings back what models.yaml says, for everything but the keys. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -4742,6 +4778,14 @@ Response:
     },
     {
       "role": "dream",
+      "profile": "standard",
+      "source": "default",
+      "provider": "deepseek",
+      "model": "deepseek-flash",
+      "problem": null
+    },
+    {
+      "role": "assistant",
       "profile": "standard",
       "source": "default",
       "provider": "deepseek",
@@ -4828,6 +4872,94 @@ Response:
     "value": 4,
     "builtIn": 4
   }
+}
+```
+
+</details>
+
+### GET /api/settings/models/prices
+
+The prices that the cost of a call is estimated by. None until an Admin enters one. Operation `getModelPrices`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `none`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "version": 2,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:20:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "prices": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "inputUsdPerMillion": 0.3,
+      "cachedInputUsdPerMillion": 0.03,
+      "outputUsdPerMillion": 0.5
+    }
+  ],
+  "unpriced": [
+    "acme/acme-large",
+    "acme/acme-medium"
+  ]
+}
+```
+
+</details>
+
+### PATCH /api/settings/models/prices
+
+Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay. Operation `updateModelPrices`. Only for an Admin. Errors: `forbidden`, `conflict`.
+
+More examples in the OpenAPI document: `invalid_input: unknown_provider`, `invalid_input: no_model`, `conflict: stale`, `unavailable: no_encryption_key`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "expectedVersion": 2,
+  "prices": {
+    "acme/acme-large": {
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": null,
+      "outputUsdPerMillion": 8
+    }
+  }
+}
+```
+
+Response:
+
+```json
+{
+  "version": 3,
+  "origin": "stored",
+  "updatedAt": "2026-12-20T09:40:00.000Z",
+  "updatedBy": "alex",
+  "canChange": true,
+  "prices": [
+    {
+      "model": "acme/acme-large",
+      "inputUsdPerMillion": 2,
+      "cachedInputUsdPerMillion": null,
+      "outputUsdPerMillion": 8
+    },
+    {
+      "model": "deepseek/deepseek-flash",
+      "inputUsdPerMillion": 0.3,
+      "cachedInputUsdPerMillion": 0.03,
+      "outputUsdPerMillion": 0.5
+    }
+  ],
+  "unpriced": [
+    "acme/acme-medium"
+  ]
 }
 ```
 
@@ -5145,8 +5277,7 @@ Response:
       "ticketId": null,
       "beliefs": [
         {
-          "belief_id": "belief-mobile",
-          "revision": 1
+          "belief_id": "belief-mobile"
         }
       ],
       "id": "challenge-3-1",
@@ -5197,8 +5328,7 @@ Response:
       "ticketId": null,
       "beliefs": [
         {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         }
       ],
       "id": "challenge-2-1",
@@ -5300,6 +5430,197 @@ Response:
     "running": 1,
     "succeeded": 2,
     "failed": 2
+  }
+}
+```
+
+</details>
+
+### GET /api/runtime/tasks/:taskId
+
+One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words. Operation `getTask`. Only for an Admin. Errors: `forbidden`, `not_found`.
+
+More examples in the OpenAPI document: `paused`, `failed`, `running`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "task": {
+    "waitsFor": "retry_scheduled",
+    "nextAttemptAt": "2026-12-20T09:18:00.000Z",
+    "failure": {
+      "code": "unavailable",
+      "message": "The model provider is not reachable",
+      "retryable": true
+    },
+    "retry": {
+      "operation": "retryPullRequest",
+      "params": {
+        "owner": "acme",
+        "name": "mobile",
+        "number": 29
+      }
+    },
+    "document": null,
+    "pullRequest": {
+      "repository": "acme/mobile",
+      "number": 29
+    },
+    "ticketId": null,
+    "beliefs": [],
+    "id": "pull-request/acme/mobile/29",
+    "kind": "pull_request",
+    "state": "pending",
+    "title": "Raise the upload limit",
+    "createdAt": "2026-12-20T09:08:00.000Z",
+    "finishedAt": null,
+    "attempts": 1
+  },
+  "origins": [
+    "pull_request_merged"
+  ],
+  "causes": [],
+  "attempts": {
+    "items": [
+      {
+        "number": 1,
+        "runId": "run-pull-request/acme/mobile/29-1",
+        "startedAt": "2026-12-20T09:08:00.000Z",
+        "endedAt": "2026-12-20T09:17:00.000Z",
+        "durationMs": 540000,
+        "outcome": "failed",
+        "failure": {
+          "code": "unavailable",
+          "retryable": true
+        }
+      }
+    ],
+    "total": 1
+  },
+  "recovery": [
+    {
+      "code": "wait",
+      "by": "nobody",
+      "operation": null,
+      "params": null
+    },
+    {
+      "code": "retry_pull_requests",
+      "by": "admin",
+      "operation": "retryPullRequest",
+      "params": {
+        "owner": "acme",
+        "name": "mobile",
+        "number": 29
+      }
+    }
+  ],
+  "foundBy": {
+    "id": 12,
+    "repository": "acme/mobile",
+    "kind": "sync",
+    "startedAt": "2026-12-20T09:10:00.000Z"
+  },
+  "links": []
+}
+```
+
+</details>
+
+### GET /api/runtime/diagnostics
+
+How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service. Operation `getRuntimeDiagnostics`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `paused`, `behind`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "observedAt": "2026-12-20T09:16:00.000Z",
+  "index": {
+    "lastCommit": 3,
+    "projections": [
+      {
+        "projection": "memory.hybrid",
+        "status": "ready",
+        "indexedTo": 3,
+        "behind": 0
+      },
+      {
+        "projection": "memory.cluster",
+        "status": "ready",
+        "indexedTo": 2,
+        "behind": 1
+      }
+    ]
+  },
+  "schedule": [
+    {
+      "kind": "projection",
+      "everySeconds": 1,
+      "lastAt": "2026-12-20T09:16:00.000Z",
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "collection",
+      "everySeconds": 300,
+      "lastAt": "2026-12-20T09:12:00.000Z",
+      "nextAt": "2026-12-20T09:17:00.000Z",
+      "heldBy": null
+    },
+    {
+      "kind": "investigation",
+      "everySeconds": 1,
+      "lastAt": "2026-12-20T09:14:00.000Z",
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "exploration",
+      "everySeconds": 21600,
+      "lastAt": "2026-12-20T09:12:00.000Z",
+      "nextAt": "2026-12-20T15:12:00.000Z",
+      "heldBy": null
+    },
+    {
+      "kind": "guidance",
+      "everySeconds": 60,
+      "lastAt": null,
+      "nextAt": null,
+      "heldBy": null
+    },
+    {
+      "kind": "sample",
+      "everySeconds": 21600,
+      "lastAt": null,
+      "nextAt": "2026-12-20T12:00:00.000Z",
+      "heldBy": null
+    }
+  ],
+  "allowance": {
+    "from": "2026-12-20T09:00:00.000Z",
+    "until": "2026-12-20T10:00:00.000Z",
+    "beliefs": {
+      "limit": 200,
+      "started": 4,
+      "left": 196
+    },
+    "inferred": {
+      "limit": 80,
+      "started": 0,
+      "left": 80
+    }
+  },
+  "retries": {
+    "attempts": 3,
+    "firstDelaySeconds": 60
   }
 }
 ```
@@ -5680,9 +6001,9 @@ Response:
 
 ## Belief explorer
 
-### GET /api/beliefs/:beliefKey/graph
+### GET /api/beliefs/:beliefId/graph
 
-The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges. Operation `getBeliefGraph`. Errors: `not_found`, `not_implemented`.
+The evidence around one Belief: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges. Operation `getBeliefGraph`. Errors: `not_found`.
 
 Query: `direction` (upstream, downstream, both) = both, `depth` = 3, `nodes` = 100.
 
@@ -5694,23 +6015,21 @@ Response:
 
 ```json
 {
-  "root": "belief:belief-gap@1",
+  "root": "belief:belief-gap",
   "direction": "both",
   "depth": 3,
   "nodeLimit": 100,
   "graph": {
     "nodes": [
       {
-        "id": "belief:belief-gap@1",
+        "id": "belief:belief-gap",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-gap",
-            "revision": 1
+            "belief_id": "belief-gap"
           },
           "displayId": "B-JDXYX",
           "kind": "inferred",
@@ -5720,21 +6039,20 @@ Response:
           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
           "scope": "Web client",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:14:00.000Z",
+          "createdAt": "2026-12-20T09:14:00.000Z",
+          "retiredAt": null,
           "origins": []
         }
       },
       {
-        "id": "belief:belief-rule@1",
+        "id": "belief:belief-rule",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-rule",
-            "revision": 1
+            "belief_id": "belief-rule"
           },
           "displayId": "B-4AT09",
           "kind": "asserted",
@@ -5744,23 +6062,22 @@ Response:
           "claim": "Every client accepts uploads of up to 50 MB.",
           "scope": "All clients",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:01:00.000Z",
+          "createdAt": "2026-12-20T09:01:00.000Z",
+          "retiredAt": null,
           "origins": [
             "document:upload-rules.md"
           ]
         }
       },
       {
-        "id": "belief:belief-gateway@1",
+        "id": "belief:belief-gateway",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-gateway",
-            "revision": 1
+            "belief_id": "belief-gateway"
           },
           "displayId": "B-KX4GV",
           "kind": "observed",
@@ -5770,7 +6087,8 @@ Response:
           "claim": "The web gateway refuses request bodies above 20 MB.",
           "scope": "acme/gateway main at 9f1c2d3",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:11:00.000Z",
+          "createdAt": "2026-12-20T09:11:00.000Z",
+          "retiredAt": null,
           "origins": [
             "https://github.com/acme/gateway/pull/412"
           ]
@@ -5860,25 +6178,25 @@ Response:
     ],
     "edges": [
       {
-        "id": "rests_on belief:belief-gap@1 > belief:belief-rule@1",
+        "id": "rests_on belief:belief-gap > belief:belief-rule",
         "type": "rests_on",
-        "from": "belief:belief-gap@1",
-        "to": "belief:belief-rule@1",
+        "from": "belief:belief-gap",
+        "to": "belief:belief-rule",
         "reason": "The gateway is stricter than the rule.",
         "citations": []
       },
       {
-        "id": "rests_on belief:belief-gap@1 > belief:belief-gateway@1",
+        "id": "rests_on belief:belief-gap > belief:belief-gateway",
         "type": "rests_on",
-        "from": "belief:belief-gap@1",
-        "to": "belief:belief-gateway@1",
+        "from": "belief:belief-gap",
+        "to": "belief:belief-gateway",
         "reason": "The gateway is stricter than the rule.",
         "citations": []
       },
       {
-        "id": "cites belief:belief-rule@1 > source:source-upload-rules-1",
+        "id": "cites belief:belief-rule > source:source-upload-rules-1",
         "type": "cites",
-        "from": "belief:belief-rule@1",
+        "from": "belief:belief-rule",
         "to": "source:source-upload-rules-1",
         "reason": "The document states the limit.",
         "citations": [
@@ -5889,9 +6207,9 @@ Response:
         ]
       },
       {
-        "id": "cites belief:belief-gateway@1 > source:source-pull-412",
+        "id": "cites belief:belief-gateway > source:source-pull-412",
         "type": "cites",
-        "from": "belief:belief-gateway@1",
+        "from": "belief:belief-gateway",
         "to": "source:source-pull-412",
         "reason": "The diff sets the limit.",
         "citations": [
@@ -5902,42 +6220,42 @@ Response:
         ]
       },
       {
-        "id": "asks_about ticket:ticket-1 > belief:belief-gap@1",
+        "id": "asks_about ticket:ticket-1 > belief:belief-gap",
         "type": "asks_about",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-gap@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-gap",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "adopts ticket:ticket-1 > belief:belief-rule@1",
+        "id": "adopts ticket:ticket-1 > belief:belief-rule",
         "type": "adopts",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-rule@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-rule",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "adopts ticket:ticket-1 > belief:belief-gateway@1",
+        "id": "adopts ticket:ticket-1 > belief:belief-gateway",
         "type": "adopts",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-gateway@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-gateway",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "asks_about ticket:ticket-2 > belief:belief-rule@1",
+        "id": "asks_about ticket:ticket-2 > belief:belief-rule",
         "type": "asks_about",
         "from": "ticket:ticket-2",
-        "to": "belief:belief-rule@1",
+        "to": "belief:belief-rule",
         "reason": "The rule promises 50 MB, and no record says that the scanner was ever tried with that size.",
         "citations": []
       },
       {
-        "id": "adopts ticket:ticket-2 > belief:belief-rule@1",
+        "id": "adopts ticket:ticket-2 > belief:belief-rule",
         "type": "adopts",
         "from": "ticket:ticket-2",
-        "to": "belief:belief-rule@1",
+        "to": "belief:belief-rule",
         "reason": "The rule promises 50 MB, and no record says that the scanner was ever tried with that size.",
         "citations": []
       }
@@ -5954,7 +6272,7 @@ Response:
 
 </details>
 
-### GET /api/beliefs/:beliefKey/replacements
+### GET /api/beliefs/:beliefId/replacements
 
 Which Belief replaced which and why, before this one and after it. Operation `getBeliefReplacements`. Errors: `not_found`.
 
@@ -5967,13 +6285,11 @@ Response:
 ```json
 {
   "ref": {
-    "belief_id": "belief-gateway",
-    "revision": 1
+    "belief_id": "belief-gateway"
   },
   "current": {
     "ref": {
-      "belief_id": "belief-gateway",
-      "revision": 1
+      "belief_id": "belief-gateway"
     },
     "displayId": "B-KX4GV",
     "kind": "observed",
@@ -5983,7 +6299,8 @@ Response:
     "claim": "The web gateway refuses request bodies above 20 MB.",
     "scope": "acme/gateway main at 9f1c2d3",
     "confidence": "high",
-    "recordedAt": "2026-12-20T09:11:00.000Z",
+    "createdAt": "2026-12-20T09:11:00.000Z",
+    "retiredAt": null,
     "origins": [
       "https://github.com/acme/gateway/pull/412"
     ]
@@ -5992,8 +6309,7 @@ Response:
     {
       "retired": {
         "ref": {
-          "belief_id": "belief-guess",
-          "revision": 2
+          "belief_id": "belief-guess"
         },
         "displayId": "B-8TIMK",
         "kind": "inferred",
@@ -6003,7 +6319,8 @@ Response:
         "claim": "The gateway may enforce no limit of its own.",
         "scope": "Web client",
         "confidence": "low",
-        "recordedAt": "2026-12-20T09:20:00.000Z",
+        "createdAt": "2026-12-20T09:12:00.000Z",
+        "retiredAt": "2026-12-20T09:20:00.000Z",
         "origins": [
           "https://github.com/acme/gateway/pull/412"
         ]
@@ -6021,13 +6338,11 @@ Response:
       },
       "replacedBy": {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-gateway",
-            "revision": 1
+            "belief_id": "belief-gateway"
           },
           "displayId": "B-KX4GV",
           "kind": "observed",
@@ -6037,7 +6352,8 @@ Response:
           "claim": "The web gateway refuses request bodies above 20 MB.",
           "scope": "acme/gateway main at 9f1c2d3",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:11:00.000Z",
+          "createdAt": "2026-12-20T09:11:00.000Z",
+          "retiredAt": null,
           "origins": [
             "https://github.com/acme/gateway/pull/412"
           ]
@@ -6051,9 +6367,9 @@ Response:
 
 </details>
 
-### GET /api/beliefs/:beliefKey/impact
+### GET /api/beliefs/:beliefId/impact
 
-What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs. Operation `getBeliefImpact`. Errors: `not_found`, `not_implemented`.
+What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the citations in `sources`, each on its own, and it follows at most 20 steps in either direction. Operation `getBeliefImpact`. Errors: `not_found`.
 
 Query: `nodes` = 100.
 
@@ -6066,8 +6382,7 @@ Response:
 ```json
 {
   "ref": {
-    "belief_id": "belief-rule",
-    "revision": 1
+    "belief_id": "belief-rule"
   },
   "counts": {
     "beliefs": {
@@ -6084,8 +6399,7 @@ Response:
     {
       "belief": {
         "ref": {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         "displayId": "B-JDXYX",
         "kind": "inferred",
@@ -6095,14 +6409,14 @@ Response:
         "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
         "scope": "Web client",
         "confidence": "high",
-        "recordedAt": "2026-12-20T09:14:00.000Z",
+        "createdAt": "2026-12-20T09:14:00.000Z",
+        "retiredAt": null,
         "origins": []
       },
       "distance": 1,
       "via": [
         {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         }
       ]
     }
@@ -6134,12 +6448,10 @@ Response:
       },
       "via": [
         {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         }
       ]
     },
@@ -6164,8 +6476,7 @@ Response:
       },
       "via": [
         {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         }
       ]
     }
@@ -6191,6 +6502,8 @@ Response:
     }
   ],
   "unlisted": 0,
+  "omitted": [],
+  "missing": [],
   "isComplete": true,
   "notShown": [
     "private_reviews"
@@ -6243,16 +6556,14 @@ Response:
         }
       },
       {
-        "id": "belief:belief-gap@1",
+        "id": "belief:belief-gap",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-gap",
-          "revision": 1
+          "belief_id": "belief-gap"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-gap",
-            "revision": 1
+            "belief_id": "belief-gap"
           },
           "displayId": "B-JDXYX",
           "kind": "inferred",
@@ -6262,21 +6573,20 @@ Response:
           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
           "scope": "Web client",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:14:00.000Z",
+          "createdAt": "2026-12-20T09:14:00.000Z",
+          "retiredAt": null,
           "origins": []
         }
       },
       {
-        "id": "belief:belief-rule@1",
+        "id": "belief:belief-rule",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-rule",
-            "revision": 1
+            "belief_id": "belief-rule"
           },
           "displayId": "B-4AT09",
           "kind": "asserted",
@@ -6286,23 +6596,22 @@ Response:
           "claim": "Every client accepts uploads of up to 50 MB.",
           "scope": "All clients",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:01:00.000Z",
+          "createdAt": "2026-12-20T09:01:00.000Z",
+          "retiredAt": null,
           "origins": [
             "document:upload-rules.md"
           ]
         }
       },
       {
-        "id": "belief:belief-gateway@1",
+        "id": "belief:belief-gateway",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-gateway",
-            "revision": 1
+            "belief_id": "belief-gateway"
           },
           "displayId": "B-KX4GV",
           "kind": "observed",
@@ -6312,23 +6621,22 @@ Response:
           "claim": "The web gateway refuses request bodies above 20 MB.",
           "scope": "acme/gateway main at 9f1c2d3",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:11:00.000Z",
+          "createdAt": "2026-12-20T09:11:00.000Z",
+          "retiredAt": null,
           "origins": [
             "https://github.com/acme/gateway/pull/412"
           ]
         }
       },
       {
-        "id": "belief:belief-answer@1",
+        "id": "belief:belief-answer",
         "kind": "belief",
         "ref": {
-          "belief_id": "belief-answer",
-          "revision": 1
+          "belief_id": "belief-answer"
         },
         "belief": {
           "ref": {
-            "belief_id": "belief-answer",
-            "revision": 1
+            "belief_id": "belief-answer"
           },
           "displayId": "B-48O2P",
           "kind": "asserted",
@@ -6338,7 +6646,8 @@ Response:
           "claim": "The web gateway has to accept uploads of up to 50 MB.",
           "scope": "Web client",
           "confidence": "high",
-          "recordedAt": "2026-12-20T09:31:00.000Z",
+          "createdAt": "2026-12-20T09:31:00.000Z",
+          "retiredAt": null,
           "origins": [
             "human:resolution-ticket-1"
           ]
@@ -6442,49 +6751,49 @@ Response:
         "citations": []
       },
       {
-        "id": "asks_about ticket:ticket-1 > belief:belief-gap@1",
+        "id": "asks_about ticket:ticket-1 > belief:belief-gap",
         "type": "asks_about",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-gap@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-gap",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "adopts ticket:ticket-1 > belief:belief-rule@1",
+        "id": "adopts ticket:ticket-1 > belief:belief-rule",
         "type": "adopts",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-rule@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-rule",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "adopts ticket:ticket-1 > belief:belief-gateway@1",
+        "id": "adopts ticket:ticket-1 > belief:belief-gateway",
         "type": "adopts",
         "from": "ticket:ticket-1",
-        "to": "belief:belief-gateway@1",
-        "reason": "Both records are current, and they name different limits.",
+        "to": "belief:belief-gateway",
+        "reason": "Both records are Active, and they name different limits.",
         "citations": []
       },
       {
-        "id": "rests_on belief:belief-gap@1 > belief:belief-rule@1",
+        "id": "rests_on belief:belief-gap > belief:belief-rule",
         "type": "rests_on",
-        "from": "belief:belief-gap@1",
-        "to": "belief:belief-rule@1",
+        "from": "belief:belief-gap",
+        "to": "belief:belief-rule",
         "reason": "The gateway is stricter than the rule.",
         "citations": []
       },
       {
-        "id": "rests_on belief:belief-gap@1 > belief:belief-gateway@1",
+        "id": "rests_on belief:belief-gap > belief:belief-gateway",
         "type": "rests_on",
-        "from": "belief:belief-gap@1",
-        "to": "belief:belief-gateway@1",
+        "from": "belief:belief-gap",
+        "to": "belief:belief-gateway",
         "reason": "The gateway is stricter than the rule.",
         "citations": []
       },
       {
-        "id": "cites belief:belief-rule@1 > source:source-upload-rules-1",
+        "id": "cites belief:belief-rule > source:source-upload-rules-1",
         "type": "cites",
-        "from": "belief:belief-rule@1",
+        "from": "belief:belief-rule",
         "to": "source:source-upload-rules-1",
         "reason": "The document states the limit.",
         "citations": [
@@ -6495,9 +6804,9 @@ Response:
         ]
       },
       {
-        "id": "cites belief:belief-gateway@1 > source:source-pull-412",
+        "id": "cites belief:belief-gateway > source:source-pull-412",
         "type": "cites",
-        "from": "belief:belief-gateway@1",
+        "from": "belief:belief-gateway",
         "to": "source:source-pull-412",
         "reason": "The diff sets the limit.",
         "citations": [
@@ -6508,9 +6817,9 @@ Response:
         ]
       },
       {
-        "id": "cites belief:belief-answer@1 > source:source-resolution-1",
+        "id": "cites belief:belief-answer > source:source-resolution-1",
         "type": "cites",
-        "from": "belief:belief-answer@1",
+        "from": "belief:belief-answer",
         "to": "source:source-resolution-1",
         "reason": "Alex Chen confirmed it.",
         "citations": [
@@ -6521,18 +6830,18 @@ Response:
         ]
       },
       {
-        "id": "answered_in belief:belief-answer@1 > ticket:ticket-1",
+        "id": "answered_in belief:belief-answer > ticket:ticket-1",
         "type": "answered_in",
-        "from": "belief:belief-answer@1",
+        "from": "belief:belief-answer",
         "to": "ticket:ticket-1",
         "reason": null,
         "citations": []
       },
       {
-        "id": "adopts judgment:investigate-7-1 > belief:belief-answer@1",
+        "id": "adopts judgment:investigate-7-1 > belief:belief-answer",
         "type": "adopts",
         "from": "judgment:investigate-7-1",
-        "to": "belief:belief-answer@1",
+        "to": "belief:belief-answer",
         "reason": null,
         "citations": []
       }
@@ -6551,8 +6860,219 @@ Response:
       "id": "skeptic"
     },
     "at": "2026-12-20T09:26:00.000Z",
-    "reason": "Both records are current, and nothing explains the lower limit."
+    "reason": "Both records are Active, and nothing explains the lower limit."
   }
+}
+```
+
+</details>
+
+### GET /api/provenance
+
+What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own, and `downstream` goes at most 20 steps far. Operation `getProvenance`. Errors: `not_found`.
+
+Query: `sourceId`, `repository`, `number`, `document`, `version`, `ticketId`, `nodes` = 100.
+
+More examples in the OpenAPI document: `empty`, `unreachable`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "record": {
+    "repository": "acme/gateway",
+    "number": 412
+  },
+  "processing": {
+    "state": "admitted",
+    "attempts": 1,
+    "failure": null,
+    "settledAt": "2026-12-20T09:11:00.000Z"
+  },
+  "operationId": "pull-acme-gateway-412",
+  "attempts": [
+    {
+      "runId": "run-3",
+      "actor": {
+        "kind": "provider",
+        "id": "provider"
+      },
+      "startedAt": "2026-12-20T09:10:00.000Z",
+      "endedAt": "2026-12-20T09:11:00.000Z",
+      "status": "completed",
+      "failure": null,
+      "usage": [
+        {
+          "model": "deepseek/deepseek-flash",
+          "purpose": "judgment",
+          "calls": 1,
+          "failed": 0,
+          "inputTokens": {
+            "known": 2140,
+            "unknownCalls": 0
+          },
+          "cachedInputTokens": {
+            "known": 1024,
+            "unknownCalls": 0
+          },
+          "outputTokens": {
+            "known": 310,
+            "unknownCalls": 0
+          },
+          "totalTokens": {
+            "known": 2450,
+            "unknownCalls": 0
+          }
+        }
+      ]
+    }
+  ],
+  "capture": {
+    "ref": {
+      "source_id": "source-pull-412"
+    },
+    "displayId": "S-9GCKE",
+    "source": {
+      "id": "source-pull-412",
+      "media_type": "text/x-diff",
+      "content_hash": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "captured_at": "2026-12-20T09:10:00.000Z",
+      "origin": {
+        "location": "https://github.com/acme/gateway/pull/412",
+        "version": "9f1c2d3"
+      },
+      "coverage": "The whole diff of the pull request."
+    }
+  },
+  "direct": {
+    "beliefs": [
+      {
+        "ref": {
+          "belief_id": "belief-gateway"
+        },
+        "belief": {
+          "ref": {
+            "belief_id": "belief-gateway"
+          },
+          "displayId": "B-KX4GV",
+          "kind": "observed",
+          "state": "active",
+          "subject": "Web gateway",
+          "aspect": "Upload limit",
+          "claim": "The web gateway refuses request bodies above 20 MB.",
+          "scope": "acme/gateway main at 9f1c2d3",
+          "confidence": "high",
+          "createdAt": "2026-12-20T09:11:00.000Z",
+          "retiredAt": null,
+          "origins": [
+            "https://github.com/acme/gateway/pull/412"
+          ]
+        },
+        "citations": [
+          {
+            "source_id": "source-pull-412",
+            "locator": "L8-L9"
+          }
+        ],
+        "isAdmitted": true
+      }
+    ],
+    "tickets": [
+      {
+        "finding": {
+          "id": "ticket-1",
+          "displayId": "F-6YR4B",
+          "question": "The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?",
+          "classification": "difference",
+          "delivery": "notify",
+          "proposer": {
+            "kind": "skeptic",
+            "id": "skeptic"
+          },
+          "publishedAt": "2026-12-20T09:26:00.000Z",
+          "topics": [
+            {
+              "id": "topic-upload-limits",
+              "name": "Upload limits"
+            }
+          ],
+          "isRead": false,
+          "status": "open",
+          "resolvedAt": null,
+          "processing": null,
+          "commentCount": 1
+        },
+        "via": [
+          {
+            "belief_id": "belief-gateway"
+          }
+        ]
+      }
+    ],
+    "omitted": []
+  },
+  "downstream": {
+    "beliefs": [
+      {
+        "belief": {
+          "ref": {
+            "belief_id": "belief-gap"
+          },
+          "displayId": "B-JDXYX",
+          "kind": "inferred",
+          "state": "active",
+          "subject": "Upload size",
+          "aspect": "Limit in the web client",
+          "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
+          "scope": "Web client",
+          "confidence": "high",
+          "createdAt": "2026-12-20T09:14:00.000Z",
+          "retiredAt": null,
+          "origins": []
+        },
+        "distance": 1,
+        "via": [
+          {
+            "belief_id": "belief-gateway"
+          }
+        ]
+      }
+    ],
+    "tickets": [],
+    "unlisted": 0,
+    "omitted": [],
+    "isComplete": true
+  },
+  "usage": [
+    {
+      "model": "deepseek/deepseek-flash",
+      "purpose": "judgment",
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 2140,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 1024,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 310,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 2450,
+        "unknownCalls": 0
+      }
+    }
+  ],
+  "missing": [],
+  "notShown": [
+    "private_reviews"
+  ]
 }
 ```
 
@@ -6562,7 +7082,7 @@ Response:
 
 ### GET /api/analytics/overview
 
-The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`. Operation `getAnalyticsOverview`. Errors: `not_implemented`.
+The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`. Operation `getAnalyticsOverview`.
 
 Query: `from`, `to`, `timeZone` = UTC.
 
@@ -6659,7 +7179,7 @@ Response:
 
 ### GET /api/analytics/tickets
 
-Published and resolved Tickets over time. Every filter narrows it. Operation `getTicketTrends`. Errors: `not_implemented`.
+Published and resolved Tickets over time. Every filter narrows it. Operation `getTicketTrends`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `topic`, `classification` (difference, open_question), `delivery` (board, notify).
 
@@ -6737,7 +7257,7 @@ Response:
 
 ### GET /api/analytics/beliefs
 
-Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality. Operation `getBeliefTrends`. Errors: `not_implemented`.
+Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality. Operation `getBeliefTrends`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `kind` (observed, asserted, inferred).
 
@@ -6822,7 +7342,7 @@ Response:
 
 ### GET /api/analytics/sources
 
-What each repository and all documents brought in, and how current each one is. Operation `getSourceStatistics`. Errors: `not_implemented`.
+What each repository and all documents brought in, and how current each one is. Operation `getSourceStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day.
 
@@ -6913,7 +7433,7 @@ Response:
 
 ### GET /api/analytics/topics
 
-How the Tickets that were published in a period spread over the active Topics. Operation `getTopicDistribution`. Errors: `not_implemented`.
+How the Tickets that were published in a period spread over the active Topics. Operation `getTopicDistribution`.
 
 Query: `from`, `to`, `timeZone` = UTC.
 
@@ -6962,7 +7482,7 @@ Response:
 
 ### GET /api/analytics/runs
 
-The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private. Operation `getRunStatistics`. Errors: `not_implemented`.
+The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private. Operation `getRunStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `role` (provider, investigator, skeptic, dream, assistant).
 
@@ -7065,7 +7585,7 @@ Response:
 
 ### GET /api/analytics/usage
 
-Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions. Operation `getUsageStatistics`. Errors: `not_implemented`.
+Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions. Operation `getUsageStatistics`.
 
 Query: `from`, `to`, `timeZone` = UTC, `interval` (day, week, month) = day, `role` (provider, investigator, skeptic, dream, assistant), `model`.
 
@@ -7281,7 +7801,8 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0012,
         "unknownCalls": 0
-      }
+      },
+      "isPaid": true
     },
     {
       "model": "deepseek/deepseek-pro",
@@ -7306,8 +7827,378 @@ Response:
       "estimatedCostUsd": {
         "known": null,
         "unknownCalls": 2
+      },
+      "isPaid": true
+    }
+  ],
+  "byProfile": [
+    {
+      "profile": "extraction",
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 4000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 1024,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 320,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 4320,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0007,
+        "unknownCalls": 0
+      }
+    },
+    {
+      "profile": "expert",
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 9120,
+        "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+        "known": 4096,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 830,
+        "unknownCalls": 1
+      },
+      "totalTokens": {
+        "known": 9950,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      }
+    },
+    {
+      "profile": "standard",
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 3000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 2048,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 250,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 3250,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0005,
+        "unknownCalls": 0
       }
     }
+  ],
+  "withoutRole": {
+    "calls": 0,
+    "failed": 0,
+    "inputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "cachedInputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "outputTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "totalTokens": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "estimatedCostUsd": {
+      "known": 0,
+      "unknownCalls": 0
+    }
+  },
+  "byTask": {
+    "tasks": [
+      {
+        "taskId": "document-upload-rules-1",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 2100,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 0,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 180,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2280,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0004,
+          "unknownCalls": 0
+        },
+        "role": "provider"
+      },
+      {
+        "taskId": "pull-request-gateway-41",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 1900,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 1024,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 140,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2040,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0003,
+          "unknownCalls": 0
+        },
+        "role": "provider"
+      },
+      {
+        "taskId": "investigate-1-1",
+        "calls": 2,
+        "failed": 0,
+        "inputTokens": {
+          "known": 9120,
+          "unknownCalls": 1
+        },
+        "cachedInputTokens": {
+          "known": 4096,
+          "unknownCalls": 1
+        },
+        "outputTokens": {
+          "known": 830,
+          "unknownCalls": 1
+        },
+        "totalTokens": {
+          "known": 9950,
+          "unknownCalls": 1
+        },
+        "estimatedCostUsd": {
+          "known": null,
+          "unknownCalls": 2
+        },
+        "role": "investigator"
+      },
+      {
+        "taskId": "explore-1-investigator-1",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 3000,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 2048,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 250,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 3250,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0005,
+          "unknownCalls": 0
+        },
+        "role": "investigator"
+      }
+    ],
+    "others": {
+      "tasks": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
+      }
+    }
+  },
+  "bySource": {
+    "sources": [
+      {
+        "kind": "document",
+        "name": "upload-rules.md",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 2100,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 0,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 180,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2280,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0004,
+          "unknownCalls": 0
+        },
+        "sharedCalls": 2
+      },
+      {
+        "kind": "repository",
+        "name": "acme/gateway",
+        "calls": 1,
+        "failed": 0,
+        "inputTokens": {
+          "known": 1900,
+          "unknownCalls": 0
+        },
+        "cachedInputTokens": {
+          "known": 1024,
+          "unknownCalls": 0
+        },
+        "outputTokens": {
+          "known": 140,
+          "unknownCalls": 0
+        },
+        "totalTokens": {
+          "known": 2040,
+          "unknownCalls": 0
+        },
+        "estimatedCostUsd": {
+          "known": 0.0003,
+          "unknownCalls": 0
+        },
+        "sharedCalls": 2
+      }
+    ],
+    "others": {
+      "sources": 0,
+      "calls": 0,
+      "failed": 0,
+      "inputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
+      }
+    },
+    "shared": {
+      "calls": 2,
+      "failed": 0,
+      "inputTokens": {
+        "known": 9120,
+        "unknownCalls": 1
+      },
+      "cachedInputTokens": {
+        "known": 4096,
+        "unknownCalls": 1
+      },
+      "outputTokens": {
+        "known": 830,
+        "unknownCalls": 1
+      },
+      "totalTokens": {
+        "known": 9950,
+        "unknownCalls": 1
+      },
+      "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      }
+    },
+    "unattributed": {
+      "calls": 1,
+      "failed": 0,
+      "inputTokens": {
+        "known": 3000,
+        "unknownCalls": 0
+      },
+      "cachedInputTokens": {
+        "known": 2048,
+        "unknownCalls": 0
+      },
+      "outputTokens": {
+        "known": 250,
+        "unknownCalls": 0
+      },
+      "totalTokens": {
+        "known": 3250,
+        "unknownCalls": 0
+      },
+      "estimatedCostUsd": {
+        "known": 0.0005,
+        "unknownCalls": 0
+      }
+    }
+  },
+  "excludes": [
+    "private_reviews",
+    "index_maintenance"
   ]
 }
 ```
@@ -7318,7 +8209,7 @@ Response:
 
 ### GET /api/discovery
 
-One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable. Operation `discover`. Errors: `not_implemented`.
+One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable. Operation `discover`.
 
 Query: `q`, `kinds`, `topic`, `status` (open, resolved), `classification` (difference, open_question), `state` (active, retired), `beliefKind` (observed, asserted, inferred), `participant`, `from`, `to`, `sort` (relevance, newest, oldest, title) = relevance, `limit` = 50, `offset` = 0.
 
@@ -7358,12 +8249,11 @@ Response:
       "matched": "words",
       "status": "active",
       "entity": {
-        "key": "belief:belief-rule@1",
+        "key": "belief:belief-rule",
         "ref": {
           "kind": "belief",
           "belief": {
-            "belief_id": "belief-rule",
-            "revision": 1
+            "belief_id": "belief-rule"
           }
         },
         "displayId": "B-4AT09",
@@ -7371,7 +8261,7 @@ Response:
         "destination": {
           "operation": "getBelief",
           "params": {
-            "beliefKey": "belief-rule@1"
+            "beliefId": "belief-rule"
           },
           "query": {}
         }
@@ -7383,12 +8273,11 @@ Response:
       "matched": "meaning",
       "status": "active",
       "entity": {
-        "key": "belief:belief-gateway@1",
+        "key": "belief:belief-gateway",
         "ref": {
           "kind": "belief",
           "belief": {
-            "belief_id": "belief-gateway",
-            "revision": 1
+            "belief_id": "belief-gateway"
           }
         },
         "displayId": "B-KX4GV",
@@ -7396,7 +8285,7 @@ Response:
         "destination": {
           "operation": "getBelief",
           "params": {
-            "beliefKey": "belief-gateway@1"
+            "beliefId": "belief-gateway"
           },
           "query": {}
         }
@@ -7408,12 +8297,11 @@ Response:
       "matched": "words",
       "status": "active",
       "entity": {
-        "key": "belief:belief-gap@1",
+        "key": "belief:belief-gap",
         "ref": {
           "kind": "belief",
           "belief": {
-            "belief_id": "belief-gap",
-            "revision": 1
+            "belief_id": "belief-gap"
           }
         },
         "displayId": "B-JDXYX",
@@ -7421,7 +8309,7 @@ Response:
         "destination": {
           "operation": "getBelief",
           "params": {
-            "beliefKey": "belief-gap@1"
+            "beliefId": "belief-gap"
           },
           "query": {}
         }
@@ -7597,7 +8485,7 @@ Response:
 
 ### GET /api/discovery/suggestions
 
-The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one. Operation `suggest`. Errors: `not_implemented`.
+The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only, and it leaves retired Beliefs out, because a suggestion cannot mark them. Cancel the request before the last one. Operation `suggest`.
 
 Query: `q`, `kinds`, `limit` = 8.
 
@@ -7644,12 +8532,11 @@ Response:
       }
     },
     {
-      "key": "belief:belief-rule@1",
+      "key": "belief:belief-rule",
       "ref": {
         "kind": "belief",
         "belief": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         }
       },
       "displayId": "B-4AT09",
@@ -7657,7 +8544,7 @@ Response:
       "destination": {
         "operation": "getBelief",
         "params": {
-          "beliefKey": "belief-rule@1"
+          "beliefId": "belief-rule"
         },
         "query": {}
       }
@@ -7670,7 +8557,7 @@ Response:
 
 ### GET /api/discovery/related/:key
 
-What the records connect directly with one record, by relation. `key` is that of its reference. Operation `listRelated`. Errors: `not_found`, `not_implemented`.
+What the records connect directly with one record, by relation. `key` is that of its reference. Operation `listRelated`. Errors: `not_found`.
 
 Query: `limit` = 10.
 
@@ -7703,12 +8590,11 @@ Response:
       "relation": "cites",
       "entities": [
         {
-          "key": "belief:belief-gap@1",
+          "key": "belief:belief-gap",
           "ref": {
             "kind": "belief",
             "belief": {
-              "belief_id": "belief-gap",
-              "revision": 1
+              "belief_id": "belief-gap"
             }
           },
           "displayId": "B-JDXYX",
@@ -7716,18 +8602,17 @@ Response:
           "destination": {
             "operation": "getBelief",
             "params": {
-              "beliefKey": "belief-gap@1"
+              "beliefId": "belief-gap"
             },
             "query": {}
           }
         },
         {
-          "key": "belief:belief-gateway@1",
+          "key": "belief:belief-gateway",
           "ref": {
             "kind": "belief",
             "belief": {
-              "belief_id": "belief-gateway",
-              "revision": 1
+              "belief_id": "belief-gateway"
             }
           },
           "displayId": "B-KX4GV",
@@ -7735,18 +8620,17 @@ Response:
           "destination": {
             "operation": "getBelief",
             "params": {
-              "beliefKey": "belief-gateway@1"
+              "beliefId": "belief-gateway"
             },
             "query": {}
           }
         },
         {
-          "key": "belief:belief-rule@1",
+          "key": "belief:belief-rule",
           "ref": {
             "kind": "belief",
             "belief": {
-              "belief_id": "belief-rule",
-              "revision": 1
+              "belief_id": "belief-rule"
             }
           },
           "displayId": "B-4AT09",
@@ -7754,7 +8638,7 @@ Response:
           "destination": {
             "operation": "getBelief",
             "params": {
-              "beliefKey": "belief-rule@1"
+              "beliefId": "belief-rule"
             },
             "query": {}
           }
@@ -7948,7 +8832,7 @@ Response:
 
 ### GET /api/me/assistant/conversations
 
-The own conversations with the assistant, the last used first. Operation `listConversations`. Errors: `not_implemented`.
+The own conversations with the assistant, the last used first. Operation `listConversations`.
 
 Query: `limit` = 50, `offset` = 0.
 
@@ -7981,7 +8865,7 @@ Response:
 
 ### POST /api/me/assistant/conversations
 
-Starts an empty one. Nothing is asked yet, and no model is called. Operation `createConversation`. Errors: `forbidden`, `not_implemented`.
+Starts an empty one. Nothing is asked yet, and no model is called. Operation `createConversation`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8014,7 +8898,7 @@ Response:
 
 ### GET /api/me/assistant/conversations/:conversationId
 
-One own conversation with its messages, also while an answer is being written. Operation `getConversation`. Errors: `not_found`, `not_implemented`.
+One own conversation with its messages, also while an answer is being written. Operation `getConversation`. Errors: `not_found`.
 
 More examples in the OpenAPI document: `answering`, `interrupted`, `failed`.
 
@@ -8045,7 +8929,7 @@ Response:
       "role": "assistant",
       "createdAt": "2026-12-20T09:40:00.000Z",
       "state": "completed",
-      "text": "The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].",
+      "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].",
       "citations": [
         {
           "number": 1,
@@ -8075,12 +8959,11 @@ Response:
         {
           "number": 2,
           "link": {
-            "key": "belief:belief-gateway@1",
+            "key": "belief:belief-gateway",
             "ref": {
               "kind": "belief",
               "belief": {
-                "belief_id": "belief-gateway",
-                "revision": 1
+                "belief_id": "belief-gateway"
               }
             },
             "displayId": "B-KX4GV",
@@ -8088,7 +8971,7 @@ Response:
             "destination": {
               "operation": "getBelief",
               "params": {
-                "beliefKey": "belief-gateway@1"
+                "beliefId": "belief-gateway"
               },
               "query": {}
             }
@@ -8126,7 +9009,7 @@ Response:
 
 ### DELETE /api/me/assistant/conversations/:conversationId
 
-Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes. Operation `deleteConversation`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes. Operation `deleteConversation`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -8148,7 +9031,7 @@ Response:
 
 ### POST /api/me/assistant/conversations/:conversationId/messages
 
-Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`, `not_implemented`.
+Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again. Operation `askAssistant`. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `interrupted`, `failed`, `withoutEvidence`, `conflict: answering`, `conflict: full`, `unavailable: noModel`.
 
@@ -8172,29 +9055,29 @@ event: citation
 data: {"type":"citation","citation":{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."}}
 
 event: delta
-data: {"type":"delta","text":"The rule allows uploads of up to 50 MB for every client [1]. "}
+data: {"type":"delta","text":"The rule allows uploads of up to 50 MB for every client [[cite:1]]. "}
 
 event: citation
-data: {"type":"citation","citation":{"number":2,"link":{"key":"belief:belief-gateway@1","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway","revision":1}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefKey":"belief-gateway@1"},"query":{}}},"excerpt":null}}
+data: {"type":"citation","citation":{"number":2,"link":{"key":"belief:belief-gateway","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway"}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefId":"belief-gateway"},"query":{}}},"excerpt":null}}
 
 event: delta
-data: {"type":"delta","text":"The web gateway refuses more than 20 MB [2]. "}
+data: {"type":"delta","text":"The web gateway refuses more than 20 MB [[cite:2]]. "}
 
 event: citation
 data: {"type":"citation","citation":{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}}
 
 event: delta
-data: {"type":"delta","text":"Whether that is intended is an open question [3]."}
+data: {"type":"delta","text":"Whether that is intended is an open question [[cite:3]]."}
 
 event: completed
-data: {"type":"completed","answer":{"id":"message-2","role":"assistant","createdAt":"2026-12-20T09:40:00.000Z","state":"completed","text":"The rule allows uploads of up to 50 MB for every client [1]. The web gateway refuses more than 20 MB [2]. Whether that is intended is an open question [3].","citations":[{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."},{"number":2,"link":{"key":"belief:belief-gateway@1","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway","revision":1}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefKey":"belief-gateway@1"},"query":{}}},"excerpt":null},{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}],"endedAt":"2026-12-20T09:40:06.000Z"}}
+data: {"type":"completed","answer":{"id":"message-2","role":"assistant","createdAt":"2026-12-20T09:40:00.000Z","state":"completed","text":"The rule allows uploads of up to 50 MB for every client [[cite:1]]. The web gateway refuses more than 20 MB [[cite:2]]. Whether that is intended is an open question [[cite:3]].","citations":[{"number":1,"link":{"key":"source:source-upload-rules-1","ref":{"kind":"source","source":{"source_id":"source-upload-rules-1","locator":"L3"}},"displayId":"S-YQ5AI","title":"document:upload-rules.md","destination":{"operation":"getSourceFragment","params":{"sourceId":"source-upload-rules-1"},"query":{"locator":"L3"}}},"excerpt":"Every client accepts uploads of up to 50 MB."},{"number":2,"link":{"key":"belief:belief-gateway","ref":{"kind":"belief","belief":{"belief_id":"belief-gateway"}},"displayId":"B-KX4GV","title":"The web gateway refuses request bodies above 20 MB.","destination":{"operation":"getBelief","params":{"beliefId":"belief-gateway"},"query":{}}},"excerpt":null},{"number":3,"link":{"key":"ticket:ticket-1","ref":{"kind":"ticket","ticketId":"ticket-1"},"displayId":"F-6YR4B","title":"The rule allows uploads of 50 MB, but the web gateway refuses more than 20 MB. Is the lower limit intended?","destination":{"operation":"getTicket","params":{"ticketId":"ticket-1"},"query":{}}},"excerpt":null}],"endedAt":"2026-12-20T09:40:06.000Z"}}
 ```
 
 </details>
 
 ### POST /api/me/assistant/conversations/:conversationId/messages/:messageId/stop
 
-Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is. Operation `stopAnswer`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is. Operation `stopAnswer`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -8212,7 +9095,7 @@ Response:
   "role": "assistant",
   "createdAt": "2026-12-20T09:40:00.000Z",
   "state": "interrupted",
-  "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+  "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
   "citations": [
     {
       "number": 1,
@@ -8250,7 +9133,7 @@ Response:
 
 ### GET /api/me/notifications
 
-The own notifications, the last first. Reading the list marks nothing. Operation `listNotifications`. Errors: `not_implemented`.
+The own notifications, the last first. Reading the list marks nothing. Operation `listNotifications`.
 
 Query: `unread` (true, false), `kind` (finding_published, pinned_topic, mentioned, ticket_resolved, conclusion_admitted, conclusion_failed, intake_failed, role_changed), `limit` = 50, `offset` = 0.
 
@@ -8336,8 +9219,7 @@ Response:
       "target": {
         "type": "belief",
         "belief": {
-          "belief_id": "belief-answer-ticket-3",
-          "revision": 1
+          "belief_id": "belief-answer-ticket-3"
         },
         "label": "Mobile gateway",
         "canOpen": true
@@ -8356,7 +9238,7 @@ Response:
 
 ### GET /api/me/notifications/counts
 
-How many notifications are unread, for a badge. Operation `countUnreadNotifications`. Errors: `not_implemented`.
+How many notifications are unread, for a badge. Operation `countUnreadNotifications`.
 
 <details><summary>Example</summary>
 
@@ -8382,7 +9264,7 @@ Response:
 
 ### PUT /api/me/notifications/:notificationId/read
 
-Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`. Operation `markNotificationRead`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`. Operation `markNotificationRead`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -8420,7 +9302,7 @@ Response:
 
 ### PUT /api/me/notifications/read
 
-Marks everything as read that was made before a moment. Again, it changes nothing. Operation `markAllNotificationsRead`. Errors: `forbidden`, `not_implemented`.
+Marks everything as read that was made before a moment. Again, it changes nothing. Operation `markAllNotificationsRead`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8457,7 +9339,7 @@ Response:
 
 ### GET /api/me/notification-preferences
 
-Which kinds make a notification for the member. Operation `getNotificationPreferences`. Errors: `not_implemented`.
+Which kinds make a notification for the member. Operation `getNotificationPreferences`.
 
 <details><summary>Example</summary>
 
@@ -8482,7 +9364,7 @@ Response:
 
 ### PATCH /api/me/notification-preferences
 
-Turns kinds on or off for the member. What is left out stays. Operation `updateNotificationPreferences`. Errors: `forbidden`, `not_implemented`.
+Turns kinds on or off for the member. What is left out stays. Operation `updateNotificationPreferences`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8517,7 +9399,7 @@ Response:
 
 ### GET /api/me/preferences
 
-Language and time zone of the member. Null follows the browser, also when that changes. Operation `getPreferences`. Errors: `not_implemented`.
+Language and time zone of the member. Null follows the browser, also when that changes. Operation `getPreferences`.
 
 <details><summary>Example</summary>
 
@@ -8534,7 +9416,7 @@ Response:
 
 ### PATCH /api/me/preferences
 
-Changes the own language or time zone. Null goes back to the browser, and what is left out stays. Operation `updatePreferences`. Errors: `forbidden`, `not_implemented`.
+Changes the own language or time zone. Null goes back to the browser, and what is left out stays. Operation `updatePreferences`. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -8559,7 +9441,7 @@ Response:
 
 ### GET /api/me/filters
 
-The own saved filters by name, for one list or for all. Operation `listSavedFilters`. Errors: `not_implemented`.
+The own saved filters by name, for one list or for all. Operation `listSavedFilters`.
 
 Query: `list` (findings, beliefs, judgments, activity, topics, members).
 
@@ -8605,7 +9487,7 @@ Response:
 
 ### POST /api/me/filters
 
-Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. Operation `createSavedFilter`. Errors: `forbidden`, `conflict`, `not_implemented`.
+Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them. Operation `createSavedFilter`. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -8648,7 +9530,7 @@ Response:
 
 ### PATCH /api/me/filters/:filterId
 
-Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list. Operation `updateSavedFilter`. Errors: `forbidden`, `not_found`, `conflict`, `not_implemented`.
+Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list. Operation `updateSavedFilter`. Errors: `forbidden`, `not_found`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -8683,7 +9565,7 @@ Response:
 
 ### DELETE /api/me/filters/:filterId
 
-Deletes one. `not_found` if it is gone already or belongs to somebody else. Operation `deleteSavedFilter`. Errors: `forbidden`, `not_found`, `not_implemented`.
+Deletes one. `not_found` if it is gone already or belongs to somebody else. Operation `deleteSavedFilter`. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -9500,8 +10382,7 @@ Response:
     "beliefs": [
       {
         "ref": {
-          "belief_id": "belief-gateway",
-          "revision": 1
+          "belief_id": "belief-gateway"
         },
         "claim": "The web gateway refuses request bodies above 20 MB.",
         "kind": "observed",
@@ -9962,8 +10843,7 @@ Response:
     "beliefs": [
       {
         "ref": {
-          "belief_id": "belief-rule",
-          "revision": 1
+          "belief_id": "belief-rule"
         },
         "claim": "Every client accepts uploads of up to 50 MB.",
         "kind": "asserted",
@@ -10215,6 +11095,199 @@ Response:
     "isSet": true,
     "isReadable": true
   }
+}
+```
+
+</details>
+
+### GET /api/settings/github/connection
+
+Asks GitHub now whose token is stored and what it reaches. A refusal is an answer, in `reason`. Operation `getGitHubConnection`. Only for an Admin. Errors: `forbidden`.
+
+More examples in the OpenAPI document: `noCredential`, `refused`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "credential": {
+    "isSet": true,
+    "isReadable": true
+  },
+  "account": {
+    "login": "acme-reader",
+    "kind": "user",
+    "url": "https://github.com/acme-reader"
+  },
+  "reach": "public_and_private"
+}
+```
+
+</details>
+
+### GET /api/settings/github/repositories
+
+Asks GitHub now for the repositories of the stored token, page by page, and says which ones were added already. If they cannot be listed, `reason` says why. It adds nothing. Operation `discoverRepositories`. Only for an Admin. Errors: `forbidden`.
+
+Query: `page` = 1, `limit` = 50.
+
+More examples in the OpenAPI document: `publicOnly`, `noCredential`, `insufficientPermission`, `rateLimited`, `noAnswer`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "reach": "public_and_private",
+  "items": [
+    {
+      "repository": "acme/design",
+      "url": "https://github.com/acme/design",
+      "defaultBranch": "main",
+      "visibility": "public",
+      "isArchivedOnGitHub": false,
+      "subscription": null
+    },
+    {
+      "repository": "acme/gateway",
+      "url": "https://github.com/acme/gateway",
+      "defaultBranch": "main",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": {
+        "enabled": true,
+        "archivedAt": null
+      }
+    },
+    {
+      "repository": "acme/legacy",
+      "url": "https://github.com/acme/legacy",
+      "defaultBranch": "main",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": {
+        "enabled": false,
+        "archivedAt": "2026-12-20T09:20:00.000Z"
+      }
+    },
+    {
+      "repository": "acme/reports",
+      "url": "https://github.com/acme/reports",
+      "defaultBranch": "master",
+      "visibility": "private",
+      "isArchivedOnGitHub": false,
+      "subscription": null
+    }
+  ],
+  "page": 1,
+  "limit": 50,
+  "hasNext": false
+}
+```
+
+</details>
+
+### GET /api/settings/github/repositories/:owner/:name
+
+Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here. Operation `inspectRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+
+More examples in the OpenAPI document: `otherBranch`, `notFound`, `conflict: archived`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "askedAt": "2026-12-20T09:41:00.000Z",
+  "reason": "available",
+  "meaning": "GitHub answered. Whether the pull requests of a repository can be read says its own access check.",
+  "retryAt": null,
+  "repository": "acme/gateway",
+  "collectedBranch": "main",
+  "remote": {
+    "defaultBranch": "main",
+    "visibility": "private",
+    "isArchivedOnGitHub": false
+  },
+  "collectsDefaultBranch": true
+}
+```
+
+</details>
+
+### GET /api/integrations/github/repositories/:owner/:name/syncs
+
+The last readings of the listing of one repository, the last first, with what each found or why it failed. At most 100 of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says `getRepository`. Operation `listRepositorySyncs`. Errors: `not_found`.
+
+Query: `limit` = 50, `offset` = 0.
+
+More examples in the OpenAPI document: `never`, `backfilling`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "items": [
+    {
+      "id": 13,
+      "kind": "sync",
+      "outcome": "completed",
+      "startedAt": "2026-12-20T09:28:00.000Z",
+      "endedAt": "2026-12-20T09:28:00.000Z",
+      "durationMs": 0,
+      "found": 0,
+      "failure": null,
+      "pullRequests": []
+    },
+    {
+      "id": 12,
+      "kind": "sync",
+      "outcome": "completed",
+      "startedAt": "2026-12-20T09:10:00.000Z",
+      "endedAt": "2026-12-20T09:10:00.000Z",
+      "durationMs": 0,
+      "found": 1,
+      "failure": null,
+      "pullRequests": [
+        {
+          "number": 412,
+          "taskId": "pull-request/acme/gateway/412"
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "kind": "sync",
+      "outcome": "failed",
+      "startedAt": "2026-12-20T09:05:00.000Z",
+      "endedAt": "2026-12-20T09:05:00.000Z",
+      "durationMs": 0,
+      "found": 0,
+      "failure": {
+        "code": "unavailable",
+        "message": "GitHub could not be reached or did not answer in time",
+        "retryable": true
+      },
+      "pullRequests": []
+    }
+  ],
+  "total": 3,
+  "limit": 50,
+  "offset": 0
 }
 ```
 

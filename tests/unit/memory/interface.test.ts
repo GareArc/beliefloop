@@ -23,7 +23,7 @@ async function arrange(count = 2) {
     as(ActorKind.Provider),
   )
   if (result.status !== MutationStatus.Committed) throw new Error(result.status)
-  return { core, refs: result.commit.changes.map(change => change.after) }
+  return { core, refs: result.commit.changes.map(change => change.belief) }
 }
 
 // SIMULATED projection that answers what it is told.

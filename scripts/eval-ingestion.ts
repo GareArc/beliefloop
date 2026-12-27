@@ -49,17 +49,17 @@ async function evaluate(): Promise<number> {
     const beliefs =
       result.status === AdmissionStatus.Admitted
         ? await Promise.all(
-            result.commit.changes.map(async ({ after }) => {
-              const read = await app.core.get(after)
-              if (read.status !== ReadStatus.Ok) throw new Error(`${after.belief_id} cannot be read`)
-              const { id, revision, recorded_at, basis, ...belief } = read.value.belief
+            result.commit.changes.map(async ({ belief: ref }) => {
+              const read = await app.core.get(ref)
+              if (read.status !== ReadStatus.Ok) throw new Error(`${ref.belief_id} cannot be read`)
+              const { id, created_at, created_watermark, basis, ...belief } = read.value
               const evidence = await Promise.all(
                 basis.source_refs.map(async ref => {
                   const cited = await app.core.readSource(ref)
                   return { locator: ref.locator ?? "whole", cited: cited.status === ReadStatus.Ok ? decode(cited.value.bytes) : null }
                 }),
               )
-              return { ref: `${id}@${revision}`, ...belief, reason: basis.reason, evidence }
+              return { ref: id, ...belief, reason: basis.reason, evidence }
             }),
           )
         : []
@@ -94,14 +94,14 @@ async function evaluate(): Promise<number> {
     const taskId = await ingestion.text.taskIdOf(signal)
     const result = await report(source.id, "text", taskId, await ingestion.text.deliver(signal))
     // The reply below answers about the line that the partial capture S-02 shows. In the product an Investigator picks
-    // the target of a Review. Here the evaluator picks the admitted Belief that cites that line, if there is one.
+    // the target of a Ticket. Here the evaluator picks the admitted Belief that cites that line, if there is one.
     if (source.id === "S-02" && result.status === AdmissionStatus.Admitted) {
-      enterpriseObservation = await findCiting(result.commit.changes.map(({ after }) => after), "L5")
+      enterpriseObservation = await findCiting(result.commit.changes.map(({ belief }) => belief), "L5")
     }
   }
 
   // The two replies of publishing-defaults are standalone statements: a Teach of one turn. The fixtures show the
-  // Final Resolution of a Review and a conversation.
+  // Final Resolution of a Ticket and a conversation.
   const teaches: [string, string, BeliefRef | undefined][] = [
     ["both-editions", replies["both-editions"]!, enterpriseObservation],
     ["enterprise-restricted", replies["enterprise-restricted"]!, undefined],
@@ -114,23 +114,23 @@ async function evaluate(): Promise<number> {
       ...(target && { target }),
     }
     const taskId = await ingestion.human.taskIdOf(signal)
-    await report(`reply ${name}${target ? ` about ${target.belief_id}@${target.revision}` : ""}`, "human", taskId, await ingestion.human.deliver(signal))
+    await report(`reply ${name}${target ? ` about ${target.belief_id}` : ""}`, "human", taskId, await ingestion.human.deliver(signal))
   }
   for (const [name, fixture] of Object.entries(fixtures).filter(([name]) => !name.startsWith("_"))) {
-    // An Answer names its Review and that Review's exact target. Here the evaluator picks the S-02 Belief as the target.
-    if (fixture.reviewId && !enterpriseObservation) {
+    // An Answer names its Ticket and that Ticket's exact target. Here the evaluator picks the S-02 Belief as the target.
+    if (fixture.ticketId && !enterpriseObservation) {
       cases.push({ case: `fixture ${name}`, provider: "human", status: "skipped: no S-02 Belief to target" })
       continue
     }
     const signal = signalOf(fixture, `eval-fixture-${name}`, enterpriseObservation)
     const taskId = await ingestion.human.taskIdOf(signal)
     const result = await report(`fixture ${name}`, "human", taskId, await ingestion.human.deliver(signal))
-    const refs = result.status === AdmissionStatus.Admitted ? result.commit.changes.map(({ after }) => after) : []
+    const refs = result.status === AdmissionStatus.Admitted ? result.commit.changes.map(({ belief }) => belief) : []
     const beliefs = await Promise.all(
       refs.map(async ref => {
         const read = await app.core.get(ref)
         if (read.status !== ReadStatus.Ok) throw new Error(`${ref.belief_id} cannot be read`)
-        return read.value.belief
+        return read.value
       }),
     )
     // A regression check, not a judgment of meaning: status, count and which turns each Belief cites.
@@ -146,7 +146,7 @@ async function evaluate(): Promise<number> {
 async function findCiting(refs: BeliefRef[], locator: string): Promise<BeliefRef | undefined> {
   for (const ref of refs) {
     const read = await app.core.get(ref)
-    if (read.status === ReadStatus.Ok && read.value.belief.basis.source_refs.some(cited => cited.locator === locator)) return ref
+    if (read.status === ReadStatus.Ok && read.value.basis.source_refs.some(cited => cited.locator === locator)) return ref
   }
   return undefined
 }

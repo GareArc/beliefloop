@@ -114,7 +114,7 @@ export async function observe(core: LifecycleManager, id: string, fields: Partia
   const basis = { source_refs: [{ source_id: capture.source.id }], premise_refs: [], reason: "Read from the capture" }
   const neutral = { aspect: "Behavior", scope: `Fixture ${id}` }
   const { changes } = await admit(core, `op-${id}`, capture, [draft({ basis, ...neutral, ...fields })])
-  return changes[0]!.after
+  return changes[0]!.belief
 }
 
 // Many small commits, each with one Belief, until the Space reaches `watermark`.
@@ -124,7 +124,7 @@ export async function commitUntil(core: LifecycleManager & { snapshot(): Promise
   }
 }
 
-// SIMULATED second projection for the lag and fusion tests. Ranks heads by shared words over the commits up to `held`.
+// SIMULATED second projection for the lag and fusion tests. Ranks Beliefs by shared words over the commits up to `held`.
 // `unavailable` makes it unable to answer, `extra` adds hits that no canonical record has.
 export class LaggingProjection implements SearchProjection {
   readonly name = "simulated.lagging"
@@ -136,32 +136,32 @@ export class LaggingProjection implements SearchProjection {
 
   async progress(): Promise<ProjectionProgress> {
     if (this.unavailable) throw new OperationError(OperationErrorCode.Unavailable, "The simulated index is down")
-    return { projection: this.name, checkpoint: (await this.heads()).checkpoint, status: ProjectionStatus.Ready }
+    return { projection: this.name, checkpoint: (await this.indexed()).checkpoint, status: ProjectionStatus.Ready }
   }
 
   async search(query: SearchQuery): Promise<ProjectionReadResult> {
     const progress = await this.progress()
     const wanted = words(query.text)
-    const { heads } = await this.heads()
-    const hits = heads
+    const { beliefs } = await this.indexed()
+    const hits = beliefs
       .filter(belief => query.include_retired || belief.state !== "retired")
-      .map(belief => ({ ref: { belief_id: belief.id, revision: belief.revision }, score: overlap(wanted, words(belief.claim)) }))
+      .map(belief => ({ ref: { belief_id: belief.id }, score: overlap(wanted, words(belief.claim)) }))
       .filter(({ score }) => score > 0)
       .sort((a, b) => b.score - a.score || a.ref.belief_id.localeCompare(b.ref.belief_id))
       .map(({ ref }) => ref)
     return {
       ...progress,
-      coverage: `Simulated: heads through commit ${progress.checkpoint}`,
+      coverage: `Simulated: Beliefs through commit ${progress.checkpoint}`,
       limitations: ["Simulated word overlap"],
       hits: [...hits, ...this.extra].slice(0, query.limit),
     }
   }
 
-  private async heads() {
+  private async indexed() {
     const entries = await this.feed.read({ after: 0, limit: this.held ?? Number.MAX_SAFE_INTEGER })
-    const heads = new Map<string, Belief>()
-    for (const belief of entries.flatMap(entry => entry.revisions)) heads.set(belief.id, belief)
-    return { checkpoint: entries.at(-1)?.commit.watermark ?? 0, heads: [...heads.values()] }
+    const beliefs = new Map<string, Belief>()
+    for (const belief of entries.flatMap(entry => entry.beliefs)) beliefs.set(belief.id, belief)
+    return { checkpoint: entries.at(-1)?.commit.watermark ?? 0, beliefs: [...beliefs.values()] }
   }
 }
 

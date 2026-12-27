@@ -2,7 +2,7 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
 import { OperationError, OperationErrorCode } from "../../../contracts"
 import { createGitHubReader } from "../../../src/infrastructure/github/reader"
-import { AccessRefused, AccessStatus, RateLimited } from "../../../src/modules/sources"
+import { AccessRefused, AccessStatus, RateLimited, TokenRefused } from "../../../src/modules/sources"
 
 const TOKEN = "ghp_not-a-real-token"
 const NOW = new Date("2026-03-04T00:00:00.000Z")
@@ -127,4 +127,81 @@ test("a token is checked by itself, whichever one is in use, and the answer is i
   expect(await failureOf(reader().checkToken(TOKEN))).toBeInstanceOf(AccessRefused)
   answer = () => Response.json({ resources: { core: { limit: 1, remaining: 1, reset: 1e15 } } })
   expect((await failureOf(reader().checkToken(TOKEN))).code).toBe(OperationErrorCode.Unavailable)
+})
+
+const REMOTE = { full_name: "Example/Harbor", default_branch: "trunk", private: true, visibility: "internal", archived: true, permissions: { admin: true } }
+
+test("the account, the visible repositories and one of them are read with what the token reaches", async () => {
+  const headers = { "x-oauth-scopes": "read:org, repo", link: '<https://x/user/repos?page=4>; rel="next"' }
+  answer = ({ url }) => {
+    const { pathname } = new URL(url)
+    if (pathname === "/user") return Response.json({ login: "harbor-bot[bot]", type: "Bot", email: "private@example.com" }, { headers })
+    // Without a visibility, as an older GitHub Enterprise answers.
+    return Response.json(pathname === "/user/repos" ? [REMOTE, { full_name: "example/web", default_branch: "main", private: false }] : REMOTE, { headers })
+  }
+  expect(await reader(TOKEN).readAccount()).toEqual({ login: "harbor-bot[bot]", kind: "bot", reach: "public_and_private" })
+  const harbor = { repository: "example/harbor", defaultBranch: "trunk", visibility: "internal", isArchivedOnGitHub: true } as const
+  expect(await reader(TOKEN).listRepositories({ page: 3, limit: 2 })).toEqual({
+    repositories: [harbor, { repository: "example/web", defaultBranch: "main", visibility: "public", isArchivedOnGitHub: false }],
+    hasNext: true,
+    reach: "public_and_private",
+  })
+  expect(Object.fromEntries(new URL(requests[1]!.url).searchParams)).toEqual({ sort: "full_name", per_page: "2", page: "3" })
+  expect(await reader().readRepository("example/harbor")).toEqual(harbor)
+  expect(requests.at(-1)!.headers.has("authorization")).toBe(false)
+})
+
+test.each([
+  [{ "x-oauth-scopes": "read:org" }, "public_only"],
+  [{ "x-oauth-scopes": "public_repo, repo:status" }, "public_only"],
+  [{}, "unknown"],
+  // Bun drops a header without a value, so a classic token without scopes looks like one that has none to name.
+  [{ "x-oauth-scopes": "" }, "unknown"],
+] as const)("the scopes %j reach %s", async (headers, reach) => {
+  answer = () => Response.json({ login: "robin", type: "User" }, { headers })
+  expect((await reader(TOKEN).readAccount()).reach).toBe(reach)
+})
+
+test("a token that is not accepted is told from one that may not do this", async () => {
+  answer = () => Response.json({}, { status: 401 })
+  expect(await failureOf(reader(TOKEN).readAccount())).toBeInstanceOf(TokenRefused)
+  answer = () => Response.json({}, { status: 403 })
+  const denied = await failureOf(reader(TOKEN).readAccount())
+  expect(denied).toBeInstanceOf(AccessRefused)
+  expect(denied).not.toBeInstanceOf(TokenRefused)
+})
+
+test("the token follows a renamed repository on the same address and never reaches another one", async () => {
+  const elsewhere: Headers[] = []
+  const other = Bun.serve({
+    port: 0,
+    fetch({ headers }) {
+      elsewhere.push(new Headers(headers))
+      return Response.json(REMOTE)
+    },
+  })
+  try {
+    const redirect = (location: string) => new Response(null, { status: 301, headers: { location } })
+    answer = ({ url }) => (new URL(url).pathname === "/repositories/7" ? Response.json(REMOTE) : redirect("/repositories/7"))
+    expect((await reader(TOKEN).readRepository("example/old")).repository).toBe("example/harbor")
+    expect(requests.map(({ headers }) => headers.get("authorization"))).toEqual([`Bearer ${TOKEN}`, `Bearer ${TOKEN}`])
+
+    // Another port, another scheme and an address that is none.
+    for (const location of [`${other.url.origin}/repositories/7`, `https://${server.url.host}/repositories/7`, "http://", `//${other.url.host}/x`]) {
+      answer = () => redirect(location)
+      expect(await failureOf(reader(TOKEN).readRepository("example/old"))).toMatchObject({ code: OperationErrorCode.Unavailable })
+    }
+    // A link to the next page is no address to go to either.
+    answer = () => Response.json([REMOTE], { headers: { link: `<${other.url.origin}/user/repos?page=2>; rel="next"` } })
+    const github = reader(TOKEN)
+    for (const page of [1, 2]) await github.listRepositories({ page, limit: 1 })
+    expect(elsewhere).toEqual([])
+
+    requests = []
+    answer = () => redirect("/again")
+    expect(await failureOf(reader(TOKEN).readRepository("example/old"))).toMatchObject({ code: OperationErrorCode.Unavailable })
+    expect(requests).toHaveLength(4)
+  } finally {
+    await other.stop(true)
+  }
 })

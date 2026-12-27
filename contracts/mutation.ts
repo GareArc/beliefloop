@@ -15,8 +15,8 @@ export const Replacement = z.union([
 ])
 export type Replacement = z.infer<typeof Replacement>
 
-// Content never changes. A correction creates a new Belief and retires the old one, in one batch if one producer does
-// both, and the retirement can then name its replacement. `target` is the head that the producer read.
+// Content never changes, and nothing brings a retired Belief back. A correction creates a new Belief and retires the old
+// one, in one batch if one producer does both, and the retirement can then name its replacement.
 export const Mutation = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal(MutationType.Create), draft: BeliefDraft }),
   z.strictObject({
@@ -110,15 +110,7 @@ export function findForbiddenWrite({ actor, sources = [], mutations }: MutationB
   return null
 }
 
-export const BeliefChange = z
-  .strictObject({ before: BeliefRef.nullable(), after: BeliefRef })
-  .refine(
-    ({ before, after }) =>
-      before
-        ? before.belief_id === after.belief_id && after.revision === before.revision + 1
-        : after.revision === 1,
-    "must create revision 1 or advance one Belief by one revision",
-  )
+export const BeliefChange = z.strictObject({ type: z.enum(MutationType), belief: BeliefRef })
 export type BeliefChange = z.infer<typeof BeliefChange>
 
 // `changes[i]` is the result of `mutations[i]`.
@@ -147,10 +139,9 @@ const MUTATION_REJECTIONS = [
     issues: z.array(z.strictObject({ path: z.array(z.union([z.string(), z.int()])), message: Text })).min(1),
   }),
   z.strictObject({ status: z.literal(MutationStatus.Forbidden), reason: Text }),
-  z.strictObject({
-    status: z.literal(MutationStatus.Conflict),
-    conflicts: z.array(z.strictObject({ target: BeliefRef, head: BeliefRef })).min(1),
-  }),
+  // Another operation retired these first: a Belief that this batch retires or names as a replacement. Nothing of the
+  // batch was written, and that retirement stays as it is.
+  z.strictObject({ status: z.literal(MutationStatus.Conflict), retired: z.array(BeliefRef).min(1) }),
   z.strictObject({ status: z.literal(MutationStatus.IdempotencyMismatch), operation_id: Id }),
   // The write may have happened. Retry with the same operation ID and payload, or look the commit up.
   z.strictObject({ status: z.literal(MutationStatus.Unavailable), reason: Text }),
@@ -173,12 +164,12 @@ export interface LifecycleManager {
   findCommit(operationId: Id): Promise<ReadOutcome<Commit>>
 }
 
-// `revisions[i]` is the content of `commit.changes[i].after`.
-export const CommitFeedEntry = z.strictObject({ commit: Commit, revisions: z.array(Belief).min(1) })
+// `beliefs[i]` is the Belief of `commit.changes[i]` as this commit left it, whatever happened to it since.
+export const CommitFeedEntry = z.strictObject({ commit: Commit, beliefs: z.array(Belief).min(1) })
 export type CommitFeedEntry = z.infer<typeof CommitFeedEntry>
 
 export interface CommitFeed {
   read(input: { after: Watermark; limit: number }): Promise<CommitFeedEntry[]>
-  // Every current head, retired ones included, as of one watermark. Replay from there to rebuild.
-  snapshot(): Promise<{ watermark: Watermark; heads: Belief[] }>
+  // Every Belief, retired ones included, as of one watermark. Replay from there to rebuild.
+  snapshot(): Promise<{ watermark: Watermark; beliefs: Belief[] }>
 }

@@ -1,4 +1,5 @@
-import { API_ERROR_STATUS, API_OPERATIONS, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type OperationInput, type OperationResult, SESSION_COOKIE } from "../../contracts/http"
+import { API_ERROR_STATUS, API_OPERATIONS, ApiFailure, AssistantEvent, type ApiOperations, AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type OperationInput, type OperationResult, SESSION_COOKIE } from "../../contracts/http"
+import { eventsIn } from "../requests"
 import type { PersonName } from "./people"
 
 type Name = keyof ApiOperations
@@ -61,6 +62,15 @@ export function createBrowsers(base: string, doubles: string) {
       return { status, code, message }
     }
 
+    // Asks the assistant and reads the whole answer, event by event.
+    async function ask(conversationId: string, text: string): Promise<AssistantEvent[]> {
+      const path = API_OPERATIONS.askAssistant.path.replace(":conversationId", encodeURIComponent(conversationId))
+      const response = await request(path, { method: HttpMethod.Post, headers: { "Content-Type": "application/json", Origin: base }, body: JSON.stringify({ text }) })
+      await note("askAssistant", response.status)
+      if (response.status !== 200) throw new Error(`askAssistant answered with ${response.status}: ${await response.text()}`)
+      return eventsIn(await response.text()).map(event => AssistantEvent.parse(event))
+    }
+
     // A step of the first setup, which needs no session.
     async function step<K extends "getSetupStatus" | "redeemSetupCode" | "getSetupSignIn" | "saveSetupSignIn" | "testSetupSignIn">(name: K, body: object = {}): Promise<{ status: number; body: NonNullable<ExchangeResult<(typeof AUTH_EXCHANGES)[K]>["body"]> }> {
       const { method, path, response: schema } = AUTH_EXCHANGES[name] as Exchange
@@ -69,13 +79,6 @@ export function createBrowsers(base: string, doubles: string) {
       await note(name, response.status)
       const payload = await response.json()
       return { status: response.status, body: (response.status === 200 ? schema.parse(payload) : payload) as never }
-    }
-
-    // Without a check against the contract, for a server of an earlier version.
-    async function raw(method: string, path: string, body?: object): Promise<any> {
-      const response = await request(path, { method, ...(body && { body: JSON.stringify(body), headers: { "Content-Type": "application/json", Origin: base } }) })
-      if (!response.ok) throw new Error(`${path} answered with ${response.status}: ${await response.text()}`)
-      return response.json()
     }
 
     // Returns where the browser ends. The simulated Google answers as the given person at once.
@@ -102,12 +105,8 @@ export function createBrowsers(base: string, doubles: string) {
       return status
     }
 
-    return { jar, call, refused, signIn, signOut, step, raw, session: () => jar.get(SESSION_COOKIE) }
+    return { jar, call, refused, ask, signIn, signOut, step, session: () => jar.get(SESSION_COOKIE) }
   }
-  // Another version answers from now on.
-  const forget = () => {
-    declared = null
-  }
-  return { browser, used, forget }
+  return { browser, used }
 }
 export type Browser = ReturnType<ReturnType<typeof createBrowsers>["browser"]>

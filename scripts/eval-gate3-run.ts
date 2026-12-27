@@ -443,7 +443,7 @@ export async function commitsOf({ core }: Pick<Application, "core">): Promise<Co
 }
 
 async function sourcesOf({ core }: Application, commits: CommitFeedEntry[]): Promise<SourceRecord[]> {
-  const ids = new Set(commits.flatMap(({ revisions }) => revisions.flatMap(({ basis }) => basis.source_refs.map(({ source_id }) => source_id))))
+  const ids = new Set(commits.flatMap(({ beliefs }) => beliefs.flatMap(({ basis }) => basis.source_refs.map(({ source_id }) => source_id))))
   const reads = await Promise.all([...ids].map(source_id => core.readSource({ source_id })))
   return reads.flatMap(read =>
     read.status === ReadStatus.Ok
@@ -452,11 +452,11 @@ async function sourcesOf({ core }: Application, commits: CommitFeedEntry[]): Pro
   )
 }
 
-export const refOf = ({ id, revision }: Belief): BeliefRef => ({ belief_id: id, revision })
-
-// These Beliefs and, for each that was inferred, what it rests on.
+// These Beliefs and, for each that was inferred, what it rests on. Each comes with the operation that created it.
 export function evidenceBehind(refs: BeliefRef[], commits: CommitFeedEntry[]): Map<string, { belief: Belief; operationId: Id }> {
-  const known = new Map(commits.flatMap(({ commit, revisions }) => revisions.map(belief => [beliefKey(refOf(belief)), { belief, operationId: commit.operation_id }] as const)))
+  const known = new Map<string, { belief: Belief; operationId: Id }>()
+  // The feed is in order, so the first entry of a Belief is its creation. A second one is its retirement.
+  for (const { commit, beliefs } of commits) for (const belief of beliefs) if (!known.has(belief.id)) known.set(belief.id, { belief, operationId: commit.operation_id })
   const found = new Map<string, { belief: Belief; operationId: Id }>()
   const visit = (ref: BeliefRef) => {
     const key = beliefKey(ref)
@@ -537,8 +537,8 @@ function leaksIn(runs: RunRecord[], { branches }: Plan, { replies }: ScenarioInp
 
 // The same words for every known claim. It costs no call of a remote model and shows that a clone retrieves the same.
 async function searchFingerprint(app: Application): Promise<string> {
-  const { heads } = await app.core.snapshot()
-  const claims = heads.filter(({ state }) => state === BeliefState.Active).map(({ claim }) => claim)
+  const { beliefs } = await app.core.snapshot()
+  const claims = beliefs.filter(({ state }) => state === BeliefState.Active).map(({ claim }) => claim)
   const results: unknown[] = []
   for (const claim of claims.sort()) {
     const { hits, contributions } = await app.memory.read.search({ text: claim, limit: 10 }, { outsideRun: true })

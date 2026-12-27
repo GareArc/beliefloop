@@ -55,10 +55,14 @@ export interface TraceCatalog {
   eventsOf(runIds: Id[]): Promise<TraceEvent[]>
 }
 
-// The canonical records that a trace refers to. Exact lookups only, so that history never depends on a head or an index.
+// The canonical records that a trace refers to. Exact lookups only, so that history never depends on an index.
 // The stores of M1 fit this shape as they are.
 export type CanonicalFacts = {
   beliefs: Pick<CanonicalReader, "get">
   sources: { findSource(sourceId: Id): Promise<ReadOutcome<Source>> }
-  log: Pick<LifecycleManager, "findCommit"> & { findCommitOf(revision: BeliefRef): Promise<ReadOutcome<Commit>> }
+  log: Pick<LifecycleManager, "findCommit"> & {
+    // The commit that created this Belief, and the one that retired it.
+    findCreation(ref: BeliefRef): Promise<ReadOutcome<Commit>>
+    findRetirement(ref: BeliefRef): Promise<ReadOutcome<Commit>>
+  }
 }

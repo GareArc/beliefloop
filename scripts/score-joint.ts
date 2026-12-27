@@ -185,13 +185,13 @@ console.log(
 const clusterFile = Bun.file(`${values.out}/clusters.json`)
 if (await clusterFile.exists()) {
   const clusters = (await clusterFile.json()) as { refreshMs: number; membership: Record<string, string[]> } & Record<string, Expansion[] & Expansion>
-  console.log("\n### Expansion by exact revision (limit 20)\n")
+  console.log("\n### Expansion of one Belief (limit 20)\n")
   const rows = ["memory.cluster", "memory.neighbors"].map(capability => {
     const expansions = clusters[capability]!
     const sum = (count: (expansion: Expansion) => number) => expansions.reduce((all, expansion) => all + count(expansion), 0)
     const found = ({ seed, hits }: Expansion) => hits.filter(ref => relevantTo(seed).has(ref))
     const cross = ({ hits }: Expansion) => hits.filter(ref => fixtureOf.get(ref) !== run.seed)
-    const stale = clusters[`${capability} at an unindexed revision`] as unknown as Expansion
+    const unindexed = clusters[`${capability} of an unindexed Belief`] as unknown as Expansion
     return [
       capability,
       `${sum(expansion => found(expansion).length)}/${total}`,
@@ -200,10 +200,10 @@ if (await clusterFile.exists()) {
       sum(expansion => cross(expansion).length - found(expansion).length),
       sum(({ hits }) => hits.filter(ref => fixtureOf.get(ref) === run.seed).length),
       fixed(quantile(expansions.map(({ ms }) => ms), 0.5), 1),
-      `${stale.hits.length} hits: ${stale.limitations[0]}`,
+      `${unindexed.hits.length} hits: ${unindexed.limitations[0]}`,
     ]
   })
-  console.log(table(["Capability", "Relevant", "Relevant and absent from default search", "Cross-source hits", "Cross-source noise", "Siblings", "Median ms", "Unindexed revision"], rows))
+  console.log(table(["Capability", "Relevant", "Relevant and absent from default search", "Cross-source hits", "Cross-source noise", "Siblings", "Median ms", "Unindexed Belief"], rows))
   const members = Object.values(clusters.membership).map(refs => [...new Set(refs.map(ref => fixtureOf.get(ref)))].join("+") + ` (${refs.length})`)
   console.log(`\nRefresh ${clusters.refreshMs} ms. ${members.length} clusters: ${members.join(", ")}.`)
 }

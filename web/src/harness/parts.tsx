@@ -45,7 +45,7 @@ export function Actor({ actor: { kind, id } }: { actor: ActorRef }) {
 export function BeliefLink({ to, children }: { to: BeliefRef; children?: ReactNode }) {
   return (
     <To view="belief" id={beliefKey(to)}>
-      {displayId("B", to.belief_id)}@{to.revision} {children}
+      {displayId("B", to.belief_id)} {children}
     </To>
   )
 }

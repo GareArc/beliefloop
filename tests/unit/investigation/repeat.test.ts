@@ -25,10 +25,10 @@ async function replay(id: Id, overrides: object = {}) {
   } as unknown as Session
   const related = open.map(ticket => {
     const { question, reason, reviewReason } = rows.get(ticket)!
-    return { id: ticket, question, reason, classification: null, basis: { reason: reviewReason } } as unknown as Ticket
+    return { id: ticket, question, reason, classification: "open_question", basis: { reason: reviewReason } } as unknown as Ticket
   })
   const { question, reason, premises } = rows.get(id)!
-  const compared = await compare(session, { question, reason, classification: null, argument: premises.join(" ") }, related)
+  const compared = await compare(session, { question, reason, classification: "open_question", argument: premises.join(" ") }, related)
   return { compared, prompt: asked[0]!.messages[0]!.content }
 }
 

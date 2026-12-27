@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
-import { bigint, check, foreignKey, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { ActorKind, Basis, BeliefKind, BeliefRef, Confidence, Id } from "../../../../contracts"
+import { bigint, check, foreignKey, index, integer, pgTable, unique } from "drizzle-orm/pg-core"
+import type { ActorKind, Basis, BeliefKind, Confidence, Id } from "../../../../contracts"
 import { bytes, exactText, instant, jsonb } from "../columns"
 
-// One row. Every writer locks it first, so commits happen in watermark order. Migration 0001 inserts it.
+// One row. Every writer locks it first, so commits happen in watermark order. The baseline migration inserts it.
 export const beliefSpace = pgTable(
   "belief_space",
   { id: integer().primaryKey(), watermark: bigint({ mode: "number" }).notNull() },
@@ -35,47 +35,42 @@ export const commits = pgTable(
   table => [unique("commits_operation_id_unique").on(table.operationId)],
 )
 
-// `position` is the index of the mutation in its commit. Rows are never rewritten, so `state` still holds "open" or
-// "held" in a row from before version 0.6, and a reader maps it. Migration 0004 lets new rows say only "active" or
-// "retired", with a constraint that does not check the old rows. Drizzle cannot express that, so it stands only there.
-export const beliefRevisions = pgTable(
-  "belief_revisions",
+// One row for each Belief, for good. The first columns are written once, at the creation. The last ones are empty until the
+// one retirement and are written once as well. A trigger of the baseline migration refuses every other change, so not even
+// a wrong statement can reword a Belief, retire it twice or bring it back. `position` is the index of the mutation in its
+// commit.
+export const beliefs = pgTable(
+  "beliefs",
   {
-    beliefId: exactText("belief_id").notNull(),
-    revision: integer().notNull(),
-    watermark: bigint({ mode: "number" }).notNull(),
-    position: integer().notNull(),
+    id: exactText().$type<Id>().primaryKey(),
+    createdWatermark: bigint("created_watermark", { mode: "number" }).notNull(),
+    createdPosition: integer("created_position").notNull(),
+    createdAt: instant("created_at").notNull(),
     subject: exactText().notNull(),
     aspect: exactText().notNull(),
     claim: exactText().notNull(),
     scope: exactText().notNull(),
     kind: exactText().$type<BeliefKind>().notNull(),
-    state: exactText().notNull(),
     confidence: exactText().$type<Confidence>().notNull(),
     basis: jsonb().$type<Basis>().notNull(),
+    retiredWatermark: bigint("retired_watermark", { mode: "number" }),
+    retiredPosition: integer("retired_position"),
+    retiredAt: instant("retired_at"),
     retirementReason: exactText("retirement_reason"),
-    replacedBy: jsonb("replaced_by").$type<BeliefRef>(),
-    recordedAt: instant("recorded_at").notNull(),
+    replacedBy: exactText("replaced_by").$type<Id>(),
   },
   table => [
-    primaryKey({ name: "belief_revisions_pk", columns: [table.beliefId, table.revision] }),
-    unique("belief_revisions_commit_position_unique").on(table.watermark, table.position),
-    foreignKey({
-      name: "belief_revisions_commit_fk",
-      columns: [table.watermark],
-      foreignColumns: [commits.watermark],
-    }),
-  ],
-)
-
-export const beliefHeads = pgTable(
-  "belief_heads",
-  { beliefId: exactText("belief_id").primaryKey(), revision: integer().notNull() },
-  table => [
-    foreignKey({
-      name: "belief_heads_revision_fk",
-      columns: [table.beliefId, table.revision],
-      foreignColumns: [beliefRevisions.beliefId, beliefRevisions.revision],
-    }),
+    unique("beliefs_created_unique").on(table.createdWatermark, table.createdPosition),
+    unique("beliefs_retired_unique").on(table.retiredWatermark, table.retiredPosition),
+    foreignKey({ name: "beliefs_created_fk", columns: [table.createdWatermark], foreignColumns: [commits.watermark] }),
+    foreignKey({ name: "beliefs_retired_fk", columns: [table.retiredWatermark], foreignColumns: [commits.watermark] }),
+    foreignKey({ name: "beliefs_replaced_by_fk", columns: [table.replacedBy], foreignColumns: [table.id] }),
+    index("beliefs_replaced_by_index").on(table.replacedBy),
+    check(
+      "beliefs_retirement_whole",
+      sql`num_nonnulls(${table.retiredWatermark}, ${table.retiredPosition}, ${table.retiredAt}, ${table.retirementReason}) in (0, 4) and (${table.replacedBy} is null or ${table.retiredWatermark} is not null)`,
+    ),
+    check("beliefs_retired_later", sql`${table.retiredWatermark} > ${table.createdWatermark}`),
+    check("beliefs_replaced_by_other", sql`${table.replacedBy} <> ${table.id}`),
   ],
 )

@@ -6,6 +6,8 @@ import { ASSISTANT_OPERATIONS } from "./assistant"
 import { DISCOVERY_OPERATIONS } from "./discovery"
 import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
+import { AUDIT_OPERATIONS } from "./audit"
+import { GITHUB_DIAGNOSTICS_OPERATIONS } from "./github-diagnostics"
 import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
 import { INTAKE_OPERATIONS } from "./intake"
 import { MEMBER_OPERATIONS } from "./members"
@@ -15,6 +17,7 @@ import { HttpMethod, ImplementationStatus, operation, type Operations } from "./
 import { ORGANIZATION_OPERATIONS } from "./organization"
 import { RUNTIME_OPERATIONS } from "./runtime"
 import { SETTINGS_OPERATIONS } from "./settings"
+import { SESSION_OPERATIONS } from "./sessions"
 import { SETUP_OPERATIONS } from "./setup"
 import { SIGN_IN_OPERATIONS } from "./sign-in-settings"
 import { NextAction, OperationalState, STATUS_REASONS, type StatusReason, STATUS_OPERATIONS, type SystemStatus } from "./status"
@@ -43,14 +46,14 @@ export const FEATURES = {
   search: { ...SEARCH_OPERATIONS, ...DISCOVERY_OPERATIONS },
   analytics: ANALYTICS_OPERATIONS,
   documents: DOCUMENT_OPERATIONS,
-  github: { ...without(INTAKE_OPERATIONS, DOCUMENT_OPERATIONS), ...GITHUB_SETTINGS_OPERATIONS },
-  members: MEMBER_OPERATIONS,
+  github: { ...without(INTAKE_OPERATIONS, DOCUMENT_OPERATIONS), ...GITHUB_SETTINGS_OPERATIONS, ...GITHUB_DIAGNOSTICS_OPERATIONS },
+  members: { ...MEMBER_OPERATIONS, ...SESSION_OPERATIONS },
   organization: ORGANIZATION_OPERATIONS,
   setup: SETUP_OPERATIONS,
   sign_in: SIGN_IN_OPERATIONS,
   models: MODEL_OPERATIONS,
   runtime: RUNTIME_OPERATIONS,
-  settings: SETTINGS_OPERATIONS,
+  settings: { ...SETTINGS_OPERATIONS, ...AUDIT_OPERATIONS },
   status: STATUS_OPERATIONS,
   assistant: ASSISTANT_OPERATIONS,
   notifications: NOTIFICATION_OPERATIONS,
@@ -76,8 +79,9 @@ export const Capabilities = z.strictObject({ features: z.array(FeatureView).desc
 export type Capabilities = z.infer<typeof Capabilities>
 
 type Part = Pick<FeatureView, "state" | "reason" | "action">
+export type FeaturePart = { part: Part; configured: boolean }
 // What a feature depends on beside the records themselves.
-const DEPENDS: Partial<Record<FeatureId, (status: SystemStatus) => { part: Part; configured: boolean }>> = {
+const DEPENDS: Partial<Record<FeatureId, (status: SystemStatus) => FeaturePart>> = {
   investigation: status => ({ part: status.investigation, configured: status.investigation.isConfigured && status.backgroundWork.reason !== "background_off" }),
   models: ({ model }) => ({ part: model, configured: model.isConfigured }),
   documents: ({ documents }) => ({ part: documents, configured: documents.reason !== "nothing_added" }),
@@ -89,11 +93,12 @@ function extentOf<T>(items: T[], isIn: (item: T) => boolean): Extent {
   return count === 0 ? Extent.None : count === items.length ? Extent.All : Extent.Some
 }
 
-export function capabilitiesOf(status: SystemStatus, principal: Pick<Principal, "role">): Capabilities {
+// `known` is what a feature depends on beside the status, which is about the shared work.
+export function capabilitiesOf(status: SystemStatus, principal: Pick<Principal, "role">, known: Partial<Record<FeatureId, FeaturePart>> = {}): Capabilities {
   const features = (Object.keys(FEATURES) as FeatureId[]).map((id): FeatureView => {
     const operations = Object.entries(FEATURES[id] as Operations)
     const supported = extentOf(operations, ([, { status }]) => status === ImplementationStatus.Implemented)
-    const { part, configured } = DEPENDS[id]?.(status) ?? { part: status.database.core, configured: true }
+    const { part, configured } = known[id] ?? DEPENDS[id]?.(status) ?? { part: status.database.core, configured: true }
     const { state, reason, action } = supported === Extent.None ? { state: null, reason: null, action: null } : part
     return {
       id,

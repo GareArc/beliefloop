@@ -24,7 +24,7 @@ afterEach(async () => {
 const seedsOf = (entries: CommitFeedEntry[]) =>
   entries
     .filter(({ commit }) => commit.actor.kind === ActorKind.Provider)
-    .flatMap(({ commit }) => commit.changes.map(({ after }) => beliefKey(after)))
+    .flatMap(({ commit }) => commit.changes.map(({ belief }) => beliefKey(belief)))
 
 const ARRIVALS: [string, (core: Arranged["core"]) => Promise<void>][] = [
   ["one commit", async core => void (await admitEvidence(core, "all", 100))],
@@ -40,7 +40,7 @@ const ARRIVALS: [string, (core: Arranged["core"]) => Promise<void>][] = [
       for (let index = 0; index < 20; index++) {
         const { changes } = await admitEvidence(core, `five-${index}`, 5)
         for (const kind of [ActorKind.Investigator, ActorKind.Skeptic, ActorKind.Dream]) {
-          await commitInternally(core, kind, `${kind}-${index}`, changes[0]!.after)
+          await commitInternally(core, kind, `${kind}-${index}`, changes[0]!.belief)
         }
       }
     },
@@ -68,7 +68,7 @@ test.each(ARRIVALS)("a hundred external seeds in %s give ten units of ten with o
   const runIds = new Set<string>()
   for (const { taskId, seeds, causes } of done) {
     const producers = external.filter(({ commit }) =>
-      commit.changes.some(({ after }) => seeds.some(seed => beliefKey(seed) === beliefKey(after))),
+      commit.changes.some(({ belief }) => seeds.some(seed => beliefKey(seed) === beliefKey(belief))),
     )
     expect(causes).toEqual(producers.map(({ commit }) => commit.operation_id))
     const runs = await runsOf(taskId)
@@ -101,7 +101,7 @@ test("a few seeds wait until the oldest is old enough, also across a restart", a
   replies(1)
   second.runtime.start()
   await second.until("attempt_settled")
-  expect(await second.tasks()).toMatchObject([{ state: "completed", seeds: [{ revision: 1 }, { revision: 1 }] }])
+  expect(await second.tasks()).toMatchObject([{ state: "completed", seeds: { length: 2 } }])
 })
 
 test("a batch ends with the Seed that fills it, also within a commit, and the rest forms the next one", async () => {

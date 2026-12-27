@@ -44,13 +44,12 @@ async function arrangeChain() {
         claim: "The nightly export can only replay the last month",
         scope: "Fixture chain only",
         kind: "inferred",
-        state: "active",
         confidence: "medium",
         basis: { source_refs: [], premise_refs: [premise], reason: "The export reads from the archive bucket" },
       },
     },
   ])
-  const inference = created.changes[0]!.after
+  const inference = created.changes[0]!.belief
   const misleading = await observe(core, "misleading", {
     subject: "Nightly report",
     aspect: "Schedule",
@@ -81,7 +80,7 @@ test("an indirect premise worded unlike the query is reached through the basis o
   expect(neighbors).toMatchObject({ projection: "memory.hybrid", hits: [premise] })
 })
 
-test("a misleading neighbor is only a candidate: a judgment cannot adopt it until a read opened its exact revision", async () => {
+test("a misleading neighbor is only a candidate: a judgment cannot adopt it until a read opened it", async () => {
   const { memory, inference, misleading } = await arrangeChain()
   const store = createMemoryTraceStore()
   const run = { runId: "run-1", taskId: "task-1", actor: { kind: ActorKind.Investigator, id: "investigator" } }
@@ -109,7 +108,7 @@ test("a misleading neighbor is only a candidate: a judgment cannot adopt it unti
 
   // Reading it shows its own scope, so a role can see it is about another subject.
   const opened = await traced.get(misleading)
-  expect(opened.result).toMatchObject({ status: "ok", value: { belief: { scope: "Reporting dashboard only" } } })
+  expect(opened.result).toMatchObject({ status: "ok", value: { scope: "Reporting dashboard only" } })
 })
 
 test("duplicate exact references from two projections merge into one hit, each answer keeping its own rank", async () => {
@@ -126,19 +125,20 @@ test("duplicate exact references from two projections merge into one hit, each a
   expect(new Set(result.hits.map(beliefKey)).size).toBe(result.hits.length)
 })
 
-test("a hit that no canonical revision backs is rejected and named in the answer that gave it", async () => {
+test("hits that no canonical Belief backs are rejected and named in the answer that gave them", async () => {
   const { core, memory, premise } = await arrangeChain()
   const lagging = new LaggingProjection(core)
-  const fabricated: BeliefRef = { belief_id: "B-fabricated", revision: 1 }
-  const future: BeliefRef = { ...premise, revision: 7 }
-  lagging.extra = [fabricated, future]
+  const fabricated: BeliefRef = { belief_id: "B-fabricated" }
+  // An ID that only begins like a real one is another Belief.
+  const alike: BeliefRef = { belief_id: `${premise.belief_id}-2` }
+  lagging.extra = [fabricated, alike]
   const combined = createCognitiveInterface({ canonical: core, projections: [memory.hybrid.projection, lagging] })
   const result = SearchResult.parse(await combined.search({ text: "Objects deleted" }, OUTSIDE))
-  expect(result.hits.map(beliefKey)).not.toContain("B-fabricated@1")
-  expect(result.hits.map(beliefKey)).not.toContain(beliefKey(future))
-  expect(result.contributions[1]!.hits).toEqual(expect.arrayContaining([fabricated, future]))
+  expect(result.hits.map(beliefKey)).not.toContain("B-fabricated")
+  expect(result.hits.map(beliefKey)).not.toContain(beliefKey(alike))
+  expect(result.contributions[1]!.hits).toEqual(expect.arrayContaining([fabricated, alike]))
   expect(result.contributions[1]!.limitations).toEqual(
-    expect.arrayContaining(["Rejected B-fabricated@1: no canonical revision exists.", `Rejected ${beliefKey(future)}: no canonical revision exists.`]),
+    expect.arrayContaining(["Rejected B-fabricated: no canonical Belief exists.", `Rejected ${beliefKey(alike)}: no canonical Belief exists.`]),
   )
 })
 
@@ -155,7 +155,7 @@ test("native capabilities are listed, validated and bounded; an unknown one is u
   const cluster = await memory.read.invoke("memory.cluster", { ref: premise }, OUTSIDE)
   expect(cluster).toMatchObject({ projection: "memory.cluster", checkpoint: 3, status: "ready", hits: [inference] })
   expect(cluster.hits).not.toContainEqual(misleading)
-  expect((await memory.read.invoke("memory.neighbors", { ref: "B-1@1" }, OUTSIDE).catch(error => error)).code).toBe(
+  expect((await memory.read.invoke("memory.neighbors", { ref: "B-1" }, OUTSIDE).catch(error => error)).code).toBe(
     OperationErrorCode.InvalidInput,
   )
   expect((await memory.read.invoke("memory.everything", {}, OUTSIDE).catch(error => error)).code).toBe(

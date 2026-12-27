@@ -1,5 +1,5 @@
 import { asc, sql } from "drizzle-orm"
-import type { CognitiveWorkUnit, TraceEvent } from "../../contracts"
+import { ActorKind, type CognitiveWorkUnit, type TraceEvent } from "../../contracts"
 import { compose, type CompositionOptions, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -29,7 +29,7 @@ export const OUTSIDE_ONLY = { periodMs: 60 * 60_000, seeds: 1_000, internalSeeds
 // Stores a pending task as a flush would, for a test that starts with one.
 export async function storeTask({ db }: Pick<Database, "db">, task: { taskId: string; unit: CognitiveWorkUnit; causes: string[] }, now: Date) {
   const { taskId, unit, causes } = task
-  const row = { taskId, seeds: unit.seeds, minWatermark: unit.minWatermark, causes, attempts: 0, claimableAt: now.toISOString() }
+  const row = { taskId, role: ActorKind.Investigator, seeds: unit.seeds, minWatermark: unit.minWatermark, causes, attempts: 0, claimableAt: now.toISOString() }
   await db.insert(dispatches).values({ ...row, state: DispatchState.Pending })
 }
 

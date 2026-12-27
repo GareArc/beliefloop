@@ -45,7 +45,7 @@ export type StoredCandidate = {
   ticketId: Id | null
   reason: string | null
 }
-export type NewCandidate = Pick<StoredCandidate, "candidate" | "dependencies" | "state" | "quietUntil" | "reason">
+export type NewCandidate = Pick<StoredCandidate, "candidate" | "dependencies" | "quietUntil">
 
 // The review of one candidate that a task carries out.
 export type ReviewRound = { candidate: Candidate; round: number }
@@ -72,7 +72,7 @@ export function independentOf<T extends Pick<StoredCandidate, "dependencies">>(d
 }
 
 export interface CandidateStore {
-  // Stores what is not stored yet. The operation and the position of the question are the key, so a repetition changes
+  // Lets each wait that is not stored yet. The operation and the position of the question are the key, so a repetition changes
   // nothing.
   stage(candidates: NewCandidate[]): Promise<void>
   find(candidate: Candidate): Promise<StoredCandidate | null>
@@ -86,19 +86,14 @@ export const REVIEW_TASK_PREFIX = "review-"
 export const reviewTaskId = ({ candidate: { operationId, output }, round }: ReviewRound): Id =>
   `${REVIEW_TASK_PREFIX}${operationId}-${output.resultIndex}-${output.outputIndex}-${round}`
 
-const UNCLASSIFIED = "The question has no classification, because an earlier version recorded it"
-
 // One private candidate per recorded question.
 export function candidatesOf(record: JudgmentRecord, commit: Commit | null, quietUntil: Date): NewCandidate[] {
-  return outputsOf(record, OutputType.Review).map(({ position, output }) => {
+  return outputsOf(record, OutputType.Review).map(({ position }) => {
     const refs = [...evidenceOf(record, position).basis.premise_refs, reviewTarget(record, position, commit)]
     return {
       candidate: { operationId: record.operationId, output: position },
       dependencies: [...new Map(refs.map(ref => [beliefKey(ref), ref])).values()],
       quietUntil,
-      ...(output.classification
-        ? { state: CandidateState.Waiting, reason: null }
-        : { state: CandidateState.Unresolved, reason: UNCLASSIFIED }),
     }
   })
 }

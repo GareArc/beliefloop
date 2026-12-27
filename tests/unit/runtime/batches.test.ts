@@ -1,57 +1,60 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, beliefKey, type CommitFeedEntry } from "../../../contracts"
+import { ActorKind, type Belief, beliefKey, type CommitFeedEntry, MutationType, refOf } from "../../../contracts"
 import { explorationTasks, type InvestigatingRole, partition, periodOf, readFeed, SeedOrigin, selectBatch, type WaitingSeed } from "../../../src/runtime/batches"
-import { as, belief } from "../../contract/examples"
+import { as, belief, retired } from "../../contract/examples"
 
 const START = Date.UTC(2026, 0, 1)
 const at = (ms: number) => new Date(START + ms)
 const { Investigator, Skeptic } = ActorKind
 
-type Change = { id: string; revision?: number; state?: "active" | "retired" }
-const entry = (watermark: number, kind: ActorKind, ...changes: Change[]): CommitFeedEntry => ({
+// A commit that creates these Beliefs, or retires the ones that are given as retired.
+const entry = (watermark: number, kind: ActorKind, ...beliefs: Belief[]): CommitFeedEntry => ({
   commit: {
     operation_id: `op-${watermark}`,
     watermark,
     ...as(kind),
     causes: [],
-    changes: changes.map(({ id, revision = 1 }) => ({
-      before: revision === 1 ? null : { belief_id: id, revision: revision - 1 },
-      after: { belief_id: id, revision },
-    })),
+    changes: beliefs.map(changed => ({ type: changed.retirement ? MutationType.Retire : MutationType.Create, belief: refOf(changed) })),
   },
-  revisions: changes.map(({ id, revision = 1, state = "active" }) => belief({ id, revision, state, recorded_at: at(-watermark).toISOString() })),
+  beliefs,
 })
+const named = (id: string, created_watermark = 1) => belief({ id, created_watermark, created_at: at(-created_watermark).toISOString() })
 
 describe("the feed", () => {
   test("gives a Seed for each new Active Belief, whoever created it", () => {
-    const { seeds, outdated } = readFeed([
-      entry(1, ActorKind.Provider, { id: "B-1" }, { id: "B-2" }),
-      entry(2, Investigator, { id: "B-3" }),
-      entry(3, ActorKind.Dream, { id: "B-4" }),
+    const { seeds, retired } = readFeed([
+      entry(1, ActorKind.Provider, named("B-1"), named("B-2")),
+      entry(2, Investigator, named("B-3", 2)),
+      entry(3, ActorKind.Dream, named("B-4", 3)),
     ])
     expect(seeds.map(({ ref, origin, cause, position }) => [beliefKey(ref), origin, cause, position])).toEqual([
-      ["B-1@1", SeedOrigin.Evidence, "op-1", 0],
-      ["B-2@1", SeedOrigin.Evidence, "op-1", 1],
-      ["B-3@1", SeedOrigin.Inference, "op-2", 0],
-      ["B-4@1", SeedOrigin.Inference, "op-3", 0],
+      ["B-1", SeedOrigin.Evidence, "op-1", 0],
+      ["B-2", SeedOrigin.Evidence, "op-1", 1],
+      ["B-3", SeedOrigin.Inference, "op-2", 0],
+      ["B-4", SeedOrigin.Inference, "op-3", 0],
     ])
-    expect(outdated).toEqual([])
+    expect(seeds.map(({ watermark, recordedAt }) => [watermark, recordedAt])).toEqual([1, 1, 2, 3].map(watermark => [watermark, at(-watermark).toISOString()]))
+    expect(retired).toEqual([])
   })
 
   test("a retirement is no Seed, and takes back a Seed that has not left the page", () => {
-    const { seeds, outdated } = readFeed([
-      entry(1, ActorKind.Provider, { id: "B-1" }, { id: "B-2" }),
-      entry(2, ActorKind.Dream, { id: "B-3" }, { id: "B-1", revision: 2, state: "retired" }),
+    const page = readFeed([
+      entry(1, ActorKind.Provider, named("B-1"), named("B-2")),
+      entry(2, ActorKind.Dream, named("B-3", 2), retired(named("B-1"))),
     ])
-    expect(seeds.map(({ ref }) => beliefKey(ref))).toEqual(["B-2@1", "B-3@1"])
-    expect(outdated).toEqual([{ belief_id: "B-1", revision: 1 }])
+    expect(page.seeds.map(({ ref, position }) => [beliefKey(ref), position])).toEqual([["B-2", 1], ["B-3", 0]])
+    expect(page.retired).toEqual([{ belief_id: "B-1" }])
+  })
+
+  test("a retirement of a Belief from an earlier page is given on its own", () => {
+    expect(readFeed([entry(5, ActorKind.Dream, retired(named("B-1"), { watermark: 5 }))])).toEqual({ seeds: [], retired: [{ belief_id: "B-1" }] })
   })
 })
 
 // The nth Seed is n ms old at START.
 const seedsOf = (origin: SeedOrigin, count: number, role: InvestigatingRole = Investigator): WaitingSeed[] =>
   Array.from({ length: count }, (_, index) => ({
-    ref: { belief_id: `${origin}-${index}`, revision: 1 },
+    ref: { belief_id: `${origin}-${index}` },
     origin,
     cause: `op-${origin}-${index}`,
     watermark: index + 1,

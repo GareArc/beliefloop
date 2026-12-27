@@ -1,8 +1,8 @@
-import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure, refOf } from "../../contracts"
 import { type Adjustable, present } from "../shared/adjustable"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"
-import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../shared/paid-work"
+import { type Admission, guardPaidWork, type PaidWork, type PaidWorkGuard, UNSUPERVISED } from "../shared/paid-work"
 import { ModelConfigurationError } from "../shared/model-configuration"
 import { type BatchPolicy, type ExplorationPolicy, type InvestigatingRole, periodOf, readFeed, type SeedAllowance } from "./batches"
 import { type ClaimedTask, DispatchState, type DispatchStore, type Settlement, type StartedBatch } from "./dispatch-store"
@@ -44,7 +44,8 @@ export type RuntimePorts = {
   log: Log
   policy: RuntimePolicy
   schedule: Adjustable<RuntimeSchedule>
-  paidWork?: PaidWork
+  // By role, because each one has a model and a key of its own.
+  paidWorkOf?: (role: InvestigatingRole) => PaidWork
 }
 
 // `waitingSeeds` wait for a later period and `waitingCandidates` for the end of their quiet window. Neither is a failure.
@@ -78,17 +79,23 @@ export type Runtime = {
 }
 
 type Step = "flush" | "work"
+type Admissions = Record<InvestigatingRole, Admission | null>
 
-export function createRuntime({ feed, store, investigation, review, clock, log, policy, schedule, paidWork = UNSUPERVISED }: RuntimePorts): Runtime {
+export function createRuntime({ feed, store, investigation, review, clock, log, policy, schedule, paidWorkOf = () => UNSUPERVISED }: RuntimePorts): Runtime {
   const stopping = new AbortController()
   const workers = new Set<Promise<void>>()
   const ended = { completed: 0, failed: 0 }
-  const guard = guardPaidWork(paidWork)
-  // The version of the model settings that a provider refused for a role. Each role has a model and a key of its own, so the
-  // other ones go on.
-  const refused = new Map<InvestigatingRole, number>()
-  const isRefused = (role: InvestigatingRole, { version }: Admission) => refused.get(role) === version
-  const refusedIn = (admission: Admission) => [...refused.keys()].filter(role => isRefused(role, admission))
+  // A refusal stops the role whose model or key it is about, and the other one goes on.
+  const guards = { investigator: guardPaidWork(paidWorkOf("investigator")), skeptic: guardPaidWork(paidWorkOf("skeptic")) } satisfies Record<InvestigatingRole, PaidWorkGuard>
+  const ROLES = Object.keys(guards) as InvestigatingRole[]
+  const isPaused = () => ROLES.some(role => guards[role].isPaused())
+  // What each role may start with now, or null for one that may not.
+  async function admit(): Promise<Admissions> {
+    const [investigator, skeptic] = await Promise.all([guards.investigator.admit(), guards.skeptic.admit()])
+    return { investigator, skeptic }
+  }
+  // As they were found with the last admission. A pause comes first, because nothing can be told apart behind it.
+  const halted = () => (isPaused() ? [] : ROLES.filter(role => guards[role].isHalted()))
   const failing = new Set<Step>()
 
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
@@ -123,8 +130,8 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     let tasks = 0
     await readNews(current.roles)
     // Tasks that nobody may work on would only pile up beyond the allowance of one period. What was committed is kept.
-    await guard.admit()
-    if (guard.isPaused()) return tasks
+    await admit()
+    if (isPaused()) return tasks
     while (current.isInvestigating && !stopping.signal.aborted && (period ?? periodNow(current)) === periodNow(current)) {
       const started = await store.start({ ...startOptions(current), flushNow })
       report("batch_flushed", started, current)
@@ -146,8 +153,8 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     const now = clock.now().getTime()
     exploredAt ??= (await store.lastExploration())?.getTime() ?? now
     if (now < Math.max(exploredAt + exploration.everyMs, notBefore)) return
-    const { heads } = await feed.snapshot()
-    const active = heads.filter(({ state }) => state === BeliefState.Active).map(({ id, revision }) => ({ belief_id: id, revision }))
+    const { beliefs } = await feed.snapshot()
+    const active = beliefs.filter(({ state }) => state === BeliefState.Active).map(refOf)
     const started = await store.explore(shuffled(active), { ...startOptions(current), exploration })
     report("exploration_started", started, current)
     // A Seed that waits, or a used-up allowance, only puts it off.
@@ -174,13 +181,13 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
 
   async function work(): Promise<void> {
     while (!stopping.signal.aborted) {
-      const admission = await guard.admit()
-      if (!admission) return
-      const task = await store.claim({ now: clock.now(), leaseEnd: later(policy.leaseMs), except: refusedIn(admission) })
+      const admissions = await admit()
+      if (isPaused()) return
+      const task = await store.claim({ now: clock.now(), leaseEnd: later(policy.leaseMs), except: ROLES.filter(role => !admissions[role]) })
       if (!task) return
       // Where there was one task, there may be more.
       hire()
-      const settlement = await attempt(task, admission)
+      const settlement = await attempt(task, admissions[task.role]!)
       await settle(task, settlement)
     }
   }
@@ -203,7 +210,7 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     }
   }
 
-  function settlementOf(error: OperationError, { role, attempts, failure: lastFailure }: ClaimedTask, { version }: Admission): Settlement {
+  function settlementOf(error: OperationError, { role, attempts, failure: lastFailure }: ClaimedTask, admission: Admission): Settlement {
     const failure = toFailure(error)
     const { Pending, Failed } = DispatchState
     // Neither a stop nor a pause of paid calls says anything about the task. It goes on where it stands.
@@ -214,9 +221,7 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     // of them until the configuration changes. Evidence still comes in and waits as pending tasks. The task may have started
     // with an older configuration than the present one.
     if (error.code === OperationErrorCode.Misconfigured) {
-      const isNews = version > (refused.get(role) ?? -1)
-      if (isNews) refused.set(role, version)
-      if (isNews) log("dispatch_halted", diagnose(error, failure))
+      if (guards[role].halt(admission)) log("dispatch_halted", diagnose(error, failure))
       return { state: Pending, claimableAt: clock.now(), failure, countsAttempt: false }
     }
     if (!failure.retryable || attempts > policy.attempts) return { state: Failed, failure }
@@ -238,7 +243,7 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
     await watchStorage("flush", async () => {
       const current = await present(schedule)
       await flush(current, { flushNow: false })
-      if (current.isInvestigating && !guard.isPaused()) await explore(current)
+      if (current.isInvestigating && !isPaused()) await explore(current)
     })
     hire()
   }
@@ -251,18 +256,17 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
       const period = periodNow(await present(schedule))
       for (;;) {
         await flush(await present(schedule), { flushNow: true, period })
-        const admission = await guard.admit()
-        const halted = admission ? refusedIn(admission) : []
+        await admit()
         const pending = await store.countPending()
-        if (!admission || (await store.countPending(halted)) === 0 || stopping.signal.aborted) {
+        if (isPaused() || (await store.countPending(halted())) === 0 || stopping.signal.aborted) {
           const { seeds: waitingSeeds, candidates: waitingCandidates } = await store.countWaiting()
-          return { ...ended, pending, halted: halted.length > 0, waitingSeeds, waitingCandidates, ...(guard.isPaused() && { paused: true as const }) }
+          return { ...ended, pending, halted: halted().length > 0, waitingSeeds, waitingCandidates, ...(isPaused() && { paused: true as const }) }
         }
         hire()
         while (workers.size > 0) await Promise.all(workers)
         // What is left waits for its retry, or another process works on it.
-        const next = await guard.admit()
-        if (next && (await store.countPending(refusedIn(next))) > 0) await pause(clock, policy.pollMs, stopping.signal)
+        await admit()
+        if (!isPaused() && (await store.countPending(halted())) > 0) await pause(clock, policy.pollMs, stopping.signal)
       }
     },
 
@@ -272,8 +276,8 @@ export function createRuntime({ feed, store, investigation, review, clock, log, 
       return tasks
     },
     async isHalted() {
-      const [admission, { roles }] = await Promise.all([guard.admit(), present(schedule)])
-      return admission !== null && roles.some(role => isRefused(role, admission))
+      const [{ roles }] = await Promise.all([present(schedule), admit()])
+      return halted().some(role => roles.includes(role))
     },
 
     async stop() {

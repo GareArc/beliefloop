@@ -35,8 +35,8 @@ const isStream = (name: keyof ApiOperations) => API_OPERATIONS[name].answers ===
 const names = (Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]).filter(name => name !== "resolveTicket" && !isStream(name))
 test.each(names)("%s: the client sends its example and reads the answer", async name => {
   const { params, response, ...rest } = EXAMPLES[name]
-  // A caller passes an exact revision as a reference and not as text.
-  const values = params && "beliefKey" in params ? { beliefKey: BeliefKeyParam.parse(params.beliefKey) } : params
+  // A caller passes a Belief as a reference and not as text.
+  const values = params && "beliefId" in params ? { beliefId: BeliefKeyParam.parse(params.beliefId) } : params
   expect(await api[name]({ params: values, ...rest })).toEqual(response as never)
 })
 

@@ -4,13 +4,17 @@ BeliefLoop turns authorized sources into traceable Beliefs, raises evidence-back
 
 ## Working rules
 
-- Start with the [Minimal ARD](docs/architecture.md#minimal-ard) and [migration boundary](docs/architecture.md#target-and-implementation). Reuse public ports and owner services. No speculative abstractions.
+- Start with the [Minimal ARD](docs/architecture.md#minimal-ard) and [what is implemented](docs/architecture.md#target-and-implementation). Reuse public ports and owner services. No speculative abstractions.
 - One Workspace and shared Belief Space. Admin and Member govern administration. Use only approved shared material. Keep Providers built in, Skeptic focused on individual candidates and Distiller deferred.
+- A Belief has one permanent ID and immutable content. Active becomes Retired once and finally. A correction, replacement or merge creates a new Belief and retires the old one. References name the ID. Only Lifecycle writes, and only Dream retires or merges. A retired target is a conflict that writes nothing.
+- A trace shows what the run read, from the recorded read. Show the present state separately. The Ticket is the canonical published finding, and there is no Review entity. Only a resolution admits a discussion, exactly once.
+- Record a terminal failure in the transaction of the failed state. The Assistant is read-only. Analytics tell its use by the UTC day at most.
+- Product features read cognitive data. They add no meaning, state, transition or write to the cognitive loops, which must run without them. Read [how](docs/architecture.md#independence-of-the-cognitive-loops) before you add one.
 - Enforce identity, role writes, exact references, Seed coverage, recovery and budgets in code. Derive IDs, locators, excerpts and fixed metadata deterministically. Evaluate evidence support separately from reference validity.
 - Deliver the smallest end-to-end path first. Use traces and the same baseline to justify tuning. Zero outputs are valid. Missing search hits prove neither absence nor alignment. Tags and read state never drive cognition.
 - Keep hard call caps, soft token limits and per-model usage including unknowns. Document POC tradeoffs. The Coordinator owns sequencing and routine Harness and adapter decisions within scope.
 - Follow the [MVP baseline](docs/mvp-sprint.md). Block loss, unsafe writes, false evidence and broken loops. Fix severe UX locally. Track isolated quality misses and future work in #69.
-- **Pre-production.** Assume fresh deployments. Breaking changes are fine. Build no data migration, backward compatibility or support for obsolete schemas, credentials or configuration formats unless a task asks for it. Keep the persistence of the current version, restart recovery and fresh installation working. Never destroy existing user data automatically, and leave migrations that exist in place.
+- **Pre-production.** Assume a clean installation. Breaking changes are fine. Build no upgrade path, data migration, backward compatibility or support for obsolete schemas, credentials or configuration formats. Each database has one baseline migration. Until production, change the schema and add a normal migration on top of the baseline. A database of another version is refused with a clear message and never changed or deleted. Keep the persistence of the current version, restart recovery and fresh installation working.
 
 ## Product API work
 
@@ -56,7 +60,7 @@ Install Bun per [package.json](package.json), Docker and Python 3. Run `bun inst
 - [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` and `bun run dev:web`. Generate [OpenAPI and types](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
 - Run `bun run check` without a database, then `bun run test:integration` for database paths. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
 - Generate Core and Memory migrations separately with `bun run db:generate --name <name>` and `bun run db:generate:memory --name <name>`.
-- Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Respect Gate 3 reserved captures and single-run restrictions.
+- Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Compare a change with its baseline [offline](evals/offline/README.md), without a key. Respect Gate 3 reserved captures and single-run restrictions.
 
 Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 

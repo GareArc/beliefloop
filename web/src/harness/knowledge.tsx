@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { BeliefKind, beliefKey, type BeliefRef, BeliefState } from "@contracts"
+import type { ApiOutput } from "@/api/client"
 import { useApiQuery, usePagedApiQuery } from "@/api/hooks"
 import { Actor, Answer, BeliefLink, BeliefRow, Choice, FindingRow, More, SourceLink, Time, To } from "@/harness/parts"
 
@@ -38,23 +39,18 @@ export function Knowledge() {
 }
 
 export function BeliefPage({ at }: { at: BeliefRef }) {
-  const query = useApiQuery("getBelief", { params: { beliefKey: at } })
+  const query = useApiQuery("getBelief", { params: { beliefId: at } })
   return (
     <Answer query={query}>
-      {({ belief, displayId, isCurrent, head, revisions, replacedBy, replaces, premises, sources, citedBy, findings }) => (
+      {({ belief, displayId, created, retired, replacedBy, replaces, premises, sources, citedBy, findings }) => (
         <article>
           <h2>
-            {displayId}@{belief.revision} {belief.claim}
+            {displayId} {belief.claim}
           </h2>
           <p>
             {belief.kind} · {belief.state} · {belief.confidence} confidence · {belief.subject}, {belief.aspect} · applies to {belief.scope}
           </p>
-          {!isCurrent && (
-            <p>
-              This is not the present revision. <BeliefLink to={head}>is.</BeliefLink>
-            </p>
-          )}
-          {belief.retirement_reason && <p>Retired: {belief.retirement_reason}</p>}
+          {belief.retirement && <p>Retired: {belief.retirement.reason}</p>}
           <p>{belief.basis.reason}</p>
           <h3>Sources</h3>
           <ul aria-label="Sources">
@@ -95,26 +91,32 @@ export function BeliefPage({ at }: { at: BeliefRef }) {
           </ul>
           <h3>History</h3>
           <ol aria-label="History">
-            {revisions.map(({ belief, origin }) => (
-              <li key={belief.revision}>
-                <BeliefLink to={{ belief_id: belief.id, revision: belief.revision }} /> {belief.state}, <Time at={belief.recorded_at} />
-                {origin && (
-                  <>
-                    {" "}
-                    by <Actor actor={origin.actor} />
-                  </>
-                )}{" "}
-                {origin?.ticketId && (
-                  <To view="ticket" id={origin.ticketId}>
-                    from this finding
-                  </To>
-                )}
+            <li>
+              created, <Time at={belief.created_at} /> <By origin={created} />
+            </li>
+            {belief.retirement && (
+              <li>
+                retired, <Time at={belief.retirement.at} /> <By origin={retired} />
               </li>
-            ))}
+            )}
           </ol>
         </article>
       )}
     </Answer>
+  )
+}
+
+function By({ origin }: { origin: ApiOutput<"getBelief">["created"] }) {
+  if (!origin) return null
+  return (
+    <>
+      by <Actor actor={origin.actor} />{" "}
+      {origin.ticketId && (
+        <To view="ticket" id={origin.ticketId}>
+          from this finding
+        </To>
+      )}
+    </>
   )
 }
 

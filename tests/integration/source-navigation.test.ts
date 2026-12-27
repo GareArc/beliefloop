@@ -80,7 +80,7 @@ test("what does not exist leads nowhere, and a filter that says nothing alone is
 test("a Belief leads to its sources, and each source to its record, from where the way leads back", async () => {
   const records: string[] = []
   for (const { ref } of (await get("/api/beliefs")).items) {
-    const belief = await get(`/api/beliefs/${ref.belief_id}%40${ref.revision}`)
+    const belief = await get(`/api/beliefs/${ref.belief_id}`)
     for (const { ref: cited } of belief.sources) {
       const source = await get(`/api/sources/${cited.source_id}`)
       const query = Object.entries(source.intake).map(([key, value]) => `${key}=${encodeURIComponent(String(value))}`).join("&")

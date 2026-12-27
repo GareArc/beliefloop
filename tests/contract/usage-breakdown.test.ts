@@ -15,7 +15,7 @@ async function recording(...runIds: string[]) {
   const history = await createHistory(harness)
   const runs = runIds.map(runId => modelCalls(harness.recorder(runId, { taskId: runId, ...INVESTIGATOR })))
   const events = async () => (await Promise.all(runIds.map(harness.eventsOf))).flat()
-  return { ...history, harness, runs, events, reader: harness.reader(history.facts, history.reviews) }
+  return { ...history, harness, runs, events, reader: harness.reader(history.facts, history.tickets) }
 }
 
 const counter = (known: number, unknownCalls = 0) => ({ known, unknownCalls })
@@ -186,14 +186,14 @@ test("adds up the costs of several runs to the same number in any order", async 
 })
 
 test("leaves reads out, and counts a call once however many records lead to it", async () => {
-  const { reader, asked, review, inferences, conclusion, harness } = await recording()
+  const { reader, asked, ticket, inferences, conclusion, harness } = await recording()
   const { runId } = asked.trace
   expect(breakDownUsage((await reader.resolve({ runId })).events)).toEqual([])
 
   const { start, end } = modelCalls(harness.recorder(runId, { taskId: "investigate-1", ...INVESTIGATOR }))
   await start("a", { purpose: "judgment" })
   await end("a", USED)
-  const targets = [{ reviewId: review.id }, { belief: inferences[0] }, { belief: conclusion }, { runId }]
+  const targets = [{ ticketId: ticket.id }, { belief: inferences[0] }, { belief: conclusion }, { runId }]
   const resolved = await Promise.all(targets.map(target => reader.resolve(target)))
   const expected = [line({ purpose: "judgment", tokens: spent(10, 4, 5, 2) })]
   for (const { events } of resolved) expect(breakDownUsage(events)).toEqual(expected)

@@ -1,5 +1,21 @@
 import type { Examples, NamedExamples } from "./examples"
-import type { PaidCalls, RUNTIME_OPERATIONS, RuntimeComponent, RuntimeComponentKind, RuntimeOverview, RuntimeSettings, RuntimeSettingsValues, RuntimeTask, RuntimeTaskState } from "./runtime"
+import { toLink } from "./entity"
+import type {
+  PaidCalls,
+  RUNTIME_OPERATIONS,
+  RuntimeComponent,
+  RuntimeComponentKind,
+  RuntimeDiagnostics,
+  RuntimeOverview,
+  RuntimeSettings,
+  RuntimeSettingsValues,
+  RuntimeTask,
+  RuntimeTaskDetail,
+  RuntimeTaskState,
+  ScheduleEntry,
+  TaskOrigin,
+  TaskRecovery,
+} from "./runtime"
 import { type NextAction, STATUS_REASONS, type StatusReason } from "./status"
 
 const at = (minute: number) => new Date(Date.UTC(2026, 11, 20, 9, minute)).toISOString()
@@ -20,7 +36,7 @@ const TASKS: RuntimeTask[] = [
     createdAt: at(13),
     finishedAt: null,
     attempts: 1,
-    beliefs: [{ belief_id: "belief-mobile", revision: 1 }],
+    beliefs: [{ belief_id: "belief-mobile" }],
   },
   {
     ...NO_LINKS,
@@ -44,7 +60,7 @@ const TASKS: RuntimeTask[] = [
     createdAt: at(12),
     finishedAt: at(14),
     attempts: 1,
-    beliefs: [{ belief_id: "belief-gateway", revision: 1 }],
+    beliefs: [{ belief_id: "belief-gateway" }],
   },
   {
     ...NO_LINKS,
@@ -99,6 +115,40 @@ export const pausedTasks = (tasks: RuntimeTask[]): RuntimeTask[] =>
 const action = (code: NextAction["code"], by: NextAction["by"], operation: NextAction["operation"] = null): NextAction => ({ code, by, operation })
 const RESUME = action("resume_paid_calls", "admin", "resumePaidCalls")
 const SET_KEY = action("set_model_key", "operator")
+
+const ORIGINS: Record<RuntimeTask["kind"], TaskOrigin> = { document: "document_added", pull_request: "pull_request_merged", conclusion: "ticket_resolved", investigation: "new_evidence", maintenance: "sample" }
+const WAIT: TaskRecovery = { ...action("wait", "nobody"), params: null }
+// The detail of any of these tasks, with one recorded attempt for each that it counts.
+export function detailOfTask(task: RuntimeTask): RuntimeTaskDetail {
+  const { id, kind, state, waitsFor, title, attempts, createdAt, finishedAt, failure, document, beliefs } = task
+  const isRunning = state === "running"
+  const retry: TaskRecovery[] = task.retry
+    ? [{ ...action(task.retry.operation === "retryDocumentVersion" ? "retry_documents" : task.retry.operation === "retryPullRequest" ? "retry_pull_requests" : "retry_conclusions", "admin", task.retry.operation), params: task.retry.params }]
+    : []
+  const first: TaskRecovery[] = waitsFor === "paused" ? [{ ...RESUME, params: null }] : waitsFor ? [WAIT] : []
+  const endedAt = isRunning ? null : (finishedAt ?? at(17))
+  return {
+    task,
+    origins: [ORIGINS[kind]],
+    causes: kind === "investigation" ? ["pull-acme-gateway-412"] : [],
+    attempts: {
+      items: Array.from({ length: attempts }, (_, index) => ({
+        number: index + 1,
+        runId: `run-${id}-${index + 1}`,
+        startedAt: createdAt,
+        endedAt,
+        durationMs: endedAt === null ? null : Date.parse(endedAt) - Date.parse(createdAt),
+        outcome: isRunning ? ("running" as const) : failure ? ("failed" as const) : ("completed" as const),
+        failure: failure && { code: failure.code, retryable: failure.retryable },
+      })),
+      total: attempts,
+    },
+    recovery: [...first, ...retry],
+    foundBy: task.pullRequest && { id: 12, repository: task.pullRequest.repository, kind: "sync", startedAt: at(10) },
+    links: [...(document ? [toLink({ kind: "document", document: document.name }, document.name)] : []), ...beliefs.map(belief => toLink({ kind: "belief", belief }, title))],
+  }
+}
+const [investigated, failedDocument, , retried] = TASKS as [RuntimeTask, RuntimeTask, RuntimeTask, RuntimeTask]
 
 type Change = Partial<RuntimeComponent> & { reason: StatusReason }
 const component = (kind: RuntimeComponentKind, { reason, ...rest }: Change): RuntimeComponent => ({
@@ -181,10 +231,30 @@ const reducedValues: RuntimeSettingsValues = {
   maintenance: { ...slower.maintenance, takesSamples: false },
 }
 
+const every = (kind: ScheduleEntry["kind"], everySeconds: number, rest: Partial<ScheduleEntry> = {}): ScheduleEntry => ({ kind, everySeconds, lastAt: null, nextAt: null, heldBy: null, ...rest })
+const SCHEDULE = [
+  every("projection", 1, { lastAt: at(16) }),
+  every("collection", 300, { lastAt: at(12), nextAt: at(17) }),
+  every("investigation", 1, { lastAt: at(14) }),
+  every("exploration", 21_600, { lastAt: at(12), nextAt: at(372) }),
+  every("guidance", 60),
+  every("sample", 21_600, { nextAt: at(180) }),
+]
+const diagnostics: RuntimeDiagnostics = {
+  observedAt: at(16),
+  index: { lastCommit: 3, projections: [{ projection: "memory.hybrid", status: "ready", indexedTo: 3, behind: 0 }, { projection: "memory.cluster", status: "ready", indexedTo: 2, behind: 1 }] },
+  schedule: SCHEDULE,
+  allowance: { from: at(0), until: at(60), beliefs: { limit: 200, started: 4, left: 196 }, inferred: { limit: 80, started: 0, left: 80 } },
+  retries: { attempts: 3, firstDelaySeconds: 60 },
+}
+const pausedDiagnostics: RuntimeDiagnostics = { ...diagnostics, schedule: SCHEDULE.map(entry => (entry.kind === "projection" || entry.kind === "collection" ? entry : { ...entry, nextAt: null, heldBy: "paused" })) }
+
 // A quarter of an hour after the start: one document and one pull request failed, one waits, and an investigation runs.
 export const RUNTIME_EXAMPLES: Pick<Examples, keyof typeof RUNTIME_OPERATIONS> = {
   getRuntime: { response: present },
   listTasks: { query: {}, response: listOf(TASKS) },
+  getTask: { params: { taskId: retried.id }, response: detailOfTask(retried) },
+  getRuntimeDiagnostics: { response: diagnostics },
   pausePaidCalls: { body: { reason: paused.reason! }, response: paused },
   resumePaidCalls: { body: {}, response: resumed },
   triggerWork: { body: { kind: "collection" }, response: { kind: "collection", acceptedAt: at(16), started: 1 } },
@@ -215,6 +285,19 @@ export const RUNTIME_NAMED: NamedExamples = {
       noTasks: { summary: "Nothing was added yet", value: listOf([]) },
     },
   },
+  getTask: {
+    responses: {
+      paused: { summary: "The same task during a pause. Its attempts and its failure stay as they are", value: detailOfTask(pausedTasks([retried])[0]!) },
+      failed: { summary: "A document that nothing but a person tries again", value: detailOfTask(failedDocument) },
+      running: { summary: "An investigation that runs", value: detailOfTask(investigated) },
+    },
+  },
+  getRuntimeDiagnostics: {
+    responses: {
+      paused: { summary: "A pause holds up everything that needs a paid call", value: pausedDiagnostics },
+      behind: { summary: "The search index is out of reach", value: { ...diagnostics, index: { lastCommit: 3, projections: [{ projection: "memory.hybrid", status: "not_ready", indexedTo: 0, behind: 3 }] }, schedule: SCHEDULE.map(entry => (entry.kind === "projection" ? { ...entry, heldBy: "unreachable" } : entry)) } },
+    },
+  },
   triggerWork: {
     failures: {
       conflict: {
@@ -232,4 +315,4 @@ export const RUNTIME_NAMED: NamedExamples = {
   updateRuntimeSettings: { failures: stale },
   resetRuntimeSettings: { failures: stale },
 }
-export const RUNTIME_FIXTURE = { paused: pausedOverview }
+export const RUNTIME_FIXTURE = { paused: pausedOverview, pausedDiagnostics }

@@ -183,7 +183,7 @@ test("each kind of work stops between two calls, waits over a restart and is don
   await interrupt(started, "dream", ({ investigations: { maintenance } }) => maintenance.pass(), guidance)
 
   // Nothing of it was written twice.
-  const admitted = (await app.core.read({ after: 0, limit: 100 })).flatMap(({ revisions }) => revisions.map(({ claim }) => claim))
+  const admitted = (await app.core.read({ after: 0, limit: 100 })).flatMap(({ beliefs }) => beliefs.map(({ claim }) => claim))
   expect(new Set(admitted).size).toBe(admitted.length)
   expect(await rows(app, "select operation_id from commits group by operation_id having count(*) > 1")).toEqual([])
   expect((await interaction.list()).total).toBe(1)
@@ -222,13 +222,14 @@ describe("a wrong configuration", () => {
     expect([path, response.status, response.ok ? null : answer]).toEqual([path, 200, null])
     return answer
   }
-  // Any change counts, because nobody can tell from the outside whether it corrects something.
-  async function changeModels(app: Application) {
-    const { version, concurrentCalls } = await send(app, "GET", "/api/settings/models")
-    await send(app, "PATCH", "/api/settings/models", { expectedVersion: version, concurrentCalls: concurrentCalls.value + 1 })
+  // The same key once more, as after the account behind it got credit. Nobody can tell from the outside whether that
+  // corrects something.
+  async function storeKeyAgain(app: Application) {
+    const { version } = await send(app, "GET", "/api/settings/models")
+    await send(app, "PUT", "/api/settings/models/providers/deepseek/credential", { expectedVersion: version, credential: { action: "replace", value: process.env[SIMULATED_KEY] } })
   }
 
-  test("holds up every kind of work until the model settings change, and no longer", async () => {
+  test("holds up every kind of work until its key is stored again, and no longer", async () => {
     const { app, events } = await start({ github: new FakeGitHub([fromScenario("webLimit")]), settingsKey: SETTINGS_KEY })
     const { sources, investigations } = app
     status = 401
@@ -236,13 +237,13 @@ describe("a wrong configuration", () => {
     expect(await sources.drain()).toMatchObject({ pending: 1, halted: true })
     expect(await sources.drain()).toMatchObject({ pending: 1, halted: true })
     expect([asked.length, sources.isHalted()]).toEqual([1, true])
-    // The new settings are as wrong as the old ones.
-    await changeModels(app)
+    // The account has no credit yet.
+    await storeKeyAgain(app)
     expect(await sources.drain()).toMatchObject({ pending: 1, halted: true })
     expect(asked).toHaveLength(2)
 
     status = 200
-    await changeModels(app)
+    await storeKeyAgain(app)
     expect(await sources.drain()).toMatchObject({ admitted: 1, pending: 0, halted: false })
     expect(sources.isHalted()).toBe(false)
     // Something that the rule can be compared with.
@@ -259,7 +260,7 @@ describe("a wrong configuration", () => {
     expect(asked).toHaveLength(afterHalt + 1)
     expect([await investigations.runtime.isHalted(), await investigations.maintenance.isHalted()]).toEqual([true, true])
     status = 200
-    await changeModels(app)
+    await storeKeyAgain(app)
     // Without waiting for the next poll, so that a person can start it at once.
     expect([await investigations.runtime.isHalted(), await investigations.maintenance.isHalted()]).toEqual([false, false])
     expect(await investigations.runtime.drain()).toMatchObject({ failed: 0, pending: 0, halted: false })
@@ -275,7 +276,7 @@ describe("a wrong configuration", () => {
     await app.sources.drain()
     await pause(app)
     status = 200
-    await changeModels(app)
+    await storeKeyAgain(app)
     expect(await app.sources.drain()).toMatchObject({ pending: 1, halted: false, paused: true })
     expect([asked.length, (await app.paidCalls.state()).isPaused]).toEqual([1, true])
     await app.paidCalls.release(BY_ALEX)

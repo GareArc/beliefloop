@@ -34,7 +34,7 @@ import { breakDownUsage, type UsageCounter } from "../src/modules/trace"
 // something does not exist or is not recorded, and whether its evidence carries that.
 export type Verdicts = Record<string, { verdict: string; note?: string; discovery?: string; rigor?: string; absence?: string }>
 // What a batch set out to run, written before its first run.
-export type Plan = Omit<RunRecord, "captures" | "refs" | "baselines" | "units" | "moved">[]
+export type Plan = Omit<RunRecord, "captures" | "refs" | "baselines" | "units" | "withdrawn">[]
 
 const table = (header: string[], rows: (string | number)[][]) =>
   [`| ${header.join(" | ")} |`, `|${header.map(() => "---").join("|")}|`, ...rows.map(row => `| ${row.map(cell => String(cell).replaceAll("|", "\\|").replace(/\s*\n\s*/g, " ")).join(" | ")} |`)].join("\n")
@@ -154,7 +154,7 @@ type Comparisons = Map<string, ReturnType<typeof scorePair>[]>
 
 function overall(groups: Map<string, Scored[]>, comparisons: Comparisons, verdicts: Verdicts) {
   return table(
-    ["Configuration", "Runs", "Material questions found", "Partly", "Missed or failed", "False positives where nothing is open", "Uncertainty kept", "Needs a reader", "Influence demonstrated", "Unnecessary / duplicate Reviews", "Wrong generalizations", "Interference", "Silent inferences", "Seeds covered / unresolved / unanswered", "Ungrounded", "Beliefs moved", "Person: correct / partly / incorrect / open"],
+    ["Configuration", "Runs", "Material questions found", "Partly", "Missed or failed", "False positives where nothing is open", "Uncertainty kept", "Needs a reader", "Influence demonstrated", "Unnecessary / duplicate Reviews", "Wrong generalizations", "Interference", "Silent inferences", "Seeds covered / unresolved / unanswered", "Ungrounded", "Beliefs withdrawn", "Person: correct / partly / incorrect / open"],
     [...groups].map(([group, entries]) => {
       const all = expectationsIn(entries)
       const of = (expected: Expected) => all.filter(({ expectation }) => expectation.expected === expected)
@@ -175,7 +175,7 @@ function overall(groups: Map<string, Scored[]>, comparisons: Comparisons, verdic
         `${sum(({ reviews }) => reviews.unnecessary)} / ${sum(({ reviews }) => reviews.duplicate)}`, sum(({ wrongGeneralization }) => Number(wrongGeneralization)),
         sum(({ interference }) => interference.length), sum(({ inferences, asked }) => (asked ? 0 : inferences)),
         `${coverage("covered")} / ${coverage("unresolved")} / ${coverage("unanswered")}`,
-        entries.reduce((total, { score }) => total + score.grounding.length, 0), entries.reduce((total, { score }) => total + score.moved.length, 0),
+        entries.reduce((total, { score }) => total + score.grounding.length, 0), entries.reduce((total, { score }) => total + score.withdrawn.length, 0),
         `${said("correct")} / ${said("partly")} / ${said("incorrect")} / ${said("open")}`,
       ]
     }),
@@ -454,7 +454,7 @@ function describeOutput(output: JudgmentOutput, basis: Basis, index: CorpusIndex
   const head =
     output.type === OutputType.Review
       ? `**Question** (${output.intent.delivery}): ${output.intent.question}\n\nReason for asking: ${output.intent.reason}`
-      : `**Inference** (${output.draft.state}, ${output.draft.confidence}): ${output.draft.claim}\n\nScope: ${output.draft.scope}`
+      : `**Inference** (${output.draft.confidence} confidence): ${output.draft.claim}\n\nScope: ${output.draft.scope}`
   return `${index.rename(head)}\n\nBasis: ${index.rename(basis.reason)}\n\n${evidenceText(basis, index, corpus)}`
 }
 

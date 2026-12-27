@@ -1,6 +1,7 @@
-import type { Belief } from "../cognition/belief"
+import { type Belief, type BeliefDraft, refOf } from "../cognition/belief"
 import type { Source } from "../cognition/source"
 import { type AnswerKind, type ApiErrorCode, type ApiOperations, type AUTH_EXCHANGES, displayId, type ExchangeInput, type ExchangeResult, type OperationInput, type OperationResult } from "./index"
+import { GITHUB_DIAGNOSTICS_EXAMPLES, GITHUB_DIAGNOSTICS_NAMED } from "./github-diagnostics-examples"
 import { GITHUB_SETTINGS_EXAMPLES, GITHUB_SETTINGS_NAMED } from "./github-settings-examples"
 import { intakeExamples } from "./intake-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
@@ -13,7 +14,9 @@ import { ANALYTICS_EXAMPLES, ANALYTICS_NAMED } from "./analytics-examples"
 import { discoveryExamples } from "./discovery-examples"
 import { assistantExamples } from "./assistant-examples"
 import { INBOXES, NOTIFICATION_EXAMPLES } from "./notifications-examples"
+import { SESSION_EXAMPLES } from "./sessions-examples"
 import { SETTINGS_EXAMPLES } from "./settings-examples"
+import { AUDIT_EXAMPLES } from "./audit-examples"
 import { SETUP_EXAMPLES } from "./setup-examples"
 import { CAPABILITY_EXAMPLES } from "./capabilities-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
@@ -67,12 +70,12 @@ const answerSource: Source = {
   coverage: "The whole discussion with its conclusion.",
 }
 
-const belief = (id: string, minute: number, fields: Omit<Belief, "id" | "revision" | "recorded_at" | "state" | "confidence">): Belief => ({
+const belief = (id: string, minute: number, fields: Omit<BeliefDraft, "confidence">): Belief => ({
   id,
-  revision: 1,
   state: "active",
   confidence: "high",
-  recorded_at: at(minute),
+  created_at: at(minute),
+  created_watermark: minute,
   ...fields,
 })
 const rule = belief("belief-rule", 1, {
@@ -97,7 +100,7 @@ const inferred = belief("belief-gap", 14, {
   claim: "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
   scope: "Web client",
   kind: "inferred",
-  basis: { source_refs: [], premise_refs: [{ belief_id: rule.id, revision: 1 }, { belief_id: observed.id, revision: 1 }], reason: "The gateway is stricter than the rule." },
+  basis: { source_refs: [], premise_refs: [{ belief_id: rule.id }, { belief_id: observed.id }], reason: "The gateway is stricter than the rule." },
 })
 const answer = belief("belief-answer", 31, {
   subject: "Web gateway",
@@ -108,7 +111,6 @@ const answer = belief("belief-answer", 31, {
   basis: { source_refs: [{ source_id: answerSource.id, locator: "L6" }], premise_refs: [], reason: "Alex Chen confirmed it." },
 })
 const origins = { [rule.id]: ruleSource, [observed.id]: pullSource, [answer.id]: answerSource }
-const refOf = ({ id, revision }: Belief) => ({ belief_id: id, revision })
 const summaryOf = (record: Belief) => ({
   ref: refOf(record),
   displayId: displayId("B", record.id),
@@ -119,7 +121,8 @@ const summaryOf = (record: Belief) => ({
   claim: record.claim,
   scope: record.scope,
   confidence: record.confidence,
-  recordedAt: record.recorded_at,
+  createdAt: record.created_at,
+  retiredAt: record.retirement?.at ?? null,
   origins: origins[record.id] ? [origins[record.id]!.origin.location] : [],
 })
 const citedSource = (source: Source, locator: string) => ({ ref: { source_id: source.id, locator }, displayId: displayId("S", source.id), source })
@@ -155,7 +158,7 @@ const ordinary = {
   commentCount: 0,
 }
 const comment = { speaker: person("robin"), text: "The default of the proxy is 20 MB. @Alex Chen, did we ever want that?", createdAt: at(28), mentions: [person("alex")], references: [refOf(observed)] }
-const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, current: record, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
+const cited = (record: Belief, roles: ("target" | "premise" | "discussion")[]) => ({ ref: refOf(record), displayId: displayId("B", record.id), roles, belief: record, isActive: true, sources: record.basis.source_refs.map(ref => ({ ref, displayId: displayId("S", ref.source_id), location: origins[record.id]!.origin.location })) })
 const judgmentId = "challenge-2-1"
 const openTicket = {
   finding: openFinding,
@@ -188,7 +191,7 @@ const usage = [{ model: "deepseek/deepseek-flash", purpose: "judgment" as const,
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
 const intake = intakeExamples({ at, hash, rule, observed, ruleSource, pullSource, finding: openFinding, text })
 
-const review = { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are current, and nothing explains the lower limit." }
+const review = { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are Active, and nothing explains the lower limit." }
 const explorer = explorerExamples({
   at,
   belief,
@@ -213,8 +216,10 @@ const filters = { delivery: "notify" as const }
 
 export const EXAMPLES: Examples = {
   ...MEMBER_EXAMPLES,
+  ...SESSION_EXAMPLES,
   ...SETUP_EXAMPLES,
   ...SETTINGS_EXAMPLES,
+  ...AUDIT_EXAMPLES,
   ...ORGANIZATION_EXAMPLES,
   ...SIGN_IN_EXAMPLES,
   ...MODEL_EXAMPLES,
@@ -262,13 +267,12 @@ export const EXAMPLES: Examples = {
     },
   },
   getBelief: {
-    params: { beliefKey: "belief-gateway@1" },
+    params: { beliefId: "belief-gateway" },
     response: {
       belief: observed,
       displayId: displayId("B", observed.id),
-      isCurrent: true,
-      head: refOf(observed),
-      revisions: [{ belief: observed, origin: { operationId: "pull-acme-gateway-412", actor: provider, at: at(11), ticketId: null } }],
+      created: { operationId: "pull-acme-gateway-412", actor: provider, at: at(11), ticketId: null },
+      retired: null,
       replacedBy: null,
       replaces: [],
       premises: [],
@@ -321,14 +325,14 @@ export const EXAMPLES: Examples = {
           projections: [{ projection: "hybrid", checkpoint: 2, status: "ready" }],
           searches: [{ operation: "search", query: "upload size limit", hits: [refOf(rule), refOf(observed)], contributions: [{ projection: "hybrid", status: "ready", checkpoint: 2, limitations: [] }] }],
           evidence: [
-            { record: { belief: refOf(rule) }, stage: "adopted", seeds: [refOf(observed)] },
-            { record: { source: { source_id: ruleSource.id, locator: "L3" } }, stage: "opened", seeds: "unknown" },
+            { record: { belief: refOf(rule) }, stage: "adopted", observed: { state: "active", at: at(13) }, seeds: [refOf(observed)] },
+            { record: { source: { source_id: ruleSource.id, locator: "L3" } }, stage: "opened", observed: null, seeds: "unknown" },
           ],
           usage,
         },
       ],
       recordedBy: "run-7",
-      beliefs: [observed, rule, inferred].map(record => ({ ref: refOf(record), belief: summaryOf(record) })),
+      beliefs: [observed, rule, inferred].map(record => ({ ref: refOf(record), belief: summaryOf(record), observed: record === inferred ? null : { state: "active" as const, at: at(13) } })),
       sources: [citedSource(ruleSource, "L3")],
     },
   },
@@ -337,7 +341,7 @@ export const EXAMPLES: Examples = {
     response: {
       ticketId: "ticket-1",
       roots: [refOf(inferred), refOf(rule), refOf(observed)],
-      nodes: [inferred, rule, observed].map(record => ({ ref: refOf(record), belief: summaryOf(record), premises: record.basis.premise_refs, sources: record.basis.source_refs })),
+      nodes: [inferred, rule, observed].map(record => ({ ref: refOf(record), belief: summaryOf(record), observed: { state: "active" as const, at: at(25) }, premises: record.basis.premise_refs, sources: record.basis.source_refs })),
       sources: [citedSource(ruleSource, "L3"), citedSource(pullSource, "L8-L9")],
       proposal: { operationId: judgmentId, runId: "run-7", actor: skeptic },
       review,
@@ -368,14 +372,16 @@ export const EXAMPLES: Examples = {
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
   ...intake.examples,
   ...GITHUB_SETTINGS_EXAMPLES,
+  ...GITHUB_DIAGNOSTICS_EXAMPLES,
 }
 
 // Of the requests that need no session.
 export const EXCHANGE_EXAMPLES = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...GITHUB_DIAGNOSTICS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
 export { INBOXES }
-export { countTasks, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
+export { countTasks, detailOfTask, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
+export { SYNCS, VISIBLE_REPOSITORIES } from "./github-diagnostics-examples"

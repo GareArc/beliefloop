@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm"
 import { type Investigator, type JudgmentOutput, type SeedResult, TraceEventName } from "../../contracts"
 import { CorpusIndex, type Isolation, loadCorpus } from "../../evals/investigator/evaluation"
 import { configOf, investigateUnits, type UnitsOptions } from "../../scripts/eval-investigator-units"
-import { commitCorpus, type Corpus, currentDraft, currentQuestion, indexCorpus, reduceCorpus, refOf } from "../../scripts/joint-corpus"
+import { commitCorpus, type Corpus, indexCorpus, reduceCorpus } from "../../scripts/joint-corpus"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { traceReads } from "../../src/modules/trace"
 import { encoderA } from "./memory-support"
@@ -45,15 +45,15 @@ const writer = (app: Application): Investigator => ({
       const found = await app.memory.read.search({ text: `${WROTE} arrival cards`, limit: 50 }, context)
       const known = await Promise.all(found.hits.map(async hit => {
         const read = await app.memory.read.get(hit)
-        return read.status === "ok" ? read.value.belief.claim : read.status
+        return read.status === "ok" ? read.value.claim : read.status
       }))
       const seen = { watermark, earlier: known.filter(claim => claim.startsWith(WROTE)).toSorted(), found: known.filter(claim => !claim.startsWith(WROTE)).toSorted() }
       const reason = JSON.stringify(seen)
       const basis = { source_refs: [], premise_refs: [ref], reason }
       const { subject, aspect, scope } = index.head(index.nameOf(ref))
       const outputs: JudgmentOutput[] = [
-        { type: "inferred", draft: currentDraft({ kind: "inferred", state: "held", confidence: "low", subject, aspect, claim: `${WROTE} ${index.nameOf(ref)}`, scope, basis }), reads: [seed.trace] },
-        currentQuestion({ type: "review", intent: { target: { ref }, question: `SIMULATED question after ${seen.earlier.length} inferences`, reason, delivery: "board" }, basis, reads: [seed.trace] }),
+        { type: "inferred", draft: { kind: "inferred", confidence: "low", subject, aspect, claim: `${WROTE} ${index.nameOf(ref)}`, scope, basis }, reads: [seed.trace] },
+        { type: "review", classification: "open_question", intent: { target: { ref }, question: `SIMULATED question after ${seen.earlier.length} inferences`, reason, delivery: "board" }, basis, reads: [seed.trace] },
       ]
       results.push({ seed: ref, status: "covered", outputs } satisfies SeedResult)
     }
@@ -63,14 +63,14 @@ const writer = (app: Application): Investigator => ({
 
 // What each Seed saw and decided, by the name of the Seed, whatever the order was.
 async function resultsOf(order: string[], isolation: Isolation, options: Partial<UnitsOptions> = {}) {
-  const { units, moved } = await investigateUnits({
+  const { units, withdrawn } = await investigateUnits({
     what: "isolation", databaseUrl: base.url, isolation, settings: DEFAULT_SETTINGS, encoder: encoderA(), log: () => {},
-    units: order.map(name => [{ name, ref: refOf(index.stored(name)) }]),
+    units: order.map(name => [{ name, ref: { belief_id: index.stored(name) } }]),
     investigatorFor: async app => writer(app),
-    heads: SEEDS.map(name => refOf(index.stored(name))),
+    existing: SEEDS.map(name => ({ belief_id: index.stored(name) })),
     ...options,
   })
-  expect(moved).toEqual([])
+  expect(withdrawn).toEqual([])
   return Object.fromEntries(
     units.map(({ seeds, error, events }) => {
       expect(error).toBeNull()

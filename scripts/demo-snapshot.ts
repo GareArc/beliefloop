@@ -68,10 +68,13 @@ export async function restoreTables(url: string, tables: Snapshot["tables"]): Pr
     await sql.begin(async tx => {
       // The rows were consistent when they were captured, so neither their order nor a trigger matters.
       await tx.unsafe("set local session_replication_role = replica")
-      // A migration may have written rows of its own.
-      await tx.unsafe(`truncate ${Object.keys(tables).map(name => `"${name}"`).join(", ")}`)
+      // A migration may have written rows of its own. A later table that refers to one of these is empty like the rest.
+      await tx.unsafe(`truncate ${Object.keys(tables).map(name => `"${name}"`).join(", ")} cascade`)
       for (const [name, rows] of Object.entries(tables)) {
-        await tx.unsafe(`insert into "${name}" overriding system value select * from json_populate_recordset(null::"${name}", $1::text::json)`, [JSON.stringify(rows)])
+        // PostgreSQL computes a generated column itself and takes no value for it.
+        const columns: { name: string }[] = await tx`select column_name as name from information_schema.columns where table_schema = 'public' and table_name = ${name} and is_generated = 'NEVER'`
+        const list = columns.map(({ name }) => `"${name}"`).join(", ")
+        await tx.unsafe(`insert into "${name}" (${list}) overriding system value select ${list} from json_populate_recordset(null::"${name}", $1::text::json)`, [JSON.stringify(rows)])
       }
     })
     const identities: { table: string; column: string }[] =

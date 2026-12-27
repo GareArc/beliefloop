@@ -1,5 +1,5 @@
 import { PULL_REQUESTS } from "../evals/development/scenario"
-import { type GitHubReader, type ListedPullRequest, type PullRequestContent } from "../src/modules/sources"
+import type { GitHubReader, ListedPullRequest, PullRequestContent, RemoteRepository } from "../src/modules/sources"
 
 export type FakePullRequest = ListedPullRequest & Pick<PullRequestContent, "changedFiles" | "diff"> & { repository: string }
 
@@ -38,6 +38,21 @@ export class FakeGitHub implements GitHubReader {
   async checkToken(_: string) {
     await this.call("token")
     return { limit: 5_000, remaining: 4_999, resetsAt: "2026-12-20T10:00:00.000Z" }
+  }
+
+  // What the simulated token was given access to.
+  remotes: RemoteRepository[] = []
+  async readAccount() {
+    await this.call("account")
+    return { login: "simulated", kind: "user" as const, reach: "unknown" as const }
+  }
+  async listRepositories({ page, limit }: { page: number; limit: number }) {
+    await this.call(`repositories ${page}`)
+    return { repositories: this.remotes.slice((page - 1) * limit, page * limit), hasNext: page * limit < this.remotes.length, reach: "unknown" as const }
+  }
+  async readRepository(repository: string) {
+    await this.call(`repository ${repository}`)
+    return this.remotes.find(remote => remote.repository === repository) ?? { repository, defaultBranch: "main", visibility: "public" as const, isArchivedOnGitHub: false }
   }
 
   private async call(name: string) {

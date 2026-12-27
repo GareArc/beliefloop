@@ -7,11 +7,12 @@ import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/e
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {
-  Members: http.MEMBER_OPERATIONS,
+  Members: { ...http.MEMBER_OPERATIONS, ...http.SESSION_OPERATIONS },
   "Setup and status": { ...http.SETUP_OPERATIONS, ...http.STATUS_OPERATIONS, ...http.CAPABILITY_OPERATIONS },
   "Session, findings and discussion": http.WORKSPACE_OPERATIONS,
   "Beliefs, sources, judgments, activity and search": http.EVIDENCE_OPERATIONS,
   Settings: http.SETTINGS_OPERATIONS,
+  "Audit log": http.AUDIT_OPERATIONS,
   "Workspace and groups": http.ORGANIZATION_OPERATIONS,
   "Sign-in settings": http.SIGN_IN_OPERATIONS,
   Models: http.MODEL_OPERATIONS,
@@ -22,7 +23,7 @@ export const API_GROUPS = {
   Assistant: http.ASSISTANT_OPERATIONS,
   Notifications: http.NOTIFICATION_OPERATIONS,
   Topics: http.TOPIC_OPERATIONS,
-  "Data sources": { ...http.INTAKE_OPERATIONS, ...http.GITHUB_SETTINGS_OPERATIONS },
+  "Data sources": { ...http.INTAKE_OPERATIONS, ...http.GITHUB_SETTINGS_OPERATIONS, ...http.GITHUB_DIAGNOSTICS_OPERATIONS },
 }
 
 // The library names a component after the ID in the global registry of Zod. A schema that the contracts export gets the
@@ -33,7 +34,7 @@ for (const [id, value] of Object.entries({ ...core, ...http })) {
   const known = z.globalRegistry.get(value)
   if (!known?.id) z.globalRegistry.add(value, { ...known, id })
 }
-z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "An exact revision, `<belief_id>@<revision>`" })
+z.globalRegistry.add(http.BeliefKeyParam, { id: "BeliefKeyParam", description: "The ID of a Belief" })
 
 const json = (schema: z.ZodType, example?: unknown) => ({ "application/json": { schema, ...(example !== undefined && { example }) } })
 // Several examples, each with its name.

@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, notInArray, ne, sql } from "drizzle-orm"
-import { type BeliefRef, OperationError, OperationErrorCode, TraceEventName, type Watermark } from "../../../contracts"
+import { beliefKey, type BeliefRef, OperationError, OperationErrorCode, TraceEventName, type Watermark } from "../../../contracts"
 import type { TraceStore } from "../../modules/trace"
 import { explorationTasks, partition, periodOf, SeedOrigin, seedsLeft, selectBatch, type SeedAllowance, type WaitingSeed } from "../../runtime/batches"
 import { historyOf } from "../../runtime/budget"
@@ -29,7 +29,8 @@ async function lockSchedule(queries: Queries): Promise<Watermark> {
   return row.watermark
 }
 
-async function startedIn(queries: Queries, now: Date, { periodMs }: SeedAllowance) {
+// How many Seeds started in the period of `now`, and how many of them were no new evidence.
+export async function startedIn(queries: Queries, now: Date, { periodMs }: SeedAllowance) {
   const [row] = await queries
     .select({
       all: count(),
@@ -63,7 +64,7 @@ const toTask = ({ taskId, role, review, seeds, minWatermark, causes }: typeof di
   causes,
   review,
 })
-const refersTo = ({ belief_id, revision }: BeliefRef) => JSON.stringify([{ belief_id, revision }])
+const refersTo = (ref: BeliefRef) => JSON.stringify([ref])
 
 export function createDispatchStore(database: Pick<Database, "db" | "transaction">): DispatchStore {
   const { db, transaction } = database
@@ -92,7 +93,7 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
     },
 
     // The conditional update also locks the cursor, so of several processes with one page only the first stores it.
-    advance: ({ from, to, seeds: created, roles, outdated }) =>
+    advance: ({ from, to, seeds: created, roles, retired }) =>
       transaction(async queries => {
         const moved = await queries
           .update(dispatchCursor)
@@ -100,18 +101,14 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
           .where(eq(dispatchCursor.watermark, from))
           .returning()
         if (moved.length === 0) return false
-        for (const ref of outdated) {
-          await queries
-            .delete(seeds)
-            .where(and(isWaiting, eq(seeds.beliefId, ref.belief_id), eq(seeds.revision, ref.revision)))
+        for (const ref of retired) {
+          await queries.delete(seeds).where(and(isWaiting, eq(seeds.beliefId, ref.belief_id)))
           await queries
             .update(candidates)
-            .set({ state: CandidateState.Outdated, reason: `It rests on ${ref.belief_id}@${ref.revision}, which is no longer Active` })
+            .set({ state: CandidateState.Outdated, reason: `It rests on ${beliefKey(ref)}, which is no longer Active` })
             .where(and(eq(candidates.state, CandidateState.Waiting), sql`${candidates.dependencies} @> ${refersTo(ref)}::text::jsonb`))
         }
-        const rows = created.flatMap(({ ref, ...seed }) =>
-          roles.map(role => ({ ...seed, role, beliefId: ref.belief_id, revision: ref.revision })),
-        )
+        const rows = created.flatMap(({ ref, ...seed }) => roles.map(role => ({ ...seed, role, beliefId: ref.belief_id })))
         for (let first = 0; first < rows.length; first += ROWS_PER_INSERT) {
           await queries.insert(seeds).values(rows.slice(first, first + ROWS_PER_INSERT))
         }
@@ -130,10 +127,10 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
             .orderBy(asc(seeds.watermark), asc(seeds.position), asc(seeds.id))
             .limit(policy.seeds + 1)
         const rows = [...(await waitingOf(true)), ...(await waitingOf(false))]
-        const waiting = rows.map(({ id, beliefId, revision, cause, watermark, position, recordedAt, ...seed }) => ({
+        const waiting = rows.map(({ id, beliefId, cause, watermark, position, recordedAt, ...seed }) => ({
           ...seed,
           id,
-          ref: { belief_id: beliefId, revision },
+          ref: { belief_id: beliefId },
           cause: cause!,
           watermark: watermark!,
           position: position!,
@@ -143,9 +140,7 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
         const { batch, held } = selectBatch({ waiting, started, allowance, policy, now, flushNow })
         const tasks = partition(batch, watermark, policy.unitSize)
         for (const { taskId, role, unit } of tasks) {
-          const ids = unit.seeds.map(
-            ref => waiting.find(seed => seed.role === role && seed.ref.belief_id === ref.belief_id && seed.ref.revision === ref.revision)!.id,
-          )
+          const ids = unit.seeds.map(({ belief_id }) => waiting.find(seed => seed.role === role && seed.ref.belief_id === belief_id)!.id)
           await queries.update(seeds).set({ startedAt: now.toISOString(), taskId }).where(inArray(seeds.id, ids))
         }
         await storeTasks(queries, tasks, now)
@@ -177,9 +172,8 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
           .slice(0, Math.min(exploration.seeds, Math.floor(left.internal / roles.length)))
         const tasks = explorationTasks(chosen, roles, watermark, batch.unitSize, now)
         const rows = tasks.flatMap(({ taskId, role, unit }) =>
-          unit.seeds.map(({ belief_id, revision }) => ({
+          unit.seeds.map(({ belief_id }) => ({
             beliefId: belief_id,
-            revision,
             role,
             origin: SeedOrigin.Exploration,
             startedAt: now.toISOString(),

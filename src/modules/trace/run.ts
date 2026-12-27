@@ -1,4 +1,5 @@
 import {
+  isRecording,
   type ActorRef,
   type BeliefRef,
   type Id,
@@ -47,12 +48,14 @@ function textIn(input: unknown): string | null {
   return typeof text === "string" && text !== "" ? text : null
 }
 
-// The facts of one run for a view of it, from its events in order. Null if its start was not recorded. Of its calls it
+// The facts of one run for a view of it, from its events in order. Null if its start was not recorded, or if it is not one to view. Of its calls it
 // shows only those that it knows to be a search, so a call that is added later stays out until somebody decides about it.
 export function runRecord(events: TraceEvent[]): RunRecord | null {
   const start = events.find(({ name }) => name === TraceEventName.RunStarted)
   if (!start) return null
   const { invocation } = dataOf([start], TraceEventName.RunStarted)[0]!
+  // What the assistant did belongs to the one who asked.
+  if (!isRecording(invocation.actor)) return null
   const ended = events.find(({ name }) => name === TraceEventName.RunEnded)
   const calls = joinCalls(events).flatMap(({ start, end }) =>
     start && !start.data.model ? [{ ...start.data, output: end?.data.output }] : [],

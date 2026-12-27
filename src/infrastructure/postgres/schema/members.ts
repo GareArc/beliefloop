@@ -4,7 +4,7 @@ import type { MemberRole } from "../../../modules/members"
 import { exactText, instant } from "../columns"
 
 // One account per Google identity. `issuer` and `subject` never change. No row is ever deleted, because records name
-// members. The preset members from before the sign-in existed have no row.
+// members. Preset members, whom a fixture, a replay or a demonstration uses without a sign-in, have no row.
 export const members = pgTable(
   "members",
   {
@@ -25,11 +25,13 @@ export const members = pgTable(
   table => [unique("members_identity_unique").on(table.issuer, table.subject)],
 )
 
-// `id` is a keyed hash of the token in the cookie. Ending a session deletes its row.
+// `id` is a keyed hash of the token in the cookie. `public_id` names the session to its member and opens nothing. Ending a
+// session deletes its row.
 export const memberSessions = pgTable(
   "member_sessions",
   {
     id: exactText().primaryKey(),
+    publicId: exactText("public_id").$type<Id>().notNull(),
     memberId: exactText("member_id").$type<Id>().notNull(),
     createdAt: instant("created_at").notNull(),
     expiresAt: instant("expires_at").notNull(),
@@ -37,6 +39,7 @@ export const memberSessions = pgTable(
   table => [
     foreignKey({ name: "member_sessions_member_fk", columns: [table.memberId], foreignColumns: [members.id] }),
     index("member_sessions_member_index").on(table.memberId),
+    unique("member_sessions_public_unique").on(table.publicId),
   ],
 )
 

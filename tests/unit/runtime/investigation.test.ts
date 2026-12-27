@@ -8,6 +8,7 @@ import {
   type LifecycleManager,
   type MutationResult,
   MutationStatus,
+  MutationType,
   OperationError,
   OperationErrorCode,
   type ProjectionProgress,
@@ -23,9 +24,9 @@ import { createInvestigation } from "../../../src/runtime/investigation"
 import { createRunner } from "../../../src/runtime/runner"
 import { ControlledClock } from "../../clock"
 import { createMemoryTraceStore } from "../../contract/memory-trace-store"
-import { as, draft } from "../../contract/examples"
+import { as, belief, draft } from "../../contract/examples"
 
-const seed = { belief_id: "B-1", revision: 1 }
+const seed = { belief_id: "B-1" }
 const task = { taskId: "task-1", role: ActorKind.Investigator, unit: { seeds: [seed], minWatermark: 7 }, causes: ["evidence-1"], claim: null }
 const LIMITS = { tokensForOneSeed: 100, tokensForManySeeds: 300, modelCalls: 5, timeoutMs: 1_000, projectionWaitMs: 50 }
 const QUIET_MS = 60_000
@@ -35,7 +36,7 @@ const COMMIT = {
   watermark: 8,
   ...as(ActorKind.Investigator),
   causes: ["evidence-1"],
-  changes: [{ before: null, after: { belief_id: "B-2", revision: 1 } }],
+  changes: [{ type: MutationType.Create, belief: { belief_id: "B-2" } }],
 }
 
 type Investigate = (context: ExecutionContext, unit: CognitiveWorkUnit) => Promise<unknown>
@@ -97,7 +98,7 @@ const ask = (context: ExecutionContext, question: JudgmentOutput) => decideFor(c
 
 // Answers `seeds`, and records the judgment for `unit`.
 async function decideFor({ trace }: ExecutionContext, unit: CognitiveWorkUnit, seeds: BeliefRef[], questions: JudgmentOutput[] = []) {
-  const value = { belief: { id: "B-1", revision: 1, ...draft(), recorded_at: "2026-01-01T00:00:00.000Z" }, head: seed }
+  const value = belief({ id: seed.belief_id })
   const read = await tracedCall(trace, "read.get", seed, async () => ({ status: ReadStatus.Ok, value }))
   const basis = { source_refs: [], premise_refs: [seed], reason: "Simulated" }
   const inference = { type: "inferred" as const, draft: draft({ kind: "inferred", basis }), reads: [read.trace] }
@@ -211,7 +212,7 @@ test.each([
   [{ status: MutationStatus.Unavailable, reason: "Lost" }, OperationErrorCode.Unavailable],
   [{ status: MutationStatus.Forbidden, reason: "No" }, OperationErrorCode.Forbidden],
   [{ status: MutationStatus.Invalid, issues: [{ path: [], message: "No" }] }, OperationErrorCode.InvalidInput],
-  [{ status: MutationStatus.Conflict, conflicts: [{ target: seed, head: seed }] }, OperationErrorCode.InvalidInput],
+  [{ status: MutationStatus.Conflict, retired: [seed] }, OperationErrorCode.InvalidInput],
   [{ status: MutationStatus.IdempotencyMismatch, operation_id: "task-1" }, OperationErrorCode.InvalidInput],
 ] as [MutationResult, OperationErrorCode][])("a write answered with $status leaves no candidate and stays visible", async (written, code) => {
   const { attempt, staged, eventsOf } = setUp(written)
@@ -235,10 +236,10 @@ test("an Investigator only has to record its decision, and the attempt commits i
   const { attempt, commits, staged } = setUp()
   await attempt(context => ask(context, QUESTION))
   expect(commits).toHaveLength(1)
-  const dependencies = [seed, COMMIT.changes[0]!.after]
+  const dependencies = [seed, COMMIT.changes[0]!.belief]
   const candidate = { operationId: "task-1", output: { resultIndex: 0, outputIndex: 1 } }
   const quietUntil = new Date(new ControlledClock().now().getTime() + QUIET_MS)
-  expect(staged).toEqual([{ candidate, dependencies, state: "waiting", reason: null, quietUntil }])
+  expect(staged).toEqual([{ candidate, dependencies, quietUntil }])
 })
 
 test("Runtime commits under the original actor, causes and operation ID, and a judgment without mutations writes nothing", async () => {
@@ -273,14 +274,14 @@ test("a role that changes its actor, causes or budget changes neither the commit
   expect(seen).toMatchObject({ actor: { kind: ActorKind.Investigator, id: "investigator" }, budget: { maxModelCalls: 5 } })
 })
 
-const second = { belief_id: "B-2", revision: 1 }
+const second = { belief_id: "B-2" }
 const twoSeeds = { ...task, unit: { seeds: [seed, second], minWatermark: 7 } }
 
 test.each([
   ["a smaller unit in its place", (unit: CognitiveWorkUnit) => ({ ...unit, seeds: [seed] })],
   ["the assigned unit changed in place", (unit: CognitiveWorkUnit) => (unit.seeds.pop(), unit)],
 ])("a judgment for %s is refused before it is recorded, and a valid retry succeeds", async (_, change) => {
-  const created = [COMMIT.changes[0]!, { before: null, after: { belief_id: "B-3", revision: 1 } }]
+  const created = [COMMIT.changes[0]!, { type: MutationType.Create, belief: { belief_id: "B-3" } }]
   const { investigation, store } = setUp({ status: MutationStatus.Committed, commit: { ...COMMIT, changes: created } })
   const cheat: Investigate = async (context, unit) => decideFor(context, change(unit), [seed])
   await expect(investigation(structuredClone(twoSeeds), cheat)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })

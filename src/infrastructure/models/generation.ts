@@ -7,10 +7,12 @@ import {
   type LanguageModel,
   type ModelMessage as SdkMessage,
   Output,
+  streamText,
   type ToolSet,
 } from "ai"
 import { z } from "zod"
 import {
+  type RunActor,
   type ExecutionContext,
   type GenerationRequest,
   type GenerationResult,
@@ -20,6 +22,7 @@ import {
   type ModelMessage,
   OperationError,
   OperationErrorCode,
+  type TextGateway,
   ToolCall,
 } from "../../../contracts"
 import type { PaidCallGate } from "../../shared/paid-calls"
@@ -28,12 +31,13 @@ import {
   callWithRetries,
   chargedModel,
   type Failure,
+  isExplained,
   type ModelCall,
   paidFetch,
   type Reply,
   throwIfStopped,
 } from "./calls"
-import { Adapter, type GenerationProfile } from "../../modules/models"
+import { Adapter, type GenerationProfile, type ModelSettings } from "../../modules/models"
 import { normalizeUsage } from "./usage"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
@@ -53,26 +57,49 @@ const ProviderState = z.strictObject({
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-export type BoundGeneration = { profile: GenerationProfile; apiKey: string }
+export type BoundGeneration = Pick<Awaited<ReturnType<ModelSettings["generation"]>>, "profile" | "apiKey" | "priceOf">
 
 // `bound` says what to call and with which key, and is asked again for every physical call.
-export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate): ModelGateway {
+export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate): ModelGateway & TextGateway {
+  // The one way in which a request of either kind becomes physical calls.
+  async function call<T, V>(
+    operation: string,
+    request: GenerationRequest<T>,
+    { trace, signal, allowance }: ExecutionContext<RunActor>,
+    ask: (model: SdkModel, profile: GenerationProfile, prepared: Prepared) => Promise<Reply<V>>,
+    isRead?: () => boolean,
+  ) {
+    throwIfStopped(signal)
+    // What is wrong with the request or the settings is told before the call waits for a slot.
+    prepare(request, (await bound()).profile)
+    const next = async (): Promise<ModelCall<V>> => {
+      const { profile, apiKey, priceOf } = await bound()
+      const prepared = prepare(request, profile)
+      const model = createModel(profile, apiKey, gate)
+      const send = () => ask(model, profile, prepared)
+      const call = { operation, provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
+      return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, isRead, trace, signal, allowance, gate, priceOf }
+    }
+    const { value, charge, trace: ended } = await callWithRetries(slots, signal, next)
+    return { value, usage: charge.usage, trace: ended! }
+  }
+
   return {
-    async generate<T>(request: GenerationRequest<T>, context: ExecutionContext): Promise<GenerationResult<T>> {
-      const { trace, signal, allowance } = context
-      throwIfStopped(signal)
-      // What is wrong with the request or the settings is told before the call waits for a slot.
-      prepare(request, (await bound()).profile)
-      const next = async (): Promise<ModelCall<Answer<T>>> => {
-        const { profile, apiKey } = await bound()
-        const prepared = prepare(request, profile)
-        const model = createModel(profile, apiKey, gate)
-        const send = () => ask(model, profile, request, prepared, signal)
-        const call = { operation: "model.generate", provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
-        return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, trace, signal, allowance, gate }
+    async generate<T>(request: GenerationRequest<T>, context: ExecutionContext<RunActor>): Promise<GenerationResult<T>> {
+      const { value, ...recorded } = await call("model.generate", request, context, (model, profile, prepared) => ask(model, profile, request, prepared, context.signal))
+      return { ...value, ...recorded }
+    },
+
+    async stream(request, context, onText) {
+      let isRead = false
+      const tell = (piece: string) => {
+        isRead = true
+        onText(piece)
       }
-      const completed = await callWithRetries(slots, signal, next)
-      return { ...completed.value, usage: completed.charge.usage, trace: completed.trace! }
+      const { maxOutputTokens } = request
+      const asked: GenerationRequest<string> = { ...request, tools: [], output: z.string() }
+      const { value: text, ...recorded } = await call("model.stream", asked, context, (model, profile, prepared) => write(model, profile, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell), () => isRead)
+      return { text, ...recorded }
     },
   }
 }
@@ -83,7 +110,7 @@ function createModel(profile: GenerationProfile, apiKey: string, gate: PaidCallG
     return createDeepSeek({ apiKey, baseURL: profile.baseUrl, fetch })(profile.model)
   }
   const { provider: name, baseUrl: baseURL, model } = profile
-  return createOpenAICompatible({ name, apiKey, baseURL, fetch, supportsStructuredOutputs: true })(model)
+  return createOpenAICompatible({ name, apiKey, baseURL, fetch, supportsStructuredOutputs: true, includeUsage: true })(model)
 }
 
 type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: JsonValue }
@@ -204,6 +231,54 @@ async function ask<T>(
   }
 }
 
+type Writing = Pick<Prepared, "messages"> & Pick<GenerationRequest<string>, "instructions" | "maxOutputTokens">
+
+// Hands every piece on as it comes. An answer that breaks off keeps nothing here: what was read stays with the reader.
+async function write(model: SdkModel, profile: GenerationProfile, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
+  const { stream } = streamText({
+    model,
+    instructions,
+    messages,
+    maxOutputTokens,
+    abortSignal,
+    maxRetries: 0,
+    telemetry: { isEnabled: false },
+    onWarning: () => {},
+    // The error is a part of the stream. Without this the SDK prints it, and it can hold a prompt.
+    onError: () => {},
+  })
+  let text = ""
+  let end = { model: undefined as unknown, usage: undefined as unknown, reason: "other" as FinishReason, rawReason: null as string | null }
+  for await (const part of stream) {
+    // A piece that was still on its way when somebody stopped the call.
+    throwIfStopped(abortSignal)
+    if (part.type === "error") {
+      if (isExplained(part.error)) throw part.error
+      // A connection that was lost, or an error of the provider in the middle of its answer. It can hold anything.
+      return { output: null, charge: { model: chargedModel(profile, undefined), usage: null }, ...brokenOff }
+    }
+    if (part.type === "text-delta" && part.text !== "") {
+      text += part.text
+      onText(part.text)
+    }
+    if (part.type === "finish-step") end = { model: part.response.modelId, usage: part.usage.raw, reason: part.finishReason, rawReason: part.rawFinishReason ?? null }
+  }
+  throwIfStopped(abortSignal)
+  return {
+    output: toTraceJson({ finishReason: end.rawReason, content: text }),
+    charge: { model: chargedModel(profile, end.model), usage: normalizeUsage(end.usage) },
+    ...readText(text, end),
+  }
+}
+
+function readText(text: string, { reason, rawReason }: { reason: FinishReason; rawReason: string | null }): { value: string } | { failure: Failure } {
+  const rejected = REJECTED[reason]
+  if (rejected) return reject(...rejected, reason === "error")
+  if (rawReason === null) return brokenOff
+  if (reason !== "stop") return malformed("The answer ended for an unknown reason")
+  return text.trim() === "" ? malformed("The answer is empty") : { value: text }
+}
+
 // A vendor can send 1e999, which JSON.parse reads as Infinity. Text keeps it visible where JSON has no such number.
 function toTraceJson(value: object): JsonValue {
   const readable = (_: string, item: unknown) => (typeof item === "number" && !Number.isFinite(item) ? String(item) : item)
@@ -221,6 +296,7 @@ const reject = (code: OperationErrorCode, message: string, transient = false): {
   failure: { error: new OperationError(code, message), transient },
 })
 const malformed = (message: string) => reject(OperationErrorCode.MalformedOutput, message)
+const brokenOff = reject(OperationErrorCode.Unavailable, "The answer broke off", true)
 
 function read<T>(answer: SdkAnswer, schema: z.ZodType<T>): { value: Answer<T> } | { failure: Failure } {
   const { finishReason } = answer

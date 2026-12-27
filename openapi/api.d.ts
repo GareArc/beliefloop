@@ -246,6 +246,91 @@ export interface paths {
         patch: operations["updateProfile"];
         trace?: never;
     };
+    "/api/me/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the member is signed in now: the present session first, then the latest. A simulated member has no session, and the list is empty */
+        get: operations["listSessions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sessions/{sessionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Ends one of the own sessions. Again, it changes nothing and answers the same as long as a recorded sign-in names the session. Anything else is `not_found`, also a session of somebody else. Ending the present one signs out. `unsupported` for a simulated member */
+        delete: operations["endSession"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sessions/end-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ends every own session but the present one, which stays signed in. Again, it changes nothing. `unsupported` for a simulated member */
+        post: operations["endOtherSessions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The recorded sign-ins to the own account, the last first, with those that were refused. One before the record began is missing. Empty for a simulated member */
+        get: operations["listSignIns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/setup/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What first use needs: each prerequisite with its state, what holds it up and who can do what about it. For every member. Reads records only and calls no model and no other service */
+        get: operations["getReadiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/setup": {
         parameters: {
             query?: never;
@@ -494,7 +579,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Current Beliefs, the last recorded first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly, in any revision */
+        /** Beliefs, the last created or retired first. `state=retired` is the archive. With `sourceId`, with `repository` and perhaps `number`, or with `document` and perhaps `version` only those that cite such a capture directly */
         get: operations["listBeliefs"];
         put?: never;
         post?: never;
@@ -504,14 +589,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}": {
+    "/api/beliefs/{beliefId}": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** One exact revision with its evidence and history */
+        /** One Belief with its evidence, its origin and its retirement */
         get: operations["getBelief"];
         put?: never;
         post?: never;
@@ -672,6 +757,26 @@ export interface paths {
          * @description Only for an Admin.
          */
         get: operations["listSettingsChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/audit-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing
+         * @description Only for an Admin.
+         */
+        get: operations["listAuditEvents"];
         put?: never;
         post?: never;
         delete?: never;
@@ -945,7 +1050,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Brings back what models.yaml says, for everything but the keys. Added profiles are removed
+         * Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed
          * @description Only for an Admin.
          */
         post: operations["resetModelSettings"];
@@ -953,6 +1058,30 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/settings/models/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The prices that the cost of a call is estimated by. None until an Admin enters one
+         * @description Only for an Admin.
+         */
+        get: operations["getModelPrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Sets or removes the prices of single models. The next call uses them, and the estimates of earlier calls stay
+         * @description Only for an Admin.
+         */
+        patch: operations["updateModelPrices"];
         trace?: never;
     };
     "/api/settings/models/usage": {
@@ -1007,6 +1136,46 @@ export interface paths {
          * @description Only for an Admin.
          */
         get: operations["listTasks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One task with why it exists, its recorded attempts, what holds it up and what lets it go on. The ID holds slashes, so encode it as one path segment. A task of an archived repository still opens. `not_found` for an ID that is unknown, and for private work in the same words
+         * @description Only for an Admin.
+         */
+        get: operations["getTask"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runtime/diagnostics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How far the search index follows the commits, what the server does next and when, and what this hour still allows. It reads records only and calls no model and no other service
+         * @description Only for an Admin.
+         */
+        get: operations["getRuntimeDiagnostics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1119,17 +1288,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/graph": {
+    "/api/beliefs/{beliefId}/graph": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The evidence around one exact revision: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The evidence around one Belief: what it rests on, what rests on it, and the captures and published Tickets of both. `depth` counts the steps from Belief to Belief, and `nodes` limits all records. The nearest ones come first, so a limit cuts off the farthest. A Belief that several branches share stands there once with all its edges */
         get: operations["getBeliefGraph"];
         put?: never;
         post?: never;
@@ -1139,7 +1305,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/replacements": {
+    "/api/beliefs/{beliefId}/replacements": {
         parameters: {
             query?: never;
             header?: never;
@@ -1156,17 +1322,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/beliefs/{beliefKey}/impact": {
+    "/api/beliefs/{beliefId}/impact": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the citations in `sources`, each on its own, and it follows at most 20 steps in either direction */
         get: operations["getBeliefImpact"];
         put?: never;
         post?: never;
@@ -1193,6 +1356,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/provenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own, and `downstream` goes at most 20 steps far */
+        get: operations["getProvenance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/analytics/overview": {
         parameters: {
             query?: never;
@@ -1200,10 +1380,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity`
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The numbers of a dashboard: what there is now, and what happened in a period. The last events themselves are `GET /api/activity` */
         get: operations["getAnalyticsOverview"];
         put?: never;
         post?: never;
@@ -1220,10 +1397,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Published and resolved Tickets over time. Every filter narrows it
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Published and resolved Tickets over time. Every filter narrows it */
         get: operations["getTicketTrends"];
         put?: never;
         post?: never;
@@ -1240,10 +1414,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Recorded and retired Beliefs over time. More of them are not better: the numbers say nothing about their quality */
         get: operations["getBeliefTrends"];
         put?: never;
         post?: never;
@@ -1260,10 +1431,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * What each repository and all documents brought in, and how current each one is
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What each repository and all documents brought in, and how current each one is */
         get: operations["getSourceStatistics"];
         put?: never;
         post?: never;
@@ -1280,10 +1448,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * How the Tickets that were published in a period spread over the active Topics
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** How the Tickets that were published in a period spread over the active Topics */
         get: operations["getTopicDistribution"];
         put?: never;
         post?: never;
@@ -1300,10 +1465,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The runs of each role: how many, how they ended and how long they took. Without the reviews of questions, which are private */
         get: operations["getRunStatistics"];
         put?: never;
         post?: never;
@@ -1320,10 +1482,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Tokens and estimated cost of the models by role, by model and over time. The provider can bill more: calls for the review of questions are left out, because their number would tell about private questions */
         get: operations["getUsageStatistics"];
         put?: never;
         post?: never;
@@ -1340,10 +1499,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** One list over Tickets, Beliefs, captures, documents, judgments, Topics and members. Every filter narrows it, and a filter that a kind does not know leaves the whole kind out. Without `q` it lists what the filters let through. Hits of the same rank are in the order of their key, so pages are stable */
         get: operations["discover"];
         put?: never;
         post?: never;
@@ -1360,10 +1516,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only. Cancel the request before the last one
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The best few records whose title has a word that begins like the last one of `q`, for a field while somebody types. It searches titles by words only, and it leaves retired Beliefs out, because a suggestion cannot mark them. Cancel the request before the last one */
         get: operations["suggest"];
         put?: never;
         post?: never;
@@ -1380,10 +1533,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * What the records connect directly with one record, by relation. `key` is that of its reference
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** What the records connect directly with one record, by relation. `key` is that of its reference */
         get: operations["listRelated"];
         put?: never;
         post?: never;
@@ -1434,16 +1584,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own conversations with the assistant, the last used first
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own conversations with the assistant, the last used first */
         get: operations["listConversations"];
         put?: never;
-        /**
-         * Starts an empty one. Nothing is asked yet, and no model is called
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Starts an empty one. Nothing is asked yet, and no model is called */
         post: operations["createConversation"];
         delete?: never;
         options?: never;
@@ -1458,17 +1602,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * One own conversation with its messages, also while an answer is being written
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** One own conversation with its messages, also while an answer is being written */
         get: operations["getConversation"];
         put?: never;
         post?: never;
-        /**
-         * Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes */
         delete: operations["deleteConversation"];
         options?: never;
         head?: never;
@@ -1484,10 +1622,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again */
         post: operations["askAssistant"];
         delete?: never;
         options?: never;
@@ -1504,10 +1639,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is */
         post: operations["stopAnswer"];
         delete?: never;
         options?: never;
@@ -1522,10 +1654,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own notifications, the last first. Reading the list marks nothing
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own notifications, the last first. Reading the list marks nothing */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1542,10 +1671,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * How many notifications are unread, for a badge
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** How many notifications are unread, for a badge */
         get: operations["countUnreadNotifications"];
         put?: never;
         post?: never;
@@ -1563,10 +1689,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found`
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Marks one as read or unread. Again, it changes nothing. Its Ticket stays as it is. One of somebody else is `not_found` */
         put: operations["markNotificationRead"];
         post?: never;
         delete?: never;
@@ -1583,10 +1706,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /**
-         * Marks everything as read that was made before a moment. Again, it changes nothing
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Marks everything as read that was made before a moment. Again, it changes nothing */
         put: operations["markAllNotificationsRead"];
         post?: never;
         delete?: never;
@@ -1602,20 +1722,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Which kinds make a notification for the member
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Which kinds make a notification for the member */
         get: operations["getNotificationPreferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Turns kinds on or off for the member. What is left out stays
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Turns kinds on or off for the member. What is left out stays */
         patch: operations["updateNotificationPreferences"];
         trace?: never;
     };
@@ -1626,20 +1740,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Language and time zone of the member. Null follows the browser, also when that changes
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Language and time zone of the member. Null follows the browser, also when that changes */
         get: operations["getPreferences"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        /**
-         * Changes the own language or time zone. Null goes back to the browser, and what is left out stays
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Changes the own language or time zone. Null goes back to the browser, and what is left out stays */
         patch: operations["updatePreferences"];
         trace?: never;
     };
@@ -1650,16 +1758,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * The own saved filters by name, for one list or for all
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** The own saved filters by name, for one list or for all */
         get: operations["listSavedFilters"];
         put?: never;
-        /**
-         * Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Saves the filters of a list under a name. A filter that names something that is gone later stays, and the list answers as ever. `conflict` also for more than 200 of them */
         post: operations["createSavedFilter"];
         delete?: never;
         options?: never;
@@ -1677,17 +1779,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /**
-         * Deletes one. `not_found` if it is gone already or belongs to somebody else
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Deletes one. `not_found` if it is gone already or belongs to somebody else */
         delete: operations["deleteSavedFilter"];
         options?: never;
         head?: never;
-        /**
-         * Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list
-         * @description Planned: a live server answers 501, and a fixture server with the examples.
-         */
+        /** Renames one or replaces its filters. What is left out stays. `invalid_input` for the filters of another list */
         patch: operations["updateSavedFilter"];
         trace?: never;
     };
@@ -2155,6 +2251,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/settings/github/connection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now whose token is stored and what it reaches. A refusal is an answer, in `reason`
+         * @description Only for an Admin.
+         */
+        get: operations["getGitHubConnection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now for the repositories of the stored token, page by page, and says which ones were added already. If they cannot be listed, `reason` says why. It adds nothing
+         * @description Only for an Admin.
+         */
+        get: operations["discoverRepositories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/settings/github/repositories/{owner}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here
+         * @description Only for an Admin.
+         */
+        get: operations["inspectRepository"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/github/repositories/{owner}/{name}/syncs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The last readings of the listing of one repository, the last first, with what each found or why it failed. At most 100 of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says `getRepository` */
+        get: operations["listRepositorySyncs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2173,10 +2346,9 @@ export interface components {
         Timestamp: string;
         BeliefRef: {
             belief_id: components["schemas"]["Id"];
-            revision: number;
         };
-        /** @description An exact revision, `<belief_id>@<revision>` */
-        BeliefKeyParam: string;
+        /** @description The ID of a Belief */
+        BeliefKeyParam: components["schemas"]["Id"];
         SourceLocator: string;
         /** @description The version that this change was made from, as the last read told it. `conflict` if the settings changed since. 0 while nothing was stored yet */
         ExpectedVersion: number;
@@ -2224,6 +2396,14 @@ export interface components {
         SecretChange: components["schemas"]["SecretReplacement"] | {
             /** @constant */
             action: "clear";
+        };
+        /** @description US dollars for a million tokens, as an Admin entered them. The server knows no price of its own */
+        ModelPrice: {
+            inputUsdPerMillion: number;
+            /** @description For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost */
+            cachedInputUsdPerMillion: number | null;
+            /** @description Also for reasoning, which the output includes */
+            outputUsdPerMillion: number;
         };
         RuntimeSettingsValues: {
             /** @description Looking for new pull requests */
@@ -2277,7 +2457,7 @@ export interface components {
         };
         /** @description The IANA name of the time zone in which days, weeks and months begin */
         TimeZone: components["schemas"]["Text"];
-        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it */
+        /** @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A capture has no locator in it */
         EntityKey: components["schemas"]["Text"];
         /** @description The list and what to ask it for, as the query of that list takes it: `unread` is the text `true`. A page is never saved */
         SavedQuery: {
@@ -2468,6 +2648,103 @@ export interface components {
             displayName: components["schemas"]["Text"] | null;
             firstSignedInAt: components["schemas"]["Timestamp"] | null;
             lastSignedInAt: components["schemas"]["Timestamp"] | null;
+        };
+        MemberSession: {
+            /** @description Names the session. It is no credential */
+            id: components["schemas"]["Id"];
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Fixed at the sign-in. Using a session does not prolong it */
+            expiresAt: components["schemas"]["Timestamp"];
+            /** @description The one that this request came with */
+            isCurrent: boolean;
+        };
+        SignInRecord: {
+            at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            outcome: "applied" | "refused";
+            /** @description Why it was refused. Null if it worked */
+            reason: ("cancelled" | "expired" | "domain_not_allowed" | "email_not_verified" | "account_disabled" | "wrong_account" | "settings_changed" | "setup_required" | "failed") | null;
+            /** @description The session that it started, which can have ended since. Null if none is recorded */
+            sessionId: components["schemas"]["Id"] | null;
+        };
+        Readiness: {
+            /** @description Whether every required prerequisite is done. It says nothing about the quality of the knowledge, and whether an Admin completed the setup is in `stages.activation` */
+            isReady: boolean;
+            /** @description Three things that do not depend on each other once somebody can sign in */
+            stages: {
+                /** @description People can sign in, and one of them is an Admin. Whoever reads this has signed in, and it can still break for others later */
+                installation: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+                /** @description An Admin completed the shared setup, once for everybody. `no_input` if there is nothing yet that it could be completed with */
+                activation: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+                /** @description The caller acknowledged the personal welcome. It can be left open for ever, and it holds up nothing */
+                welcome: {
+                    /**
+                     * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                     * @enum {string}
+                     */
+                    state: "open" | "in_progress" | "blocked" | "done";
+                    /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                    blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                    /** @description Null if it is done, or if nothing has to be done */
+                    action: components["schemas"]["ReadinessAction"] | null;
+                };
+            };
+            /** @description Always all of them, in the order in which they build on each other */
+            prerequisites: {
+                /**
+                 * @description `admin_sign_in`: an Admin can sign in; `first_input`: a document, a connected repository or a Belief, without which the setup cannot be completed; `model_credential`: every model has its key. Done does not say that a key works; `source_connection`: GitHub lets the server read an enabled repository; `first_ingestion`: something was read to its end, also if it held no Belief; `first_belief`: there is one. `nothing_found` if everything was read and held none, which is a valid result; `processing`: the server can compare new Beliefs with what is known. Whether the last comparison succeeded is in `GET /api/status`.
+                 * @enum {string}
+                 */
+                id: "admin_sign_in" | "first_input" | "model_credential" | "source_connection" | "first_ingestion" | "first_belief" | "processing";
+                /**
+                 * @description `required`: the setup cannot be completed without it. `optional`: it can, and the product does less until it is there
+                 * @enum {string}
+                 */
+                requirement: "required" | "optional";
+                /**
+                 * @description `open`: nobody did it yet. `in_progress`: the server goes on by itself. `blocked`: it cannot go on before somebody acts. `done`: it is there
+                 * @enum {string}
+                 */
+                state: "open" | "in_progress" | "blocked" | "done";
+                /** @description Why it is not done, as a code. Null if it is done, or if nothing holds it up */
+                blocker: ("sign_in_misconfigured" | "no_input" | "access_unknown" | "nothing_found" | "nothing_added" | "repositories_disabled" | "access_refused" | "model_key_missing" | "model_rejected" | "last_call_failed" | "paused" | "some_failed" | "background_off" | "switched_off" | "not_run_here" | "unreachable" | "not_prepared") | null;
+                /** @description Null if it is done, or if nothing has to be done */
+                action: components["schemas"]["ReadinessAction"] | null;
+            }[];
+        };
+        /** @description The best next step */
+        ReadinessAction: {
+            /**
+             * @description As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait" | "complete_setup" | "acknowledge_welcome" | "recover_sign_in";
+            /** @enum {string} */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation of this API that does it. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings" | "completeSetup" | "acknowledgeOnboarding") | null;
+            /** @description Whether the role of the caller is enough. If not, tell who can: `by` */
+            canAct: boolean;
         };
         WorkspaceSetup: {
             /** @description Null until an Admin completed the shared setup. It is a recorded action of a person and no judgment about the knowledge. Once set it stays: no new member, no restart and no later change of a source resets it */
@@ -2929,7 +3206,6 @@ export interface components {
             roles: ("target" | "premise" | "discussion")[];
             belief: components["schemas"]["Belief"] | null;
             isActive: boolean;
-            current: components["schemas"]["Belief"] | null;
             sources: {
                 ref: components["schemas"]["SourceRef"];
                 displayId: components["schemas"]["Text"];
@@ -2938,7 +3214,6 @@ export interface components {
         };
         Belief: {
             id: components["schemas"]["Id"];
-            revision: number;
             subject: components["schemas"]["Text"];
             aspect: components["schemas"]["Text"];
             claim: components["schemas"]["Text"];
@@ -2946,18 +3221,25 @@ export interface components {
             /** @enum {string} */
             kind: "observed" | "asserted" | "inferred";
             /** @enum {string} */
-            state: "active" | "retired";
-            /** @enum {string} */
             confidence: "low" | "medium" | "high";
             basis: components["schemas"]["Basis"];
-            retirement_reason?: components["schemas"]["Text"];
-            replaced_by?: components["schemas"]["BeliefRef"];
-            recorded_at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            state: "active" | "retired";
+            created_at: components["schemas"]["Timestamp"];
+            created_watermark: components["schemas"]["Watermark"];
+            retirement?: components["schemas"]["Retirement"];
         };
         Basis: {
             source_refs: components["schemas"]["SourceRef"][];
             premise_refs: components["schemas"]["BeliefRef"][];
             reason: components["schemas"]["Text"];
+        };
+        Watermark: number;
+        Retirement: {
+            at: components["schemas"]["Timestamp"];
+            watermark: components["schemas"]["Watermark"];
+            reason: components["schemas"]["Text"];
+            replaced_by?: components["schemas"]["BeliefRef"];
         };
         DiscussionTurn: {
             speaker: components["schemas"]["ActorRef"];
@@ -3005,7 +3287,8 @@ export interface components {
             scope: components["schemas"]["Text"];
             /** @enum {string} */
             confidence: "low" | "medium" | "high";
-            recordedAt: components["schemas"]["Timestamp"];
+            createdAt: components["schemas"]["Timestamp"];
+            retiredAt: components["schemas"]["Timestamp"] | null;
             origins: components["schemas"]["Text"][];
         };
         BeliefCounts: {
@@ -3023,12 +3306,8 @@ export interface components {
         BeliefDetail: {
             belief: components["schemas"]["Belief"];
             displayId: components["schemas"]["Text"];
-            isCurrent: boolean;
-            head: components["schemas"]["BeliefRef"];
-            revisions: {
-                belief: components["schemas"]["Belief"];
-                origin: components["schemas"]["Origin"] | null;
-            }[];
+            created: components["schemas"]["Origin"] | null;
+            retired: components["schemas"]["Origin"] | null;
             replacedBy: components["schemas"]["BeliefSummary"] | null;
             replaces: components["schemas"]["BeliefSummary"][];
             premises: components["schemas"]["CitedBelief"][];
@@ -3110,7 +3389,7 @@ export interface components {
             results: components["schemas"]["SeedResultView"][];
             runs: components["schemas"]["RunView"][];
             recordedBy: components["schemas"]["Id"];
-            beliefs: components["schemas"]["CitedBelief"][];
+            beliefs: components["schemas"]["ObservedBelief"][];
             sources: components["schemas"]["CitedSource"][];
         };
         SeedResultView: {
@@ -3174,7 +3453,6 @@ export interface components {
             /** @enum {string} */
             status: "ready" | "partial" | "not_ready";
         };
-        Watermark: number;
         EvidenceUseView: {
             record: {
                 belief: components["schemas"]["BeliefRef"];
@@ -3183,7 +3461,13 @@ export interface components {
             };
             /** @enum {string} */
             stage: "hit" | "opened" | "adopted";
+            observed: components["schemas"]["Observation"] | null;
             seeds: components["schemas"]["BeliefRef"][] | "unknown";
+        };
+        Observation: {
+            /** @enum {string} */
+            state: "active" | "retired";
+            at: components["schemas"]["Timestamp"];
         };
         ModelUsageView: {
             model: components["schemas"]["Text"];
@@ -3206,6 +3490,11 @@ export interface components {
                 known: number;
                 unknownCalls: number;
             };
+        };
+        ObservedBelief: {
+            ref: components["schemas"]["BeliefRef"];
+            belief: components["schemas"]["BeliefSummary"] | null;
+            observed: components["schemas"]["Observation"] | null;
         };
         TicketTrace: {
             ticketId: components["schemas"]["Id"];
@@ -3233,6 +3522,7 @@ export interface components {
         EvidenceNode: {
             ref: components["schemas"]["BeliefRef"];
             belief: components["schemas"]["BeliefSummary"] | null;
+            observed: components["schemas"]["Observation"] | null;
             premises: components["schemas"]["BeliefRef"][];
             sources: components["schemas"]["SourceRef"][];
         };
@@ -3321,6 +3611,39 @@ export interface components {
             version: number | null;
             /** @description The names of what changed or should have. Never a value */
             keys: components["schemas"]["Text"][];
+        };
+        AuditEvent: {
+            id: components["schemas"]["Id"];
+            at: components["schemas"]["Timestamp"];
+            /** @description `operator` is somebody at the command line of the server, or with a code from there. `unknown` is somebody whom a sign-in or a setup did not let in */
+            actor: {
+                /** @enum {string} */
+                kind: "member" | "operator" | "server" | "unknown";
+                memberId: components["schemas"]["Id"] | null;
+            };
+            /** @enum {string} */
+            action: "session.signed_in" | "access.refused" | "setup.code_issued" | "setup.code_redeemed" | "setup.completed" | "sign_in.prepared" | "sign_in.discarded" | "settings.imported" | "settings.updated" | "settings.reset" | "settings.activated" | "member.registered" | "member.role_changed" | "member.disabled" | "member.enabled" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "repository.added" | "repository.enabled" | "repository.disabled" | "repository.archived" | "repository.restored" | "repository.checked" | "repository.sync_requested" | "repository.backfill_requested" | "pull_request.retried" | "document.added" | "document.version_added" | "document.guidance_changed" | "document.retried" | "paid_calls.paused" | "paid_calls.resumed" | "work.triggered";
+            /** @description What it was about: an ID, or the name of a repository, a document, an area of the settings or an operation of this API */
+            target: {
+                /** @enum {string} */
+                kind: "member" | "group" | "repository" | "pull_request" | "document" | "work" | "operation" | "settings" | "workspace";
+                id: components["schemas"]["Text"];
+            } | null;
+            /**
+             * @description Only `applied` changed anything. Of the same change by two servers or by a command at one moment, both can say it. `unchanged`: it was so already. `refused`: a rule kept it from happening. `failed`: it broke off, and a part of it can stand. `started`: nobody recorded how it ended, because it is still going on or the server stopped
+             * @enum {string}
+             */
+            outcome: "started" | "applied" | "unchanged" | "refused" | "failed";
+            /** @description A code that says why it was refused or failed. For a sign-in one of the values of `signInError` */
+            reason: components["schemas"]["Text"] | null;
+            /** @description Names and safe values that belong to the action, such as `from` and `to` of a role. Never a secret or a text of the request */
+            details: {
+                [key: string]: string | number | boolean | null | components["schemas"]["Text"][];
+            };
+            /** @description The same for everything that one request did, and in its answer as `X-Request-Id`. Null for what no request did */
+            correlationId: components["schemas"]["Id"] | null;
+            /** @description Null while it is `started` */
+            endedAt: components["schemas"]["Timestamp"] | null;
         };
         WorkspaceView: {
             /** @description There is one Workspace, so no operation asks for this */
@@ -3438,7 +3761,7 @@ export interface components {
         };
         ModelRoleView: {
             /** @enum {string} */
-            role: "provider" | "investigator" | "skeptic" | "dream";
+            role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
             /** @description The name of the profile that its next call uses */
             profile: components["schemas"]["Text"];
             /**
@@ -3470,7 +3793,7 @@ export interface components {
                 maxRequestBytes: number;
             } | null;
             /** @description The roles that use it now */
-            usedBy: ("provider" | "investigator" | "skeptic" | "dream")[];
+            usedBy: ("provider" | "investigator" | "skeptic" | "dream" | "assistant")[];
         };
         ModelProviderView: {
             name: components["schemas"]["Text"];
@@ -3507,6 +3830,32 @@ export interface components {
                 isListed: boolean | null;
             }[];
         };
+        ModelPrices: {
+            /** @description Send it back as `expectedVersion`. 0 while nothing was stored */
+            version: number;
+            /**
+             * @description `environment`: taken over once from the environment. Changes there have no effect any more
+             * @enum {string}
+             */
+            origin: "default" | "environment" | "stored";
+            updatedAt: components["schemas"]["Timestamp"] | null;
+            /** @description The member who changed it last. Null if it was the server or an operator at its command line */
+            updatedBy: components["schemas"]["Id"] | null;
+            /** @description As in `getModelSettings` */
+            canChange: boolean;
+            /** @description By name. Each call is estimated once, by the price of the moment in which it is made */
+            prices: {
+                /** @description `<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for */
+                model: components["schemas"]["Text"];
+                inputUsdPerMillion: number;
+                /** @description For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost */
+                cachedInputUsdPerMillion: number | null;
+                /** @description Also for reasoning, which the output includes */
+                outputUsdPerMillion: number;
+            }[];
+            /** @description The models of the present profiles that have no price. What they cost is unknown, and not 0 */
+            unpriced: components["schemas"]["Text"][];
+        };
         ModelUsageReport: {
             /** Format: date */
             from: string;
@@ -3517,8 +3866,7 @@ export interface components {
             to: string;
             /** @description By day, role, profile, model and purpose. The last day first. A day without a call has no line */
             lines: components["schemas"]["ModelUsageLine"][];
-            /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
-            excludes: ("private_reviews" | "index_maintenance")[];
+            excludes: components["schemas"]["UsageExcludes"];
         };
         ModelUsageLine: {
             /**
@@ -3527,7 +3875,7 @@ export interface components {
              */
             day: string;
             /** @description Null if the record does not say it */
-            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent") | null;
+            role: ("provider" | "investigator" | "skeptic" | "dream" | "distiller" | "human" | "agent" | "assistant") | null;
             /** @description The profile at the time of the call, also if it was changed or removed since. Null if the record does not say it */
             profile: components["schemas"]["Text"] | null;
             /** @description `<provider>/<model>`: the one that answered, or the one that was asked if none did */
@@ -3566,12 +3914,14 @@ export interface components {
                 known: number;
                 unknownCalls: number;
             };
-            /** @description Null: nobody knows, because the configuration has no price for the model. Only `isPaid` says that a model costs nothing */
+            /** @description Each call by the price that `getModelPrices` had when it was made, so a later price changes nothing here. It is no bill. Null: nobody knows, because the model had no price then or the provider reported no tokens. 0 if `isPaid` is false */
             estimatedCostUsd: {
                 known: number;
                 unknownCalls: number;
             } | null;
         };
+        /** @description What is never counted here, always both, whether there was any or not. `private_reviews`: the last check of a question before it is published. `index_maintenance`: a remote embedding of the search index, which no run records. So the bill of the provider can be higher */
+        UsageExcludes: ("private_reviews" | "index_maintenance")[];
         RuntimeOverview: {
             /** @description When to ask again */
             pollSeconds: number;
@@ -3696,6 +4046,227 @@ export interface components {
             /** @description The Beliefs that it investigates or checks */
             beliefs: components["schemas"]["BeliefRef"][];
         };
+        RuntimeTaskDetail: {
+            /** @description The same record as in the list */
+            task: components["schemas"]["RuntimeTask"];
+            /** @description Why it exists. An investigation can take Beliefs of several origins together. Empty if it is not recorded */
+            origins: ("document_added" | "pull_request_merged" | "ticket_resolved" | "new_evidence" | "new_inference" | "exploration" | "guidance_changed" | "sample" | "premise_withdrawn")[];
+            /** @description The operations whose Beliefs an investigation looks at, as in `getJudgment`. Empty for every other kind */
+            causes: components["schemas"]["Id"][];
+            /** @description The attempts that asked, or were about to ask, a model. One that ended before, such as a pull request that GitHub did not give, shows only in `task.failure` */
+            attempts: {
+                /** @description The last ones, in the order in which they started */
+                items: components["schemas"]["TaskAttempt"][];
+                total: number;
+            };
+            /** @description What lets it go on, the first thing first. `wait` means that it goes on by itself. Empty if it runs, if it is done, or if nothing can bring it back: an investigation or a check that failed has used up its limit of model calls */
+            recovery: components["schemas"]["TaskRecovery"][];
+            /** @description The reading of the repository that found the pull request. Null for every other kind, and if that reading is no longer kept */
+            foundBy: components["schemas"]["SyncReference"] | null;
+            /** @description The public records that it reads and that came of it: the document, the capture, Beliefs, the judgment and its published Tickets */
+            links: components["schemas"]["EntityLink"][];
+        };
+        TaskAttempt: {
+            /** @description Counts every recorded attempt from the first one on, also those that `task.attempts` leaves out */
+            number: number;
+            /** @description The run in the public trace */
+            runId: components["schemas"]["Id"];
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Null while it runs, and if no end was recorded */
+            endedAt: components["schemas"]["Timestamp"] | null;
+            durationMs: number | null;
+            /**
+             * @description `cancelled`: a stop of the server or a pause of paid calls ended it, and the task goes on. `unfinished`: no end was recorded, because its process died
+             * @enum {string}
+             */
+            outcome: "running" | "completed" | "failed" | "cancelled" | "unfinished";
+            /** @description The normalized code. Never what a provider answered */
+            failure: {
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+                retryable: boolean;
+            } | null;
+        };
+        TaskRecovery: {
+            /**
+             * @description The codes of `NextAction`. `restore_repository`: its repository is archived. `switch_on_maintenance`: checks are switched off in the settings, and `triggerWork` starts them once
+             * @enum {string}
+             */
+            code: "set_model_key" | "correct_model_configuration" | "store_model_key" | "change_model_settings" | "turn_on_background_work" | "restore_memory_database" | "set_github_token" | "add_document" | "mark_guidance" | "add_repository" | "enable_repository" | "check_repository" | "collect_earlier_pull_requests" | "retry_documents" | "retry_pull_requests" | "retry_conclusions" | "resume_paid_calls" | "switch_on_investigation" | "wait" | "restore_repository" | "switch_on_maintenance";
+            /** @enum {string} */
+            by: "operator" | "admin" | "member" | "nobody";
+            /** @description The operation that does it. Null if none does */
+            operation: ("addDocument" | "setDocument" | "retryDocumentVersion" | "addRepository" | "setRepository" | "checkRepository" | "backfillRepository" | "retryPullRequest" | "retryResolution" | "resumePaidCalls" | "updateRuntimeSettings" | "updateGitHubSettings" | "setModelCredential" | "updateModelSettings" | "restoreRepository") | null;
+            /** @description Its path parameters. Null if it has none */
+            params: {
+                [key: string]: components["schemas"]["Text"] | number;
+            } | null;
+        };
+        SyncReference: {
+            id: number;
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            /** @enum {string} */
+            kind: "sync" | "backfill";
+            startedAt: components["schemas"]["Timestamp"];
+        };
+        EntityLink: {
+            key: components["schemas"]["EntityKey"];
+            ref: components["schemas"]["EntityRef"];
+            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
+            displayId: components["schemas"]["Text"] | null;
+            /** @description The recorded words that name it: a question, a claim, a location or a name */
+            title: components["schemas"]["Text"];
+            destination: components["schemas"]["Destination"];
+        };
+        /** @description One record by its stable reference. A Belief is named by its ID alone */
+        EntityRef: {
+            /** @constant */
+            kind: "ticket";
+            ticketId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "belief";
+            belief: components["schemas"]["BeliefRef"];
+        } | {
+            /** @constant */
+            kind: "source";
+            source: components["schemas"]["SourceRef"];
+        } | {
+            /** @constant */
+            kind: "document";
+            document: components["schemas"]["Text"];
+        } | {
+            /** @constant */
+            kind: "judgment";
+            operationId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "topic";
+            topicId: components["schemas"]["Id"];
+        } | {
+            /** @constant */
+            kind: "member";
+            memberId: components["schemas"]["Id"];
+        };
+        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
+        Destination: {
+            /** @constant */
+            operation: "getTicket";
+            params: {
+                ticketId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getBelief";
+            params: {
+                beliefId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSource";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getSourceFragment";
+            params: {
+                sourceId: components["schemas"]["Id"];
+            };
+            query: {
+                locator: components["schemas"]["SourceLocator"];
+            };
+        } | {
+            /** @constant */
+            operation: "getDocument";
+            params: {
+                document: components["schemas"]["Text"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getJudgment";
+            params: {
+                operationId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "getTopic";
+            params: {
+                topicId: components["schemas"]["Id"];
+            };
+            query: Record<string, never>;
+        } | {
+            /** @constant */
+            operation: "listMembers";
+            params: Record<string, never>;
+            query: Record<string, never>;
+        };
+        RuntimeDiagnostics: {
+            observedAt: components["schemas"]["Timestamp"];
+            /** @description How far the search index follows what is recorded */
+            index: {
+                /** @description The number of the last commit of Beliefs. 0 if there is none */
+                lastCommit: number;
+                projections: {
+                    projection: components["schemas"]["Text"];
+                    /**
+                     * @description `not_ready`: it answers nothing now, because it is out of reach or not built yet. The component `memory_projection` of `getRuntime` says which. `memory.cluster` only adds to a search, stands in the memory of the server and is built again after each start
+                     * @enum {string}
+                     */
+                    status: "ready" | "partial" | "not_ready";
+                    /** @description The commit up to which it is complete. 0 also if nobody can tell */
+                    indexedTo: number;
+                    /** @description How many commits it does not cover yet */
+                    behind: number;
+                }[];
+            };
+            /** @description Each kind once, always in the same order */
+            schedule: components["schemas"]["ScheduleEntry"][];
+            /** @description What the present period allows and what was used of it */
+            allowance: {
+                from: components["schemas"]["Timestamp"];
+                /** @description When the next period begins */
+                until: components["schemas"]["Timestamp"];
+                /** @description All Beliefs that start to be investigated. One that two roles look at counts twice */
+                beliefs: {
+                    limit: number;
+                    started: number;
+                    left: number;
+                };
+                /** @description Those among them that the system concluded itself or looks at again. `left` is never more than what is left in all */
+                inferred: {
+                    limit: number;
+                    started: number;
+                    left: number;
+                };
+            };
+            /** @description How often an investigation or a conclusion that fails is tried in all, and how long it waits before the second attempt. The wait doubles each time */
+            retries: {
+                attempts: number;
+                firstDelaySeconds: number;
+            };
+        };
+        ScheduleEntry: {
+            /**
+             * @description `projection`: the search index catches up. `collection`: each enabled repository is read. `investigation`: new Beliefs are looked for. `exploration`: a few Beliefs are investigated again. `guidance`: new versions of guidance are checked. `sample`: a few random Beliefs are checked
+             * @enum {string}
+             */
+            kind: "projection" | "collection" | "investigation" | "exploration" | "guidance" | "sample";
+            /** @description The interval that applies now */
+            everySeconds: number;
+            /** @description When it last did something. Null if it never did, or if it is not recorded */
+            lastAt: components["schemas"]["Timestamp"] | null;
+            /** @description Not before this time. Null if it is held up, or if it looks again with every interval */
+            nextAt: components["schemas"]["Timestamp"] | null;
+            /** @description What keeps it from starting anything now, in the words of `GET /api/status`. Null if nothing does */
+            heldBy: ("ready" | "unreachable" | "not_prepared" | "model_key_missing" | "model_rejected" | "never_called" | "not_called_since_restart" | "not_called_since_change" | "last_call_succeeded" | "last_call_failed" | "switched_on" | "serving" | "background_off" | "switched_off" | "paused" | "not_run_here" | "nothing_added" | "repositories_disabled" | "access_refused" | "sync_failed" | "sync_due" | "rate_limited" | "working" | "queued" | "retry_scheduled" | "repository_paused" | "allowance_used" | "some_failed" | "last_task_failed" | "nothing_left" | "withheld") | null;
+        };
         TriggeredWork: {
             /** @enum {string} */
             kind: "collection" | "investigation" | "maintenance";
@@ -3727,7 +4298,10 @@ export interface components {
         BeliefGraph: {
             /** @description The node of the Belief that was asked for */
             root: components["schemas"]["EntityKey"];
-            /** @enum {string} */
+            /**
+             * @description `upstream`: what it rests on, with the captures of these Beliefs and the Tickets whose answers they are. `downstream`: what rests on it, with the published Tickets that name these Beliefs. `both`: the Beliefs of both, with the captures and the Tickets of all of them. Of a record that was reached, only the links to other records of the answer are shown. So a dependent can have further premises, and a Ticket further evidence: ask for its own graph.
+             * @enum {string}
+             */
             direction: "upstream" | "downstream" | "both";
             depth: number;
             nodeLimit: number;
@@ -3759,7 +4333,7 @@ export interface components {
             /** @constant */
             kind: "belief";
             ref: components["schemas"]["BeliefRef"];
-            /** @description The words are those of the revision in `ref`, and `state` is that of the present head. So a Belief that was retired since is still here, and `retired` marks it */
+            /** @description As it is now. A Belief that was retired since is still here, and `state` marks it */
             belief: components["schemas"]["BeliefSummary"];
         } | {
             id: components["schemas"]["EntityKey"];
@@ -3784,10 +4358,10 @@ export interface components {
             /** @description Stable. It follows from the type and both ends, so there is one edge of each type between two records */
             id: components["schemas"]["Text"];
             /**
-             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket. `follows`: a later revision of the same Belief, such as its retirement. What cited the Belief before stays at the revision that it cited.
+             * @description `rests_on`: a Belief has the other one as a premise. `cites`: a Belief or a Ticket cites the capture directly, see `citations`. `asks_about`: the Belief is the subject of the Ticket. `adopts`: a Ticket, or a later judgment, has the Belief in its evidence. `asked_by`: the judgment asked the question of the Ticket. `answered_in`: the Belief comes from the resolution of the Ticket.
              * @enum {string}
              */
-            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in" | "follows";
+            type: "rests_on" | "cites" | "asks_about" | "adopts" | "asked_by" | "answered_in";
             /** @description What rests on the other end. Every edge leads from a record to what it needs, so following `from` to `to` ends at the original captures */
             from: components["schemas"]["EntityKey"];
             to: components["schemas"]["EntityKey"];
@@ -3795,36 +4369,6 @@ export interface components {
             reason: components["schemas"]["Text"] | null;
             /** @description Each citation of the capture by `from`, with its exact lines. One without a locator cites the whole capture. Empty for every type but `cites` */
             citations: components["schemas"]["SourceRef"][];
-        };
-        /** @description One record by its stable reference. A Belief is an exact revision */
-        EntityRef: {
-            /** @constant */
-            kind: "ticket";
-            ticketId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "belief";
-            belief: components["schemas"]["BeliefRef"];
-        } | {
-            /** @constant */
-            kind: "source";
-            source: components["schemas"]["SourceRef"];
-        } | {
-            /** @constant */
-            kind: "document";
-            document: components["schemas"]["Text"];
-        } | {
-            /** @constant */
-            kind: "judgment";
-            operationId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "topic";
-            topicId: components["schemas"]["Id"];
-        } | {
-            /** @constant */
-            kind: "member";
-            memberId: components["schemas"]["Id"];
         };
         /** @description What stays out of this answer. `private_reviews`: questions that wait for their review or were dropped by it, and the work on them. It is the same in every answer, so it does not say whether there are any */
         NotShown: "private_reviews"[];
@@ -3841,7 +4385,7 @@ export interface components {
         Replacement: {
             /** @description The Belief that was retired */
             retired: components["schemas"]["BeliefSummary"];
-            /** @description What its retirement names as the replacement, as an exact revision with the present state of that Belief. Null if it was retired without one */
+            /** @description What its retirement names as the replacement, as it is now. Null if it was retired without one */
             replacedBy: components["schemas"]["CitedBelief"] | null;
             /** @description The recorded reason of the retirement */
             reason: components["schemas"]["Text"];
@@ -3861,6 +4405,7 @@ export interface components {
                     open: number;
                     resolved: number;
                 };
+                /** @description Each capture once, however many of its lines are cited */
                 sources: number;
             };
             /** @description What rests on it, directly or through other Beliefs. The nearest first */
@@ -3868,19 +4413,27 @@ export interface components {
                 belief: components["schemas"]["BeliefSummary"];
                 /** @description 1 if it has this Belief as a premise. The shortest way counts */
                 distance: number;
-                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                /** @description Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it */
                 via: components["schemas"]["BeliefRef"][];
             }[];
-            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence */
+            /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first */
             tickets: {
                 finding: components["schemas"]["FindingSummary"];
-                /** @description The Beliefs through which it does, each one step before it. Several if branches meet there */
+                /** @description Which of them the Ticket names, as its subject or in its evidence, at any distance */
                 via: components["schemas"]["BeliefRef"][];
             }[];
-            /** @description The other captures that `beliefs` and `tickets` cite. They are what would still support them without this Belief */
+            /** @description The other captures that `beliefs` and `tickets` cite, directly or through their other premises. They are what would still support them without this Belief */
             sources: components["schemas"]["CitedSource"][];
-            /** @description How many more Beliefs stand just behind the limit */
+            /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
             unlisted: number;
+            /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+            omitted: ("beliefs" | "tickets" | "sources")[];
+            /** @description Every `belief` and `source` that a record of the answer names and that cannot be found */
+            missing: {
+                what: components["schemas"]["Text"];
+                id: components["schemas"]["Text"];
+            }[];
+            /** @description Whether no limit left anything out and nothing is missing */
             isComplete: boolean;
             notShown: components["schemas"]["NotShown"];
         };
@@ -3896,8 +4449,95 @@ export interface components {
                 reason: components["schemas"]["Text"] | null;
             };
         };
+        Provenance: {
+            /** @description What was read: a pull request, a document version, or the conclusion of a Ticket. Null for a capture that came in another way */
+            record: components["schemas"]["ProvenanceRecord"] | null;
+            /** @description How far the reading got. `settledAt` is null for a conclusion that is not read yet. Null without a `record`, and for a Ticket that nobody resolved */
+            processing: {
+                /** @enum {string} */
+                state: "pending" | "admitted" | "empty" | "failed";
+                attempts: number;
+                /** @description How the last attempt failed. `retryable` says whether trying again can help without a change elsewhere */
+                failure: components["schemas"]["OperationFailure"] | null;
+                settledAt: components["schemas"]["Timestamp"] | null;
+            } | null;
+            /** @description The operation that read it. A retry of the same content keeps it. Null if no attempt got as far as the content */
+            operationId: components["schemas"]["Id"] | null;
+            /** @description Every recorded run of this operation, the first one first. `processing.attempts` can differ: a retry by a person starts it anew, and an attempt that could not fetch the content has no run */
+            attempts: components["schemas"]["AttemptView"][];
+            /** @description The immutable capture that the evidence cites. Null while nothing was admitted, because only an admission stores one */
+            capture: components["schemas"]["CitedSource"] | null;
+            /** @description What cites the capture itself, and the published Tickets that name one of these Beliefs or the capture */
+            direct: {
+                beliefs: {
+                    /** @description The Belief that cites the capture */
+                    ref: components["schemas"]["BeliefRef"];
+                    belief: components["schemas"]["BeliefSummary"];
+                    /** @description Exactly what it cites. `getSourceFragment` shows the lines */
+                    citations: components["schemas"]["SourceRef"][];
+                    /** @description Whether this reading created it. False for a Belief of another operation that cites the capture too */
+                    isAdmitted: boolean;
+                }[];
+                tickets: {
+                    finding: components["schemas"]["FindingSummary"];
+                    /** @description Which of `beliefs` it names. Empty if it cites only the capture */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+                /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                omitted: ("beliefs" | "tickets" | "sources")[];
+            };
+            /** @description What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again */
+            downstream: {
+                /** @description What rests on it, directly or through other Beliefs. The nearest first */
+                beliefs: {
+                    belief: components["schemas"]["BeliefSummary"];
+                    /** @description 1 if it has this Belief as a premise. The shortest way counts */
+                    distance: number;
+                    /** @description Its premises that are exactly one step nearer. Several if equally short ways meet there. A premise that is not nearer is left out, and the graph shows it */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+                /** @description Published Tickets that are about it or about one of `beliefs`, or that have one of them in their evidence. The oldest first */
+                tickets: {
+                    finding: components["schemas"]["FindingSummary"];
+                    /** @description Which of them the Ticket names, as its subject or in its evidence, at any distance */
+                    via: components["schemas"]["BeliefRef"][];
+                }[];
+                /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
+                unlisted: number;
+                /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                omitted: ("beliefs" | "tickets" | "sources")[];
+                /** @description Whether no limit left anything out here or in `direct.beliefs` */
+                isComplete: boolean;
+            };
+            /** @description Of all `attempts` together, each call once. Work that started because of what was read is not in it: one analysis can look at several records, so its usage stands with the judgment */
+            usage: components["schemas"]["ModelUsageView"][];
+            /** @description What is recorded only in part or was not found: a `run`, of which nothing or not everything is left, or the `trace` of an operation that has no run. The usage is then a lower bound */
+            missing: {
+                what: components["schemas"]["Text"];
+                id: components["schemas"]["Text"];
+            }[];
+            notShown: components["schemas"]["NotShown"];
+        };
+        ProvenanceRecord: {
+            repository: components["schemas"]["Text"];
+            number: number;
+        } | {
+            document: components["schemas"]["Text"];
+            version: number;
+        } | {
+            ticketId: components["schemas"]["Id"];
+        };
+        AttemptView: {
+            runId: components["schemas"]["Id"];
+            actor: components["schemas"]["ActorRef"];
+            startedAt: components["schemas"]["Timestamp"];
+            endedAt: components["schemas"]["Timestamp"] | null;
+            status: ("completed" | "failed" | "cancelled") | null;
+            failure: components["schemas"]["OperationFailure"] | null;
+            usage: components["schemas"]["ModelUsageView"][];
+        };
         AnalyticsCoverage: {
-            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted */
+            /** @description The first record of this workspace that such an answer counts. Null if there is none yet. Before it, 0 only means that nobody counted. If that is work of the assistant, it is the begin of its day in UTC */
             recordedSince: components["schemas"]["Timestamp"] | null;
             /** @description Which part of the period cannot be trusted as a total. Empty if everything is counted */
             incomplete: {
@@ -3959,7 +4599,7 @@ export interface components {
                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                 unknownCalls: number;
             };
-            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
             estimatedCostUsd: {
                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                 known: number | null;
@@ -3969,84 +4609,17 @@ export interface components {
         };
         DiscoveryHit: {
             entity: components["schemas"]["EntityLink"];
-            /** @description A part of the recorded text that shows why it was found, as it stands there. Null if the title shows it */
+            /** @description A part of the recorded text that shows why it was found, as it stands there, or its ID if `q` names that. Null if the title shows it, and for a hit by `meaning` */
             excerpt: components["schemas"]["Text"] | null;
             /**
              * @description `filter`: nothing was searched for, and the filters let it through
              * @enum {string}
              */
             matched: "words" | "meaning" | "filter";
-            /** @description When it was published, recorded, captured or added. Null for a Topic */
+            /** @description When it was published, recorded, captured or added. Null for a Topic and a member */
             at: components["schemas"]["Timestamp"] | null;
             /** @description Of a Ticket or a Belief. A retired Belief is found too, and this marks it. Null for every other kind */
             status: ("open" | "resolved" | "active" | "retired") | null;
-        };
-        EntityLink: {
-            key: components["schemas"]["EntityKey"];
-            ref: components["schemas"]["EntityRef"];
-            /** @description A short label for people. Null for a document, a Topic and a member, whose title says enough */
-            displayId: components["schemas"]["Text"] | null;
-            /** @description The recorded words that name it: a question, a claim, a location or a name */
-            title: components["schemas"]["Text"];
-            destination: components["schemas"]["Destination"];
-        };
-        /** @description The operation of this API that opens the record, with its parameters as they stand in the URL. It follows from the reference */
-        Destination: {
-            /** @constant */
-            operation: "getTicket";
-            params: {
-                ticketId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getBelief";
-            params: {
-                beliefKey: components["schemas"]["Text"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getSource";
-            params: {
-                sourceId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getSourceFragment";
-            params: {
-                sourceId: components["schemas"]["Id"];
-            };
-            query: {
-                locator: components["schemas"]["SourceLocator"];
-            };
-        } | {
-            /** @constant */
-            operation: "getDocument";
-            params: {
-                document: components["schemas"]["Text"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getJudgment";
-            params: {
-                operationId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "getTopic";
-            params: {
-                topicId: components["schemas"]["Id"];
-            };
-            query: Record<string, never>;
-        } | {
-            /** @constant */
-            operation: "listMembers";
-            params: Record<string, never>;
-            query: Record<string, never>;
         };
         /** @description Every kind once, also those that were not searched. Even if all are complete, no hit proves no absence */
         SearchCoverage: components["schemas"]["KindCoverage"][];
@@ -4058,7 +4631,7 @@ export interface components {
              * @enum {string}
              */
             state: "complete" | "degraded" | "not_searched";
-            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning` */
+            /** @description How it was searched. `words` finds the words themselves, and `meaning` also finds what says the same in other words. Only Beliefs have an index for `meaning`, and it adds at most the ten nearest ones, which come after every hit by words. `words` searches the title and: the reason of a Ticket, the subject, aspect and scope of a Belief, the version and the text of a capture, the newest version of a document, the claims, reasons and published questions of a judgment, the description of a Topic, the title and address of a member */
             methods: ("words" | "meaning")[];
             /** @description Why it is not complete, or null. `not_asked`: `kinds` leaves it out. `filter_excludes`: a filter only lets other kinds through. `meaning_unavailable`: the index for meaning is out of reach or not part of this server. `index_behind`: the index has not read the last records yet. `unavailable`: the records could not be read */
             reason: ("not_asked" | "filter_excludes" | "meaning_unavailable" | "index_behind" | "unavailable") | null;
@@ -4069,7 +4642,7 @@ export interface components {
             /** @description Only relations that a record shows, and only those that there are. Nothing is guessed from similar words */
             groups: {
                 /**
-                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief or a Ticket. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
+                 * @description Read it from the record that was asked for. `cites` and `cited_by`: direct evidence of a Belief, a Ticket or a judgment. A document is cited where any version of it is. The questions of a judgment are in `getJudgment`. The whole way is in the graph of the Belief explorer. `replaces` and `replaced_by`: Beliefs. `asked_by`: the judgment behind a Ticket. `answered_with`: the Beliefs that its resolution led to. `version_of`: the document that a capture is a version of. `has_topic`: the active Topics of a Ticket. `same_topic`: the Tickets of a Topic, or other ones that share a Topic. `takes_part`: who commented on, was mentioned in or resolved a Ticket, or the Tickets of a member.
                  * @enum {string}
                  */
                 relation: "cites" | "cited_by" | "replaces" | "replaced_by" | "asked_by" | "answered_with" | "version_of" | "has_topic" | "same_topic" | "takes_part";
@@ -4154,9 +4727,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             /** @constant */
@@ -4165,9 +4738,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4177,9 +4750,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4189,9 +4762,9 @@ export interface components {
             id: components["schemas"]["Id"];
             /** @constant */
             role: "assistant";
-            /** @description The text so far. Empty until the first word is there */
+            /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
             text: string;
-            /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+            /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
             citations: components["schemas"]["Citation"][];
             createdAt: components["schemas"]["Timestamp"];
             endedAt: components["schemas"]["Timestamp"];
@@ -4205,9 +4778,9 @@ export interface components {
             };
         };
         Citation: {
-            /** @description The text has it in brackets, as `[1]`, right after what rests on it */
+            /** @description The text has it as `[[cite:1]]`, right after what rests on it */
             number: number;
-            /** @description The Ticket, the exact Belief or the exact lines of a capture */
+            /** @description The Ticket, the Belief or the exact lines of a capture */
             link: components["schemas"]["EvidenceLink"];
             /** @description The recorded words that it rests on. Null if the title has them */
             excerpt: components["schemas"]["Text"] | null;
@@ -4256,9 +4829,9 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
                 text: string;
-                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
                 createdAt: components["schemas"]["Timestamp"];
                 endedAt: components["schemas"]["Timestamp"];
@@ -4272,9 +4845,9 @@ export interface components {
                 id: components["schemas"]["Id"];
                 /** @constant */
                 role: "assistant";
-                /** @description The text so far. Empty until the first word is there */
+                /** @description The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names */
                 text: string;
-                /** @description Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that */
+                /** @description Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that */
                 citations: components["schemas"]["Citation"][];
                 createdAt: components["schemas"]["Timestamp"];
                 endedAt: components["schemas"]["Timestamp"];
@@ -4693,6 +5266,119 @@ export interface components {
                 resetsAt: components["schemas"]["Timestamp"];
             } | null;
         };
+        GitHubConnection: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            credential: components["schemas"]["SecretState"];
+            /** @description The account that the token belongs to. Null unless GitHub answered */
+            account: {
+                login: components["schemas"]["Text"];
+                /** @enum {string} */
+                kind: "user" | "organization" | "bot" | "other";
+                url: components["schemas"]["Text"];
+            } | null;
+            /** @description What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered */
+            reach: ("public_only" | "public_and_private" | "unknown") | null;
+        };
+        VisibleRepositories: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            /** @description What kind of repositories the token can open by its scopes. `unknown`: GitHub does not say it for this kind of token. Null unless GitHub answered */
+            reach: ("public_only" | "public_and_private" | "unknown") | null;
+            /** @description Empty unless `reason` is `available` */
+            items: components["schemas"]["VisibleRepositoryView"][];
+            page: number;
+            limit: number;
+            /** @description Whether there is another page. GitHub does not say how many there are in all */
+            hasNext: boolean;
+        };
+        VisibleRepositoryView: {
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            url: components["schemas"]["Text"];
+            defaultBranch: components["schemas"]["Text"];
+            /** @enum {string} */
+            visibility: "public" | "private" | "internal";
+            isArchivedOnGitHub: boolean;
+            /** @description How it stands here. Null if it was not added. An archived one has to be restored, not added */
+            subscription: {
+                enabled: boolean;
+                archivedAt: components["schemas"]["Timestamp"] | null;
+            } | null;
+        };
+        RepositoryInspection: {
+            askedAt: components["schemas"]["Timestamp"];
+            /**
+             * @description Whether GitHub answered, and otherwise why there is nothing to show
+             * @enum {string}
+             */
+            reason: "available" | "credential_missing" | "credential_unreadable" | "credential_refused" | "insufficient_permission" | "not_found" | "rate_limited" | "no_answer";
+            /** @description The reason in the words of this server. Never those of GitHub */
+            meaning: components["schemas"]["Text"];
+            /** @description When it is worth asking again. Only for `rate_limited` */
+            retryAt: components["schemas"]["Timestamp"] | null;
+            /** @description <owner>/<name> in small letters, as this server keeps it */
+            repository: components["schemas"]["Text"];
+            /** @description Only pull requests into this branch are collected */
+            collectedBranch: components["schemas"]["Text"];
+            /** @description What GitHub says about it now. Null unless it answered */
+            remote: {
+                defaultBranch: components["schemas"]["Text"];
+                /** @enum {string} */
+                visibility: "public" | "private" | "internal";
+                isArchivedOnGitHub: boolean;
+            } | null;
+            /** @description False if the default branch has another name than the collected one, which often explains why nothing is found. Null unless GitHub answered */
+            collectsDefaultBranch: boolean | null;
+        };
+        SyncAttempt: {
+            id: number;
+            /**
+             * @description `sync`: what changed since the last one. `backfill`: what an Admin asked for. It follows a sync and goes on where the last one stopped
+             * @enum {string}
+             */
+            kind: "sync" | "backfill";
+            /**
+             * @description `completed` only if the listing was read to where it had to be read. `interrupted`: a restart, a crash or a change of the repository or the token cut it off. The next one reads what is missing
+             * @enum {string}
+             */
+            outcome: "running" | "completed" | "failed" | "interrupted";
+            startedAt: components["schemas"]["Timestamp"];
+            /** @description Null while it runs. Of an interrupted one, when it was last known to be at work */
+            endedAt: components["schemas"]["Timestamp"] | null;
+            durationMs: number | null;
+            /** @description How many merged pull requests were new. What it found before it failed stays */
+            found: number;
+            /** @description Only of a failed one. Never what GitHub answered */
+            failure: {
+                /** @enum {string} */
+                code: "already_decided" | "unavailable" | "timeout" | "malformed_output" | "truncated_output" | "refused" | "cancelled" | "budget_exhausted" | "unsupported_capability" | "misconfigured" | "paused" | "invalid_input" | "forbidden";
+                message: components["schemas"]["Text"];
+                retryable: boolean;
+            } | null;
+            /** @description The last merged ones among those that it found, at most 20 */
+            pullRequests: {
+                number: number;
+                /** @description For `getTask`, which only an Admin can ask */
+                taskId: components["schemas"]["Id"];
+            }[];
+        };
     };
     responses: {
         /** @description The request breaks the contract, or it names something that cannot be used */
@@ -4839,24 +5525,6 @@ export interface components {
                 "application/json": components["schemas"]["ApiFailure"];
             };
         };
-        /** @description The operation is planned. A live server checks the request like any other and then says that the feature is pending */
-        Error_not_implemented: {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                /**
-                 * @example {
-                 *       "error": {
-                 *         "code": "not_implemented",
-                 *         "message": "Feature pending",
-                 *         "retryable": false
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApiFailure"];
-            };
-        };
     };
     parameters: never;
     requestBodies: never;
@@ -4875,6 +5543,7 @@ export type SourceLocator = components['schemas']['SourceLocator'];
 export type ExpectedVersion = components['schemas']['ExpectedVersion'];
 export type UpdateModelSettings = components['schemas']['UpdateModelSettings'];
 export type SecretChange = components['schemas']['SecretChange'];
+export type ModelPrice = components['schemas']['ModelPrice'];
 export type RuntimeSettingsValues = components['schemas']['RuntimeSettingsValues'];
 export type TimeZone = components['schemas']['TimeZone'];
 export type EntityKey = components['schemas']['EntityKey'];
@@ -4889,6 +5558,10 @@ export type Group = components['schemas']['Group'];
 export type MemberRow = components['schemas']['MemberRow'];
 export type MemberDetail = components['schemas']['MemberDetail'];
 export type Profile = components['schemas']['Profile'];
+export type MemberSession = components['schemas']['MemberSession'];
+export type SignInRecord = components['schemas']['SignInRecord'];
+export type Readiness = components['schemas']['Readiness'];
+export type ReadinessAction = components['schemas']['ReadinessAction'];
 export type WorkspaceSetup = components['schemas']['WorkspaceSetup'];
 export type NextAction = components['schemas']['NextAction'];
 export type WorkCounts = components['schemas']['WorkCounts'];
@@ -4909,6 +5582,8 @@ export type SourceRef = components['schemas']['SourceRef'];
 export type CitedBeliefView = components['schemas']['CitedBeliefView'];
 export type Belief = components['schemas']['Belief'];
 export type Basis = components['schemas']['Basis'];
+export type Watermark = components['schemas']['Watermark'];
+export type Retirement = components['schemas']['Retirement'];
 export type DiscussionTurn = components['schemas']['DiscussionTurn'];
 export type ResolutionView = components['schemas']['ResolutionView'];
 export type ProcessingView = components['schemas']['ProcessingView'];
@@ -4930,9 +5605,10 @@ export type SeedResultView = components['schemas']['SeedResultView'];
 export type JudgmentOutputView = components['schemas']['JudgmentOutputView'];
 export type RunView = components['schemas']['RunView'];
 export type ProjectionProgress = components['schemas']['ProjectionProgress'];
-export type Watermark = components['schemas']['Watermark'];
 export type EvidenceUseView = components['schemas']['EvidenceUseView'];
+export type Observation = components['schemas']['Observation'];
 export type ModelUsageView = components['schemas']['ModelUsageView'];
+export type ObservedBelief = components['schemas']['ObservedBelief'];
 export type TicketTrace = components['schemas']['TicketTrace'];
 export type EvidenceNode = components['schemas']['EvidenceNode'];
 export type ReuseView = components['schemas']['ReuseView'];
@@ -4942,6 +5618,7 @@ export type TopicSummary = components['schemas']['TopicSummary'];
 export type SettingsSummary = components['schemas']['SettingsSummary'];
 export type SecretState = components['schemas']['SecretState'];
 export type SettingsChange = components['schemas']['SettingsChange'];
+export type AuditEvent = components['schemas']['AuditEvent'];
 export type WorkspaceView = components['schemas']['WorkspaceView'];
 export type GroupSummary = components['schemas']['GroupSummary'];
 export type GroupDetail = components['schemas']['GroupDetail'];
@@ -4952,30 +5629,41 @@ export type ModelRoleView = components['schemas']['ModelRoleView'];
 export type ModelProfileView = components['schemas']['ModelProfileView'];
 export type ModelProviderView = components['schemas']['ModelProviderView'];
 export type ModelProviderCheck = components['schemas']['ModelProviderCheck'];
+export type ModelPrices = components['schemas']['ModelPrices'];
 export type ModelUsageReport = components['schemas']['ModelUsageReport'];
 export type ModelUsageLine = components['schemas']['ModelUsageLine'];
+export type UsageExcludes = components['schemas']['UsageExcludes'];
 export type RuntimeOverview = components['schemas']['RuntimeOverview'];
 export type PaidCalls = components['schemas']['PaidCalls'];
 export type RuntimeComponent = components['schemas']['RuntimeComponent'];
 export type RuntimeTask = components['schemas']['RuntimeTask'];
+export type RuntimeTaskDetail = components['schemas']['RuntimeTaskDetail'];
+export type TaskAttempt = components['schemas']['TaskAttempt'];
+export type TaskRecovery = components['schemas']['TaskRecovery'];
+export type SyncReference = components['schemas']['SyncReference'];
+export type EntityLink = components['schemas']['EntityLink'];
+export type EntityRef = components['schemas']['EntityRef'];
+export type Destination = components['schemas']['Destination'];
+export type RuntimeDiagnostics = components['schemas']['RuntimeDiagnostics'];
+export type ScheduleEntry = components['schemas']['ScheduleEntry'];
 export type TriggeredWork = components['schemas']['TriggeredWork'];
 export type RuntimeSettings = components['schemas']['RuntimeSettings'];
 export type BeliefGraph = components['schemas']['BeliefGraph'];
 export type EvidenceGraph = components['schemas']['EvidenceGraph'];
 export type GraphNode = components['schemas']['GraphNode'];
 export type GraphEdge = components['schemas']['GraphEdge'];
-export type EntityRef = components['schemas']['EntityRef'];
 export type NotShown = components['schemas']['NotShown'];
 export type BeliefReplacements = components['schemas']['BeliefReplacements'];
 export type Replacement = components['schemas']['Replacement'];
 export type BeliefImpact = components['schemas']['BeliefImpact'];
 export type TicketGraph = components['schemas']['TicketGraph'];
+export type Provenance = components['schemas']['Provenance'];
+export type ProvenanceRecord = components['schemas']['ProvenanceRecord'];
+export type AttemptView = components['schemas']['AttemptView'];
 export type AnalyticsCoverage = components['schemas']['AnalyticsCoverage'];
 export type RunTotals = components['schemas']['RunTotals'];
 export type UsageTotals = components['schemas']['UsageTotals'];
 export type DiscoveryHit = components['schemas']['DiscoveryHit'];
-export type EntityLink = components['schemas']['EntityLink'];
-export type Destination = components['schemas']['Destination'];
 export type SearchCoverage = components['schemas']['SearchCoverage'];
 export type KindCoverage = components['schemas']['KindCoverage'];
 export type RelatedEntities = components['schemas']['RelatedEntities'];
@@ -5011,6 +5699,11 @@ export type DocumentPreviewView = components['schemas']['DocumentPreviewView'];
 export type DocumentComparison = components['schemas']['DocumentComparison'];
 export type GitHubSettings = components['schemas']['GitHubSettings'];
 export type GitHubTokenTest = components['schemas']['GitHubTokenTest'];
+export type GitHubConnection = components['schemas']['GitHubConnection'];
+export type VisibleRepositories = components['schemas']['VisibleRepositories'];
+export type VisibleRepositoryView = components['schemas']['VisibleRepositoryView'];
+export type RepositoryInspection = components['schemas']['RepositoryInspection'];
+export type SyncAttempt = components['schemas']['SyncAttempt'];
 export type ResponseErrorInvalidInput = components['responses']['Error_invalid_input'];
 export type ResponseErrorInternal = components['responses']['Error_internal'];
 export type ResponseErrorUnavailable = components['responses']['Error_unavailable'];
@@ -5019,7 +5712,6 @@ export type ResponseErrorUnsupported = components['responses']['Error_unsupporte
 export type ResponseErrorUnauthenticated = components['responses']['Error_unauthenticated'];
 export type ResponseErrorConflict = components['responses']['Error_conflict'];
 export type ResponseErrorNotFound = components['responses']['Error_not_found'];
-export type ResponseErrorNotImplemented = components['responses']['Error_not_implemented'];
 export type $defs = Record<string, never>;
 export interface operations {
     signIn: {
@@ -5757,6 +6449,311 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    listSessions: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "session-2",
+                     *           "startedAt": "2026-12-20T08:30:00.000Z",
+                     *           "expiresAt": "2026-12-27T08:30:00.000Z",
+                     *           "isCurrent": true
+                     *         },
+                     *         {
+                     *           "id": "session-1",
+                     *           "startedAt": "2026-12-18T08:00:00.000Z",
+                     *           "expiresAt": "2026-12-25T08:00:00.000Z",
+                     *           "isCurrent": false
+                     *         }
+                     *       ],
+                     *       "total": 2,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["MemberSession"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    endSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example session-1 */
+                sessionId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ended": "session-1"
+                     *     }
+                     */
+                    "application/json": {
+                        ended: components["schemas"]["Id"];
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    endOtherSessions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /** @example {} */
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "ended": 1
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description How many this request ended */
+                        ended: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            422: components["responses"]["Error_unsupported"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listSignIns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "at": "2026-12-20T08:30:00.000Z",
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "sessionId": "session-2"
+                     *         },
+                     *         {
+                     *           "at": "2026-12-19T17:05:00.000Z",
+                     *           "outcome": "refused",
+                     *           "reason": "account_disabled",
+                     *           "sessionId": null
+                     *         },
+                     *         {
+                     *           "at": "2026-12-18T08:00:00.000Z",
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "sessionId": "session-1"
+                     *         }
+                     *       ],
+                     *       "total": 3,
+                     *       "limit": 50,
+                     *       "offset": 0
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["SignInRecord"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "isReady": true,
+                     *       "stages": {
+                     *         "installation": {
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         "activation": {
+                     *           "state": "open",
+                     *           "blocker": null,
+                     *           "action": {
+                     *             "code": "complete_setup",
+                     *             "by": "admin",
+                     *             "operation": "completeSetup",
+                     *             "canAct": true
+                     *           }
+                     *         },
+                     *         "welcome": {
+                     *           "state": "open",
+                     *           "blocker": null,
+                     *           "action": {
+                     *             "code": "acknowledge_welcome",
+                     *             "by": "member",
+                     *             "operation": "acknowledgeOnboarding",
+                     *             "canAct": true
+                     *           }
+                     *         }
+                     *       },
+                     *       "prerequisites": [
+                     *         {
+                     *           "id": "admin_sign_in",
+                     *           "requirement": "required",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "first_input",
+                     *           "requirement": "required",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "model_credential",
+                     *           "requirement": "optional",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "source_connection",
+                     *           "requirement": "optional",
+                     *           "state": "open",
+                     *           "blocker": "nothing_added",
+                     *           "action": {
+                     *             "code": "add_repository",
+                     *             "by": "admin",
+                     *             "operation": "addRepository",
+                     *             "canAct": true
+                     *           }
+                     *         },
+                     *         {
+                     *           "id": "first_ingestion",
+                     *           "requirement": "optional",
+                     *           "state": "in_progress",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "first_belief",
+                     *           "requirement": "optional",
+                     *           "state": "in_progress",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         },
+                     *         {
+                     *           "id": "processing",
+                     *           "requirement": "optional",
+                     *           "state": "done",
+                     *           "blocker": null,
+                     *           "action": null
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
     getSetup: {
         parameters: {
             query?: never;
@@ -6218,11 +7215,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "explorer",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "getBeliefGraph",
-                     *             "getBeliefImpact"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -6231,12 +7225,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "search",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "discover",
-                     *             "suggest",
-                     *             "listRelated"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -6245,20 +7235,12 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "analytics",
-                     *           "supported": "none",
-                     *           "plannedOperations": [
-                     *             "getAnalyticsOverview",
-                     *             "getTicketTrends",
-                     *             "getBeliefTrends",
-                     *             "getSourceStatistics",
-                     *             "getTopicDistribution",
-                     *             "getRunStatistics",
-                     *             "getUsageStatistics"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
-                     *           "state": null,
-                     *           "reason": null,
+                     *           "state": "idle",
+                     *           "reason": "ready",
                      *           "action": null
                      *         },
                      *         {
@@ -6363,15 +7345,8 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "assistant",
-                     *           "supported": "some",
-                     *           "plannedOperations": [
-                     *             "listConversations",
-                     *             "createConversation",
-                     *             "getConversation",
-                     *             "deleteConversation",
-                     *             "askAssistant",
-                     *             "stopAnswer"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
                      *           "state": "idle",
@@ -6380,25 +7355,12 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": "notifications",
-                     *           "supported": "none",
-                     *           "plannedOperations": [
-                     *             "listNotifications",
-                     *             "countUnreadNotifications",
-                     *             "markNotificationRead",
-                     *             "markAllNotificationsRead",
-                     *             "getNotificationPreferences",
-                     *             "updateNotificationPreferences",
-                     *             "getPreferences",
-                     *             "updatePreferences",
-                     *             "listSavedFilters",
-                     *             "createSavedFilter",
-                     *             "updateSavedFilter",
-                     *             "deleteSavedFilter"
-                     *           ],
+                     *           "supported": "all",
+                     *           "plannedOperations": [],
                      *           "permitted": "all",
                      *           "configured": true,
-                     *           "state": null,
-                     *           "reason": null,
+                     *           "state": "idle",
+                     *           "reason": "ready",
                      *           "action": null
                      *         }
                      *       ]
@@ -6719,25 +7681,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -6745,10 +7703,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -6758,50 +7716,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -6809,10 +7738,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -6830,28 +7759,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -6865,8 +7772,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -6875,10 +7781,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -6896,28 +7802,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -6946,8 +7830,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -6986,8 +7869,7 @@ export interface operations {
                  *       ],
                  *       "references": [
                  *         {
-                 *           "belief_id": "belief-gateway",
-                 *           "revision": 1
+                 *           "belief_id": "belief-gateway"
                  *         }
                  *       ]
                  *     }
@@ -7039,25 +7921,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -7065,10 +7943,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -7078,50 +7956,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -7129,10 +7978,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -7150,28 +7999,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7185,8 +8012,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -7195,10 +8021,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -7216,28 +8042,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7266,8 +8070,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -7348,25 +8151,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -7374,10 +8173,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -7387,50 +8186,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -7438,10 +8208,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -7459,28 +8229,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7494,8 +8242,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -7504,10 +8251,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -7525,28 +8272,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7575,8 +8300,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -7667,25 +8391,21 @@ export interface operations {
                      *         "displayId": "J-OG4XB"
                      *       },
                      *       "target": {
-                     *         "belief_id": "belief-gap",
-                     *         "revision": 1
+                     *         "belief_id": "belief-gap"
                      *       },
                      *       "premises": [
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "sources": [],
                      *       "cited": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "roles": [
@@ -7693,10 +8413,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gap",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_at": "2026-12-20T09:14:00.000Z",
+                     *             "created_watermark": 14,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit in the web client",
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
@@ -7706,50 +8426,21 @@ export interface operations {
                      *               "source_refs": [],
                      *               "premise_refs": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "reason": "The gateway is stricter than the rule."
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gap",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:14:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit in the web client",
-                     *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
-                     *             "scope": "Web client",
-                     *             "kind": "inferred",
-                     *             "basis": {
-                     *               "source_refs": [],
-                     *               "premise_refs": [
-                     *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
-                     *                 },
-                     *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
-                     *                 }
-                     *               ],
-                     *               "reason": "The gateway is stricter than the rule."
-                     *             }
-                     *           },
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "roles": [
@@ -7757,10 +8448,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-rule",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_at": "2026-12-20T09:01:00.000Z",
+                     *             "created_watermark": 1,
                      *             "subject": "Upload size",
                      *             "aspect": "Limit",
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
@@ -7778,28 +8469,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-rule",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:01:00.000Z",
-                     *             "subject": "Upload size",
-                     *             "aspect": "Limit",
-                     *             "claim": "Every client accepts uploads of up to 50 MB.",
-                     *             "scope": "All clients",
-                     *             "kind": "asserted",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-upload-rules-1",
-                     *                   "locator": "L3"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The document states the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7813,8 +8482,7 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "roles": [
@@ -7823,10 +8491,10 @@ export interface operations {
                      *           ],
                      *           "belief": {
                      *             "id": "belief-gateway",
-                     *             "revision": 1,
                      *             "state": "active",
                      *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_at": "2026-12-20T09:11:00.000Z",
+                     *             "created_watermark": 11,
                      *             "subject": "Web gateway",
                      *             "aspect": "Upload limit",
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -7844,28 +8512,6 @@ export interface operations {
                      *             }
                      *           },
                      *           "isActive": true,
-                     *           "current": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
                      *           "sources": [
                      *             {
                      *               "ref": {
@@ -7894,8 +8540,7 @@ export interface operations {
                      *           ],
                      *           "references": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ]
                      *         }
@@ -7916,16 +8561,15 @@ export interface operations {
                      *           "beliefs": [
                      *             {
                      *               "ref": {
-                     *                 "belief_id": "belief-answer",
-                     *                 "revision": 1
+                     *                 "belief_id": "belief-answer"
                      *               },
                      *               "displayId": "B-48O2P",
                      *               "belief": {
                      *                 "id": "belief-answer",
-                     *                 "revision": 1,
                      *                 "state": "active",
                      *                 "confidence": "high",
-                     *                 "recorded_at": "2026-12-20T09:31:00.000Z",
+                     *                 "created_at": "2026-12-20T09:31:00.000Z",
+                     *                 "created_watermark": 31,
                      *                 "subject": "Web gateway",
                      *                 "aspect": "Upload limit",
                      *                 "claim": "The web gateway has to accept uploads of up to 50 MB.",
@@ -7998,8 +8642,7 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "kind": "inferred",
@@ -8009,13 +8652,13 @@ export interface operations {
                      *           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *           "scope": "Web client",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *           "createdAt": "2026-12-20T09:14:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "displayId": "B-KX4GV",
                      *           "kind": "observed",
@@ -8025,15 +8668,15 @@ export interface operations {
                      *           "claim": "The web gateway refuses request bodies above 20 MB.",
                      *           "scope": "acme/gateway main at 9f1c2d3",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *           "createdAt": "2026-12-20T09:11:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": [
                      *             "https://github.com/acme/gateway/pull/412"
                      *           ]
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "displayId": "B-4AT09",
                      *           "kind": "asserted",
@@ -8043,7 +8686,8 @@ export interface operations {
                      *           "claim": "Every client accepts uploads of up to 50 MB.",
                      *           "scope": "All clients",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *           "createdAt": "2026-12-20T09:01:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": [
                      *             "document:upload-rules.md"
                      *           ]
@@ -8087,10 +8731,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gateway@1
+                 * @description The ID of a Belief
+                 * @example belief-gateway
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -8106,10 +8750,10 @@ export interface operations {
                      * @example {
                      *       "belief": {
                      *         "id": "belief-gateway",
-                     *         "revision": 1,
                      *         "state": "active",
                      *         "confidence": "high",
-                     *         "recorded_at": "2026-12-20T09:11:00.000Z",
+                     *         "created_at": "2026-12-20T09:11:00.000Z",
+                     *         "created_watermark": 11,
                      *         "subject": "Web gateway",
                      *         "aspect": "Upload limit",
                      *         "claim": "The web gateway refuses request bodies above 20 MB.",
@@ -8127,46 +8771,16 @@ export interface operations {
                      *         }
                      *       },
                      *       "displayId": "B-KX4GV",
-                     *       "isCurrent": true,
-                     *       "head": {
-                     *         "belief_id": "belief-gateway",
-                     *         "revision": 1
+                     *       "created": {
+                     *         "operationId": "pull-acme-gateway-412",
+                     *         "actor": {
+                     *           "kind": "provider",
+                     *           "id": "provider"
+                     *         },
+                     *         "at": "2026-12-20T09:11:00.000Z",
+                     *         "ticketId": null
                      *       },
-                     *       "revisions": [
-                     *         {
-                     *           "belief": {
-                     *             "id": "belief-gateway",
-                     *             "revision": 1,
-                     *             "state": "active",
-                     *             "confidence": "high",
-                     *             "recorded_at": "2026-12-20T09:11:00.000Z",
-                     *             "subject": "Web gateway",
-                     *             "aspect": "Upload limit",
-                     *             "claim": "The web gateway refuses request bodies above 20 MB.",
-                     *             "scope": "acme/gateway main at 9f1c2d3",
-                     *             "kind": "observed",
-                     *             "basis": {
-                     *               "source_refs": [
-                     *                 {
-                     *                   "source_id": "source-pull-412",
-                     *                   "locator": "L8-L9"
-                     *                 }
-                     *               ],
-                     *               "premise_refs": [],
-                     *               "reason": "The diff sets the limit."
-                     *             }
-                     *           },
-                     *           "origin": {
-                     *             "operationId": "pull-acme-gateway-412",
-                     *             "actor": {
-                     *               "kind": "provider",
-                     *               "id": "provider"
-                     *             },
-                     *             "at": "2026-12-20T09:11:00.000Z",
-                     *             "ticketId": null
-                     *           }
-                     *         }
-                     *       ],
+                     *       "retired": null,
                      *       "replacedBy": null,
                      *       "replaces": [],
                      *       "premises": [],
@@ -8193,8 +8807,7 @@ export interface operations {
                      *       "citedBy": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "displayId": "B-JDXYX",
                      *           "kind": "inferred",
@@ -8204,7 +8817,8 @@ export interface operations {
                      *           "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *           "scope": "Web client",
                      *           "confidence": "high",
-                     *           "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *           "createdAt": "2026-12-20T09:14:00.000Z",
+                     *           "retiredAt": null,
                      *           "origins": []
                      *         }
                      *       ],
@@ -8290,8 +8904,7 @@ export interface operations {
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -8301,7 +8914,8 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
@@ -8533,13 +9147,11 @@ export interface operations {
                      *       "results": [
                      *         {
                      *           "seed": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -8549,7 +9161,8 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
@@ -8564,8 +9177,7 @@ export interface operations {
                      *               "type": "inferred",
                      *               "belief": {
                      *                 "ref": {
-                     *                   "belief_id": "belief-gap",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gap"
                      *                 },
                      *                 "displayId": "B-JDXYX",
                      *                 "kind": "inferred",
@@ -8575,18 +9187,17 @@ export interface operations {
                      *                 "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *                 "scope": "Web client",
                      *                 "confidence": "high",
-                     *                 "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *                 "createdAt": "2026-12-20T09:14:00.000Z",
+                     *                 "retiredAt": null,
                      *                 "origins": []
                      *               },
                      *               "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *               "premises": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "sources": [],
@@ -8600,12 +9211,10 @@ export interface operations {
                      *               "delivery": "notify",
                      *               "premises": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "sources": [],
@@ -8638,12 +9247,10 @@ export interface operations {
                      *               "query": "upload size limit",
                      *               "hits": [
                      *                 {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 },
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ],
                      *               "contributions": [
@@ -8660,15 +9267,17 @@ export interface operations {
                      *             {
                      *               "record": {
                      *                 "belief": {
-                     *                   "belief_id": "belief-rule",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-rule"
                      *                 }
                      *               },
                      *               "stage": "adopted",
+                     *               "observed": {
+                     *                 "state": "active",
+                     *                 "at": "2026-12-20T09:13:00.000Z"
+                     *               },
                      *               "seeds": [
                      *                 {
-                     *                   "belief_id": "belief-gateway",
-                     *                   "revision": 1
+                     *                   "belief_id": "belief-gateway"
                      *                 }
                      *               ]
                      *             },
@@ -8680,6 +9289,7 @@ export interface operations {
                      *                 }
                      *               },
                      *               "stage": "opened",
+                     *               "observed": null,
                      *               "seeds": "unknown"
                      *             }
                      *           ],
@@ -8713,13 +9323,11 @@ export interface operations {
                      *       "beliefs": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -8729,21 +9337,24 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:13:00.000Z"
                      *           }
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -8753,21 +9364,24 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:13:00.000Z"
                      *           }
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gap",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gap"
                      *             },
                      *             "displayId": "B-JDXYX",
                      *             "kind": "inferred",
@@ -8777,9 +9391,11 @@ export interface operations {
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *             "scope": "Web client",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *             "createdAt": "2026-12-20T09:14:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": []
-                     *           }
+                     *           },
+                     *           "observed": null
                      *         }
                      *       ],
                      *       "sources": [
@@ -8837,28 +9453,23 @@ export interface operations {
                      *       "ticketId": "ticket-1",
                      *       "roots": [
                      *         {
-                     *           "belief_id": "belief-gap",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gap"
                      *         },
                      *         {
-                     *           "belief_id": "belief-rule",
-                     *           "revision": 1
+                     *           "belief_id": "belief-rule"
                      *         },
                      *         {
-                     *           "belief_id": "belief-gateway",
-                     *           "revision": 1
+                     *           "belief_id": "belief-gateway"
                      *         }
                      *       ],
                      *       "nodes": [
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gap",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gap"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gap",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gap"
                      *             },
                      *             "displayId": "B-JDXYX",
                      *             "kind": "inferred",
@@ -8868,30 +9479,31 @@ export interface operations {
                      *             "claim": "Web users cannot upload files between 20 MB and 50 MB, although the rule allows it.",
                      *             "scope": "Web client",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:14:00.000Z",
+                     *             "createdAt": "2026-12-20T09:14:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": []
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [
                      *             {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ],
                      *           "sources": []
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-rule",
-                     *             "revision": 1
+                     *             "belief_id": "belief-rule"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -8901,10 +9513,15 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [],
                      *           "sources": [
@@ -8916,13 +9533,11 @@ export interface operations {
                      *         },
                      *         {
                      *           "ref": {
-                     *             "belief_id": "belief-gateway",
-                     *             "revision": 1
+                     *             "belief_id": "belief-gateway"
                      *           },
                      *           "belief": {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -8932,10 +9547,15 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
+                     *           },
+                     *           "observed": {
+                     *             "state": "active",
+                     *             "at": "2026-12-20T09:25:00.000Z"
                      *           },
                      *           "premises": [],
                      *           "sources": [
@@ -8999,13 +9619,12 @@ export interface operations {
                      *           "id": "skeptic"
                      *         },
                      *         "at": "2026-12-20T09:26:00.000Z",
-                     *         "reason": "Both records are current, and nothing explains the lower limit."
+                     *         "reason": "Both records are Active, and nothing explains the lower limit."
                      *       },
                      *       "reuse": [
                      *         {
                      *           "belief": {
-                     *             "belief_id": "belief-answer",
-                     *             "revision": 1
+                     *             "belief_id": "belief-answer"
                      *           },
                      *           "judgment": {
                      *             "runId": "run-12",
@@ -9110,8 +9729,7 @@ export interface operations {
                      *           ],
                      *           "beliefs": [
                      *             {
-                     *               "belief_id": "belief-answer",
-                     *               "revision": 1
+                     *               "belief_id": "belief-answer"
                      *             }
                      *           ],
                      *           "intake": null
@@ -9147,8 +9765,7 @@ export interface operations {
                      *           "ticketIds": [],
                      *           "beliefs": [
                      *             {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             }
                      *           ],
                      *           "intake": {
@@ -9244,8 +9861,7 @@ export interface operations {
                      *         "items": [
                      *           {
                      *             "ref": {
-                     *               "belief_id": "belief-rule",
-                     *               "revision": 1
+                     *               "belief_id": "belief-rule"
                      *             },
                      *             "displayId": "B-4AT09",
                      *             "kind": "asserted",
@@ -9255,15 +9871,15 @@ export interface operations {
                      *             "claim": "Every client accepts uploads of up to 50 MB.",
                      *             "scope": "All clients",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:01:00.000Z",
+                     *             "createdAt": "2026-12-20T09:01:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "document:upload-rules.md"
                      *             ]
                      *           },
                      *           {
                      *             "ref": {
-                     *               "belief_id": "belief-gateway",
-                     *               "revision": 1
+                     *               "belief_id": "belief-gateway"
                      *             },
                      *             "displayId": "B-KX4GV",
                      *             "kind": "observed",
@@ -9273,7 +9889,8 @@ export interface operations {
                      *             "claim": "The web gateway refuses request bodies above 20 MB.",
                      *             "scope": "acme/gateway main at 9f1c2d3",
                      *             "confidence": "high",
-                     *             "recordedAt": "2026-12-20T09:11:00.000Z",
+                     *             "createdAt": "2026-12-20T09:11:00.000Z",
+                     *             "retiredAt": null,
                      *             "origins": [
                      *               "https://github.com/acme/gateway/pull/412"
                      *             ]
@@ -9550,6 +10167,209 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listAuditEvents: {
+        parameters: {
+            query?: {
+                /** @description The ID of the member who acted */
+                by?: components["schemas"]["Id"];
+                /** @description The `kind` of the actor */
+                byKind?: "member" | "operator" | "server" | "unknown";
+                action?: "session.signed_in" | "access.refused" | "setup.code_issued" | "setup.code_redeemed" | "setup.completed" | "sign_in.prepared" | "sign_in.discarded" | "settings.imported" | "settings.updated" | "settings.reset" | "settings.activated" | "member.registered" | "member.role_changed" | "member.disabled" | "member.enabled" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "repository.added" | "repository.enabled" | "repository.disabled" | "repository.archived" | "repository.restored" | "repository.checked" | "repository.sync_requested" | "repository.backfill_requested" | "pull_request.retried" | "document.added" | "document.version_added" | "document.guidance_changed" | "document.retried" | "paid_calls.paused" | "paid_calls.resumed" | "work.triggered";
+                outcome?: "started" | "applied" | "unchanged" | "refused" | "failed";
+                targetKind?: "member" | "group" | "repository" | "pull_request" | "document" | "work" | "operation" | "settings" | "workspace";
+                /** @description The exact `id` of a target */
+                target?: components["schemas"]["Text"];
+                /** @description Inclusive */
+                from?: components["schemas"]["Timestamp"];
+                /** @description Exclusive */
+                to?: components["schemas"]["Timestamp"];
+                /** @description The ID of an event. Only what follows it in the list */
+                after?: components["schemas"]["Id"];
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "audit:7",
+                     *           "at": "2026-12-20T09:40:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "work",
+                     *             "id": "collection"
+                     *           },
+                     *           "outcome": "started",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-40",
+                     *           "endedAt": null,
+                     *           "action": "work.triggered"
+                     *         },
+                     *         {
+                     *           "id": "audit:6",
+                     *           "at": "2026-12-20T09:30:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "repository",
+                     *             "id": "acme/gateway"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-30",
+                     *           "endedAt": "2026-12-20T09:30:00.000Z",
+                     *           "action": "repository.added"
+                     *         },
+                     *         {
+                     *           "id": "settings:5",
+                     *           "at": "2026-12-20T09:21:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "robin"
+                     *           },
+                     *           "target": {
+                     *             "kind": "settings",
+                     *             "id": "models"
+                     *           },
+                     *           "outcome": "refused",
+                     *           "reason": "conflict",
+                     *           "details": {
+                     *             "version": null,
+                     *             "keys": [
+                     *               "roles"
+                     *             ]
+                     *           },
+                     *           "correlationId": "request-21",
+                     *           "endedAt": "2026-12-20T09:21:00.000Z",
+                     *           "action": "settings.updated"
+                     *         },
+                     *         {
+                     *           "id": "audit:5",
+                     *           "at": "2026-12-20T09:15:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "alex"
+                     *           },
+                     *           "outcome": "refused",
+                     *           "reason": "last_admin",
+                     *           "details": {},
+                     *           "correlationId": "request-15",
+                     *           "endedAt": "2026-12-20T09:15:00.000Z",
+                     *           "action": "member.disabled"
+                     *         },
+                     *         {
+                     *           "id": "audit:4",
+                     *           "at": "2026-12-20T09:12:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "robin"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {
+                     *             "from": "member",
+                     *             "to": "admin"
+                     *           },
+                     *           "correlationId": "request-12",
+                     *           "endedAt": "2026-12-20T09:12:00.000Z",
+                     *           "action": "member.role_changed"
+                     *         },
+                     *         {
+                     *           "id": "audit:3",
+                     *           "at": "2026-12-20T09:10:00.000Z",
+                     *           "actor": {
+                     *             "kind": "member",
+                     *             "memberId": "alex"
+                     *           },
+                     *           "target": {
+                     *             "kind": "member",
+                     *             "id": "alex"
+                     *           },
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {},
+                     *           "correlationId": "request-10",
+                     *           "endedAt": "2026-12-20T09:10:00.000Z",
+                     *           "action": "session.signed_in"
+                     *         },
+                     *         {
+                     *           "id": "audit:2",
+                     *           "at": "2026-12-20T09:05:00.000Z",
+                     *           "actor": {
+                     *             "kind": "unknown",
+                     *             "memberId": null
+                     *           },
+                     *           "target": null,
+                     *           "outcome": "refused",
+                     *           "reason": "domain_not_allowed",
+                     *           "details": {},
+                     *           "correlationId": "request-5",
+                     *           "endedAt": "2026-12-20T09:05:00.000Z",
+                     *           "action": "session.signed_in"
+                     *         },
+                     *         {
+                     *           "id": "audit:1",
+                     *           "at": "2026-12-20T09:01:00.000Z",
+                     *           "actor": {
+                     *             "kind": "operator",
+                     *             "memberId": null
+                     *           },
+                     *           "target": null,
+                     *           "outcome": "applied",
+                     *           "reason": null,
+                     *           "details": {
+                     *             "purpose": "bootstrap"
+                     *           },
+                     *           "correlationId": null,
+                     *           "endedAt": "2026-12-20T09:01:00.000Z",
+                     *           "action": "setup.code_issued"
+                     *         }
+                     *       ],
+                     *       "limit": 50,
+                     *       "nextAfter": null
+                     *     }
+                     */
+                    "application/json": {
+                        items: components["schemas"]["AuditEvent"][];
+                        limit: number;
+                        /** @description Null on the last page */
+                        nextAfter: components["schemas"]["Id"] | null;
                     };
                 };
             };
@@ -10391,6 +11211,14 @@ export interface operations {
                      *           "provider": "deepseek",
                      *           "model": "deepseek-flash",
                      *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
                      *         }
                      *       ],
                      *       "profiles": [
@@ -10405,7 +11233,8 @@ export interface operations {
                      *             "maxRequestBytes": 262144
                      *           },
                      *           "usedBy": [
-                     *             "dream"
+                     *             "dream",
+                     *             "assistant"
                      *           ]
                      *         },
                      *         {
@@ -10604,6 +11433,14 @@ export interface operations {
                      *           "provider": "deepseek",
                      *           "model": "deepseek-flash",
                      *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
                      *         }
                      *       ],
                      *       "profiles": [
@@ -10619,7 +11456,8 @@ export interface operations {
                      *           },
                      *           "usedBy": [
                      *             "investigator",
-                     *             "dream"
+                     *             "dream",
+                     *             "assistant"
                      *           ]
                      *         },
                      *         {
@@ -10830,6 +11668,14 @@ export interface operations {
                      *           "provider": "deepseek",
                      *           "model": "deepseek-flash",
                      *           "problem": null
+                     *         },
+                     *         {
+                     *           "role": "assistant",
+                     *           "profile": "standard",
+                     *           "source": "default",
+                     *           "provider": "deepseek",
+                     *           "model": "deepseek-flash",
+                     *           "problem": null
                      *         }
                      *       ],
                      *       "profiles": [
@@ -10924,6 +11770,134 @@ export interface operations {
             503: components["responses"]["Error_unavailable"];
         };
     };
+    getModelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPrices"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    updateModelPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "expectedVersion": 2,
+                 *       "prices": {
+                 *         "acme/acme-large": {
+                 *           "inputUsdPerMillion": 2,
+                 *           "cachedInputUsdPerMillion": null,
+                 *           "outputUsdPerMillion": 8
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": {
+                    expectedVersion: components["schemas"]["ExpectedVersion"];
+                    /**
+                     * @description Checks the change and stores nothing
+                     * @default false
+                     */
+                    validateOnly?: boolean;
+                    /** @description By `<provider>/<model>`. Null removes a price. A model that is left out keeps its own */
+                    prices: {
+                        [key: string]: components["schemas"]["ModelPrice"] | null;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "version": 3,
+                     *       "origin": "stored",
+                     *       "updatedAt": "2026-12-20T09:40:00.000Z",
+                     *       "updatedBy": "alex",
+                     *       "canChange": true,
+                     *       "prices": [
+                     *         {
+                     *           "model": "acme/acme-large",
+                     *           "inputUsdPerMillion": 2,
+                     *           "cachedInputUsdPerMillion": null,
+                     *           "outputUsdPerMillion": 8
+                     *         },
+                     *         {
+                     *           "model": "deepseek/deepseek-flash",
+                     *           "inputUsdPerMillion": 0.3,
+                     *           "cachedInputUsdPerMillion": 0.03,
+                     *           "outputUsdPerMillion": 0.5
+                     *         }
+                     *       ],
+                     *       "unpriced": [
+                     *         "acme/acme-medium"
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ModelPrices"];
+                };
+            };
+            /** @description The request breaks the contract, or it names something that cannot be used */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            /** @description Something that is needed is down or not configured. Trying again can help */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+        };
+    };
     getModelUsage: {
         parameters: {
             query?: {
@@ -11012,6 +11986,60 @@ export interface operations {
                             failed: number;
                         };
                     };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example pull-request/acme/mobile/29 */
+                taskId: components["schemas"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeTaskDetail"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getRuntimeDiagnostics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeDiagnostics"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];
@@ -11461,10 +12489,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gap@1
+                 * @description The ID of a Belief
+                 * @example belief-gap
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -11483,7 +12511,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11493,10 +12520,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-gateway@1
+                 * @description The ID of a Belief
+                 * @example belief-gateway
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -11526,10 +12553,10 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description An exact revision, `<belief_id>@<revision>`
-                 * @example belief-rule@1
+                 * @description The ID of a Belief
+                 * @example belief-rule
                  */
-                beliefKey: components["schemas"]["BeliefKeyParam"];
+                beliefId: components["schemas"]["BeliefKeyParam"];
             };
             cookie?: never;
         };
@@ -11548,7 +12575,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11571,6 +12597,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketGraph"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getProvenance: {
+        parameters: {
+            query?: {
+                sourceId?: components["schemas"]["Id"];
+                /** @example acme/gateway */
+                repository?: components["schemas"]["Text"];
+                /** @example 412 */
+                number?: number;
+                document?: components["schemas"]["Text"];
+                version?: number;
+                ticketId?: components["schemas"]["Id"];
+                nodes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Provenance"];
                 };
             };
             400: components["responses"]["Error_invalid_input"];
@@ -11664,7 +12725,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11759,7 +12819,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -11914,7 +12973,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12008,7 +13066,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12104,7 +13161,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12170,7 +13226,7 @@ export interface operations {
                         /** @description Only roles that ran */
                         byRole: {
                             /**
-                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked
                              * @enum {string}
                              */
                             role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
@@ -12194,7 +13250,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12285,7 +13340,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -12296,7 +13351,7 @@ export interface operations {
                         totals: components["schemas"]["UsageTotals"];
                         byRole: {
                             /**
-                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members
+                             * @description `provider` reads documents, pull requests and conclusions. `skeptic` stands for its search for conflicts only, because its reviews are private. `assistant` answers questions of members. Its work counts at the begin of its day in UTC, because the moment would tell who asked
                              * @enum {string}
                              */
                             role: "provider" | "investigator" | "skeptic" | "dream" | "assistant";
@@ -12331,7 +13386,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -12342,6 +13397,8 @@ export interface operations {
                         /** @description By the name of the model that answered, with its provider in front */
                         byModel: {
                             model: components["schemas"]["Text"];
+                            /** @description False for a model that runs on the server itself */
+                            isPaid: boolean;
                             /** @description Requests that were sent to a provider, repetitions included */
                             calls: number;
                             failed: number;
@@ -12373,7 +13430,7 @@ export interface operations {
                                 /** @description How many calls did not report it. If there are any, `known` is a lower limit */
                                 unknownCalls: number;
                             };
-                            /** @description An estimate in US dollars, from the price list of the server and the reported tokens. It is no bill. A model without a price is unknown and not free */
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
                             estimatedCostUsd: {
                                 /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
                                 known: number | null;
@@ -12381,13 +13438,245 @@ export interface operations {
                                 unknownCalls: number;
                             };
                         }[];
+                        /** @description By the profile at the time of the call, also if it was changed or removed since */
+                        byProfile: {
+                            profile: components["schemas"]["Text"];
+                            /** @description Requests that were sent to a provider, repetitions included */
+                            calls: number;
+                            failed: number;
+                            /** @description Tokens that the providers reported */
+                            inputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description The part of the input that the provider took from its cache */
+                            cachedInputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            outputTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description Tokens that the providers reported */
+                            totalTokens: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                            /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                            estimatedCostUsd: {
+                                /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                known: number | null;
+                                /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                unknownCalls: number;
+                            };
+                        }[];
+                        /** @description Calls whose record does not say who made them. `byRole` and this add up to `totals` */
+                        withoutRole: components["schemas"]["UsageTotals"];
+                        /** @description Every call counts for exactly one task, so both parts add up to `totals` */
+                        byTask: {
+                            /** @description The 50 that cost the most. While no cost is known, those with the most tokens */
+                            tasks: {
+                                /** @description The same for every attempt, and the ID of the judgment if it made one */
+                                taskId: components["schemas"]["Id"];
+                                role: ("provider" | "investigator" | "skeptic" | "dream" | "assistant") | null;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            }[];
+                            /** @description All other ones together. Answers of the assistant are always here, because a conversation belongs to one member */
+                            others: {
+                                tasks: number;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            };
+                        };
+                        /** @description Every call counts in exactly one of the four parts, so they add up to `totals`. A source counts for its own reading and for everything that followed from it */
+                        bySource: {
+                            /** @description What was caused by one source alone: the 50 that cost the most */
+                            sources: {
+                                /**
+                                 * @description `repository`: its pull requests. `document`: all its versions. `conclusions`: the conclusions of all Tickets together
+                                 * @enum {string}
+                                 */
+                                kind: "repository" | "document" | "conclusions";
+                                /** @description The repository or the document. Null for `conclusions` */
+                                name: components["schemas"]["Text"] | null;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Calls that it caused together with something else. They are in `shared` and not in the other numbers here. Two sources can both name the same call, so never add these up */
+                                sharedCalls: number;
+                            }[];
+                            /** @description All further sources together */
+                            others: {
+                                sources: number;
+                                /** @description Requests that were sent to a provider, repetitions included */
+                                calls: number;
+                                failed: number;
+                                /** @description Tokens that the providers reported */
+                                inputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description The part of the input that the provider took from its cache */
+                                cachedInputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                outputTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description Tokens that the providers reported */
+                                totalTokens: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                                /** @description An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0 */
+                                estimatedCostUsd: {
+                                    /** @description The sum over the calls that are known. Null if there were calls and none is known. 0 without any call */
+                                    known: number | null;
+                                    /** @description How many calls did not report it. If there are any, `known` is a lower limit */
+                                    unknownCalls: number;
+                                };
+                            };
+                            /** @description Work with several causes, such as an investigation of Beliefs from two sources. It is not divided, because nothing says which part belongs to which */
+                            shared: components["schemas"]["UsageTotals"];
+                            /** @description Work that no source caused, such as periodic exploration and answers of the assistant, or whose cause is not recorded */
+                            unattributed: components["schemas"]["UsageTotals"];
+                        };
+                        excludes: components["schemas"]["UsageExcludes"];
                     };
                 };
             };
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12413,7 +13702,7 @@ export interface operations {
                 from?: components["schemas"]["Timestamp"];
                 /** @description What has a time before it */
                 to?: components["schemas"]["Timestamp"];
-                /** @description `relevance` is `newest` if there is no `q` */
+                /** @description `relevance`: the record whose ID is `q`, then those with every word in the title, then those with a word elsewhere in the text, then those near in meaning, and the newest first among equals. It is `newest` if there is no `q`. What has no time comes last */
                 sort?: "relevance" | "newest" | "oldest" | "title";
                 limit?: number;
                 offset?: number;
@@ -12435,7 +13724,7 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
-                        /** @description How many hits each kind has, whatever `kinds` asks for. Null if the kind could not be searched. That is not 0 */
+                        /** @description How many hits each kind has, whatever `kinds` asks for, so also of a kind that `coverage` calls `not_asked`. Null if the kind could not be searched. That is not 0. `total` counts the kinds that were asked for */
                         counts: {
                             ticket: number | null;
                             belief: number | null;
@@ -12460,7 +13749,6 @@ export interface operations {
             };
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12494,7 +13782,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12507,7 +13794,7 @@ export interface operations {
             header?: never;
             path: {
                 /**
-                 * @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A Belief has its revision in it, as `belief:<belief_id>@<revision>`. A capture has no locator in it
+                 * @description `<kind>:<id>`, derived from the reference, so the same record has the same key in every answer. A capture has no locator in it
                  * @example ticket:ticket-1
                  */
                 key: components["schemas"]["EntityKey"];
@@ -12529,7 +13816,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12641,7 +13927,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12693,7 +13978,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12722,7 +14006,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12764,7 +14047,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12814,7 +14096,6 @@ export interface operations {
                 };
             };
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             /** @description Something that is needed is down or not configured. Trying again can help */
             503: {
                 headers: {
@@ -12857,7 +14138,7 @@ export interface operations {
                      *       "role": "assistant",
                      *       "createdAt": "2026-12-20T09:40:00.000Z",
                      *       "state": "interrupted",
-                     *       "text": "The rule allows uploads of up to 50 MB for every client [1]. ",
+                     *       "text": "The rule allows uploads of up to 50 MB for every client [[cite:1]]. ",
                      *       "citations": [
                      *         {
                      *           "number": 1,
@@ -12896,7 +14177,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -12998,8 +14278,7 @@ export interface operations {
                      *           "target": {
                      *             "type": "belief",
                      *             "belief": {
-                     *               "belief_id": "belief-answer-ticket-3",
-                     *               "revision": 1
+                     *               "belief_id": "belief-answer-ticket-3"
                      *             },
                      *             "label": "Mobile gateway",
                      *             "canOpen": true
@@ -13018,7 +14297,7 @@ export interface operations {
                         total: number;
                         limit: number;
                         offset: number;
-                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read */
+                        /** @description The answer knows everything that was made before this moment. Send it as `before` to mark all as read. It follows the last notification of the member and not the clock, so that one that is being made at this moment stays unread */
                         asOf: components["schemas"]["Timestamp"];
                     };
                 };
@@ -13026,7 +14305,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13066,7 +14344,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13126,7 +14403,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13187,7 +14463,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13226,7 +14501,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13281,7 +14555,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13312,7 +14585,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13358,7 +14630,6 @@ export interface operations {
             401: components["responses"]["Error_unauthenticated"];
             403: components["responses"]["Error_forbidden"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13420,7 +14691,6 @@ export interface operations {
             400: components["responses"]["Error_invalid_input"];
             401: components["responses"]["Error_unauthenticated"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13484,7 +14754,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             409: components["responses"]["Error_conflict"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13526,7 +14795,6 @@ export interface operations {
             403: components["responses"]["Error_forbidden"];
             404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -13586,7 +14854,6 @@ export interface operations {
             404: components["responses"]["Error_not_found"];
             409: components["responses"]["Error_conflict"];
             500: components["responses"]["Error_internal"];
-            501: components["responses"]["Error_not_implemented"];
             503: components["responses"]["Error_unavailable"];
         };
     };
@@ -15308,6 +16575,137 @@ export interface operations {
                     "application/json": components["schemas"]["ApiFailure"];
                 };
             };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    getGitHubConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubConnection"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    discoverRepositories: {
+        parameters: {
+            query?: {
+                page?: number;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VisibleRepositories"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    inspectRepository: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example acme */
+                owner: string;
+                /** @example gateway */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryInspection"];
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            403: components["responses"]["Error_forbidden"];
+            404: components["responses"]["Error_not_found"];
+            /** @description The state changed meanwhile or does not allow it. Fetch the record again */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiFailure"];
+                };
+            };
+            500: components["responses"]["Error_internal"];
+            503: components["responses"]["Error_unavailable"];
+        };
+    };
+    listRepositorySyncs: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                /** @example acme */
+                owner: string;
+                /** @example gateway */
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SyncAttempt"][];
+                        total: number;
+                        limit: number;
+                        offset: number;
+                    };
+                };
+            };
+            400: components["responses"]["Error_invalid_input"];
+            401: components["responses"]["Error_unauthenticated"];
+            404: components["responses"]["Error_not_found"];
             500: components["responses"]["Error_internal"];
             503: components["responses"]["Error_unavailable"];
         };

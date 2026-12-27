@@ -4,6 +4,8 @@ What shows each criterion C1–C16 of [product §11.3](product.md), with the com
 
 **Build:** the product code of `2ad6edb` on `mvp/integration`. Three repairs lie between it and `a17d288`: the lines of a change among the evidence of a question, general permissions, and the comparison of questions. Later commits change documents, evaluations and scripts only. Results from an earlier build name it and are historical: they say what happened then. A change of the code sets the statuses it touches back to `pending`.
 
+**History.** Every result here is from a build before Beliefs got one permanent identity without revisions, and before each database got one baseline migration. The results say what those builds showed. None of them has been repeated on the present model.
+
 **This matrix is not finished.** The corpus is partial and paused by the owner's budget, and Gate 3 has not passed.
 
 | Status | Meaning |
@@ -33,9 +35,9 @@ One run of D or R is one observation, not a rate.
 | C6 Reuse | Control, World A and World B differ only by feedback, checked for formation, retrieval, adoption and decision | G only. D *learn* shows one adoption by exact ID and is no control | G: **not passed**, in no group. The known group as a [regression](../evals/gate3/regression.md): 50 passed, 8 failed, before the changes 44, 8 and 6 not judged ([historical](../evals/gate3/results.md)). A [new group](../evals/gate3/new-group.md): 50 passed, 8 failed. After a repair, a [second new group](../evals/gate3/new-group-2.md): 42 passed, 10 failed, 6 not judged. In the first two every feedback came from a resolved Ticket, and World B passed as a whole in one of them. In the last nobody was asked before the feedback, so it shows nothing about the path from a Ticket | `failed` |
 | C7 Scope | A known exception is used in its scope and not outside | `bun run eval:skeptic`; G counterexamples | G, three groups with one run each: the feedback did not spread to an unrelated scope in any, a missing observation ended as unresolved without a question in all, and people were asked about each real violation. In the last group the judgment of the change itself missed the feedback, and a later step found it. In two groups the written reason for the missing observation is only partly the right one | `partial` |
 | C8 Generality | A second scenario through the same contracts | G second scenario; R, a repository that the code does not know | R: a second repository went through the same contracts. Only a reader for a local clone was added, because this environment refuses the REST API. G used three invented organizations with one code and one set of prompts, but no group passed as a whole | `partial` |
-| C9 Trace | From a finding to source lines, premises, feedback and old revisions | I `bun test tests/integration/ticket-trace.test.ts`; D *inspect*, *learn*, `--verify` | I: 4 passed, and 3 of `change-evidence.test.ts` for the lines of a change. D: passed, `--verify` 7 of 7, and all 8 published questions lead to the lines that they rest on | `passed` |
+| C9 Trace | From a finding to source lines, premises, feedback and the state that each run saw | I `bun test tests/integration/ticket-trace.test.ts`; D *inspect*, *learn*, `--verify` | I: 4 passed, and 3 of `change-evidence.test.ts` for the lines of a change. D: passed, `--verify` 7 of 7, and all 8 published questions lead to the lines that they rest on | `passed` |
 | C10 Two worlds | An answer does not change what was observed | I `bun test tests/integration/finding-loop.test.ts`; the state of the observations after D | I: 6 passed. After D run 3 (`372d87d`) all 8 observations of both pull requests were still Active, read from its database. The walk has no check for it | `passed` |
-| C11 Replacement | One projection rebuilt or replaced, with the same IDs and revisions | I `bun test tests/integration/memory-sync.test.ts tests/integration/memory-cutover.test.ts` | I: 9 passed | `passed` |
+| C11 Replacement | One projection rebuilt or replaced, with the same IDs | I `bun test tests/integration/memory-sync.test.ts tests/integration/memory-cutover.test.ts` | I: 9 passed | `passed` |
 | C12 Real operation | Real runs with their failures and unknowns, and a marked replay | D record; `bun run demo:replay` and `demo:walk --verify`; R `usage.json` and failures | Real runs are recorded with failures and unknown counts. The replay is marked, runs without a key and passes `--verify` 7 of 7 | `passed` |
 | C13 Runtime | Count and time triggers, no repeated effect, no silent overwrite, bounded fan-out | I `bun test tests/integration/dispatch*.test.ts tests/integration/transaction.test.ts` | I: 163 passed. The refusal of the provider halted dispatch in two real runs, and the interrupted tasks went back to pending | `passed` |
 | C14 Projection sync | Two checkpoints, a bounded wait, a rebuild that changes no canonical ID | I `bun test tests/integration/memory-freshness.test.ts tests/integration/memory-sync.test.ts` | I: 13 passed | `passed` |
@@ -100,7 +102,7 @@ Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/be
 | Level | State |
 |---|---|
 | Automated, on real PostgreSQL | 1763 unit and contract tests, 779 integration tests, `bun run check` and `smoke:compose`: `passed`. One [older timing race](https://github.com/GareArc/beliefloop/issues/69) of a recovery test showed up in the run of the whole suite. Repeated alone, it fails about once in 80 times, also on `f1b8d58`, the build before this milestone |
-| Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 29 of 29 checks on an empty volume and 8 of 8 on one that the earlier version filled |
+| Whole path on the Compose stack, with simulated Google, GitHub and model | `bun run accept:foundation`: `passed`, 29 of 29 checks on an empty volume |
 | Harness | `bun run test:web`: `passed` on fixtures, on the replay and on a live server with two signed-in people |
 | Sign-in at the real Google | `pending`: needs the client of the operator |
 | Real GitHub and a real model through this build | `pending`: no such call was made. Earlier runs above used them before the sign-in existed |
@@ -119,11 +121,8 @@ Sign-in, members, sources, setup and status ([#84](https://github.com/GareArc/be
 | 16–19 Finding, comments, resolution by a Member, one snapshot and its reuse | Acceptance 16 to 19, `tests/integration/finding-loop.test.ts` | `passed`, simulated model. It shows the path and nothing about judgment |
 | 20 Restart | Acceptance 20 | `passed` |
 | 21 Signing out and disabling | Acceptance 21 | `passed` |
-| 22 Upgrade with data of preset members | Acceptance with `--from`, `tests/integration/members-upgrade.test.ts` | `passed`: each earlier row is unchanged, nothing is read again |
 | 24–25 Wrong sign-in settings with a valid model key: no request to GitHub or a model, and the queue is worked off once after the correction | Acceptance 24 and 25, `tests/integration/paused-work.test.ts` | `passed`, simulated GitHub and model |
 | 26 Another domain with the same database and secret, the first Admin of it, and going back | Acceptance 26a and 26b, `tests/integration/sign-in.test.ts`, `members.test.ts` | `passed`, simulated Google |
 | 27 The documented recovery of a lost Admin | Acceptance 27 runs the statement of the guide | `passed` |
 | 28 One failed pull request of a hundred: `degraded`, retry and recovery | `tests/integration/status-api.test.ts`, `tests/unit/intake-state.test.ts` | `passed`, simulated GitHub and model |
 | 23 Requests and responses against the OpenAPI document | Acceptance 23, `tests/contract` | `passed` |
-
-The upgrade starts from the image of `f1b8d58`, the version before: `bun run accept:foundation --from <image>`.

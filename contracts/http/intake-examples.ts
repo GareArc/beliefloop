@@ -1,4 +1,4 @@
-import type { Belief } from "../cognition/belief"
+import { type Belief, refOf } from "../cognition/belief"
 import type { Source } from "../cognition/source"
 import type { Examples, NamedExamples } from "./examples"
 import {
@@ -50,7 +50,6 @@ const repositoryStatus = (reason: RepositoryReason, until: string | null = null)
 const processingStatus = (reason: ProcessingReason, until: string | null = null) => ({ state: PROCESSING_REASONS[reason], reason, until })
 
 export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSource, finding, text }: Story) {
-  const refOf = ({ id, revision }: Belief) => ({ belief_id: id, revision })
   const nothing = { pending: 0, admitted: 0, empty: 0, failed: 0 }
   const page = <T>(items: T[]) => ({ items, total: items.length, limit: 50, offset: 0 })
 

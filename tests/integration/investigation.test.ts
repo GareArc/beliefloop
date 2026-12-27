@@ -111,7 +111,7 @@ async function arrange(app: Application) {
   return { rule, limit, seeds: seeds as [BeliefRef, BeliefRef, BeliefRef] }
 }
 
-const heads = async (app: Application) => (await app.core.snapshot()).heads.filter(({ kind }) => kind === "inferred")
+const inferredIn = async (app: Application) => (await app.core.snapshot()).beliefs.filter(({ kind }) => kind === "inferred")
 
 test("one unit gives a silent inference, a board question and a notification as private candidates, each bound to its own evidence", async () => {
   const { app, investigate, candidatesOf, judgmentOf, runsOf } = await start()
@@ -135,7 +135,7 @@ test("one unit gives a silent inference, a board question and a notification as 
   )
   await investigate("manual-1", seeds)
 
-  const inferred = await heads(app)
+  const inferred = await inferredIn(app)
   expect(inferred.every(({ state }) => state === "active")).toBe(true)
   expect(inferred.map(({ claim, basis }) => [claim, basis.premise_refs])).toEqual([
     ["Nightly exports outlive the rule", [seeds[0], rule]],
@@ -146,8 +146,8 @@ test("one unit gives a silent inference, a board question and a notification as 
   const deliveryOf = async ({ resultIndex, outputIndex }: (typeof asked)[number]) =>
     (await judgmentOf("manual-1")).results[resultIndex].outputs[outputIndex].intent.delivery
   expect(await Promise.all(asked.map(async row => [await deliveryOf(row), row.state, row.dependencies, row.resultIndex, row.outputIndex]))).toEqual([
-    ["board", "waiting", [seeds[0], rule, { belief_id: inferred[0]!.id, revision: 1 }], 0, 1],
-    ["notify", "waiting", [seeds[1], limit, { belief_id: inferred[2]!.id, revision: 1 }], 1, 1],
+    ["board", "waiting", [seeds[0], rule, { belief_id: inferred[0]!.id }], 0, 1],
+    ["notify", "waiting", [seeds[1], limit, { belief_id: inferred[2]!.id }], 1, 1],
   ])
   // Each piece of evidence is one exact read of this run, and no output names the reads of another Seed.
   const judgment = await judgmentOf("manual-1")
@@ -203,13 +203,13 @@ test("an attempt that ends after its judgment was recorded is finished without a
   const { seeds } = await arrange(app)
   vendor.reply(planned, finding)
   await expect(investigate("manual-3", [seeds[0]])).rejects.toMatchObject({ code: OperationErrorCode.Unavailable })
-  expect(await heads(app)).toEqual([])
+  expect(await inferredIn(app)).toEqual([])
   dies = false
   const asked = vendor.received.length
   await investigate("manual-3", [seeds[0]])
   await investigate("manual-3", [seeds[0]])
   expect(vendor.received.length).toBe(asked)
-  expect(await heads(app)).toHaveLength(1)
+  expect(await inferredIn(app)).toHaveLength(1)
   expect(await candidatesOf("manual-3")).toHaveLength(1)
   const runs = await runsOf("manual-3")
   expect(runs.map(calls => calls.some(({ operation }) => operation === OUTCOME)).filter(Boolean)).toHaveLength(1)
@@ -229,11 +229,11 @@ test("candidates that could not be stored are stored by the next attempt: the sa
   const asked = vendor.received.length
   expect(await drain()).toMatchObject({ completed: 1, failed: 0, pending: 0, waitingCandidates: 1 })
   expect(vendor.received.length - asked).toBe(2)
-  expect(await heads(app)).toHaveLength(1)
+  expect(await inferredIn(app)).toHaveLength(1)
   const { commit } = (await app.core.read({ after: 0, limit: 10 })).at(-1)!
   const [candidate, ...others] = await candidatesOf(commit.operation_id)
   expect(others).toEqual([])
-  expect(candidate!.dependencies).toContainEqual(commit.changes[0]!.after)
+  expect(candidate!.dependencies).toContainEqual(commit.changes[0]!.belief)
 })
 
 const nothing = judged(() => [seedAnswer("S1")])
@@ -288,7 +288,7 @@ test("by default, an index that is ready only after more than five seconds is st
   expect(waitOf(calls!)).toMatchObject({ input: { waitMs: 15_000 }, output: [{ checkpoint: 2, status: "ready" }, {}] })
   expect(clock.now().getTime() - begun).toBeLessThan(15_000)
   // The question rests on the rule, which only the search could find.
-  expect(await heads(app)).toHaveLength(1)
+  expect(await inferredIn(app)).toHaveLength(1)
 })
 
 test("by default, an index that stays behind is waited for once, tried a bounded number of times and reported as it is", async () => {

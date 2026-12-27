@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { sql } from "drizzle-orm"
 import {
   ActorKind,
+  type Belief,
   type BeliefRef,
   type Commit,
   type Mutation,
@@ -56,10 +57,10 @@ const dreaming = (operation_id: string, ...mutations: Mutation[]) =>
   batch({ ...DREAM, operation_id, sources: undefined, mutations })
 
 async function inferred(): Promise<BeliefRef> {
-  const fact = committed(await core.commit(batch(), PROVIDER)).changes[0]!.after
+  const fact = committed(await core.commit(batch(), PROVIDER)).changes[0]!.belief
   const basis = { source_refs: [], premise_refs: [fact], reason: "Follows" }
   const write = batch({ ...INVESTIGATOR, operation_id: "op-2", sources: undefined, mutations: [create({ kind: "inferred", basis })] })
-  return committed(await core.commit(write, INVESTIGATOR)).changes[0]!.after
+  return committed(await core.commit(write, INVESTIGATOR)).changes[0]!.belief
 }
 
 // Corrects the target: a new Belief, and the old one retired with a link to it.
@@ -90,7 +91,7 @@ async function race<T>(start: () => Promise<T>[], writers: number): Promise<T[]>
 }
 
 describe("competing writers", () => {
-  test("many corrections of one Belief have one winner, and the others learn its revision and create nothing", async () => {
+  test("many corrections of one Belief have one winner, and the others learn that it is retired and create nothing", async () => {
     const target = await inferred()
     const results = await withDatabase(migrated.url, other => {
       const cores = [core, createStoredCore(other)]
@@ -99,19 +100,18 @@ describe("competing writers", () => {
       return race(() => Array.from({ length: MORE_THAN_THE_POOL }, (_, index) => edit(index)), 2 * POOL_SIZE)
     })
 
-    const head = { ...target, revision: 2 }
     const winners = results.flatMap((result, index) => (result.status === MutationStatus.Committed ? [index] : []))
     expect(winners).toHaveLength(1)
-    const conflict = { status: MutationStatus.Conflict, conflicts: [{ target, head }] }
+    const conflict = { status: MutationStatus.Conflict, retired: [target] }
     expect(results.filter(({ status }) => status !== MutationStatus.Committed)).toEqual(
       Array.from({ length: MORE_THAN_THE_POOL - 1 }, () => conflict),
     )
-    const replaced_by = committed(results[winners[0]!]!).changes[0]!.after
-    expect(await core.get(head)).toMatchObject({ value: { belief: { state: "retired", replaced_by }, head } })
-    expect(await core.get(replaced_by)).toMatchObject({ value: { belief: { claim: `Claim ${winners[0]}` } } })
-    const { watermark, heads } = await core.snapshot()
+    const replaced_by = committed(results[winners[0]!]!).changes[0]!.belief
+    expect(await core.get(target)).toMatchObject({ value: { state: "retired", retirement: { watermark: 3, reason: `Now: Claim ${winners[0]}`, replaced_by } } })
+    expect(await core.get(replaced_by)).toMatchObject({ value: { claim: `Claim ${winners[0]}` } })
+    const { watermark, beliefs } = await core.snapshot()
     expect(watermark).toBe(3)
-    expect(heads.map(({ id }) => id).sort()).toEqual([target.belief_id, replaced_by.belief_id, heads[0]!.id].sort())
+    expect(beliefs.map(({ id }) => id).sort()).toEqual([target.belief_id, replaced_by.belief_id, beliefs[0]!.id].sort())
   })
 
   test("one operation submitted many times at the same moment is written once", async () => {
@@ -130,7 +130,7 @@ describe("competing writers", () => {
     const payloads = ["First", "Second"].map(claim => batch({ mutations: [create({ claim })] }))
     const results = await race(() => payloads.map(payload => core.commit(payload, PROVIDER)), 2)
     expect(results.map(({ status }) => status).sort()).toEqual([MutationStatus.Committed, MutationStatus.IdempotencyMismatch])
-    expect((await core.snapshot()).heads).toHaveLength(1)
+    expect((await core.snapshot()).beliefs).toHaveLength(1)
   })
 
   test("two captures with one snapshot ID never both succeed", async () => {
@@ -149,7 +149,7 @@ describe("competing writers", () => {
       await space.waitForWriters(POOL_SIZE)
       // Another process reads at once. This one has no free connection, so its reads wait with the writers.
       expect(await createStoredCore(elsewhere).findCommit("op-1")).toEqual(ok(first))
-      const reads = [core.findCommit("op-1"), core.get(first.changes[0]!.after), core.readSource({ source_id: "S-1" })]
+      const reads = [core.findCommit("op-1"), core.get(first.changes[0]!.belief), core.readSource({ source_id: "S-1" })]
       await space.release()
       const watermarks = (await Promise.all(writes)).map(result => committed(result).watermark)
       expect((await Promise.all(reads)).map(({ status }) => status)).toEqual([ReadStatus.Ok, ReadStatus.Ok, ReadStatus.Ok])
@@ -157,7 +157,7 @@ describe("competing writers", () => {
     })
     expect(seen.sort((a, b) => a - b)).toEqual(Array.from({ length: MORE_THAN_THE_POOL }, (_, index) => index + 2))
     const entries = await core.read({ after: 0, limit: 100 })
-    const times = entries.map(({ revisions }) => revisions[0]!.recorded_at)
+    const times = entries.map(({ beliefs }) => beliefs[0]!.created_at)
     expect(times).toEqual([...times].sort())
   })
 })
@@ -173,7 +173,43 @@ test("a writer that waited records the time at which its turn came", async () =>
     await space.release()
     committed(await pending)
   })
-  expect((await core.snapshot()).heads.map(({ recorded_at }) => recorded_at)).toEqual([clock])
+  expect((await core.snapshot()).beliefs.map(({ created_at }) => created_at)).toEqual([clock])
+})
+
+describe("a retirement", () => {
+  test("has one winner among many, and the stored time, reason and replacement are those of the winner", async () => {
+    const target = await inferred()
+    const results = await race(() => ["first", "second", "third"].map(reason => core.commit(dreaming(reason, { type: "retire", target, reason }), DREAM)), 3)
+    const winner = results.find(result => result.status === MutationStatus.Committed)
+    expect(results.filter(({ status }) => status === MutationStatus.Conflict)).toHaveLength(2)
+    expect(await core.get(target)).toMatchObject({ value: { retirement: { watermark: 3, reason: committed(winner!).operation_id } } })
+  })
+
+  test("of two that name each other as the replacement leaves one Active", async () => {
+    committed(await core.commit(batch(), PROVIDER))
+    const [first, second] = committed(await core.commit(dreaming("pair", create({ kind: "inferred" }), create({ kind: "inferred" })), DREAM)).changes.map(({ belief }) => belief)
+    const replacing = (operation: string, target: BeliefRef, ref: BeliefRef) => core.commit(dreaming(operation, { type: "retire", target, reason: "The same", replacement: { ref } }), DREAM)
+    const results = await race(() => [replacing("a", first!, second!), replacing("b", second!, first!)], 2)
+    expect(results.map(({ status }) => status).sort()).toEqual([MutationStatus.Committed, MutationStatus.Conflict])
+    const states = await Promise.all([first!, second!].map(async ref => (await core.get(ref)) as { value: Belief }))
+    expect(states.map(({ value }) => value.state).sort()).toEqual(["active", "retired"])
+  })
+
+  // The rules hold in the database too, whatever statement reaches it.
+  test.each([
+    ["reword a Belief", sql`update beliefs set claim = 'Changed'`],
+    ["change who created it", sql`update beliefs set created_at = now()`],
+    ["bring a retired Belief back", sql`update beliefs set retired_watermark = null, retired_position = null, retired_at = null, retirement_reason = null`],
+    ["change a retirement", sql`update beliefs set retirement_reason = 'Changed'`],
+    ["retire without a reason", sql`update beliefs set retired_watermark = 3, retired_position = 0, retired_at = now() where retired_at is null`],
+    ["delete a Belief", sql`delete from beliefs`],
+  ])("cannot be got around: the database refuses to %s", async (_, statement) => {
+    const target = await inferred()
+    committed(await core.commit(dreaming("retire", { type: "retire", target, reason: "Superseded" }), DREAM))
+    const before = await contents()
+    await expect(migrated.database.db.execute(statement).then(() => "done", error => (error as { cause: { errno?: string } }).cause.errno?.slice(0, 2))).resolves.toBe("23")
+    expect(await contents()).toEqual(before)
+  })
 })
 
 describe("a commit whose answer is lost", () => {
@@ -237,11 +273,11 @@ describe("a commit whose answer is lost", () => {
     })
     const found = await core.findCommit("edit")
     if (found.status !== ReadStatus.Ok) throw new Error(found.status)
-    const created = found.value.changes[0]!.after
+    const created = found.value.changes[0]!.belief
     committed(await core.commit(dreaming("later", { type: "retire", target: created, reason: "Superseded" }), DREAM))
     const recovered = committed(await core.commit(edit, DREAM))
     expect(recovered).toEqual(found.value)
-    expect(recovered.changes[1]).toEqual({ before: target, after: { ...target, revision: 2 } })
+    expect(recovered.changes[1]).toEqual({ type: "retire", belief: target })
     expect((await core.snapshot()).watermark).toBe(4)
   }, LOST_CONNECTION_TIMEOUT_MS)
 })
@@ -257,7 +293,7 @@ describe("failures of the store", () => {
       for (const part of ["postgres://", "beliefloop", "127.0.0.1", "select"]) expect(JSON.stringify(result)).not.toContain(part)
       const reads = [
         () => unreachable.findCommit("op-1"),
-        () => unreachable.get({ belief_id: "B-1", revision: 1 }),
+        () => unreachable.get({ belief_id: "B-1" }),
         () => unreachable.readSource({ source_id: "S-1" }),
         () => unreachable.read({ after: 0, limit: 1 }),
         () => unreachable.snapshot(),
@@ -288,8 +324,8 @@ describe("failures of the store", () => {
     await migrated.database.db.execute(sql`
       create function refuse() returns trigger language plpgsql as $$
       begin raise exception 'cancelled' using errcode = 'query_canceled'; end $$`)
-    // The heads move after both revisions were inserted, and the retired one last.
-    await migrated.database.db.execute(sql`create trigger refuse before update on belief_heads for each row execute function refuse()`)
+    // The retirement comes after the new Belief was inserted.
+    await migrated.database.db.execute(sql`create trigger refuse before update on beliefs for each row execute function refuse()`)
     const correction = dreaming("correct", ...correcting(target, "Narrower"))
     try {
       expect((await core.commit(correction, DREAM)).status).toBe(MutationStatus.Unavailable)
@@ -298,8 +334,8 @@ describe("failures of the store", () => {
     }
     expect(await contents()).toEqual(before)
     const { changes } = committed(await core.commit(correction, DREAM))
-    expect(changes.map(change => change.before)).toEqual([null, target])
-    expect(await core.get(target)).toMatchObject({ value: { belief: { state: "active" }, head: changes[1]!.after } })
+    expect(changes.map(change => change.type)).toEqual(["create", "retire"])
+    expect(await core.get(target)).toMatchObject({ value: { state: "retired", retirement: { replaced_by: changes[0]!.belief } } })
   })
 
   // A caller that saw `unavailable` here would retry for nothing.
@@ -319,9 +355,9 @@ describe("failures of the store", () => {
     await expect(broken.commit(secret, PROVIDER)).rejects.toBeInstanceOf(TypeError)
     expect(await contents()).toEqual(before)
 
-    await migrated.database.db.execute(sql`alter table belief_heads rename to mislaid`)
+    await migrated.database.db.execute(sql`alter table beliefs rename to mislaid`)
     const misconfigured = await core.commit(secret, PROVIDER).catch(error => error)
-    await migrated.database.db.execute(sql`alter table mislaid rename to belief_heads`)
+    await migrated.database.db.execute(sql`alter table mislaid rename to beliefs`)
     expect(misconfigured.toFailure()).toMatchObject({ code: OperationErrorCode.Misconfigured, retryable: false })
     expect(Bun.inspect(misconfigured)).not.toContain(SECRET)
     expect(await contents()).toEqual(before)
@@ -341,7 +377,7 @@ describe("a refused batch", () => {
 
   test("leaves nothing behind when one draft of several sources is bad", async () => {
     await core.commit(batch(), PROVIDER)
-    const bad = create({ basis: { ...citing("S-3", "S-404"), premise_refs: [{ belief_id: "B-404", revision: 1 }] } })
+    const bad = create({ basis: { ...citing("S-3", "S-404"), premise_refs: [{ belief_id: "B-404" }] } })
     const basis = ["mutations", 1, "draft", "basis"]
     expect(await refusal({ sources, mutations: [create({ basis: citing("S-2") }), bad] })).toEqual({
       status: MutationStatus.Invalid,
@@ -384,13 +420,13 @@ describe("a refused batch", () => {
   test("reports every conflict of a batch", async () => {
     const target = await inferred()
     committed(await core.commit(dreaming("op-3", create({ kind: "inferred" })), DREAM))
-    const other = (await core.snapshot()).heads.at(-1)!
-    const targets = [target, { belief_id: other.id, revision: 1 }]
+    const other = (await core.snapshot()).beliefs.at(-1)!
+    const targets = [target, { belief_id: other.id }]
     committed(await core.commit(dreaming("op-4", ...targets.map((ref): Mutation => ({ type: "retire", target: ref, reason: "Superseded" }))), DREAM))
     const mutations = targets.map((ref): Mutation => ({ type: "retire", target: ref, reason: "Old" }))
     expect(await refusal({ sources: undefined, mutations }, DREAM)).toEqual({
       status: MutationStatus.Conflict,
-      conflicts: targets.map(ref => ({ target: ref, head: { ...ref, revision: 2 } })),
+      retired: targets,
     })
   })
 
@@ -406,17 +442,16 @@ describe("a refused batch", () => {
 test("records the clock once per commit, and IDs that do not repeat", async () => {
   const clock = createStoredCore(migrated.database, { now: () => new Date("2026-03-01T00:00:00.042Z") })
   await clock.commit(batch({ mutations: [create(), create()] }), PROVIDER)
-  const { heads } = await core.snapshot()
-  expect(heads.map(({ recorded_at }) => recorded_at)).toEqual(["2026-03-01T00:00:00.042Z", "2026-03-01T00:00:00.042Z"])
-  expect(new Set(heads.map(({ id }) => id)).size).toBe(2)
+  const { beliefs } = await core.snapshot()
+  expect(beliefs.map(({ created_at }) => created_at)).toEqual(["2026-03-01T00:00:00.042Z", "2026-03-01T00:00:00.042Z"])
+  expect(new Set(beliefs.map(({ id }) => id)).size).toBe(2)
 })
 
 test("keeps a fingerprint of the request and not its content", async () => {
   await core.commit(batch(), PROVIDER)
   const { log } = createCanonicalStores(migrated.database)
-  // A new value here means that a retry no longer recognises an operation that an earlier version committed. The state
-  // word is part of the request. How a request from before version 0.6 is recognised is tested on a legacy database.
-  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: "sha256:4354443485c9c695d0f15a08bc8760f1db8c3364dd5275af8b1a562eda670a59" } })
+  // A new value here means that a retry no longer recognises an operation that was committed before.
+  expect(await log.findOperation("op-1")).toMatchObject({ value: { requestFingerprint: "sha256:4151455c08e5f1cc28f422b1e94e11a0bd74b9c0f5fed016f01a2bca06577739" } })
 })
 
 test.each([-1, 1.5, Number.NaN])("refuses to read %d bytes instead of returning the wrong ones", async maxBytes => {
@@ -426,8 +461,8 @@ test.each([-1, 1.5, Number.NaN])("refuses to read %d bytes instead of returning 
 })
 
 test("takes the fields of a reference from a larger record", async () => {
-  const ref = committed(await core.commit(batch(), PROVIDER)).changes[0]!.after
-  expect(await core.get({ ...ref, note: "extra" } as BeliefRef)).toMatchObject({ value: { head: ref } })
+  const ref = committed(await core.commit(batch(), PROVIDER)).changes[0]!.belief
+  expect(await core.get({ ...ref, note: "extra" } as BeliefRef)).toMatchObject({ value: { id: ref.belief_id } })
 })
 
 test("cuts a large capture and says so, with and without a locator", async () => {

@@ -1,14 +1,18 @@
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
-import { AdmissionStatus, BeliefState, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
-import type { InvestigationTask } from "../../application/runtime-tasks"
+import { and, count, desc, eq, inArray, isNotNull, isNull, notLike, type SQL, sql } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
+import { AdmissionStatus, type Id, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName } from "../../../contracts"
+import type { InvestigationOrigin, InvestigationTask, TaskRuns } from "../../application/runtime"
 import type { OperationalRecords, WorkFacts } from "../../application/status"
+import { ASSISTANT_TASK_PREFIX } from "../../modules/assistant"
 import { DeliveryState } from "../../modules/sources"
 import { type InvestigatingRole, periodOf, type SeedAllowance, SeedOrigin, seedsLeft } from "../../runtime/batches"
 import { REVIEW_TASK_PREFIX } from "../../runtime/candidates"
 import { DispatchState } from "../../runtime/dispatch-store"
 import type { Database } from "./database"
+import { startedIn } from "./dispatch-store"
 import { translated } from "./errors"
-import { beliefHeads, beliefRevisions, beliefSpace } from "./schema/cognition"
+import { isModelEnd } from "./model-call-records"
+import { beliefs, beliefSpace } from "./schema/cognition"
 import { dispatchCursor, dispatches } from "./schema/dispatch"
 import { intakeDeliveries as deliveries, intakeDocuments, intakeDocumentVersions as versions, intakePullRequests as pullRequests, intakeRepositories as repositories } from "./schema/intake"
 import { ticketResolutions, tickets } from "./schema/interaction"
@@ -39,9 +43,6 @@ function pendingFacts({ isPending, claim, claimableAt, failure, isHeld = sql`fal
 }
 
 const NOTHING: WorkFacts = { waiting: 0, retrying: 0, held: 0, running: 0, admitted: 0, empty: 0, failed: 0, isDue: false, nextAttemptAt: null, paused: 0, pausedUntil: null, retryable: 0, lastActivityAt: null, lastSucceededAt: null }
-
-// The newest one nearly always answers.
-const CALLS_PER_READ = 5
 
 export type OperationalRecordsOptions = { roles: InvestigatingRole[]; allowance: SeedAllowance }
 
@@ -112,7 +113,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
 
     async conclusions(now) {
       const status = sql`${ticketResolutions.admission} ->> 'status'`
-      const { admission, claim, claimableAt, lastFailure: failure, snapshot } = ticketResolutions
+      const { admission, claim, claimableAt, lastFailure: failure, settledAt, snapshot } = ticketResolutions
       const failed = tally(sql`${status} in (${AdmissionStatus.Failed}, ${AdmissionStatus.Rejected})`)
       const [row] = await translated(() =>
         db
@@ -123,21 +124,16 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
             failed,
             retryable: failed,
             lastActivityAt: sql<string | null>`max(${snapshot} ->> 'resolvedAt')`,
+            lastSucceededAt: sql<Instant>`max(${settledAt}) filter (where ${status} in (${AdmissionStatus.Admitted}, ${AdmissionStatus.Empty}))`,
           })
           .from(ticketResolutions),
       )
-      return { ...NOTHING, ...row!, nextAttemptAt: toTimestamp(row!.nextAttemptAt) }
+      return { ...NOTHING, ...row!, nextAttemptAt: toTimestamp(row!.nextAttemptAt), lastSucceededAt: toTimestamp(row!.lastSucceededAt) }
     },
 
     async beliefs() {
-      // The last commit wrote the last revision. A row from before version 0.6 that is not retired is Active.
-      const last = sql<Instant>`(select max(${beliefRevisions.recordedAt}) from ${beliefRevisions} where ${beliefRevisions.watermark} = (select max(${beliefRevisions.watermark}) from ${beliefRevisions}))`
-      const [row] = await translated(() =>
-        db
-          .select({ all: count(), retired: tally(eq(beliefRevisions.state, BeliefState.Retired)), last })
-          .from(beliefHeads)
-          .innerJoin(beliefRevisions, and(eq(beliefRevisions.beliefId, beliefHeads.beliefId), eq(beliefRevisions.revision, beliefHeads.revision))),
-      )
+      const last = sql<Instant>`greatest(max(${beliefs.createdAt}), max(${beliefs.retiredAt}))`
+      const [row] = await translated(() => db.select({ all: count(), retired: tally(isNotNull(beliefs.retiredWatermark)), last }).from(beliefs))
       const { all, retired } = row!
       return { active: all - retired, retired, lastActivityAt: toTimestamp(row!.last) }
     },
@@ -148,13 +144,13 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
       const isEvidence = sql`${seeds.origin} = ${SeedOrigin.Evidence}`
       const period = periodOf(now, allowance.periodMs)
       const { state, claim, claimableAt, failure } = dispatches
-      const [[waiting], [started], [tasks], [failed], [news], [finished]] = await translated(() =>
+      const [[waiting], started, [tasks], [failed], [news], [finished]] = await translated(() =>
         Promise.all([
           db
-            .select({ beliefs: sql<number>`count(distinct (${seeds.beliefId}, ${seeds.revision}))`.mapWith(Number), evidence: tally(isEvidence), internal: tally(sql`not ${isEvidence}`) })
+            .select({ beliefs: sql<number>`count(distinct ${seeds.beliefId})`.mapWith(Number), evidence: tally(isEvidence), internal: tally(sql`not ${isEvidence}`) })
             .from(seeds)
             .where(isWaitingSeed),
-          db.select({ all: count(), internal: tally(sql`not ${isEvidence}`) }).from(seeds).where(gte(seeds.startedAt, period.toISOString())),
+          startedIn(db, now, allowance),
           db
             .select({
               ...pendingFacts({ isPending: eq(state, DispatchState.Pending), claim, claimableAt, failure }, now),
@@ -176,7 +172,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
         ]),
       )
       const { isDue, isRejected, nextAttemptAt, held: _, ...counts } = tasks!
-      const left = seedsLeft(allowance, started!)
+      const left = seedsLeft(allowance, started)
       const canStart = (waiting!.evidence > 0 && left.all > 0) || (waiting!.internal > 0 && left.internal > 0)
       return {
         counts: { waitingBeliefs: waiting!.beliefs, ...counts },
@@ -191,29 +187,21 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
     },
 
     // The condition on the name stands here as in the index `trace_events_calls`, or PostgreSQL would not use it. A call that
-    // a stop cut off says nothing about the model. The payload is decoded here, because PostgreSQL cannot take every one
-    // apart. Its text only tells most calls of tools from those of a model.
+    // a stop cut off says nothing about the model. One of the assistant is left out, because everybody reads this, and it
+    // would tell when a member asked something.
     async lastModelCall() {
-      const isCall = sql`${traceEvents.name} = ${sql.raw(`'${TraceEventName.CallEnded}'`)}`
-      const mayNameModel = sql`strpos(${traceEvents.data}::text, '"model":{') > 0`
-      for (let offset = 0; ; offset += CALLS_PER_READ) {
-        const calls = await translated(() =>
-          db
-            .select({ at: traceEvents.timestamp, data: traceEvents.data })
-            .from(traceEvents)
-            .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
-            .where(and(isCall, mayNameModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`)))
-            .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
-            .limit(CALLS_PER_READ)
-            .offset(offset),
-        )
-        for (const { at, data } of calls) {
-          // One record that cannot be read must not take the status away from everybody.
-          const { model, failure } = TRACE_EVENT_DATA[TraceEventName.CallEnded].safeParse(data).data ?? {}
-          if (model && failure?.code !== OperationErrorCode.Cancelled && failure?.code !== OperationErrorCode.Paused) return { at, failureCode: failure?.code ?? null }
-        }
-        if (calls.length < CALLS_PER_READ) return null
-      }
+      const failureCode = sql<OperationErrorCode | null>`${traceEvents.facts} -> 'failure' ->> 'code'`
+      const isAboutModel = sql`(${failureCode} is null or ${failureCode} not in (${OperationErrorCode.Cancelled}, ${OperationErrorCode.Paused}))`
+      const [call] = await translated(() =>
+        db
+          .select({ at: traceEvents.timestamp, failureCode })
+          .from(traceEvents)
+          .innerJoin(traceRuns, eq(traceRuns.runId, traceEvents.runId))
+          .where(and(isModelEnd(sql`${traceEvents}`), isAboutModel, notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`), notLike(traceRuns.taskId, `${ASSISTANT_TASK_PREFIX}%`)))
+          .orderBy(desc(traceEvents.timestamp), desc(traceEvents.sequence))
+          .limit(1),
+      )
+      return call ?? null
     },
 
     async lastPublication() {
@@ -225,7 +213,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
 
 // The investigations as a list, the last started first. A review stands in the same table and is never told.
 export function createInvestigationTasks({ db }: Pick<Database, "db">) {
-  return async ({ state, limit, now }: { state?: InvestigationTask["state"]; limit: number; now: Date }): Promise<InvestigationTask[]> => {
+  return async ({ state, limit, now, taskId: asked }: { state?: InvestigationTask["state"]; limit: number; now: Date; taskId?: Id }): Promise<InvestigationTask[]> => {
     const { taskId, role, seeds: beliefs, attempts, failure, claim, claimableAt } = dispatches
     const present = sql<InvestigationTask["state"]>`case
       when ${dispatches.state} = ${DispatchState.Completed} then 'succeeded'
@@ -233,15 +221,14 @@ export function createInvestigationTasks({ db }: Pick<Database, "db">) {
       when ${claim} is not null and ${claimableAt} > ${now.toISOString()}::timestamptz then 'running'
       else 'pending' end`
     // Written out, because a column in the list of a query with one table comes without the name of its table.
-    const eventTime = (edge: "min" | "max") => sql.raw(`(select ${edge}(e."timestamp") from trace_events e join trace_runs r on r.run_id = e.run_id where r.task_id = dispatches.task_id)`)
-    // A task from before the schedule has no Seed there.
-    const startedAt = sql<Instant>`coalesce((select min(s.started_at) from seeds s where s.task_id = dispatches.task_id), ${eventTime("min")}, ${claimableAt})`
-    const lastEventAt = sql<Instant>`${eventTime("max")}`
+    const lastEventAt = sql<Instant>`(select max(e."timestamp") from trace_events e join trace_runs r on r.run_id = e.run_id where r.task_id = dispatches.task_id)`
+    // The Seeds of a task start with it, in one transaction.
+    const startedAt = sql<Instant>`(select min(s.started_at) from seeds s where s.task_id = dispatches.task_id)`
     const rows = await translated(() =>
       db
         .select({ taskId, role, beliefs, attempts, failure, claimableAt, state: present, startedAt, lastEventAt })
         .from(dispatches)
-        .where(and(isNull(dispatches.review), state && eq(present, state)))
+        .where(and(isNull(dispatches.review), state && eq(present, state), asked === undefined ? undefined : eq(taskId, asked)))
         .orderBy(sql`${startedAt} desc`, desc(taskId))
         .limit(limit),
     )
@@ -251,5 +238,57 @@ export function createInvestigationTasks({ db }: Pick<Database, "db">) {
       endedAt: row.state === "succeeded" || row.state === "failed" ? toTimestamp(lastEventAt) : null,
       nextAttemptAt: row.state === "pending" ? claimableAt : null,
     }))
+  }
+}
+
+// Where the Beliefs of one investigation come from. An operation that names a private review is left out.
+export function createInvestigationOrigins({ db }: Pick<Database, "db">) {
+  return async (taskId: Id): Promise<InvestigationOrigin> => {
+    const [rows, [task]] = await translated(() =>
+      Promise.all([
+        db.selectDistinct({ origin: seeds.origin }).from(seeds).where(eq(seeds.taskId, taskId)).orderBy(seeds.origin),
+        db.select({ causes: dispatches.causes }).from(dispatches).where(and(eq(dispatches.taskId, taskId), isNull(dispatches.review))),
+      ]),
+    )
+    return { origins: rows.map(({ origin }) => origin), causes: (task?.causes ?? []).filter(cause => !cause.startsWith(REVIEW_TASK_PREFIX)) }
+  }
+}
+
+// The runs of one operation by their first and last events alone, because what lies between can hold whole documents.
+export function createTaskRuns({ db }: Pick<Database, "db">): TaskRuns {
+  const starts = alias(traceEvents, "starts")
+  const ends = alias(traceEvents, "ends")
+  return async (operationId, limit) => {
+    const ofTask = and(eq(traceRuns.taskId, operationId), notLike(traceRuns.taskId, `${REVIEW_TASK_PREFIX}%`))
+    const rows = await translated(() =>
+      db
+        .select({ runId: traceRuns.runId, startedAt: starts.timestamp, name: ends.name, at: ends.timestamp, data: sql<unknown>`case when ${ends.name} = ${TraceEventName.RunEnded} then ${ends.data} end`, total: sql<number>`count(*) over ()`.mapWith(Number) })
+        .from(traceRuns)
+        .innerJoin(starts, and(eq(starts.runId, traceRuns.runId), eq(starts.sequence, 0)))
+        .innerJoin(ends, and(eq(ends.runId, traceRuns.runId), eq(ends.sequence, sql`${traceRuns.nextSequence} - 1`)))
+        .where(ofTask)
+        .orderBy(desc(starts.timestamp), desc(traceRuns.runId))
+        .limit(limit),
+    )
+    const runs = rows.map(({ runId, startedAt, name, at, data }) => {
+      const end = name === TraceEventName.RunEnded ? TRACE_EVENT_DATA[TraceEventName.RunEnded].parse(typeof data === "string" ? JSON.parse(data) : data) : null
+      return { runId, startedAt, end: end && { at, ...end } }
+    })
+    return { runs: runs.toReversed(), total: rows[0]?.total ?? 0 }
+  }
+}
+
+// What the present period allows, what was used of it, and the number of the last commit.
+export function createScheduleRecords({ db }: Pick<Database, "db">) {
+  return {
+    async allowance(now: Date, allowance: SeedAllowance) {
+      const from = periodOf(now, allowance.periodMs)
+      const started = await translated(() => startedIn(db, now, allowance))
+      return { from: from.toISOString(), until: new Date(from.getTime() + allowance.periodMs).toISOString(), started, left: seedsLeft(allowance, started) }
+    },
+    async lastCommit(): Promise<number> {
+      const [row] = await translated(() => db.select({ watermark: beliefSpace.watermark }).from(beliefSpace))
+      return row?.watermark ?? 0
+    },
   }
 }

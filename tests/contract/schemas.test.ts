@@ -1,30 +1,28 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import * as contracts from "../../contracts"
-import { batch, belief, commit, draft, invocation, prepared, review } from "./examples"
+import { batch, belief, commit, draft, invocation, prepared, retired } from "./examples"
 
 const { MutationType } = contracts
-const ref = { belief_id: "B-1", revision: 1 }
+const ref = { belief_id: "B-1" }
 const trace = { runId: "run-1", sequence: 0 }
 const usage = { inputTokens: 10, cachedInputTokens: 4, outputTokens: 5, reasoningTokens: null, totalTokens: 15 }
 const retire = { type: MutationType.Retire, target: ref, reason: "Superseded by B-2" }
 const basis = draft().basis
 const inferred = { type: "inferred", draft: draft({ kind: "inferred" }), reads: [trace] }
 const intent = { target: { outputIndex: 0 }, question: "Is this intended?", reason: "Defaults differ", delivery: "board" }
-const question = { type: "review", intent, reads: [] }
-const aboutRef = { type: "review", intent: { ...intent, target: { ref } }, basis, reads: [trace] }
+const question = { type: "review", classification: "open_question", intent, reads: [] }
+const aboutRef = { type: "review", classification: "open_question", intent: { ...intent, target: { ref } }, basis, reads: [trace] }
 const covered = (...outputs: object[]) => ({ seed: ref, status: "covered", outputs })
 const decided = { ...covered(), basis, reads: [trace] }
 const unresolved = { seed: ref, status: "unresolved", reason: "Out of budget", outputs: [] }
 const record = { operationId: "op-1", results: [covered(inferred, question)] }
-const asksOnly = { operationId: "op-1", results: [covered(aboutRef)] }
 const BOUND = "a question must cite its own basis or target an inference of the same seed"
-const OWN_COMMIT = "must be the commit of this judgment"
 const contribution = {
   projection: "terms",
   checkpoint: 3,
   status: "ready",
-  coverage: "All heads",
+  coverage: "All Beliefs",
   limitations: [],
   hits: [ref],
 }
@@ -99,19 +97,16 @@ const cases: Record<string, Case> = {
     schema: contracts.Belief,
     valid: {
       active: belief(),
-      retired: belief({ revision: 2, state: "retired", retirement_reason: "Superseded" }),
-      replaced: belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: { belief_id: "B-2", revision: 1 } }),
+      retired: retired(),
+      replaced: retired(belief(), { replaced_by: { belief_id: "B-2" } }),
     },
     malformed: {
-      "revision zero": [belief({ revision: 0 }), "revision"],
-      "fractional revision": [belief({ revision: 1.5 }), "revision"],
-      "retired without a reason": [belief({ state: "retired" }), "exactly when the Belief is retired"],
-      "reason without retirement": [belief({ retirement_reason: "Old" }), "exactly when the Belief is retired"],
-      "active and replaced": [belief({ replaced_by: { belief_id: "B-2", revision: 1 } }), "only a retired Belief can be replaced"],
-      "replaced by itself": [
-        belief({ revision: 2, state: "retired", retirement_reason: "Superseded", replaced_by: ref }),
-        "only by another one",
-      ],
+      "a second part of the identity": [{ ...belief(), revision: 1 }, "revision"],
+      "retired without its retirement": [belief({ state: "retired" }), "exactly when the Belief is retired"],
+      "a retirement of an Active one": [{ ...retired(), state: "active" }, "exactly when the Belief is retired"],
+      "retired without a reason": [retired(belief(), { reason: "" }), "reason"],
+      "replaced by itself": [retired(belief(), { replaced_by: ref }), "must be another Belief"],
+      "retired by the commit that created it": [retired(belief(), { watermark: 1 }), "must be later than the creation"],
       "an old state word": [{ ...belief(), state: "held" }, "state"],
       "premise on itself": [belief({ basis: { ...basis, premise_refs: [ref] } }), "must not rest on itself"],
     },
@@ -124,8 +119,8 @@ const cases: Record<string, Case> = {
         sources: undefined,
         mutations: [
           { type: "create", draft: draft() },
-          { type: "retire", target: { belief_id: "B-2", revision: 3 }, reason: "Too wide", replacement: { mutationIndex: 0 } },
-          { type: "retire", target: { belief_id: "B-3", revision: 1 }, reason: "Says the same", replacement: { ref } },
+          { type: "retire", target: { belief_id: "B-2" }, reason: "Too wide", replacement: { mutationIndex: 0 } },
+          { type: "retire", target: { belief_id: "B-3" }, reason: "Says the same", replacement: { ref } },
         ],
       }),
     },
@@ -136,11 +131,11 @@ const cases: Record<string, Case> = {
       revise: [{ ...batch(), mutations: [{ type: "revise", target: ref, draft: draft() }] }, "type"],
       "an old state word": [{ ...batch(), mutations: [{ type: "create", draft: { ...draft(), state: "open" } }] }, "state"],
       "two retirements of one Belief": [
-        batch({ sources: undefined, mutations: [retire, { ...retire, target: { ...ref, revision: 2 } }] as never }),
+        batch({ sources: undefined, mutations: [retire, { ...retire, reason: "Another reason" }] as never }),
         "same Belief twice",
       ],
       "a replacement that it retires too": [
-        batch({ sources: undefined, mutations: [retire, { ...retire, target: { belief_id: "B-2", revision: 1 }, replacement: { ref } }] as never }),
+        batch({ sources: undefined, mutations: [retire, { ...retire, target: { belief_id: "B-2" }, replacement: { ref } }] as never }),
         "a replacement must be",
       ],
       "a replacement that nothing creates": [
@@ -159,28 +154,23 @@ const cases: Record<string, Case> = {
   },
   Commit: {
     schema: contracts.Commit,
-    valid: { create: commit, retire: { ...commit, changes: [{ before: ref, after: { ...ref, revision: 2 } }] } },
+    valid: { create: commit, retire: { ...commit, changes: [{ type: "retire", belief: ref }] } },
     malformed: {
       "watermark zero": [{ ...commit, watermark: 0 }, "watermark"],
-      "skipped revision": [
-        { ...commit, changes: [{ before: ref, after: { ...ref, revision: 3 } }] },
-        "advance one Belief by one revision",
-      ],
-      "changed identity": [
-        { ...commit, changes: [{ before: ref, after: { belief_id: "B-2", revision: 2 } }] },
-        "advance one Belief by one revision",
-      ],
+      "no change": [{ ...commit, changes: [] }, "changes"],
+      "a change of the content": [{ ...commit, changes: [{ type: "revise", belief: ref }] }, "type"],
+      "a reference with more than the ID": [{ ...commit, changes: [{ type: "create", belief: { ...ref, revision: 1 } }] }, "revision"],
     },
   },
   MutationResult: {
     schema: contracts.MutationResult,
     valid: {
       committed: { status: "committed", commit },
-      conflict: { status: "conflict", conflicts: [{ target: ref, head: { ...ref, revision: 2 } }] },
+      conflict: { status: "conflict", retired: [ref] },
       mismatch: { status: "idempotency_mismatch", operation_id: "op-1" },
     },
     malformed: {
-      "conflict without heads": [{ status: "conflict", conflicts: [] }, "conflicts"],
+      "a conflict that names no Belief": [{ status: "conflict", retired: [] }, "retired"],
       "unknown status": [{ status: "skipped" }, "status"],
     },
   },
@@ -340,7 +330,7 @@ const cases: Record<string, Case> = {
   },
   JudgmentRecord: {
     schema: contracts.JudgmentRecord,
-    valid: { complete: record, "nothing found and nothing settled": { operationId: "op-1", results: [covered(), { ...unresolved, seed: { ...ref, revision: 2 } }] } },
+    valid: { complete: record, "nothing found and nothing settled": { operationId: "op-1", results: [covered(), { ...unresolved, seed: { belief_id: "B-2" } }] } },
     malformed: {
       "no results": [{ ...record, results: [] }, "must answer a seed"],
       "a seed answered twice": [{ ...record, results: [covered(), unresolved] }, "must not answer a seed twice"],
@@ -348,48 +338,17 @@ const cases: Record<string, Case> = {
       "a stored work unit": [{ ...record, unit: { seeds: [ref], minWatermark: 1 } }, "unit"],
     },
   },
-  RecordedMaintenance: {
-    schema: contracts.RecordedMaintenance,
+  Maintenance: {
+    schema: contracts.Maintenance,
     valid: { retirement: { operationId: "op-1", changes: [{ mutation: retire, reads: [trace] }] } },
     malformed: { "no changes": [{ operationId: "op-1", changes: [] }, "changes"] },
-  },
-  Review: {
-    schema: contracts.Review,
-    valid: {
-      open: review,
-      "open with an uncertain reply": {
-        ...review,
-        replies: [{ submissionId: "reply-1", author: signal.author, turns: [{ speaker: signal.author, text: "Not sure." }], admitted: null }],
-      },
-    },
-    malformed: {
-      "answered without a claim": [{ ...review, state: "answered" }, "needs a reply that was admitted"],
-      "resolved without a claim": [{ ...review, state: "resolved" }, "needs a reply that was admitted"],
-      "unknown state": [{ ...review, state: "closed" }, "state"],
-    },
-  },
-  ReviewPublication: {
-    schema: contracts.ReviewPublication,
-    valid: {
-      committed: { judgment: trace, record, commit },
-      "existing Beliefs": { judgment: trace, record: asksOnly, commit: null },
-    },
-    malformed: {
-      "inferences without their commit": [{ judgment: trace, record, commit: null }, OWN_COMMIT],
-      "commit without inferences": [{ judgment: trace, record: asksOnly, commit }, OWN_COMMIT],
-      "commit of another operation": [{ judgment: trace, record: { ...record, operationId: "op-2" }, commit }, OWN_COMMIT],
-      "commit of fewer inferences": [
-        { judgment: trace, record: { ...record, results: [covered(inferred, inferred)] }, commit },
-        OWN_COMMIT,
-      ],
-    },
   },
   HumanSignal: {
     schema: contracts.HumanSignal,
     valid: {
       teach: signal,
       "teach as a conversation": { ...signal, turns: [asked, ...signal.turns] },
-      answer: { ...signal, turns: [asked, ...signal.turns], reviewId: "R-1", target: ref },
+      answer: { ...signal, turns: [asked, ...signal.turns], ticketId: "T-1", target: ref },
       "JSON in a turn is text": { ...signal, turns: [{ speaker: signal.author, text: '{"format":"x","turns":[]}' }] },
     },
     malformed: {
@@ -398,22 +357,22 @@ const cases: Record<string, Case> = {
       "a blank turn": [{ ...signal, turns: [{ speaker: signal.author, text: " " }] }, "must not be blank"],
       "final turn by someone else": [{ ...signal, turns: [...signal.turns, asked] }, "the final turn must be the author's"],
       "answer without its question": [
-        { ...signal, reviewId: "R-1", target: ref },
-        "must carry the question it answers",
+        { ...signal, ticketId: "T-1", target: ref },
+        "must carry the question before the conclusion",
       ],
-      "answer without a target": [{ ...signal, reviewId: "R-1" }, "exact revision its Review targets"],
+      "answer without a target": [{ ...signal, ticketId: "T-1" }, "must name the Belief that its Ticket is about"],
       "answer from a role": [{ ...signal, author: { kind: "investigator", id: "i" } }, "must be a person or an agent"],
     },
   },
   TraceEvent: {
     schema: contracts.TraceEvent,
     valid: {
-      known: { ...trace, timestamp: review.createdAt, name: "run.ended", links: [], data: {} },
-      "name from a later version": { ...trace, timestamp: review.createdAt, name: "run.paused", links: [], data: null },
+      known: { ...trace, timestamp: belief().created_at, name: "run.ended", links: [], data: {} },
+      "name from a later version": { ...trace, timestamp: belief().created_at, name: "run.paused", links: [], data: null },
     },
     malformed: {
       "negative sequence": [
-        { ...trace, sequence: -1, timestamp: review.createdAt, name: "run.ended", links: [], data: {} },
+        { ...trace, sequence: -1, timestamp: belief().created_at, name: "run.ended", links: [], data: {} },
         "sequence",
       ],
     },
@@ -426,7 +385,8 @@ const cases: Record<string, Case> = {
         beliefs: [belief()],
         sources: [],
         commits: [commit],
-        reviews: [review],
+        tickets: [],
+        reuse: [],
         unavailable: [{ source_id: "S-1" }],
       },
       "missing operation": {
@@ -434,19 +394,20 @@ const cases: Record<string, Case> = {
         beliefs: [],
         sources: [],
         commits: [commit],
-        reviews: [],
+        tickets: [],
+        reuse: [],
         unavailable: [{ operationId: "op-0" }],
       },
-      "missing Ticket": { events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], reuse: [], unavailable: [{ ticketId: "T-0" }] },
+      "missing Ticket": { events: [], beliefs: [], sources: [], commits: [], tickets: [], reuse: [], unavailable: [{ ticketId: "T-0" }] },
       "reuse by a result without outputs": {
-        ...{ events: [], beliefs: [], sources: [], commits: [], reviews: [], tickets: [], unavailable: [] },
-        reuse: [{ belief: { belief_id: "B-1", revision: 1 }, judgment: { runId: "run-1", sequence: 3 }, operationId: "op-1", resultIndex: 0, outputIndex: null, ticketId: null }],
+        ...{ events: [], beliefs: [], sources: [], commits: [], tickets: [], unavailable: [] },
+        reuse: [{ belief: { belief_id: "B-1" }, judgment: { runId: "run-1", sequence: 3 }, operationId: "op-1", resultIndex: 0, outputIndex: null, ticketId: null }],
       },
     },
     malformed: {
-      "silent gap": [{ events: [], beliefs: [], sources: [], commits: [], reviews: [] }, "unavailable"],
+      "silent gap": [{ events: [], beliefs: [], sources: [], commits: [], tickets: [], reuse: [] }, "unavailable"],
       "missing operation with a guess": [
-        { events: [], beliefs: [], sources: [], commits: [], reviews: [], unavailable: [{ operationId: "op-0", reason: "lost" }] },
+        { events: [], beliefs: [], sources: [], commits: [], tickets: [], reuse: [], unavailable: [{ operationId: "op-0", reason: "lost" }] },
         "unavailable",
       ],
     },
@@ -472,7 +433,7 @@ test.each(["BeliefDraft", "Judgment", "ReviewIntent", "SearchQuery", "BeliefRef"
   },
 )
 
-test("a search returns ten current Beliefs unless the caller asks for more", () => {
+test("a search returns ten Active Beliefs unless the caller asks for more", () => {
   expect(contracts.SearchQuery.parse({ text: "default" })).toEqual({ text: "default", limit: 10, include_retired: false })
   expect(contracts.SearchQuery.safeParse({ text: "default", limit: 50 }).success).toBe(true)
 })

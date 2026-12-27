@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { Id, Text, Timestamp, type ValueOf } from "../primitives"
 import { EvidenceLink } from "./entity"
-import { AnswerKind, ApiErrorCode, ApiFailure, HttpMethod, ImplementationStatus, operation, pageOf, pageQuery, StreamFailed } from "./operation"
+import { AnswerKind, ApiErrorCode, ApiFailure, HttpMethod, operation, pageOf, pageQuery, StreamFailed } from "./operation"
 
 // Guidance for one member, and an assistant that answers questions about what the workspace knows. See #103. The texts of
 // `describe` are part of the OpenAPI document.
@@ -88,18 +88,18 @@ export const MessageState = { Running: "running", Completed: "completed", Interr
 export type MessageState = ValueOf<typeof MessageState>
 
 export const Citation = z.strictObject({
-  number: z.int().positive().describe("The text has it in brackets, as `[1]`, right after what rests on it"),
-  link: EvidenceLink.describe("The Ticket, the exact Belief or the exact lines of a capture"),
+  number: z.int().positive().describe("The text has it as `[[cite:1]]`, right after what rests on it"),
+  link: EvidenceLink.describe("The Ticket, the Belief or the exact lines of a capture"),
   excerpt: Text.nullable().describe("The recorded words that it rests on. Null if the title has them"),
 })
 export type Citation = z.infer<typeof Citation>
 
-const ANSWER_TEXT = "The text so far. Empty until the first word is there"
+const ANSWER_TEXT = "The text so far. Empty until the first word is there. Simple Markdown that a model wrote, exactly as it wrote it, except for the citations. `[[cite:1]]` is the entry of `citations` with that number. `[[cite:?]]` stands where the model cited something that it was never given: show there that no evidence backs it. Nothing else is a citation, also not `[1]`. A valid citation says which record was read, and not that the record proves the sentence. Replace the citations before you read the Markdown. The text is foreign: show no HTML of it, load no image and follow no link that it names"
 const answer = {
   id: Id,
   role: z.literal("assistant"),
   text: z.string().describe(ANSWER_TEXT),
-  citations: z.array(Citation).describe("Every citation in `text`, by its number. Without any, the answer rests on no record, and it should be shown like that"),
+  citations: z.array(Citation).describe("Every verified citation in `text`, once, by its number. Without any, the answer rests on no record, and it should be shown like that"),
   createdAt: Timestamp,
 }
 const finished = { ...answer, endedAt: Timestamp }
@@ -144,7 +144,6 @@ export type AssistantEvent = z.infer<typeof AssistantEvent>
 
 const CONVERSATIONS = "/api/me/assistant/conversations"
 const conversationPath = { conversationId: Id }
-const { Planned } = ImplementationStatus
 
 export const ASSISTANT_OPERATIONS = {
   listNextSteps: operation({
@@ -159,21 +158,19 @@ export const ASSISTANT_OPERATIONS = {
     summary: "How to prepare a document so that it can be compared with what else is known. It submits nothing",
     response: DocumentGuide,
   }),
-  listConversations: operation({ method: HttpMethod.Get, path: CONVERSATIONS, summary: "The own conversations with the assistant, the last used first", status: Planned, query: pageQuery, response: pageOf(ConversationSummary) }),
+  listConversations: operation({ method: HttpMethod.Get, path: CONVERSATIONS, summary: "The own conversations with the assistant, the last used first", query: pageQuery, response: pageOf(ConversationSummary) }),
   createConversation: operation({
     method: HttpMethod.Post,
     path: CONVERSATIONS,
     summary: "Starts an empty one. Nothing is asked yet, and no model is called",
-    status: Planned,
     body: z.strictObject({ title: Text.trim().max(120).nullable().default(null) }),
     response: Conversation,
   }),
-  getConversation: operation({ method: HttpMethod.Get, path: `${CONVERSATIONS}/:conversationId`, summary: "One own conversation with its messages, also while an answer is being written", status: Planned, params: conversationPath, response: Conversation }),
+  getConversation: operation({ method: HttpMethod.Get, path: `${CONVERSATIONS}/:conversationId`, summary: "One own conversation with its messages, also while an answer is being written", params: conversationPath, response: Conversation }),
   deleteConversation: operation({
     method: HttpMethod.Delete,
     path: `${CONVERSATIONS}/:conversationId`,
     summary: "Deletes it for good with all its messages, and stops an answer that is being written. No Belief and no Ticket ever came from it, so nothing else changes",
-    status: Planned,
     params: conversationPath,
     body: z.strictObject({}),
     response: z.strictObject({ deleted: Id }),
@@ -182,8 +179,7 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${CONVERSATIONS}/:conversationId/messages`,
     summary:
-      "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation is being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
-    status: Planned,
+      "Asks a question and streams the answer. It calls a model, so it costs money. `conflict` while another answer of the conversation or two other ones of the member are being written, or if the conversation is full. A client that leaves does not stop the answer: it is written to its end and stored. After a lost connection read the conversation, and do not ask again",
     answers: AnswerKind.Events,
     errors: [ApiErrorCode.Conflict],
     params: conversationPath,
@@ -194,7 +190,6 @@ export const ASSISTANT_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${CONVERSATIONS}/:conversationId/messages/:messageId/stop`,
     summary: "Stops an answer that is being written and returns it. What was written stays, and a stream of it ends with `interrupted`. One that has ended stays as it is",
-    status: Planned,
     params: { ...conversationPath, messageId: Id },
     body: z.strictObject({}),
     response: AssistantAnswer,

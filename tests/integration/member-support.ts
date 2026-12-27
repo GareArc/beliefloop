@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { API_OPERATIONS, Authentication, SESSION_COOKIE } from "../../contracts/http"
+import { SYNC_HISTORY, API_OPERATIONS, Authentication, SESSION_COOKIE } from "../../contracts/http"
 import { type IdentityService, unauthenticated } from "../../src/application/identity"
 import { createIntakeService } from "../../src/application/intake"
 import { createMemberHandlers } from "../../src/application/members"
@@ -23,6 +23,7 @@ import { createGroups, createMembers, type Members, type VerifiedIdentity } from
 import { createSettings } from "../../src/modules/settings"
 import { createSources } from "../../src/modules/sources"
 import { createTopics } from "../../src/modules/topics"
+import { auditIn } from "../audit"
 import { ControlledClock } from "../clock"
 import { ScriptedModel } from "../doubles/model"
 import { FakeGitHub } from "../github"
@@ -47,7 +48,7 @@ export const BEN = identityOf("Ben Ruiz", "ben@example.com")
 export const CLEO = identityOf("Cleo Maas", "cleo@example.com")
 
 export const createStoredMembers = (database: Database, clock = new ControlledClock(), bootstrapAdminEmail: string | null = BOOTSTRAP, allowedDomain = "example.com") =>
-  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock })
+  createMembers({ store: createMemberStore(database, async () => ({ allowedDomain, bootstrapAdminEmail })), clock, audit: auditIn(database, clock) })
 
 // SIMULATED sign-in: whoever `start` names gets a session, without Google and with a token that is stored as it is. The
 // accounts, their role and the end of a session are those of the members module and its tables.
@@ -60,7 +61,7 @@ function sessionsOf(database: Database, members: Members, clock: ControlledClock
   }
   async function start(memberId: string): Promise<string> {
     const [id, now] = [crypto.randomUUID(), clock.now()]
-    await database.db.insert(memberSessions).values({ id, memberId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 60 * 60_000).toISOString() })
+    await database.db.insert(memberSessions).values({ id, publicId: crypto.randomUUID(), memberId, createdAt: now.toISOString(), expiresAt: new Date(now.getTime() + 60 * 60_000).toISOString() })
     return id
   }
   return { authenticate, start }
@@ -72,8 +73,8 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
   const { ingestion } = ingestionHarness({ lifecycle: core, gateway: new ScriptedModel([]), store: createPostgresTraceStore(database) })
   const interaction = createInteraction({ store: createInteractionStore(database), beliefs: core, deliver: deliver ?? ingestion.human.deliver, tagsOf: () => topics.bind([UPLOADS]), clock, attempts: 1, retryDelayMs: 1, leaseMs: 60_000 })
   const { catalog } = createCanonicalStores(database)
-  const topics = createTopics({ store: createTopicStore(database), tickets: interaction, headsOf: catalog.headsOf, clock, activeAt: 1 })
-  const sources = createSources({ store: createIntakeStore(database), github: new FakeGitHub([]), ingestion, canonical: core, clock, log: () => {}, findings: interaction })
+  const topics = createTopics({ store: createTopicStore(database), tickets: interaction, beliefsOf: catalog.named, clock, activeAt: 1 })
+  const sources = createSources({ store: createIntakeStore(database, SYNC_HISTORY), github: new FakeGitHub([]), ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const members = createStoredMembers(database, clock)
   const groups = createGroups({ store: createGroupStore(database), clock })
   const people = memberPeople({ members, groups, participants: interaction.participants, preset: directory })

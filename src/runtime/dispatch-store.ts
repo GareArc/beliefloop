@@ -34,7 +34,7 @@ export type Taken =
   | { status: typeof TakeStatus.Unmanaged }
 
 // What the commits from `from` to `to` mean for the schedule. Each Seed waits once for each of `roles`.
-export type CursorMove = { from: Watermark; to: Watermark; seeds: NewSeed[]; roles: InvestigatingRole[]; outdated: BeliefRef[] }
+export type CursorMove = { from: Watermark; to: Watermark; seeds: NewSeed[]; roles: InvestigatingRole[]; retired: BeliefRef[] }
 
 export type StartOptions = { now: Date; roles: InvestigatingRole[]; batch: BatchPolicy; allowance: SeedAllowance }
 // `held` says that the allowance keeps Seeds from starting.
@@ -43,8 +43,8 @@ export type StartedBatch = { tasks: number; seeds: number; held: boolean }
 export interface DispatchStore {
   // The last commit that was consumed.
   cursor(): Promise<Watermark>
-  // Moves the cursor, lets the Seeds wait, and drops waiting Seeds and closes waiting candidates that rest on `outdated`:
-  // all or nothing. False, with nothing changed, if the cursor is no longer at `from`.
+  // Moves the cursor, lets the Seeds wait, drops those that wait for a `retired` Belief and closes the waiting candidates
+  // that rest on one: all or nothing. False, with nothing changed, if the cursor is no longer at `from`.
   advance(move: CursorMove): Promise<boolean>
   // Starts one batch of waiting Seeds, new evidence first. The tasks and what they take from the allowance are stored
   // together, so neither a crash nor a second process can lose it or count it twice.

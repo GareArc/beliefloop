@@ -1,4 +1,4 @@
-import type { Belief } from "../cognition/belief"
+import { type Belief, refOf } from "../cognition/belief"
 import { type CoverageReason, CoverageState, type DISCOVERY_OPERATIONS, type DiscoveryHit, type KindCoverage, type SearchMethod } from "./discovery"
 import { EntityKind, type EntityRef, toLink } from "./entity"
 import type { Examples, NamedExamples } from "./examples"
@@ -21,7 +21,7 @@ const countsOf = (counts: Partial<Record<EntityKind, number | null>>) => ({ tick
 const pageOf = (items: DiscoveryHit[], total = items.length) => ({ items, total, limit: 50, offset: 0 })
 
 export function discoveryExamples({ rule, observed, inferred, ruleSource, pullSource, finding, judgment, topic }: Story) {
-  const beliefOf = ({ id, revision, claim }: Belief) => toLink({ kind: EntityKind.Belief, belief: { belief_id: id, revision } }, claim)
+  const beliefOf = (belief: Belief) => toLink({ kind: EntityKind.Belief, belief: refOf(belief) }, belief.claim)
   const ticket = toLink({ kind: EntityKind.Ticket, ticketId: finding.id }, finding.question)
   const source = ({ id, origin }: Source) => toLink({ kind: EntityKind.Source, source: { source_id: id } }, origin.location)
   const document = toLink({ kind: EntityKind.Document, document: "upload-rules.md" }, "upload-rules.md")
@@ -30,7 +30,7 @@ export function discoveryExamples({ rule, observed, inferred, ruleSource, pullSo
   const memberOf = (id: string, name: string) => toLink({ kind: EntityKind.Member, memberId: id } satisfies EntityRef, name)
 
   const words = { excerpt: null, matched: "words" as const, status: null }
-  const beliefHit = (belief: Belief): DiscoveryHit => ({ ...words, entity: beliefOf(belief), at: belief.recorded_at, status: belief.state })
+  const beliefHit = (belief: Belief): DiscoveryHit => ({ ...words, entity: beliefOf(belief), at: belief.created_at, status: belief.state })
   const hits: DiscoveryHit[] = [
     { ...words, entity: ticket, at: finding.publishedAt, status: "open" },
     beliefHit(rule),

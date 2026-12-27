@@ -1,5 +1,5 @@
 import {
-  type BeliefRead,
+  type Belief,
   type BeliefRef,
   type CanonicalReader,
   type Commit,
@@ -13,6 +13,7 @@ import {
 } from "../../../contracts"
 import { type Clock, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
+import type { RankedRows } from "../../shared/ranked"
 import { type PaidWork, UNSUPERVISED } from "../../shared/paid-work"
 import { type Ingestion, sourceIdOf } from "../ingestion"
 import { createCollector } from "./collector"
@@ -26,7 +27,9 @@ import {
   type CollectedPullRequest,
   DeliveryState,
   type Document,
+  type DocumentSearch,
   type FindingLookup,
+  type GitHubAccount,
   type GitHubReader,
   type IntakeStore,
   isSameContent,
@@ -34,9 +37,12 @@ import {
   type Processing,
   type PullRequestQuery,
   RateLimited,
+  type RemoteRepositories,
+  type RemoteRepository,
   type Repository,
   type SettledDelivery,
   StateConflict,
+  type SyncRecord,
   type TokenLimit,
   type VersionKey,
 } from "./ports"
@@ -104,7 +110,8 @@ export type CaptureSubject = { repository: string; number?: number } | { documen
 // What one pull request or one document version brought in. Each evidence locator is a line range of its own Source.
 export type AdmittedCognition = {
   operationId: Id
-  beliefs: BeliefRead[]
+  // As they are now.
+  beliefs: Belief[]
   // Tickets that cite these Beliefs. Null while nothing can look them up, which does not mean that there are none.
   findings: Id[] | null
 }
@@ -139,6 +146,10 @@ export type Sources = {
   checkAccess(repository: string): Promise<Repository>
   // Asks GitHub in bounded time whether it knows this token. Rejects with `AccessRefused` if it does not.
   checkToken(token: string): Promise<TokenLimit>
+  // These three ask GitHub in bounded time with the present token and change nothing, whatever the answer is.
+  account(): Promise<GitHubAccount>
+  visibleRepositories(query: { page: number; limit: number }): Promise<RemoteRepositories>
+  inspect(repository: string): Promise<RemoteRepository>
   // Another token applies from now on. What GitHub refused or limited is read again with the next poll of any process.
   tokenChanged(): Promise<void>
   // Both let the next poll of any process collect at once, and refuse a disabled repository with `StateConflict`.
@@ -149,6 +160,9 @@ export type Sources = {
   repository(name: string): Promise<Repository | null>
   // Every pull request that was found, the last merged first.
   pullRequests(repository: string, query?: PullRequestQuery): Promise<CollectedPullRequest[]>
+  // How the last readings of its listing went, the last begun first, and which of them found a pull request.
+  syncs(repository: string, page: { limit: number; offset: number }): Promise<{ items: SyncRecord[]; total: number }>
+  syncThatFound(repository: string, number: number): Promise<Omit<SyncRecord, "pullRequests"> | null>
 
   preview(input: DocumentInput): Promise<DocumentPreview>
   // The same name with the same content gives the version that is there. With other content it is refused, because a new
@@ -159,6 +173,10 @@ export type Sources = {
   setGuidance(document: string, guidance: boolean): Promise<Document>
   // All of them by name, or the one with this name.
   documents(name?: string): Promise<Document[]>
+  searchDocuments(query: DocumentSearch): Promise<RankedRows>
+  // Of the newest version of each, a part of the line that holds the most of these words, as it stands there. One without
+  // any of them is left out.
+  linesOf(documents: string[], words: string[]): Promise<Map<string, string>>
   // The exact text whose lines the evidence of this version names.
   versionText(key: VersionKey): Promise<string>
   // What changed from one version to another, in either direction. Both are exact.
@@ -288,7 +306,7 @@ export function createSources(ports: SourcesPorts): Sources {
     if (found.status === ReadStatus.Ok) return found.value
     throw new Error(`The admitted operation ${operationId} has no commit`)
   }
-  const createdBy = ({ changes }: Commit) => changes.map(({ after }) => after)
+  const createdBy = ({ changes }: Commit) => changes.map(({ belief }) => belief)
   const admittedBy = async (operationId: Id) => createdBy(await commitOf(operationId))
 
   // One entry for each pull request or version. Empty if there is no such record.
@@ -364,6 +382,9 @@ export function createSources(ports: SourcesPorts): Sources {
       return repositoryOf(repository)
     },
     checkToken: token => askNow(signal => github.checkToken(token, signal)),
+    account: () => askNow(signal => github.readAccount(signal)),
+    visibleRepositories: query => askNow(signal => github.listRepositories(query, signal)),
+    inspect: async text => askNow(signal => github.readRepository(toRepository(text), signal)),
     tokenChanged: () => store.forgetRefusals(clock.now()),
     async sync(text) {
       const repository = toRepository(text)
@@ -377,6 +398,8 @@ export function createSources(ports: SourcesPorts): Sources {
     repositories: readRepositories,
     repository: async name => findRepository(toRepository(name)),
     pullRequests: async (repository, query) => store.pullRequests(toRepository(repository), query),
+    syncs: async (repository, page) => store.syncs(toRepository(repository), page),
+    syncThatFound: async (repository, number) => store.syncThatFound(toRepository(repository), number),
 
     preview: previewDocument,
     async addDocument(input) {
@@ -399,6 +422,8 @@ export function createSources(ports: SourcesPorts): Sources {
       return (await store.documents(name))[0]!
     },
     documents: name => store.documents(name),
+    searchDocuments: query => store.searchDocuments(query),
+    linesOf: (documents, words) => store.linesOf(documents, words),
     versionText: textOf,
     async compare(document, { from, to, context }) {
       const [before, after] = await Promise.all([from, to].map(version => textOf({ document, version }))) as [string, string]
@@ -416,7 +441,7 @@ export function createSources(ports: SourcesPorts): Sources {
           throw new Error("A committed Belief is missing")
         }),
       )
-      return { operationId, beliefs, findings: findings ? await findings.citing(refs) : null }
+      return { operationId, beliefs, findings: findings ? await findings.citing({ beliefs: refs }) : null }
     },
     admittedBy,
     capturesOf: async subject => (await processingsOf(subject)).flatMap(processing => admittedOperation(processing) ?? []).map(sourceIdOf),

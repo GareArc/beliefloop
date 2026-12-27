@@ -52,7 +52,7 @@ describe("a conflict", () => {
       plan(),
       answering(messages => [seedAnswer("S1", { comparison: "different", inferences: [inference(["S1", keyOf(messages, RULE)], { claim: "Nightly export files outlive the rule" })] })]),
     ])
-    const created = (await harness.commitJudgment(first.record))!.changes[0]!.after
+    const created = (await harness.commitJudgment(first.record))!.changes[0]!.belief
     const cites = (more: (messages: ModelMessage[]) => string[]) =>
       answering(messages => [seedAnswer("S1", { comparison: "different", questions: [question([keyOf(messages, "outlive the rule"), ...more(messages)])] })])
     const run = await harness.seekConflicts([job], [plan(), cites(() => []), cites(messages => [keyOf(messages, RULE)])])

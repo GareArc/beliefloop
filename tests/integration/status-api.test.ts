@@ -60,12 +60,13 @@ const statusOf = async (started: Started) => {
 async function admit({ app }: Started, name = "rule"): Promise<BeliefRef> {
   const basis = { source_refs: [{ source_id: `S-${name}`, locator: "L1" }], premise_refs: [], reason: "The line says so" }
   const { changes } = await historian(app).commit(ActorKind.Provider, `admit-${name}`, [{ type: "create", draft: draft({ basis }) }], [prepared(`S-${name}`, "Exports are CSV\n")])
-  return changes[0]!.after
+  return changes[0]!.belief
 }
 
 const task = (taskId: string, fields: Partial<typeof dispatches.$inferInsert> = {}): typeof dispatches.$inferInsert => ({
   taskId,
   seeds: [],
+  role: "investigator",
   minWatermark: 1,
   causes: [],
   state: "pending",
@@ -103,11 +104,11 @@ test("a missing key is named and never its value, and what waits says so", async
   expect(status.documents).toMatchObject({ reason: "model_key_missing", counts: { waiting: 1 } })
   expect(status.investigation.reason).toBe("model_key_missing")
   expect(status.review.reason).toBe("model_key_missing")
-  // The same moment, by feature: a missing key is a state of something that is built, and what is planned has none.
+  // The same moment, by feature: a missing key is a state of what needs it, and counting needs none.
   const { features } = await started.capabilities()
   const of = (id: string) => features.find(feature => feature.id === id)
   expect(of("models")).toMatchObject({ supported: "all", configured: false, permitted: "all", state: "unconfigured", reason: "model_key_missing" })
-  expect(of("analytics")).toMatchObject({ supported: "none", permitted: "all", state: null, reason: null, action: null })
+  expect(of("analytics")).toMatchObject({ supported: "all", permitted: "all", state: "idle", reason: "ready", action: null })
   expect(JSON.stringify(features)).not.toContain("ABSENT_MODEL_KEY")
 })
 
@@ -205,7 +206,7 @@ describe("investigation", () => {
     expect((await statusOf(started)).investigation).toMatchObject({ reason: "queued", counts: { waitingBeliefs: 0 } })
     await db.execute(sql`update dispatch_cursor set watermark = (select watermark from belief_space)`)
     expect((await statusOf(started)).investigation.reason).toBe("nothing_left")
-    const seed = { beliefId: ref.belief_id, revision: ref.revision, role: ActorKind.Investigator, origin: "evidence" as const }
+    const seed = { beliefId: ref.belief_id, role: ActorKind.Investigator, origin: "evidence" as const }
     // The Skeptic takes the same Belief a second time.
     await db.insert(seeds).values([seed, { ...seed, role: ActorKind.Skeptic }])
     expect((await statusOf(started)).investigation).toMatchObject({ reason: "queued", counts: { waitingBeliefs: 1 } })
@@ -217,7 +218,7 @@ describe("investigation", () => {
     expect(await statusOf(off)).toMatchObject({ backgroundWork: { state: "disabled", action: { by: "operator" } }, investigation: { state: "disabled" }, review: { state: "disabled", reason: "background_off" } })
 
     // The allowance of this hour is used up.
-    await db.execute(sql`insert into seeds (belief_id, revision, role, origin, started_at) select 'B-' || n, 1, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
+    await db.execute(sql`insert into seeds (belief_id, role, origin, started_at) select 'B-' || n, 'investigator', 'evidence', ${at(0)} from generate_series(1, 2000) n`)
     expect((await statusOf(started)).investigation).toMatchObject({ state: "waiting", reason: "allowance_used", until: at(60) })
     await db.delete(seeds)
 

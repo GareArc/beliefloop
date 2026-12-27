@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorRef } from "./actor"
+import { type ActorRef, RunActor } from "./actor"
 import type { ModelUsage } from "./model"
 import { Id } from "./primitives"
 import type { TraceRecorder } from "./trace"
@@ -22,10 +22,11 @@ export type RunBudget = z.infer<typeof RunBudget>
 export const InvocationContext = z.strictObject({
   taskId: Id,
   causes: z.array(Id),
-  actor: ActorRef,
+  actor: RunActor,
   budget: RunBudget,
 })
-export type InvocationContext = z.infer<typeof InvocationContext>
+// A role records what it finds, so it has to be an actor that may. Only what serves every run takes a `RunActor`.
+export type InvocationContext<A extends RunActor = ActorRef> = Omit<z.infer<typeof InvocationContext>, "actor"> & { actor: A }
 
 // Shared by the calls of one run. Only the model gateway changes it; roles read what remains.
 export interface RunAllowance {
@@ -38,7 +39,7 @@ export interface RunAllowance {
 
 // What one attempt adds to its invocation. Module-specific resources do not belong here.
 // An aborted `signal` carries an OperationError as its reason: timeout for the deadline, cancelled otherwise.
-export type ExecutionContext = InvocationContext & {
+export type ExecutionContext<A extends RunActor = ActorRef> = InvocationContext<A> & {
   runId: Id
   signal: AbortSignal
   trace: TraceRecorder
@@ -46,5 +47,5 @@ export type ExecutionContext = InvocationContext & {
 }
 
 export interface Runner {
-  run<T>(invocation: InvocationContext, operation: (context: ExecutionContext) => Promise<T>): Promise<T>
+  run<T, A extends RunActor>(invocation: InvocationContext<A>, operation: (context: ExecutionContext<A>) => Promise<T>): Promise<T>
 }

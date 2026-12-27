@@ -30,7 +30,7 @@ const STABLE: CapabilityDescriptor[] = [
   {
     name: StableTool.Get,
     description:
-      "Open exact Beliefs by key: candidates that were not opened, premises, a newer revision, or a Belief that was " +
+      "Open exact Beliefs by key: candidates that were not opened, premises, a replacement, or a Belief that was " +
       "opened for another Seed only.",
     input_schema: toSchema(GetInput),
   },
@@ -149,11 +149,11 @@ export function withExactReferences(input: JsonValue, root: JsonSchema, evidence
       return value.map(item => resolve(item, items, depth + 1))
     }
     if (!isObject(value)) return value
-    // A model that follows the schema to the letter writes the key as the ID, beside a revision of its own.
-    const named = typeof value.belief_id === "string" ? evidence.refOf(value.belief_id) : undefined
-    if (named) return named
     return Object.fromEntries(
       Object.entries(value).map(([name, item]) => {
+        // A model that follows the schema to the letter writes the key as the ID.
+        const named = name === "belief_id" && typeof item === "string" ? evidence.refOf(item) : undefined
+        if (named) return [name, named.belief_id]
         const own = schemas.flatMap(({ properties }) => (isObject(properties) ? alternatives(properties[name], root) : []))
         return [name, resolve(item, own, depth + 1)]
       }),

@@ -1,5 +1,5 @@
 // SIMULATED model: the tests write its answers. They check that what a question depends on is bound to this very question,
-// with the exact revision and the read behind it, and what happens to an answer that leaves it out.
+// with the exact Belief and the read behind it, and what happens to an answer that leaves it out.
 import { beforeEach, describe, expect, test } from "bun:test"
 import { ActorKind, type BeliefRef, evidenceOf, type ModelMessage, MutationStatus, MutationType } from "../../../contracts"
 import { OUTCOME } from "../../../src/modules/investigation"
@@ -37,7 +37,7 @@ const problemsOf = (run: Run): string => (outcomeOf(run).input.repaired?.S1 ?? [
 const basisOf = (run: Run, outputIndex = 0) => evidenceOf(run.record, { resultIndex: 0, outputIndex })
 // The Beliefs that the reads of one output opened, from the recorded calls.
 const readBy = (run: Run, outputIndex = 0) =>
-  basisOf(run, outputIndex).reads.map(({ sequence }) => (run.events[sequence]!.data as any).output.value.belief).map(({ id, revision }) => ({ belief_id: id, revision }))
+  basisOf(run, outputIndex).reads.map(({ sequence }) => (run.events[sequence]!.data as any).output.value).map(({ id }) => ({ belief_id: id }))
 
 const bound = ({ rule }: Keys) => different({ questions: [question({ against: rule })] })
 
@@ -115,7 +115,7 @@ describe("what a question is set against", () => {
     expect(run.results).toMatchObject([{ outputs: [{ classification: "difference", intent: { target: { ref: rule } }, basis: { premise_refs: [rule, change] } }] }])
   })
 
-  // An index that lags still names the revision from before the retirement.
+  // An index that lags still names the rule as active.
   test("cannot be a record that is no longer held", async () => {
     const { watermark } = await harness.core.snapshot()
     const retire = { type: MutationType.Retire, target: rule, reason: "The rule was dropped" }
@@ -258,7 +258,7 @@ describe("the lines of a rule without the rule", () => {
   const theRule = (messages: ModelMessage[]) => keyOf(messages, RULE)
   const investigate = (...answers: ((messages: ModelMessage[]) => object[])[]) => harness.investigate([change], [plan(), reads, ...answers.map(answering)])
 
-  test("send a conclusion back once, and the repair adopts the rule with its revision and read", async () => {
+  test("send a conclusion back once, and the repair adopts the rule with its read", async () => {
     const run = await investigate(concludes(theLines), concludes(theLines, theRule))
     expect(problemsOf(run)).toMatch(/^inferences\.0 cites F\d+, but not what was asserted from these lines: B\d+\./)
     expect(basisOf(run).basis).toMatchObject({ premise_refs: [change, rule], source_refs: [{ locator: "L1" }] })

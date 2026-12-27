@@ -18,8 +18,9 @@ export type StoredSettings = {
   updatedBy: SettingsActor
 }
 
-// `keys` are names and never values. `version` is what the change made, or null if it changed nothing.
-export type SettingsRecord = { area: string; at: Timestamp; actor: SettingsActor; action: SettingsAction; outcome: SettingsOutcome; version: number | null; keys: string[] }
+// `keys` are names and never values. `version` is what the change made, or null if it changed nothing. `correlationId` is the
+// same for everything that one request did.
+export type SettingsRecord = { area: string; at: Timestamp; actor: SettingsActor; action: SettingsAction; outcome: SettingsOutcome; version: number | null; keys: string[]; correlationId: Id | null }
 
 export type SettingsWrite = {
   // The version that this replaces. 0 for the first one.

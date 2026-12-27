@@ -17,9 +17,29 @@ const setup: Examples["getSetup"]["response"] = {
   canComplete: true,
   completionBlock: null,
 }
+const ready = { state: "done" as const, blocker: null, action: null }
 const onboarding = { isProfileComplete: true, missingProfileFields: [] }
 
 export const SETUP_EXAMPLES: Pick<Examples, keyof typeof SETUP_OPERATIONS> = {
+  getReadiness: {
+    response: {
+      isReady: true,
+      stages: {
+        installation: ready,
+        activation: { state: "open", blocker: null, action: { code: "complete_setup", by: "admin", operation: "completeSetup", canAct: true } },
+        welcome: { state: "open", blocker: null, action: { code: "acknowledge_welcome", by: "member", operation: "acknowledgeOnboarding", canAct: true } },
+      },
+      prerequisites: [
+        { id: "admin_sign_in", requirement: "required", ...ready },
+        { id: "first_input", requirement: "required", ...ready },
+        { id: "model_credential", requirement: "optional", ...ready },
+        { id: "source_connection", requirement: "optional", state: "open", blocker: "nothing_added", action: { code: "add_repository", by: "admin", operation: "addRepository", canAct: true } },
+        { id: "first_ingestion", requirement: "optional", state: "in_progress", blocker: null, action: null },
+        { id: "first_belief", requirement: "optional", state: "in_progress", blocker: null, action: null },
+        { id: "processing", requirement: "optional", ...ready },
+      ],
+    },
+  },
   getSetup: { response: setup },
   completeSetup: { body: {}, response: { ...setup, completedAt: "2026-12-20T09:00:00.000Z", completedBy: "alex", canComplete: false, completionBlock: "completed" } },
   getOnboarding: { response: { acknowledgedAt: null, isFirstVisit: true, ...onboarding } },

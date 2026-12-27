@@ -21,15 +21,10 @@ import {
   untilStopped,
 } from "./calls"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
-import { LOCAL_MODELS, type LocalEmbeddingProfile, type RemoteEmbeddingProfile } from "../../modules/models"
+import { LOCAL_MODELS, LOCAL_PROVIDER, type LocalEmbeddingProfile, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
 import { normalizeUsage } from "./usage"
 
 const OPERATION = "model.embed"
-const LOCAL_PROVIDER = "transformers.js"
-
-// Says from the model that a call recorded whether this machine did the work. No configured provider has a dot in its
-// name, so a profile cannot pass for one.
-export const runsLocally = (model: string) => model.startsWith(`${LOCAL_PROVIDER}/`)
 
 export function remoteSpace({ provider, model, dimensions }: RemoteEmbeddingProfile): VectorSpace {
   return {
@@ -60,9 +55,11 @@ const reject = (code: OperationErrorCode, message: string): { failure: Failure }
 // An embedding has no output tokens, and vendors leave that counter out.
 const readUsage = (usage: unknown) => normalizeUsage({ completion_tokens: 0, ...(usage as object | undefined) })
 
-// One request per `embed`, so the caller chooses the batch size. `keyNow` is asked again for every physical call. The rest of
+type ModelBinding = () => Promise<Pick<Awaited<ReturnType<ModelSettings["embedding"]>>, "apiKey" | "priceOf">>
+
+// One request per `embed`, so the caller chooses the batch size. `bindingNow` is asked again for every physical call. The rest of
 // the profile is fixed, because vectors of another model or endpoint are not comparable.
-export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, keyNow: () => Promise<string>, slots: CallSlots, gate: PaidCallGate): EmbeddingModel {
+export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, bindingNow: ModelBinding, slots: CallSlots, gate: PaidCallGate): EmbeddingModel {
   const { provider: name, baseUrl: baseURL, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
   const modelWith = (apiKey: string) => createOpenAICompatible({ name, apiKey, baseURL, fetch: paidFetch(gate) }).embeddingModel(model)
@@ -88,8 +85,9 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, keyNow: (
       checkSize(texts, maxRequestBytes, await modelWith("").maxEmbeddingsPerCall)
       const call = { operation: OPERATION, provider: name, model, profile: profile.name, purpose: null, input: { texts } }
       const { value, charge } = await callWithRetries(slots, signal, async () => {
-        const sdkModel = modelWith(await keyNow())
-        return { ...call, send: () => send(sdkModel, texts, signal), readUsage, signal, trace, allowance, gate }
+        const { apiKey, priceOf } = await bindingNow()
+        const sdkModel = modelWith(apiKey)
+        return { ...call, priceOf, send: () => send(sdkModel, texts, signal), readUsage, signal, trace, allowance, gate }
       })
       return { vectors: value, usage: charge.usage }
     },

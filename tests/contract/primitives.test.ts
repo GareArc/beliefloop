@@ -59,12 +59,12 @@ describe.each(BROKEN)("a record with %s", (_, broken) => {
   const { basis } = draft()
   const { source } = prepared("S-1", "a")
   const inference = draft({ kind: "inferred", claim: broken })
-  const seed = { belief_id: "B-1", revision: 1 }
+  const seed = { belief_id: "B-1" }
   const output = { type: "inferred", draft: inference, reads: [{ runId: "run-1", sequence: 0 }] }
   const results = [{ seed, status: "covered", outputs: [output] }]
 
   test.each<[string, z.ZodType, unknown, string]>([
-    ["a Belief ID", BeliefRef, { belief_id: broken, revision: 1 }, "belief_id"],
+    ["a Belief ID", BeliefRef, { belief_id: broken }, "belief_id"],
     ["a recorded Belief", Belief, belief({ id: broken }), "id"],
     ["a claim", BeliefDraft, draft({ claim: broken }), "claim"],
     ["a subject", BeliefDraft, draft({ subject: broken }), "subject"],

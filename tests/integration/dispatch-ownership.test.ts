@@ -151,8 +151,8 @@ test("a person who takes over a suspended worker's task with one call left spend
   await expect(first.investigate(taskId, seeds)).rejects.toMatchObject(unavailable)
 
   const person = await takeOver(first, { settings: first.settings })
-  const other: BeliefRef = { ...seeds[0]!, revision: seeds[0]!.revision + 1 }
-  await expect(person.investigate(taskId, [other])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
+  const other: BeliefRef = { belief_id: "B-other" }
+  await expect(person.investigate(taskId, [other])).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput, message: "Runtime assigned other seeds to this task" })
   await person.investigate(taskId, seeds)
   expect(await person.tasks()).toMatchObject([{ state: "completed", claim: null }])
 
@@ -172,7 +172,7 @@ async function twoPeople(settings: Partial<typeof DEFAULT_SETTINGS> = {}) {
   const first = await start({ around: beforeInvestigating(gate), settings })
   const second = await start({ around: beforeInvestigating(gate), settings, databaseUrl: first.databaseUrl, clock: first.clock, tickets: first.tickets })
   const { changes } = await admitEvidence(first.core, "evidence", 2)
-  const [one, other] = changes.map(({ after }) => [after!]) as [BeliefRef[], BeliefRef[]]
+  const [one, other] = changes.map(({ belief }) => [belief]) as [BeliefRef[], BeliefRef[]]
   replies(2)
   const before = requests()
   return {
@@ -236,10 +236,10 @@ test("a person who stops gives the task back as it was", async () => {
 
 async function storeOne({ core, database, clock }: Arranged): Promise<BeliefRef[]> {
   const { changes } = await admitEvidence(core, "evidence")
-  const seeds = [changes[0]!.after!]
+  const seeds = [changes[0]!.belief]
   const task = { taskId: "task-1", unit: { seeds, minWatermark: 1 }, causes: ["evidence"] }
   // As if Runtime had read the feed and started the Seed.
-  await createDispatchStore(database).advance({ from: 0, to: 1, seeds: [], roles: [], outdated: [] })
+  await createDispatchStore(database).advance({ from: 0, to: 1, seeds: [], roles: [], retired: [] })
   await storeTask(database, task, clock.now())
   return seeds
 }
@@ -333,7 +333,7 @@ test("the original run fixes how many calls may cost, and only the holder of a t
   const person = tracesOf("manual-1", null)
   await begin("run-4", 1, "manual-1")
   await person.append(run("run-4", "manual-1"), startOf("1", PAID))
-  const unit = { seeds: [{ belief_id: "B-1", revision: 1 }], minWatermark: 1 }
+  const unit = { seeds: [{ belief_id: "B-1" }], minWatermark: 1 }
   await storeTask(database, { taskId: "manual-1", unit, causes: [] }, times().now)
   await expect(person.appendJudgment(run("run-4", "manual-1"), judgment)).rejects.toMatchObject(cancelled)
 })

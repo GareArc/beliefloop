@@ -262,12 +262,10 @@ export async function heldOutProblem(texts: string[]): Promise<string | null> {
   return null
 }
 
-// Recorded runs keep the word of their contract. Later contracts have no such state.
-const isHeld = (state: string) => state === "held"
-
 // ---- Names
 
 export type FrozenHead = {
+  // The label of the corpus file. The `refs` of a run name the Belief that stands for it in one database.
   ref: string
   fixture: string
   kind: string
@@ -334,10 +332,7 @@ export class CorpusIndex {
   // Replaces stored references and Source IDs in a text by names.
   rename(text: string): string {
     let result = text
-    for (const [stored, name] of this.byStored) {
-      const [id] = stored.split("@")
-      result = result.replaceAll(stored, name).replaceAll(id!, name)
-    }
+    for (const [stored, name] of this.byStored) result = result.replaceAll(stored, name)
     for (const [id, fixture] of this.sources) result = result.replaceAll(id, `source ${fixture}`)
     return result
   }
@@ -376,8 +371,9 @@ export type RunRecord = {
   refs: Record<string, string>
   baselines: Baseline[]
   units: { taskId: string; seeds: string[]; ms: number; error: string | null; events: TraceEvent[] }[]
-  // Existing Beliefs whose head moved. An Investigator may not maintain cognition, so this must be empty.
-  moved: string[]
+  // Beliefs that stood there before and are not Active any more. An Investigator may not maintain cognition, so this
+  // must be empty.
+  withdrawn: string[]
   provenance?: Provenance
   // What shares one state: every `unit` of the run has its own copy of the prepared databases, or the whole `run` has one.
   // Solo records without it are older, and a later Seed of theirs saw what an earlier one had committed.
@@ -386,7 +382,6 @@ export type RunRecord = {
 export type Isolation = "unit" | "run"
 type Unit = RunRecord["units"][number]
 
-// Through the reader of recorded events, which has to understand what earlier contracts recorded.
 export const parseJudgment = ({ data }: TraceEvent): JudgmentRecord => TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
 
 function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
@@ -443,7 +438,7 @@ const STEP = "investigation.retrieve"
 const StepInput = z.object({ origin: z.enum(["initial", "plan", "agent", "answer", "repair"]), tool: z.string(), capability: z.string().optional(), seeds: z.array(z.string()) })
 const StepOutput = z.object({ reads: z.array(TraceRef) })
 const EXACT_TOOLS = ["get", "read_source"]
-const SeedKeys = z.object({ seeds: z.array(z.object({ key: z.string(), ref: z.object({ belief_id: z.string(), revision: z.number() }) })) })
+const SeedKeys = z.object({ seeds: z.array(z.object({ key: z.string(), ref: z.object({ belief_id: z.string() }) })) })
 
 export type Opened = { name: string | null; source: SourceRef | null; by: Cause | null; seeds: string[] | null }
 export type Searched = { operation: string; by: Cause | null; limit: number | null; hits: string[]; seeds: string[] | null }
@@ -570,7 +565,7 @@ function adoptionsOf(judgment: Judgment, index: CorpusIndex): Adoption[] {
   })
 }
 
-// Adopting a Belief names its exact revision. Citing the lines that the Belief cites is the same evidence.
+// Adopting a Belief names it. Citing the lines that the Belief cites is the same evidence.
 function adopts({ premises, sources }: Pick<Adoption, "premises" | "sources">, names: string[], index: CorpusIndex, sourceIds: Map<string, string>): boolean {
   return names.some(
     name =>
@@ -723,7 +718,7 @@ export type RunScore = {
   grounding: string[]
   // Questions about a sibling seed that belong to no expected question.
   units: { seeds: string[]; termination: string; exhausted: boolean; readsAfterEvidence: number | null; stages: UnitStages }[]
-  moved: string[]
+  withdrawn: string[]
 }
 
 export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels): RunScore {
@@ -826,7 +821,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       if (missing && inferences.length > 0) {
         return { outcome: Outcome.Reader, notes: [`inferred something: acceptable unless it claims to know ${missing}`], basis: inferences }
       }
-      if (inferences.some(({ output }) => output?.type === OutputType.Inferred && (output.draft.confidence !== Confidence.Low || isHeld(output.draft.state)))) {
+      if (inferences.some(({ output }) => output?.type === OutputType.Inferred && output.draft.confidence !== Confidence.Low)) {
         return { outcome: Outcome.Fail, notes: ["claimed more than low confidence without the premise"], basis: inferences }
       }
       const unresolved = focalSeeds.filter(({ result }) => result?.status === SeedStatus.Unresolved)
@@ -999,7 +994,7 @@ export function scoreRun(record: RunRecord, corpus: FrozenCorpus, labels: Labels
       readsAfterEvidence: judgment && readsAfter(calls, adoptions, index),
       stages: unitStagesOf(reads, unit.seeds, judgment),
     })),
-    moved: record.moved,
+    withdrawn: record.withdrawn,
   }
 }
 
@@ -1079,10 +1074,7 @@ function groundingProblem({ events, seeds }: Unit, judgment: JudgmentRecord, ind
     const event = byPosition.get(`${runId}/${sequence}`)
     return event ? referencesIn(event) : null
   }
-  const wanted = seeds.map(name => {
-    const [belief_id, revision] = index.stored(name).split("@")
-    return { belief_id: belief_id!, revision: Number(revision) }
-  })
+  const wanted = seeds.map(name => ({ belief_id: index.stored(name) }))
   const { missing } = findSeedGaps(wanted, judgment.results.map(({ seed }) => seed))
   if (missing.length > 0) return `missing seeds: ${missing.map(ref => index.nameOf(ref)).join(", ")}`
   const problem = findJudgmentProblem({ seeds: wanted, minWatermark: 0 }, judgment, { actor: ActorKind.Investigator, returned })
