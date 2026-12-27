@@ -48,7 +48,7 @@ function recorded(): TraceEvent[] {
   call("model.generate", request([user, called, returned]), { finishReason: "stop", content: "{}" }, { purpose: "judgment", usage: [1_200, 1_000, 500, 400] })
   call("model.generate", request([user], []), { finishReason: "stop", content: "{}" }, { purpose: "repair", usage: null })
   call("investigation.outcome", { termination: "answered", limit: "tokens", rounds: 1, repaired: null }, {
-    seeds: [{ key: "S1", evidence: [{ key: "B1", belief: { belief_id: "b1" }, use: "omitted" }, { key: "B2", belief: { belief_id: "b2" }, use: "adopted" }] }, { key: "S2", evidence: [{ key: "B1", belief: { belief_id: "b1" }, use: "omitted" }] }],
+    seeds: [{ key: "S1", status: "covered", comparison: "different", evidence: [{ key: "B1", belief: { belief_id: "b1" }, use: "omitted" }, { key: "B2", belief: { belief_id: "b2" }, use: "adopted" }] }, { key: "S2", status: "unresolved", comparison: null, evidence: [{ key: "B1", belief: { belief_id: "b1" }, use: "omitted" }] }],
   })
   return events
 }
@@ -66,13 +66,14 @@ test("a run is split into its operations, with retries, unknown usage and what a
 })
 
 test("retrieval counts repetition, and the evidence says what was shown, shared and adopted", () => {
-  const { retrieval, evidence, origins, adoptedBeliefs } = auditUnit({ seeds: ["a", "b"], ms: 5, events: recorded() })
+  const { retrieval, evidence, origins, adoptedBeliefs, verdicts } = auditUnit({ seeds: ["a", "b"], ms: 5, events: recorded() })
   expect(retrieval).toMatchObject({
     steps: 3, stepsWithoutGain: 1, stepsByOrigin: { initial: 1, plan: 1, agent: 1 }, queries: 3, distinctQueries: 2, nearDuplicateQueries: 1,
     searches: 2, unansweredSearches: 0, hits: 3, uniqueCandidates: 2, repeatedHits: 1, searchMs: 2_000,
   })
   expect(evidence).toMatchObject({ shown: 3, adopted: 1, shared: 1 })
   expect(Object.fromEntries(origins.opened)).toEqual({ b1: "initial", b2: "agent" })
+  expect(verdicts).toEqual(["covered, different", "unresolved"])
   expect([...adoptedBeliefs]).toEqual(["b2"])
   expect(evidence.cumulativeChars).toBeGreaterThan(evidence.distinctChars)
 })
@@ -100,7 +101,7 @@ const stages = (reached: "none" | "retrieved" | "opened" | "visible" | "adopted"
 }
 const scored = (outcome: Outcome, reached: Parameters<typeof stages>[0][], association: Partial<ExpectationScore["association"]> | null = null) =>
   ({ expected: Expected.Ask, outcome, association: association && { relationship: "stated", rigor: Rigor.Reader, notes: [], ...association }, evidence: reached.map((stage, position) => ({ id: `e${position}`, role: "rule", need: "required", stages: stages(stage) })) }) as unknown as ExpectationScore
-const unit = (limit: string | null, unanswered = 0) => ({ ending: { termination: "answered", limit, rounds: 1 }, retrieval: { searches: 2, unansweredSearches: unanswered } }) as unknown as UnitAudit
+const unit = (limit: string | null, unanswered = 0, failed = false) => ({ calls: [{ operation: Operation.Unfinished, failed }], ending: { termination: "answered", limit, rounds: 1 }, retrieval: { searches: 2, unansweredSearches: unanswered } }) as unknown as UnitAudit
 
 test("a loss is named from the last stage that the evidence reached, several can hold and a met expectation has none", () => {
   const factors = (...args: [ExpectationScore, UnitAudit]) => lossesOf(args[0], [args[1]]).factors
@@ -108,6 +109,8 @@ test("a loss is named from the last stage that the evidence reached, several can
   expect(factors(scored(Outcome.Fail, ["none"]), unit(null))).toEqual([Loss.NotRetrieved])
   expect(factors(scored(Outcome.Fail, ["none"]), unit(null, 2))).toEqual([Loss.Unavailable])
   expect(factors(scored(Outcome.Fail, ["retrieved", "opened", "visible"]), unit("tokens"))).toEqual([Loss.NotOpened, Loss.NotShown, Loss.NotUsed, Loss.Budget])
+  // An answer that was cut off says nothing about how the evidence was read.
+  expect(factors(scored(Outcome.Fail, ["visible"]), unit(null, 0, true))).toEqual([Loss.Budget])
   // A stall is no budget that ran out.
   expect(factors(scored(Outcome.Fail, ["visible"]), unit("stalled"))).toEqual([Loss.NotUsed])
 })

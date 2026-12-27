@@ -17,7 +17,7 @@ function renderGroup(name: string, group: Group): string {
   const { operations, total, perUnit, composition, growth, retrieval, evidence, quality, losses } = group
   const rates = Object.keys(total.cost)
   const row = (label: string, usage: Group["total"]) => [
-    label, usage.calls, usage.retries, usage.failed, whole(usage.inputTokens), whole(usage.cachedInputTokens), whole(usage.uncachedInputTokens), whole(usage.outputTokens), whole(usage.reasoningTokens),
+    label, usage.calls, usage.retries, usage.failed, usage.cutOff, whole(usage.inputTokens), whole(usage.cachedInputTokens), whole(usage.uncachedInputTokens), whole(usage.outputTokens), whole(usage.reasoningTokens),
     ...rates.map(rate => cents(usage.cost[rate]!.total)), percent(usage.cost[rates[0]!]!.total / total.cost[rates[0]!]!.total), usage.latencyMs ? `${seconds(usage.latencyMs.median)} / ${seconds(usage.latencyMs.p95)}` : "–", usage.callsWithoutUsage,
   ]
   const local = Object.entries(operations).filter(([, { inputTokens, callsWithoutUsage, calls }]) => inputTokens === 0 && callsWithoutUsage === calls)
@@ -33,7 +33,7 @@ function renderGroup(name: string, group: Group): string {
     `## ${name}`,
     `${group.runs} runs, ${group.units} units, ${group.seeds} Seeds. ${group.unitsWithoutOutcome} units have no recorded outcome.`,
     "### Tokens and cost by operation and model",
-    table(["Operation | model", "Calls", "Retries", "Failed", "Input", "of it cached", "uncached", "Output", "of it reasoning", ...rates.map(rate => `List cost, ${rate}`), "Share of cost", "Latency median / P95", "Calls without usage"], [
+    table(["Operation | model", "Calls", "Retries", "Failed", "of them cut off", "Input", "of it cached", "uncached", "Output", "of it reasoning", ...rates.map(rate => `List cost, ${rate}`), "Share of cost", "Latency median / P95", "Calls without usage"], [
       ...Object.entries(operations).filter(entry => !local.some(([key]) => key === entry[0])).map(([key, usage]) => row(key, usage)), row("All generation", total),
     ]),
     local.length > 0 ? `Local models report no usage and have no price: ${local.map(([key, { calls, latencyMs }]) => `${key}, ${calls} calls, median ${latencyMs ? Math.round(latencyMs.median) : "–"} ms`).join("; ")}.` : "",
@@ -69,6 +69,7 @@ function renderGroup(name: string, group: Group): string {
     table(["Ending", "Units"], Object.entries(group.endings)),
     table(["Limit reached", "Units", "Tokens counted per unit", "of them cached input"], Object.entries(group.budget).map(([limit, { units, tokensPerUnit, cachedShare }]) => [limit, units, whole(tokensPerUnit), percent(cachedShare)])),
     `Exploration rounds: ${Object.entries(group.rounds).map(([rounds, units]) => `${rounds} in ${units}`).join(", ")}.`,
+    table(["Result of a Seed", "Seeds"], Object.entries(group.verdicts)),
     "### Quality by category",
     "A case can have several categories. *Shown* means that a recorded request held the evidence.",
     table(["Category", ...QUALITY], qualityRows({ "**all**": quality.all, ...quality.byCategory })),

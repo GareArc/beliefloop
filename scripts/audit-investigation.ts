@@ -64,7 +64,7 @@ function usageOf(calls: ModelCall[]) {
   const sum = (field: keyof (typeof known)[number]) => add(known.map(usage => usage[field] ?? 0))
   const [input, cached, output, reasoning] = [sum("inputTokens"), sum("cachedInputTokens"), sum("outputTokens"), sum("reasoningTokens")]
   return {
-    calls: calls.length, retries: calls.filter(({ isRetry }) => isRetry).length, failed: calls.filter(({ failed }) => failed).length,
+    calls: calls.length, retries: calls.filter(({ isRetry }) => isRetry).length, failed: calls.filter(({ failed }) => failed).length, cutOff: calls.filter(({ cutOff }) => cutOff).length,
     callsWithoutUsage: calls.length - known.length, callsWithoutCachedCount: known.filter(({ cachedInputTokens }) => cachedInputTokens === null).length,
     inputTokens: input, cachedInputTokens: cached, uncachedInputTokens: input - cached, outputTokens: output, reasoningTokens: reasoning,
     cost: costsOf(calls),
@@ -132,6 +132,7 @@ function groupOf(entries: Entry[]) {
       const count = (stage: "returned" | "opened", onlyAdopted: boolean) => add(units.map(({ origins, adoptedBeliefs }) => [...origins[stage]].filter(([belief, by]) => by === origin && (!onlyAdopted || adoptedBeliefs.has(belief))).length))
       return [origin, { firstReturned: count("returned", false), ofThemAdopted: count("returned", true), firstOpened: count("opened", false), openedAndAdopted: count("opened", true) }]
     })),
+    verdicts: tally(units.flatMap(({ verdicts }) => verdicts)),
     endings: tally(units.map(({ ending }) => (ending ? `${ending.termination}, limit ${ending.limit ?? "none"}` : "no outcome"))),
     rounds: tally(units.map(({ ending }) => String(ending?.rounds ?? "unknown"))),
   }
@@ -144,16 +145,17 @@ function resultsOf(entries: Entry[]) {
     const index = new CorpusIndex(corpus, record.refs)
     const expectations = labels.expectationsOf(record.scenario)
     // Several records can serve as the same evidence, and several units can find it. The earliest step counts.
-    const firstBy = (stage: "returned" | "opened", names: string[]) =>
-      ORIGINS.find(origin => units.some(({ origins }) => names.some(name => origins[stage].get(index.stored(name)) === origin))) ?? null
+    const firstBy = (stage: "returned" | "opened", names: string[], own: UnitAudit[]) =>
+      ORIGINS.find(origin => own.some(({ origins }) => names.some(name => origins[stage].get(index.stored(name)) === origin))) ?? null
     return scoreRun(record, corpus, labels).expectations.map(score => {
-      const { evidence, ...losses } = lossesOf(score, units)
-      const labelled = expectations.find(({ topic }) => topic === score.topic)!.evidence
+      const { evidence: labelled, focal } = expectations.find(({ topic }) => topic === score.topic)!
+      const own = units.filter((_, position) => record.units[position]!.seeds.some(seed => focal.includes(seed)))
+      const { evidence, ...losses } = lossesOf(score, own)
       return {
         scenario: record.scenario, topic: score.topic, mode: record.mode, repeat: record.repeat + 1, expected: score.expected, outcome: score.outcome, notes: score.notes,
         association: score.association?.finding ?? null, categories: suite.get(record.scenario)?.categories ?? [], split: suite.get(record.scenario)?.split ?? "not in the suite",
         candidates: score.retrieval.candidates, firstRank: score.retrieval.firstRank, ...losses,
-        evidence: evidence.map((entry, position) => ({ ...entry, role: labelled[position]!.role, returnedBy: firstBy("returned", labelled[position]!.any), openedBy: firstBy("opened", labelled[position]!.any) })),
+        evidence: evidence.map((entry, position) => ({ ...entry, role: labelled[position]!.role, returnedBy: firstBy("returned", labelled[position]!.any, own), openedBy: firstBy("opened", labelled[position]!.any, own) })),
       }
     })
   })

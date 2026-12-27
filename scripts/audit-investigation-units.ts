@@ -37,6 +37,8 @@ export type ModelCall = {
   // A transport retry of the gateway, which is another physical call.
   isRetry: boolean
   failed: boolean
+  // The answer reached the output limit, reasoning included, and is worth nothing.
+  cutOff: boolean
   usage: Usage | null
   latencyMs: number | null
   // Characters of the recorded request by what they are for. Null for a call without a recorded generation request.
@@ -241,8 +243,9 @@ function originsOf(calls: RecordedCall[], beliefOf: Map<string, string>): Origin
 // ---- One unit
 
 const Outcomes = z.object({
-  seeds: z.array(z.object({ key: z.string(), evidence: z.array(z.object({ key: z.string(), belief: z.object({ belief_id: z.string() }).optional(), use: z.string() })) })),
+  seeds: z.array(z.object({ key: z.string(), status: z.string(), comparison: z.string().nullable(), evidence: z.array(z.object({ key: z.string(), belief: z.object({ belief_id: z.string() }).optional(), use: z.string() })) })),
 })
+const Finished = z.object({ finishReason: z.string() })
 const Ending = z.object({ termination: z.string(), limit: z.string().nullable(), rounds: z.number(), repaired: z.unknown() })
 
 // Which step first returned a Belief and which first opened it, by the ID it has in the database of the run.
@@ -250,6 +253,8 @@ export type Origins = { returned: Map<string, string>; opened: Map<string, strin
 
 export type UnitAudit = {
   seeds: number
+  // How each Seed ended: its status and what the comparison found.
+  verdicts: string[]
   wallMs: number
   calls: ModelCall[]
   retrieval: RetrievalAudit
@@ -285,6 +290,7 @@ export function auditUnit({ seeds, ms, events }: { seeds: string[]; ms: number; 
       model: call.charge?.model ?? "unknown",
       isRetry: (call.model?.attempt ?? 1) > 1,
       failed: call.failure !== null,
+      cutOff: Finished.safeParse(call.output).data?.finishReason === "length",
       usage: Usage.safeParse(call.charge?.usage).data ?? null,
       latencyMs: timeOf(call),
       parts: composed?.parts ?? null,
@@ -305,6 +311,7 @@ export function auditUnit({ seeds, ms, events }: { seeds: string[]; ms: number; 
   const ending = Ending.safeParse(end?.input).data
   return {
     seeds: seeds.length,
+    verdicts: used.map(({ status, comparison }) => (comparison ? `${status}, ${comparison}` : status)),
     wallMs: ms,
     calls,
     retrieval: auditRetrieval(recorded, timeOf),
@@ -351,7 +358,7 @@ export const Loss = {
   NotShown: "5 opened but in no request",
   NotExpanded: "6 the intermediate was shown, the next hop was never returned",
   NotUsed: "7 or 8 shown but not adopted: misread, or reasoning failed",
-  Budget: "9 a limit ended the exploration",
+  Budget: "9 a limit ended the exploration, or the answer was lost",
   Insufficient: "10 the evidence cannot decide it",
 } as const
 export type Loss = (typeof Loss)[keyof typeof Loss]
@@ -360,6 +367,8 @@ export type LossFinding = { isMiss: boolean; factors: Loss[]; evidence: { id: st
 
 // Several factors can hold, and their order is no ranking. None is named for an expectation that was met.
 export function lossesOf(score: ExpectationScore, units: UnitAudit[]): LossFinding {
+  // Without a valid last answer nothing was adopted, and that says nothing about how the evidence was read.
+  const isAnswerLost = units.length > 0 && units.every(({ calls }) => calls.findLast(({ operation }) => operation !== Operation.Embedding)?.failed)
   const isSearchable = units.some(({ retrieval }) => retrieval.searches > retrieval.unansweredSearches)
   const { expected, outcome, association } = score
   const missedLink = association !== null && [Finding.Missed, Finding.Part].some(finding => finding === association.finding)
@@ -369,7 +378,8 @@ export function lossesOf(score: ExpectationScore, units: UnitAudit[]): LossFindi
   const factors = new Set<Loss>()
   // Helpful evidence counts only where the change is reached through it.
   const counted = evidence.filter(({ need }) => need === "required" || missedLink)
-  for (const { loss } of counted) if (loss) factors.add(loss)
+  for (const { loss } of counted) if (loss && !(isAnswerLost && loss === Loss.NotUsed)) factors.add(loss)
+  if (isAnswerLost) factors.add(Loss.Budget)
   if (association?.relationship === "missing") factors.add(Loss.Absent)
   const shown = counted.some(({ loss }) => loss === null || loss === Loss.NotUsed)
   if (missedLink && shown && counted.some(({ loss }) => loss === Loss.NotRetrieved)) factors.add(Loss.NotExpanded)
