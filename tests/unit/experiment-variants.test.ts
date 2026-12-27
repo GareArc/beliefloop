@@ -76,6 +76,12 @@ describe("the wrapper of the reasoning experiments", () => {
     expect(results[0]).toMatchObject({ output: { results: [{ seed: "S1" }, { seed: "S2" }] } })
   })
 
+  test("A separate answer covers all Seeds in the conversation of the exploration", async () => {
+    const { asked } = await investigate(VARIANTS["answers-low"]!, [requestOf(situation("Investigate with the tools, or answer now if this is enough. The answer needs exactly one result for each of S1, S2."), 1)], each)
+    expect(asked).toHaveLength(2)
+    expect(String(asked[1]!.request.messages.at(-1)!.content)).toEndWith("exactly one result for each of S1, S2.")
+  })
+
   test("Recorded rounds are replayed without a call, and then only the last two calls are left", async () => {
     const snapshot: Snapshot = { run: "r", scenario: "case", seeds: ["a"], plan: { seeds: [] }, rounds: [[{ id: "1", name: "search", input: {} }]] }
     const { asked, results, left } = await investigate(VARIANTS.final!, [{ ...requestOf("plan"), purpose: ModelPurpose.Planning }, requestOf(situation("x"), 1), requestOf(situation(FINAL))], each, snapshot)

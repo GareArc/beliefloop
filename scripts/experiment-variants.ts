@@ -44,6 +44,8 @@ export type Variant = {
   isNear?: true
   // One final answer per Seed, all from the same evidence.
   isIndependent?: true
+  // The exploration ends without results, and one more request asks for all of them.
+  isSeparate?: true
   // What counts toward the token limit: every token as today, or a cached one as a fiftieth.
   counts?: "all" | "new"
   // An answer that was cut off is asked for once more without reasoning, from a budget of its own.
@@ -68,6 +70,7 @@ export const VARIANTS: Record<string, Variant> = {
   "count-new-reserve": { why: "Both", counts: "new", hasReserve: true },
   "shared-each": { why: "One exploration for the group, then one answer per Seed from the same evidence. Counts new tokens, because it reads the same evidence again", isIndependent: true, counts: "new" },
   "shared-each-low": { why: "The same, with low effort in the answers", isIndependent: true, counts: "new", effort: "low" },
+  "answers-low": { why: "Exploration as today, then one answer for all Seeds with low effort", isSeparate: true, effort: "low" },
   "low-everywhere": { why: "Less reasoning in every call", effort: "low", effortIn: "everything" },
   // Final answers from recorded evidence, and live where that says so
   "final": { why: "The final answer as implemented" },
@@ -205,13 +208,14 @@ export function vary(create: (ports: Ports) => Investigator, { read, gateway }: 
           // The answers to the single Seeds come after the exploration and never compete with it for calls.
           const spare: RunAllowance = { ...context.allowance, remaining: () => ({ tokens: MANY, modelCalls: MANY }), recordUsage: usage => (limits ?? context.allowance).recordUsage(usage) }
           if (!isFinal) {
-            const isShared = variant.isIndependent === true && request.purpose !== ModelPurpose.Planning && shared.length > 1
+            const isShared = request.purpose !== ModelPurpose.Planning && (variant.isSeparate === true || (variant.isIndependent === true && shared.length > 1))
             // The request for the results goes, or the model writes them all before it is asked for each.
             const exploring = isShared ? { ...request, messages: request.messages.map(message => (message.role === "user" ? { ...message, content: message.content.replace(ASKED_TO_EXPLORE, ONLY_EXPLORE) } : message)) } : request
             if (isShared && !textOf(exploring).includes(ONLY_EXPLORE)) throw new Error("The request to explore has another form than the experiment expects")
             const result = await ask(exploring)
             if (!isShared || result.type !== "output") return result
             // The conversation goes on, so that the vendor has the evidence in its cache.
+            if (!variant.isIndependent) return ask(askedForAll(exploring, shared), effort, { ...inside, allowance: spare })
             return answerEach({ ...exploring, maxOutputTokens: ANSWER_TOKENS }, shared, asked => ask(asked, effort, { ...inside, allowance: spare }))
           }
           setting.sawEvidence(new Bun.CryptoHasher("sha256").update(textOf(request)).digest("hex").slice(0, 16))
@@ -259,14 +263,19 @@ function createReplay({ plan, rounds }: Snapshot) {
   }
 }
 
+const appended = (messages: ModelMessage[], content: string): ModelMessage[] => {
+  const last = messages.at(-1)
+  return last?.role === "user" ? [...messages.slice(0, -1), { role: "user", content: `${last.content}\n\n${content}` }] : [...messages, { role: "user", content }]
+}
+const askedForAll = <T>(request: GenerationRequest<T>, seeds: string[]): GenerationRequest<T> => ({
+  ...request, messages: appended(request.messages, `The investigation is over. Do not search further. Answer now with exactly one result for each of ${seeds.join(", ")}.`),
+})
+
 // The first answer fills the vendor's cache with the shared part, and the others follow at the same time. A Seed whose answer
 // is lost has no result, so the Investigator repairs that Seed alone.
 async function answerEach<T>(request: GenerationRequest<T>, seeds: string[], answer: (request: GenerationRequest<T>) => Promise<GenerationResult<T>>): Promise<GenerationResult<T>> {
-  const last = request.messages.at(-1)
-  const only = (seed: string): ModelMessage[] => {
-    const content = `This answer is for ${seed} alone: give exactly one result, for ${seed}. The other Seeds are answered separately from the same records. Use whatever they show. Do not search further.`
-    return last?.role === "user" ? [...request.messages.slice(0, -1), { role: "user", content: `${last.content}\n\n${content}` }] : [...request.messages, { role: "user", content }]
-  }
+  const only = (seed: string) =>
+    appended(request.messages, `This answer is for ${seed} alone: give exactly one result, for ${seed}. The other Seeds are answered separately from the same records. Use whatever they show. Do not search further.`)
   const one = (seed: string) =>
     answer({ ...request, messages: only(seed), maxOutputTokens: ANSWER_TOKENS }).catch((error: unknown) => {
       if (error instanceof OperationError && (error.code === OperationErrorCode.TruncatedOutput || error.code === OperationErrorCode.MalformedOutput)) return null
