@@ -31,12 +31,12 @@ export const STATUS_REASON_LABELS: Record<StatusReason, string> = {
   queued: "Queued to start",
   retry_scheduled: "Automatic retry scheduled",
   repository_paused: "Waiting while repository is paused",
-  allowance_used: "Hourly seed allowance reached",
+  allowance_used: "Hourly analysis limit reached",
   some_failed: "Some inputs failed and need retry",
   last_task_failed: "Last task ended without a result",
   nothing_left: "Nothing left in queue",
 
-  withheld: "Private review state withheld",
+  withheld: "Pending internal reviews are not shown",
 }
 
 export const NEXT_ACTION_LABELS: Record<NextActionCode, string> = {
@@ -44,7 +44,7 @@ export const NEXT_ACTION_LABELS: Record<NextActionCode, string> = {
   correct_model_configuration: "Correct model configuration and restart the server",
   store_model_key: "Store a model API key in workspace settings",
   change_model_settings: "Update model configuration in workspace settings",
-  turn_on_background_work: "Enable BACKGROUND_WORK and restart the server",
+  turn_on_background_work: "Enable background processing and restart the server",
   restore_memory_database: "Restore the memory database so search index sync resumes",
   set_github_token: "Configure a GitHub token for private repositories or higher rate limits",
   add_document: "Add a team document",

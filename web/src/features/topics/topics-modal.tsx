@@ -22,11 +22,7 @@ function TopicRow({ topic, isPending, onSelect, onTogglePin }: { topic: TopicSum
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
             <strong className="truncate text-sm font-semibold text-foreground">{topic.name}</strong>
-            {topic.unreadPriority > 0 && (
-              <span className="flex-none rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-purple tabular-nums">
-                {topic.unreadPriority} unread
-              </span>
-            )}
+            {topic.unreadPriority > 0 && <span className="flex-none text-xs font-medium text-purple tabular-nums">· {topic.unreadPriority} unread</span>}
           </span>
           {topic.description && <span className="line-clamp-1 text-xs text-secondary-text">{topic.description}</span>}
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -116,9 +112,9 @@ export function TopicsModal() {
       open={open}
       onOpenChange={handleOpenChange}
       title={
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-baseline gap-2">
           <span>All topics</span>
-          {total !== undefined && <span className="rounded-full bg-inset px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{total}</span>}
+          {total !== undefined && <span className="text-xs font-normal text-muted-foreground tabular-nums">{total}</span>}
         </span>
       }
       description="Browse active topics, pin favorites to the sidebar, or filter findings by topic."

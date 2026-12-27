@@ -47,22 +47,9 @@ export function MemberAvatar({
   const sizeClass = size === "lg" ? "size-[30px] text-[0.75rem]" : size === "xs" ? "size-[18px] text-[0.625rem]" : "size-[21px] text-[0.6875rem]"
   const avatarUrl = member?.avatarUrl ?? null
   const [failedUrl, setFailedUrl] = useState<string | null>(null)
+  const [loadedUrl, setLoadedUrl] = useState<string | null>(null)
   const isFailed = avatarUrl !== null && (failedAvatarUrls.has(avatarUrl) || failedUrl === avatarUrl)
-
-  if (avatarUrl && !isFailed) {
-    return (
-      <img
-        src={avatarUrl}
-        alt=""
-        aria-hidden="true"
-        onError={() => {
-          failedAvatarUrls.add(avatarUrl)
-          setFailedUrl(avatarUrl)
-        }}
-        className={cn("flex-none rounded-full object-cover", sizeClass, className)}
-      />
-    )
-  }
+  const isLoaded = avatarUrl !== null && loadedUrl === avatarUrl
 
   const letters = initialsOf(displayName)
   return (
@@ -70,13 +57,25 @@ export function MemberAvatar({
       aria-hidden="true"
       title={displayName || "Member"}
       className={cn(
-        "inline-flex flex-none items-center justify-center rounded-full font-semibold leading-none",
+        "relative inline-flex flex-none items-center justify-center overflow-hidden rounded-full font-semibold leading-none",
         sizeClass,
         seed ? hashTone(seed) : "bg-hover text-muted-foreground",
         className,
       )}
     >
       {letters || <UserRound className="size-3.5" />}
+      {avatarUrl && !isFailed && (
+        <img
+          src={avatarUrl}
+          alt=""
+          onLoad={() => setLoadedUrl(avatarUrl)}
+          onError={() => {
+            failedAvatarUrls.add(avatarUrl)
+            setFailedUrl(avatarUrl)
+          }}
+          className={cn("absolute inset-0 size-full object-cover transition-opacity duration-150", isLoaded ? "opacity-100" : "opacity-0")}
+        />
+      )}
     </span>
   )
 }

@@ -25,6 +25,19 @@ function sourceKindMeta(mediaType: string, location: string): { label: string; t
   return { label: "Captured source", toneClass: "text-secondary-text" }
 }
 
+function formatMediaTypeLabel(mediaType: string): string {
+  switch (mediaType) {
+    case "text/x-diff":
+      return "Unified diff"
+    case "text/markdown":
+      return "Markdown"
+    case "text/plain":
+      return "Plain text"
+    default:
+      return mediaType
+  }
+}
+
 export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
   const navigate = useNavigate()
   const pushInspect = useUiStore(state => state.pushInspect)
@@ -191,9 +204,9 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
               </div>
               <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2 last:pb-0">
                 <dt className="text-muted-foreground">Format</dt>
-                <dd className="font-mono text-xs text-secondary-text">
-                  {source.media_type}
-                  {detail?.lineCount !== null && detail?.lineCount !== undefined && ` · ${detail.lineCount} lines`}
+                <dd className="text-foreground">
+                  {formatMediaTypeLabel(source.media_type)}
+                  {detail?.lineCount !== null && detail?.lineCount !== undefined && ` · ${detail.lineCount} ${detail.lineCount === 1 ? "line" : "lines"}`}
                 </dd>
               </div>
             </dl>
@@ -208,6 +221,10 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
                 <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
                   <dt className="text-muted-foreground">Snapshot ID</dt>
                   <dd className="break-all font-mono text-secondary-text">{detail?.displayId ? `${detail.displayId} (${source.id})` : source.id}</dd>
+                </div>
+                <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
+                  <dt className="text-muted-foreground">Media type</dt>
+                  <dd className="font-mono text-secondary-text">{source.media_type}</dd>
                 </div>
                 <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
                   <dt className="text-muted-foreground">Content hash</dt>

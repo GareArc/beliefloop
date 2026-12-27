@@ -154,7 +154,7 @@ export function FindingDetail({ ticketId, mode, isNarrow, onBack }: { ticketId: 
                     <span aria-hidden="true" className="text-muted-foreground/55">
                       ·
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-secondary-text">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-green">
                       <Lock aria-hidden="true" className="size-3" />
                       Resolved
                     </span>

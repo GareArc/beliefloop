@@ -39,7 +39,7 @@ function MemberRow({
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="truncate text-sm font-semibold text-foreground">{member.name}</strong>
-          {isSelf && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-purple">You</span>}
+          {isSelf && <span className="text-xs font-medium text-purple">You</span>}
           {!member.isActive && <span className="rounded-full bg-conflict-soft px-2 py-0.5 text-[11px] font-semibold text-conflict">Disabled</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -153,7 +153,7 @@ export function MembersWorkspace() {
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Members</h1>
         {directoryQuery.data && (
-          <span className="rounded-full bg-inset px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {activeCount} active · {adminCount} {adminCount === 1 ? "Admin" : "Admins"}
           </span>
         )}
@@ -164,10 +164,7 @@ export function MembersWorkspace() {
           {isSimulated && (
             <div className="flex items-start gap-2.5 rounded-[10px] border border-hairline bg-inset px-4 py-3 text-xs text-secondary-text">
               <Info aria-hidden="true" className="mt-0.5 size-4 flex-none text-purple" />
-              <span>
-                This server is using simulated members. Role and account status changes require real Google sign-in accounts and will return an unsupported
-                error here.
-              </span>
+              <span>Preview mode uses simulated members. Role and account status changes are only available with Google sign-in accounts.</span>
             </div>
           )}
 

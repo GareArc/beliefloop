@@ -36,7 +36,7 @@ import { useUiStore } from "@/store/ui"
 const REPO_NAME_PATTERN = /^[\w.-]+\/[\w.-]+$/
 const PR_STATE_FILTERS: Array<{ id: IntakeState | "all"; label: string }> = [
   { id: "all", label: "All" },
-  { id: IntakeState.Admitted, label: "Admitted" },
+  { id: IntakeState.Admitted, label: "Recorded" },
   { id: IntakeState.Pending, label: "Pending" },
   { id: IntakeState.Empty, label: "No beliefs" },
   { id: IntakeState.Failed, label: "Failed" },
@@ -145,7 +145,7 @@ function PullRequestDetailDrawer({ target, onClose }: { target: { repository: st
               <div role="alert" className="flex items-start gap-2.5 rounded-[8px] border border-destructive/25 bg-red-bg px-3.5 py-3 text-xs text-destructive">
                 <AlertCircle aria-hidden="true" className="mt-0.5 size-4 flex-none" />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-semibold">Processing failed ({pr.processing.failure.code})</p>
+                  <p className="font-semibold">Processing failed</p>
                   <p className="leading-relaxed">{pr.processing.failure.message}</p>
                 </div>
               </div>
@@ -286,21 +286,25 @@ function RepositoryCard({
         {/* Header row */}
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <GitPullRequest aria-hidden="true" className="size-4 flex-none text-observed" />
-              <h3 className="font-mono text-sm font-semibold text-foreground">{repo.repository}</h3>
-              <a
-                href={repo.url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Open ${repo.repository} on GitHub`}
-                className="inline-flex items-center text-icon hover:text-foreground"
-              >
-                <ExternalLink aria-hidden="true" className="size-3.5" />
-              </a>
-              <span className="rounded bg-inset px-1.5 py-0.5 font-mono text-[11px] text-secondary-text">{repo.branch}</span>
-              <OperationalStateBadge state={repo.status.state} />
-              <span className="text-xs font-medium text-secondary-text">{REPOSITORY_REASON_LABELS[repo.status.reason]}</span>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="inline-flex items-center gap-1.5">
+                <GitPullRequest aria-hidden="true" className="size-4 flex-none text-observed" />
+                <h3 className="font-mono text-sm font-semibold text-foreground">{repo.repository}</h3>
+                <a
+                  href={repo.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={`Open ${repo.repository} on GitHub`}
+                  className="inline-flex items-center text-icon hover:text-foreground"
+                >
+                  <ExternalLink aria-hidden="true" className="size-3.5" />
+                </a>
+                <span className="font-mono text-xs text-muted-foreground">({repo.branch})</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <OperationalStateBadge state={repo.status.state} />
+                <span className="text-xs text-secondary-text">{REPOSITORY_REASON_LABELS[repo.status.reason]}</span>
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -368,7 +372,7 @@ function RepositoryCard({
                     checkMutation.mutate(
                       { params, body: {} },
                       {
-                        onSuccess: updated => showToast(`Access check for ${repo.repository}: ${updated.access.status}`),
+                        onSuccess: updated => showToast(`${repo.repository}: ${ACCESS_LABELS[updated.access.status].label}`),
                         onError: error => showToast(error.message),
                       },
                     )
@@ -509,7 +513,7 @@ function RepositoryCard({
           </button>
 
           <div className="ml-auto flex flex-wrap items-center gap-2.5 text-muted-foreground tabular-nums">
-            <span className="text-green">{repo.pullRequests.admitted} admitted</span>
+            <span className="text-green">{repo.pullRequests.admitted} recorded</span>
             {repo.pullRequests.pending > 0 && (
               <span className="text-purple">
                 {repo.pullRequests.pending} pending
@@ -660,7 +664,7 @@ function RepositoryCard({
       >
         <ModalBody className="space-y-2">
           <p className="text-sm leading-relaxed text-secondary-text">
-            Archiving hides <strong>{repo.repository}</strong> from the active list and stops future collection. All admitted Beliefs, sources, and findings
+            Archiving hides <strong>{repo.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and findings
             remain readable, and you can restore the repository later.
           </p>
           {archiveMutation.error && <ApiErrorBanner error={archiveMutation.error} />}

@@ -21,8 +21,8 @@ function summarizeWork(counts: WorkCounts): string {
   const parts: string[] = []
   if (counts.running > 0) parts.push(`${counts.running} running`)
   if (counts.waiting > 0) parts.push(`${counts.waiting} waiting`)
-  if (counts.admitted > 0) parts.push(`${counts.admitted} admitted`)
-  if (counts.empty > 0) parts.push(`${counts.empty} empty`)
+  if (counts.admitted > 0) parts.push(`${counts.admitted} recorded`)
+  if (counts.empty > 0) parts.push(`${counts.empty} no beliefs`)
   if (counts.failed > 0) parts.push(`${counts.failed} failed`)
   return parts.length > 0 ? parts.join(" · ") : "None yet"
 }
@@ -108,9 +108,9 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   state={setup.steps.guidance.state}
                   summary={
                     setup.steps.guidance.guidanceDocuments > 0
-                      ? `${setup.steps.guidance.guidanceDocuments} guidance document(s) · ${setup.steps.guidance.documents} total document(s).`
+                      ? `${setup.steps.guidance.guidanceDocuments} guidance ${setup.steps.guidance.guidanceDocuments === 1 ? "document" : "documents"} · ${setup.steps.guidance.documents} total.`
                       : setup.steps.guidance.documents > 0
-                        ? `${setup.steps.guidance.documents} document(s) uploaded, none marked as guidance yet. Recommended for stronger comparisons, or skip for now.`
+                        ? `${setup.steps.guidance.documents} ${setup.steps.guidance.documents === 1 ? "document" : "documents"} uploaded, none marked as guidance yet. Recommended for stronger comparisons, or skip for now.`
                         : "A document stating agreed team rules gives later findings a baseline to compare against. Recommended, and optional—you can skip and add one later."
                   }
                   needs={setup.steps.guidance.needs}
@@ -153,7 +153,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   state={setup.steps.knowledge.state}
                   summary={
                     setup.steps.knowledge.activeBeliefs > 0 || setup.steps.knowledge.retiredBeliefs > 0
-                      ? `${setup.steps.knowledge.activeBeliefs} active Belief(s), ${setup.steps.knowledge.retiredBeliefs} retired.`
+                      ? `${setup.steps.knowledge.activeBeliefs} active ${setup.steps.knowledge.activeBeliefs === 1 ? "Belief" : "Beliefs"}, ${setup.steps.knowledge.retiredBeliefs} retired.`
                       : "Beliefs appear automatically once submitted documents or pull requests are read."
                   }
                   needs={setup.steps.knowledge.needs}
@@ -269,8 +269,10 @@ function SetupStepRow({
           <div className="flex flex-wrap items-center gap-2">
             <Icon className="size-4 text-muted-foreground" />
             <strong className="text-sm font-semibold text-foreground">{title}</strong>
-            {recommended && <Badge variant="purple">Recommended · optional</Badge>}
-            <Badge variant={isDone ? "success" : isBlocked ? "warning" : isRunning ? "purple" : "neutral"}>{STEP_STATE_LABEL[state]}</Badge>
+            {recommended && <span className="text-xs font-medium text-purple">Recommended · optional</span>}
+            <Badge variant={isDone ? "success" : isBlocked ? "warning" : isRunning ? "purple" : "neutral"} className="ml-auto">
+              {STEP_STATE_LABEL[state]}
+            </Badge>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">{summary}</p>
         </div>

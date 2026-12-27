@@ -172,7 +172,7 @@ export function SystemStatusPill({
         >
           <div className="flex items-center justify-between gap-2 border-b border-hairline-subtle px-4 py-2.5">
             <span className="text-xs font-semibold text-foreground">System status</span>
-            <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+            <span className="text-xs text-muted-foreground tabular-nums">
               {items.length} active {items.length === 1 ? "item" : "items"}
             </span>
           </div>
@@ -222,7 +222,7 @@ export function SystemStatusPill({
           </ul>
 
           <p className="border-t border-hairline-subtle bg-inset px-4 py-2 text-[11px] leading-relaxed text-muted-foreground">
-            Status reflects recorded server operations only. Private review disposition is withheld, and an idle system does not prove agreement.
+            Reflects recorded server tasks only. Pending internal reviews are not shown here, and an idle system does not prove agreement.
           </p>
         </Popover.Content>
       </Popover.Portal>

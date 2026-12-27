@@ -61,8 +61,8 @@ function BeliefRowItem({ belief, selected, onSelect }: { belief: BeliefSummary; 
           {belief.claim}
         </span>
         {showConf && (
-          <span className="flex-none whitespace-nowrap rounded-[4px] bg-accent px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-            {belief.confidence === "low" ? "Low" : "Medium"}
+          <span className={cn("flex-none whitespace-nowrap text-[11px] font-medium", belief.confidence === "low" ? "text-warning" : "text-muted-foreground")}>
+            {belief.confidence === "low" ? "Low confidence" : "Medium"}
           </span>
         )}
       </span>

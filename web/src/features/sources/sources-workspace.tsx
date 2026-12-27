@@ -56,14 +56,7 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
             <GitPullRequest aria-hidden="true" className="size-4" />
             <span>GitHub pull requests</span>
             {repoCount !== undefined && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 text-[11px] tabular-nums",
-                  activeTab === "github" ? "bg-accent text-purple" : "bg-inset text-muted-foreground",
-                )}
-              >
-                {repoCount}
-              </span>
+              <span className={cn("text-xs font-normal tabular-nums", activeTab === "github" ? "text-purple/80" : "text-muted-foreground")}>{repoCount}</span>
             )}
           </button>
 
@@ -80,14 +73,7 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
             <FileText aria-hidden="true" className="size-4" />
             <span>Team documents</span>
             {docCount !== undefined && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 text-[11px] tabular-nums",
-                  activeTab === "documents" ? "bg-accent text-purple" : "bg-inset text-muted-foreground",
-                )}
-              >
-                {docCount}
-              </span>
+              <span className={cn("text-xs font-normal tabular-nums", activeTab === "documents" ? "text-purple/80" : "text-muted-foreground")}>{docCount}</span>
             )}
           </button>
         </div>

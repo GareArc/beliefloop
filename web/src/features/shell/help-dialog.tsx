@@ -11,7 +11,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What if conclusion processing reports 'No new belief' or 'Failed'?",
-    a: "'No new belief' means the recorded conclusion contained no new assertion to admit—your words remain preserved. If processing failed transiently, any member can retry from the resolution card without reopening the finding.",
+    a: "'No new belief' means the recorded conclusion contained no new rule to save—your words remain preserved. If processing failed transiently, any member can retry from the resolution card without reopening the finding.",
   },
   {
     q: "How are Beliefs updated over time?",
@@ -19,7 +19,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What does an empty Inbox or idle investigation mean?",
-    a: "Neither proves that everything agrees. Review disposition for private candidates is withheld, and zero findings is a valid outcome.",
+    a: "Neither proves that everything agrees. Pending internal reviews are not shown here, and zero findings is a valid outcome.",
   },
 ] as const
 

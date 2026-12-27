@@ -174,16 +174,6 @@ function DocumentVersionDrawer({
                     <span>Team guidance</span>
                   </span>
                 )}
-                {versionData.maintenance && (
-                  <span
-                    className={cn(
-                      "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-                      versionData.maintenance === "done" ? "bg-match-soft text-green" : "bg-inset text-secondary-text",
-                    )}
-                  >
-                    {versionData.maintenance === "done" ? "Guidance check done" : "Guidance check pending"}
-                  </span>
-                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -210,6 +200,16 @@ function DocumentVersionDrawer({
                 <span>
                   Added <RelativeTime value={versionData.addedAt} compact />
                 </span>
+                {versionData.maintenance && (
+                  <>
+                    <span aria-hidden="true" className="opacity-55">
+                      ·
+                    </span>
+                    <span className={versionData.maintenance === "done" ? "text-green" : "text-purple"}>
+                      {versionData.maintenance === "done" ? "Guidance check done" : "Guidance check pending"}
+                    </span>
+                  </>
+                )}
               </div>
 
               <p className="text-xs text-secondary-text">{versionData.coverage}</p>
@@ -219,7 +219,7 @@ function DocumentVersionDrawer({
               <div role="alert" className="flex items-start gap-2.5 rounded-[8px] border border-destructive/25 bg-red-bg px-3.5 py-3 text-xs text-destructive">
                 <AlertCircle aria-hidden="true" className="mt-0.5 size-4 flex-none" />
                 <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-semibold">Processing failed ({versionData.processing.failure.code})</p>
+                  <p className="font-semibold">Processing failed</p>
                   <p className="leading-relaxed">{versionData.processing.failure.message}</p>
                 </div>
               </div>
@@ -369,7 +369,7 @@ function DocumentUploadDrawer({
   const buildContent = (): DocumentContentInput | null => {
     if (inputMode === "file") {
       if (!chosenFile) {
-        setClientError("Select a UTF-8 Markdown or plain text file first.")
+        setClientError("Select a Markdown or plain text file first.")
         return null
       }
       return { base64: chosenFile.base64 }
@@ -464,7 +464,7 @@ function DocumentUploadDrawer({
       open={open}
       onOpenChange={next => !next && handleClose()}
       title={targetDocument ? `Add version · ${targetDocument}` : "Add team document"}
-      description="Upload or paste UTF-8 Markdown or plain text, preview exact captured lines, and submit."
+      description="Upload or paste Markdown or plain text, preview captured lines, and submit."
       modalStyle="sheet-right"
       locked={isSubmitting}
     >
@@ -473,8 +473,8 @@ function DocumentUploadDrawer({
           <div className="flex items-start gap-2 rounded-[8px] bg-inset px-3 py-2 text-xs text-secondary-text">
             <Info aria-hidden="true" className="mt-0.5 size-3.5 flex-none text-purple" />
             <span>
-              Supports {capabilities.formats.flatMap(item => item.extensions).join(", ")} ({capabilities.encoding}), up to{" "}
-              <strong>{formatBytes(capabilities.maxBytes)}</strong>. Citations reference exact line numbers.
+              Supports {capabilities.formats.flatMap(item => item.extensions).join(", ")} up to <strong>{formatBytes(capabilities.maxBytes)}</strong>. Citations
+              reference exact line numbers.
             </span>
           </div>
         )}
@@ -616,7 +616,7 @@ function DocumentUploadDrawer({
                 <span>Mark as team guidance</span>
               </div>
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Leave off for ordinary reference docs. Enable for authoritative team rules so Dream checks older Beliefs against new versions.
+                Leave off for ordinary reference docs. Enable for authoritative team rules so older Beliefs are automatically checked against new versions.
               </p>
             </div>
             <Switch checked={guidance} onCheckedChange={setGuidance} label="Mark as team guidance" />
@@ -631,8 +631,12 @@ function DocumentUploadDrawer({
           <section className="space-y-2.5 rounded-[10px] border border-hairline bg-card p-3.5">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold text-foreground">Capture preview</span>
-              <span className="rounded bg-inset px-1.5 py-0.5 text-[11px] text-secondary-text">
-                {previewData.format === "markdown" ? "Markdown" : "Plain text"}
+              <span aria-hidden="true" className="text-muted-foreground opacity-55">
+                ·
+              </span>
+              <span className="text-secondary-text">{previewData.format === "markdown" ? "Markdown" : "Plain text"}</span>
+              <span aria-hidden="true" className="text-muted-foreground opacity-55">
+                ·
               </span>
               <span className="text-muted-foreground tabular-nums">
                 {previewData.lines} {previewData.lines === 1 ? "line" : "lines"} · {formatBytes(previewData.bytes)}
@@ -717,7 +721,7 @@ function DocumentCard({
           <span className="min-w-0 flex-1 space-y-1">
             <span className="flex flex-wrap items-center gap-2">
               <strong className="truncate text-sm font-semibold text-foreground">{doc.name}</strong>
-              <span className="rounded bg-inset px-1.5 py-0.5 font-mono text-[11px] text-secondary-text">v{latest.version}</span>
+              <span className="font-mono text-xs text-muted-foreground">v{latest.version}</span>
               {doc.guidance && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-purple">
                   <Sparkles aria-hidden="true" className="size-3" />
@@ -725,7 +729,7 @@ function DocumentCard({
                 </span>
               )}
               <OperationalStateBadge state={latest.status.state} />
-              <span className="text-xs font-medium text-secondary-text">{PROCESSING_REASON_LABELS[latest.status.reason]}</span>
+              <span className="text-xs text-secondary-text">{PROCESSING_REASON_LABELS[latest.status.reason]}</span>
             </span>
 
             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
@@ -804,18 +808,18 @@ function DocumentCard({
 
       {setGuidanceMutation.error && <ApiErrorBanner error={setGuidanceMutation.error} />}
 
-      {/* Version pills */}
-      <div className="flex flex-wrap items-center gap-1.5 border-t border-hairline-subtle pt-2.5">
-        <span className="text-[11px] font-medium text-muted-foreground">Versions:</span>
+      {/* Version links */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline-subtle pt-2.5 text-xs">
+        <span className="text-muted-foreground">Versions</span>
         {doc.versions.map(ver => (
           <button
             key={ver.version}
             type="button"
             onClick={() => onInspectVersion({ document: doc.name, version: ver.version })}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border border-hairline bg-inset px-2 py-0.5 text-xs text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
+            className="inline-flex cursor-pointer items-center gap-1 text-secondary-text underline-offset-2 hover:text-purple hover:underline"
           >
-            <span className="font-mono text-[11px] font-semibold">v{ver.version}</span>
-            <span className="text-[11px] text-muted-foreground">{PROCESSING_REASON_LABELS[ver.status.reason]}</span>
+            <span className="font-mono font-semibold">v{ver.version}</span>
+            <span className="text-muted-foreground">({PROCESSING_REASON_LABELS[ver.status.reason]})</span>
           </button>
         ))}
       </div>
@@ -838,11 +842,11 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
         <div className="text-xs text-muted-foreground">
           {capabilities ? (
             <span>
-              Accepts {capabilities.formats.flatMap(item => item.extensions).join(", ")} in {capabilities.encoding}, up to{" "}
-              <strong>{formatBytes(capabilities.maxBytes)}</strong>. Admitted versions stay permanently as traceable evidence.
+              Accepts {capabilities.formats.flatMap(item => item.extensions).join(", ")} up to <strong>{formatBytes(capabilities.maxBytes)}</strong>. Uploaded
+              versions remain permanently as traceable evidence.
             </span>
           ) : (
-            <span>Upload UTF-8 Markdown or plain text documents as workspace evidence or team guidance.</span>
+            <span>Upload Markdown or plain text documents as workspace evidence or team guidance.</span>
           )}
         </div>
 

@@ -4,11 +4,11 @@ import { PersonLabel } from "@/components/domain/member-avatar"
 import { cn } from "@/lib/utils"
 
 const SYSTEM_ACTOR_LABELS: Record<string, string> = {
-  investigator: "Investigator",
-  skeptic: "Skeptic",
-  provider: "Provider",
-  dream: "Dream",
-  runtime: "Runtime",
+  investigator: "Analysis",
+  skeptic: "Review engine",
+  provider: "Source intake",
+  dream: "Knowledge maintenance",
+  runtime: "System",
 }
 
 export function formatActorKind(kind: string): string {
