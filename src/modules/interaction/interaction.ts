@@ -103,7 +103,7 @@ export type Interaction = TicketPublisher &
     search(query: FindingSearch): Promise<RankedRows>
     count(filters?: FindingFilters): Promise<FindingCounts>
     // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
-    // directly, the oldest first.
+    // directly.
     citing(evidence: CitedEvidence, options?: CitingOptions): Promise<Id[]>
     // For the topic catalog: the Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a
     // person none is unread.

@@ -202,7 +202,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return counts!
     },
 
-    async citing(evidence, { except = {}, limit } = {}) {
+    async citing(evidence, { except = {}, limit, order = FindingOrder.Oldest } = {}) {
       const named = isNaming(evidence)
       if (!named) return []
       const refused = isNaming(except)
@@ -211,7 +211,7 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
           .select({ id: tickets.id })
           .from(tickets)
           .where(and(named, refused && not(refused)))
-          .orderBy(asc(tickets.publishedAt), asc(tickets.id))
+          .orderBy(...SORTING[order])
         return limit === undefined ? found : found.limit(limit)
       })
       return rows.map(({ id }) => id)
