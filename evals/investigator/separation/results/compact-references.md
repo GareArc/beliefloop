@@ -55,11 +55,19 @@ Each arm answers first. `final` answers again if the first answer needed a repai
 
 | Category | final | compact | compact-low | low |
 |---|---:|---:|---:|---:|
-| human review | 6/6 | 6/6 | 4/6 | 6/6 |
-| insufficient | 13/14 | 12/14 | 10/14 | 12/14 |
-| needless-question | 12/12 | 10/12 | 10/12 | 12/12 |
-| ref-ambiguous | 13/14 | 12/14 | 10/14 | 12/14 |
-| ref-identifiers | 18/18 | 16/18 | 14/18 | 18/18 |
+| conflict | 4/4 | 4/4 | 4/4 | 4/4 |
+| exception | 2/2 | 2/2 | 1/2 | 2/2 |
+| human review | 2/2 | 2/2 | 2/2 | 2/2 |
+| indirect | 8/8 | 8/8 | 6/8 | 8/8 |
+| insufficient | 4/4 | 4/4 | 4/4 | 4/4 |
+| needless-question | 9/10 | 6/10 | 6/10 | 8/10 |
+| ref-alternative | 2/2 | 2/2 | 2/2 | 2/2 |
+| ref-ambiguous | 4/4 | 4/4 | 4/4 | 4/4 |
+| ref-counterevidence | 7/8 | 6/8 | 6/8 | 6/8 |
+| ref-duplicate | 7/8 | 6/8 | 6/8 | 6/8 |
+| ref-identifiers | 14/14 | 12/14 | 10/14 | 14/14 |
+| ref-qualifying | 2/2 | 2/2 | 1/2 | 2/2 |
 | ref-rejected | 6/6 | 4/6 | 4/6 | 6/6 |
-| similar-entities | 6/6 | 4/6 | 4/6 | 6/6 |
-| temporal | 6/6 | 6/6 | 6/6 | 6/6 |
+| ref-shared | 8/8 | 8/8 | 6/8 | 8/8 |
+| similar-entities | 2/2 | 0/2 | 0/2 | 2/2 |
+| temporal | 8/8 | 8/8 | 8/8 | 8/8 |

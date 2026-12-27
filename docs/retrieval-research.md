@@ -2,7 +2,7 @@
 
 **Question.** Can a growing Belief Space find relevant records and paths of several steps by computation and cheap local judgments, so that a generative model is only needed where the whole situation has to be weighed?
 
-This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../evals/investigator/baseline/README.md) and [granularity, budget and reasoning](../evals/investigator/reasoning/README.md).
+This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../evals/investigator/baseline/README.md), [granularity, budget and reasoning](../evals/investigator/reasoning/README.md) and [exploring, answering and one budget for both](../evals/investigator/separation/README.md).
 
 The work is meant to disprove its own design where it can. A negative result is a result, and the simplest variant that keeps quality wins.
 

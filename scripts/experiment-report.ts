@@ -17,8 +17,10 @@ if (!values.in || !values.out || !values.reference) throw new Error("--in, --out
 const cases = values.cases && resolve(values.cases)
 const VERSION = 3
 const home = new URL("../evals/investigator/", import.meta.url)
-const Suite = z.object({ cases: z.array(z.object({ scenario: z.string(), split: z.string(), categories: z.array(z.string()), open_labels: z.array(z.object({ topic: z.string() })).default([]) })) })
-const suite = new Map([...Suite.parse(await Bun.file(new URL("suite.json", home)).json()).cases, ...(cases ? Suite.parse(await Bun.file(`${cases}/suite.json`).json()).cases : [])].map(entry => [entry.scenario, entry]))
+const Suite = z.object({ cases: z.array(z.object({ scenario: z.string(), topic: z.string().optional(), split: z.string(), categories: z.array(z.string()), open_labels: z.array(z.object({ topic: z.string() })).default([]) })) })
+// A suite describes a scenario as a whole, or each expectation of it.
+const placeInSuite = (scenario: string, topic?: string) => (topic === undefined ? scenario : `${scenario} ${topic}`)
+const suite = new Map([...Suite.parse(await Bun.file(new URL("suite.json", home)).json()).cases, ...(cases ? Suite.parse(await Bun.file(`${cases}/suite.json`).json()).cases : [])].map(entry => [placeInSuite(entry.scenario, entry.topic), entry]))
 const price = PriceList.parse(await Bun.file(new URL("prices.json", home)).json()).models["deepseek/deepseek-flash"]!["off-peak"]!
 const [corpus, labels] = [await loadCorpus(VERSION, cases), await loadLabels(VERSION, cases)]
 
@@ -58,9 +60,9 @@ function measure(record: RunRecord) {
 type Measured = ReturnType<typeof measure>
 
 function judge(record: RunRecord) {
-  const entry = suite.get(record.scenario)
   return scoreRun(record, corpus, labels).expectations.map(score => {
     const required = score.evidence.filter(({ need }) => need === "required")
+    const entry = suite.get(placeInSuite(record.scenario, score.topic)) ?? suite.get(record.scenario)
     return {
       scenario: record.scenario, repeat: record.repeat, topic: score.topic, expected: score.expected, outcome: score.outcome, trial: score.trial, asked: score.asked, decided: score.decided,
       isOpen: entry?.open_labels.some(({ topic }) => topic === score.topic) ?? false, categories: entry?.categories ?? [], split: entry?.split ?? "private",

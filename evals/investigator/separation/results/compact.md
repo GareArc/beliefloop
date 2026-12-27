@@ -55,21 +55,25 @@ Each arm answers first. `final` answers again if the first answer needed a repai
 
 | Category | final | compact | compact-low | low |
 |---|---:|---:|---:|---:|
-| competing-directions | 3/4 | 3/4 | 3/4 | 3/4 |
-| conflict | 5/6 | 5/6 | 5/6 | 5/6 |
-| direct | 5/6 | 5/6 | 5/6 | 5/6 |
-| distractors | 12/14 | 11/14 | 11/14 | 11/14 |
-| exception | 15/18 | 12/18 | 14/18 | 15/18 |
-| false-association | 4/6 | 4/6 | 4/6 | 4/6 |
-| human review | 5/6 | 4/6 | 4/6 | 4/6 |
-| indirect | 2/6 | 2/6 | 2/6 | 2/6 |
-| insufficient | 27/30 | 24/30 | 22/30 | 26/30 |
-| interference | 7/8 | 4/8 | 6/8 | 7/8 |
-| limit | 2/6 | 2/6 | 2/6 | 2/6 |
-| multi-hop | 2/6 | 2/6 | 2/6 | 2/6 |
-| needless-question | 17/22 | 14/22 | 16/22 | 17/22 |
-| shared-evidence | 4/6 | 4/6 | 4/6 | 4/6 |
-| similar-entities | 36/42 | 31/42 | 31/42 | 36/42 |
-| temporal | 9/12 | 9/12 | 9/12 | 9/12 |
-| two-hop | 12/14 | 9/14 | 10/14 | 12/14 |
-| unrelated-seeds | 19/24 | 16/24 | 15/24 | 18/24 |
+| competing-directions | 1/4 | 1/4 | 1/4 | 1/4 |
+| conflict | 6/8 | 5/8 | 6/8 | 6/8 |
+| cross-repository | 16/24 | 12/24 | 13/24 | 15/24 |
+| cross-scope | 4/4 | 4/4 | 4/4 | 4/4 |
+| direct | 2/2 | 2/2 | 2/2 | 2/2 |
+| distractors | 17/20 | 15/20 | 16/20 | 17/20 |
+| exception | 10/10 | 7/10 | 9/10 | 10/10 |
+| false-association | 4/4 | 4/4 | 4/4 | 4/4 |
+| first-hit-misleads | 4/4 | 3/4 | 4/4 | 4/4 |
+| human review | 2/2 | 2/2 | 2/2 | 2/2 |
+| indirect | 14/26 | 12/26 | 10/26 | 13/26 |
+| insufficient | 12/12 | 12/12 | 11/12 | 12/12 |
+| interference | 5/6 | 3/6 | 4/6 | 5/6 |
+| limit | 0/2 | 0/2 | 0/2 | 0/2 |
+| multi-hop | 7/14 | 5/14 | 6/14 | 6/14 |
+| needless-question | 21/22 | 18/22 | 20/22 | 21/22 |
+| related-seeds | 2/2 | 2/2 | 1/2 | 2/2 |
+| shared-evidence | 4/4 | 4/4 | 4/4 | 4/4 |
+| similar-entities | 24/24 | 22/24 | 22/24 | 24/24 |
+| temporal | 12/12 | 11/12 | 12/12 | 12/12 |
+| two-hop | 11/16 | 9/16 | 8/16 | 11/16 |
+| unrelated-seeds | 10/18 | 9/18 | 6/18 | 9/18 |
