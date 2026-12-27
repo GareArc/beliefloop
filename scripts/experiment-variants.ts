@@ -21,7 +21,7 @@ import {
   type RunAllowance,
   type ToolCall,
 } from "../contracts"
-import { type LocalNote, linksByCode, pathsOf, renderAssistance, wordingOf } from "./experiment-assistance"
+import { aroundSeeds, type LocalNote, linksByCode, pathsOf, renderAssistance, wordingOf } from "./experiment-assistance"
 import { PLAIN_ANSWER, PLAIN_WRITE, SHORT_INSTRUCTIONS } from "./experiment-prompts"
 
 // The values of the vendor. `high` is what it does if nothing is said.
@@ -40,6 +40,8 @@ export type Variant = {
   assistance?: Assistance[]
   // Which set of prepared local judgments is used. The others are damaged on purpose.
   notes?: "prepared" | "wrong" | "incomplete" | "misleading"
+  // Only the judgments that touch a Seed or a record that is connected with one.
+  isNear?: true
   // One final answer per Seed, all from the same evidence.
   isIndependent?: true
   // What counts toward the token limit: every token as today, or a cached one as a fiftieth.
@@ -77,6 +79,7 @@ export const VARIANTS: Record<string, Variant> = {
   "plain": { why: "Code fills in citations, delivery and what was set aside", isPlain: true },
   "links": { why: "Shared names and sources, found by code", assistance: ["code"] },
   "local": { why: "Prepared judgments about pairs of records", assistance: ["local"], notes: "prepared" },
+  "local-near": { why: "Only the judgments around the Seeds", assistance: ["local"], notes: "prepared", isNear: true },
   "paths": { why: "Paths that code composes from these judgments", assistance: ["path"], notes: "prepared" },
   "gold-path": { why: "PRIVILEGED: the path that the label names", assistance: ["gold path"] },
   "combined": { why: "Plain answer, links and prepared judgments", isPlain: true, assistance: ["code", "local"], notes: "prepared" },
@@ -288,7 +291,7 @@ export function change(request: Request, { variant, notes, goldPath, nameOf }: P
     const links = variant.assistance.includes("code") ? linksByCode(records) : []
     const keys = new Map(records.flatMap(record => (nameOf.has(wordingOf(record)) ? [[nameOf.get(wordingOf(record))!, record.key] as const] : [])))
     const known = notes.flatMap(({ pair: [a, b], ...note }) => (keys.has(a) && keys.has(b) ? [{ ...note, pair: [keys.get(a)!, keys.get(b)!] as [string, string] }] : []))
-    const local = variant.assistance.includes("local") ? known : []
+    const local = variant.assistance.includes("local") ? (variant.isNear ? aroundSeeds(known) : known) : []
     const paths = variant.assistance.includes("path") ? pathsOf(known, records) : variant.assistance.includes("gold path") ? goldPath.map(path => path.flatMap(name => keys.get(name) ?? [])).filter(path => path.length > 1) : []
     const assistance = renderAssistance({ links, local, paths })
     if (assistance) content = insertBefore(content, "\n\nSearched so far: ", assistance)

@@ -74,7 +74,7 @@ export function linksByCode(records: ShownRecord[]): Link[] {
   return links.toSorted((a, b) => b.weight - a.weight).slice(0, MOST_LINKS).map(({ weight: _, ...link }) => link)
 }
 
-const MOST_PAIRS = 40
+const MOST_PAIRS = 25
 // The pairs that a local judge would be asked about: Beliefs that share a name, those with a Seed first, then by how much
 // they share. It uses only the texts, so it can also miss the pair that matters.
 export function pairsToJudge(records: ShownRecord[]): [ShownRecord, ShownRecord][] {
@@ -88,6 +88,13 @@ export function pairsToJudge(records: ShownRecord[]): [ShownRecord, ShownRecord]
 
 const CONNECTS: ReadonlySet<LocalLabel> = new Set([LocalLabel.Same, LocalLabel.Uses, LocalLabel.Governs, LocalLabel.Conflict, LocalLabel.Exception])
 const ENDS: ReadonlySet<LocalLabel> = new Set([LocalLabel.Governs, LocalLabel.Conflict, LocalLabel.Exception])
+// What touches a Seed, or a record that a judgment connects with a Seed.
+export function aroundSeeds(notes: LocalNote[]): LocalNote[] {
+  const isSeed = (key: string) => key.startsWith("S")
+  const near = new Set(notes.filter(({ pair, label }) => pair.some(isSeed) && CONNECTS.has(label)).flatMap(({ pair }) => pair))
+  return notes.filter(({ pair, label }) => pair.some(isSeed) || (label !== LocalLabel.Same && pair.some(key => near.has(key))))
+}
+
 const MOST_STEPS = 3
 const MOST_PATHS = 8
 

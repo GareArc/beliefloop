@@ -48,12 +48,14 @@ function measure(record: RunRecord) {
   })
   const lost = results.filter(result => result === null || (result.status === SeedStatus.Unresolved && LOST.test(result.reason ?? ""))).length
   const outputs = results.flatMap(result => result?.outputs ?? [])
-  const cost = add(usage.map(entry => add(Object.values(costOf(entry, price) ?? {}))))
+  const centsOf = (isCold: boolean) => 100 * add(usage.map(entry => add(Object.values(costOf(isCold ? { ...entry, cachedInputTokens: 0 } : entry, price) ?? {}))))
   return {
     scenario: record.scenario, repeat: record.repeat, seeds: results.length, units: record.units.length,
     calls: calls.length, retries: calls.filter(({ isRetry }) => isRetry).length, cutOff: calls.filter(({ cutOff }) => cutOff).length, repairs: calls.filter(({ operation }) => operation === Operation.Repair).length,
     withoutUsage: calls.length - usage.length, rounds: add(units.map(({ ending }) => ending?.rounds ?? 0)),
-    input: sum("inputTokens"), cached: sum("cachedInputTokens"), uncached: sum("inputTokens") - sum("cachedInputTokens"), output: sum("outputTokens"), reasoning: sum("reasoningTokens"), visible: sum("outputTokens") - sum("reasoningTokens"), cents: cost * 100,
+    input: sum("inputTokens"), cached: sum("cachedInputTokens"), uncached: sum("inputTokens") - sum("cachedInputTokens"), output: sum("outputTokens"), reasoning: sum("reasoningTokens"), visible: sum("outputTokens") - sum("reasoningTokens"), cents: centsOf(false),
+    // As if the vendor had cached nothing, because arms of one experiment fill the cache for each other.
+    coldCents: centsOf(true),
     // Units one after the other, and all at the same time.
     sequentialMs: add(record.units.map(({ ms }) => ms)), concurrentMs: Math.max(...record.units.map(({ ms }) => ms)), modelMs: add(calls.map(({ latencyMs }) => latencyMs ?? 0)),
     limit: units.filter(({ ending }) => ending?.limit === "tokens").length,
@@ -80,7 +82,7 @@ type Judged = ReturnType<typeof judge>[number]
 
 // ---- One arm
 
-const NUMBERS = ["calls", "input", "cached", "uncached", "output", "reasoning", "visible", "cents", "sequentialMs", "concurrentMs", "questions", "rounds"] as const
+const NUMBERS = ["calls", "input", "cached", "uncached", "output", "reasoning", "visible", "cents", "coldCents", "sequentialMs", "concurrentMs", "questions", "rounds"] as const
 const count = <T>(items: T[], is: (item: T) => boolean) => items.filter(is).length
 function qualityOf(all: Judged[]) {
   const asks = all.filter(({ expected }) => expected === Expected.Ask)
@@ -128,7 +130,7 @@ function compare(own: Arm, other: Arm) {
   const firm = both.filter(({ item }) => !item.isOpen)
   return {
     pairs: pairs.length, cases: new Set(pairs.map(({ run }) => run.scenario)).size, sameEvidence: count(pairs, ({ run, base }) => run.evidence.length > 0 && run.evidence[0] === base.evidence[0]),
-    reasoning: ratio("reasoning"), output: ratio("output"), cost: ratio("cents"), time: ratio("concurrentMs"),
+    reasoning: ratio("reasoning"), output: ratio("output"), cost: ratio("cents"), coldCost: ratio("coldCents"), time: ratio("concurrentMs"),
     better: count(both, isBetter), worse: count(both, isWorse), betterWithoutOpenLabels: count(firm, isBetter), worseWithoutOpenLabels: count(firm, isWorse),
     ...(!values.aggregates && { worseIn: both.filter(isWorse).map(({ item, base }) => `${placeOf(item)} ${item.topic}: ${base.outcome} -> ${item.outcome}`) }),
   }
@@ -172,12 +174,12 @@ const markdown = [
   `# ${report.experiment.join(", ")}`, report.note, `Code: ${report.code.join(", ")}. Reference: \`${values.reference}\`.`,
   "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence cited", "Pass without open labels"],
     entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredCited, `${w.pass}/${w.expectations}`])),
-  "## Tokens, cost and time per run", table(["Arm", "Calls", "Input", "of it cached", "Output", "Reasoning, mean", "median", "min", "max", "SD", "P95", "Visible", "Cost ¢, mean", "SD", "P95", "¢ per pass", "One after the other s", "At once s"],
-    entries.map(([name, arm]) => { const r = arm.perRun.reasoning!; const c = arm.perRun.cents!; return [name, mean(arm, "calls").toFixed(1), whole(mean(arm, "input")), whole(mean(arm, "cached")), whole(mean(arm, "output")), whole(r.mean), whole(r.median), whole(r.min), whole(r.max), whole(r.sd ?? 0), whole(r.p95), whole(mean(arm, "visible")), c.mean.toFixed(3), (c.sd ?? 0).toFixed(3), c.p95.toFixed(3), arm.centsPerPass.toFixed(3), (mean(arm, "sequentialMs") / 1000).toFixed(0), (mean(arm, "concurrentMs") / 1000).toFixed(0)] })),
+  "## Tokens, cost and time per run", table(["Arm", "Calls", "Input", "of it cached", "Output", "Reasoning, mean", "median", "min", "max", "SD", "P95", "Visible", "Cost ¢, mean", "SD", "P95", "¢ without cache", "¢ per pass", "One after the other s", "At once s"],
+    entries.map(([name, arm]) => { const r = arm.perRun.reasoning!; const c = arm.perRun.cents!; return [name, mean(arm, "calls").toFixed(1), whole(mean(arm, "input")), whole(mean(arm, "cached")), whole(mean(arm, "output")), whole(r.mean), whole(r.median), whole(r.min), whole(r.max), whole(r.sd ?? 0), whole(r.p95), whole(mean(arm, "visible")), c.mean.toFixed(3), (c.sd ?? 0).toFixed(3), c.p95.toFixed(3), mean(arm, "coldCents").toFixed(3), arm.centsPerPass.toFixed(3), (mean(arm, "sequentialMs") / 1000).toFixed(0), (mean(arm, "concurrentMs") / 1000).toFixed(0)] })),
   "## Completion", table(["Arm", "Complete runs", "Lost Seeds", "Answers cut off", "Repairs", "Units at the token limit", "Failed units", "Questions per run"],
     entries.map(([name, { completion: c, runs, failedUnits, perRun }]) => [name, `${c.runs}/${runs}`, `${c.lostSeeds}/${c.seeds}`, c.cutOffAnswers, c.repairs, `${c.unitsAtTheTokenLimit}/${c.units}`, failedUnits, perRun.questions!.mean.toFixed(1)])),
-  `## Paired with \`${values.reference}\``, "Ratios below 1 are less than the reference.", table(["Arm", "Pairs", "Cases", "Same evidence", "Reasoning", "Output", "Cost", "Time", "Better", "Worse", "Better, firm labels", "Worse, firm labels"],
-    entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, p.pairs, p.cases, p.sameEvidence, spread(p.reasoning), spread(p.output), spread(p.cost), spread(p.time), p.better, p.worse, p.betterWithoutOpenLabels, p.worseWithoutOpenLabels]] : []))),
+  `## Paired with \`${values.reference}\``, "Ratios below 1 are less than the reference.", table(["Arm", "Pairs", "Cases", "Same evidence", "Reasoning", "Output", "Cost", "Cost without cache", "Time", "Better", "Worse", "Better, firm labels", "Worse, firm labels"],
+    entries.flatMap(([name, { againstReference: p }]) => (p ? [[name, p.pairs, p.cases, p.sameEvidence, spread(p.reasoning), spread(p.output), spread(p.cost), spread(p.coldCost), spread(p.time), p.better, p.worse, p.betterWithoutOpenLabels, p.worseWithoutOpenLabels]] : []))),
   "## Pass by category", table(["Category", ...entries.map(([name]) => name)], [...new Set(entries.flatMap(([, { byCategory }]) => Object.keys(byCategory)))].map(category => [category, ...entries.map(([, { byCategory }]) => (byCategory[category] ? `${byCategory[category].pass}/${byCategory[category].expectations}` : "–"))])),
 ].join("\n\n") + "\n"
 await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value), 1)}\n`)

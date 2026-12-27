@@ -1,7 +1,7 @@
 // The local judgments of the assistance experiment: which pairs to ask about, and back from the answers to the cases. A
 // judge gets two records and nothing else: no case, no Seed, no label, no other pair of the same case beside it.
 //
-//   bun scripts/experiment-pairs.ts ask --in <dir of final-answer runs> --out <dir>      Writes ask.json and the private map.json
+//   bun scripts/experiment-pairs.ts ask --in <dir of runs> --out <dir> [--only <cases>]    Writes ask.json and the private map.json
 //   bun scripts/experiment-pairs.ts join --answers <file> --map <map.json> --out <file>  Writes the judgments by case
 import { parseArgs } from "node:util"
 import { z } from "zod"
@@ -11,7 +11,7 @@ import { LocalLabel, LocalNote, pairsToJudge, wordingOf } from "./experiment-ass
 import { recordsIn, type ShownRecord } from "./experiment-variants"
 import type { Corpus } from "./joint-corpus"
 
-const { positionals: [step], values } = parseArgs({ allowPositionals: true, options: { in: { type: "string" }, out: { type: "string" }, answers: { type: "string" }, map: { type: "string" } } })
+const { positionals: [step], values } = parseArgs({ allowPositionals: true, options: { in: { type: "string" }, out: { type: "string" }, answers: { type: "string" }, map: { type: "string" }, only: { type: "string" } } })
 const VERSION = 3
 const Place = z.object({ scenario: z.string(), pair: z.tuple([z.string(), z.string()]) })
 const PlaceMap = z.record(z.string(), Place.array())
@@ -30,7 +30,9 @@ if (step === "ask" && values.in && values.out) {
   const files = [...new Bun.Glob("runs/*.json").scanSync(values.in)].toSorted()
   const runs = await Promise.all(files.map(async file => (await Bun.file(`${values.in}/${file}`).json()) as RunRecord))
   const pairs = new Map<string, { id: string; a: object; b: object; places: z.infer<typeof Place>[] }>()
+  const only = values.only?.split(",")
   for (const [scenario, own] of Map.groupBy(runs, run => run.scenario)) {
+    if (only && !only.includes(scenario)) continue
     // Runs with other evidence add their pairs. The same pair is asked once.
     for (const run of own) {
       const index = new CorpusIndex(corpus, run.refs)
@@ -47,7 +49,7 @@ if (step === "ask" && values.in && values.out) {
     }
   }
   const all = [...pairs.values()].toSorted((x, y) => x.id.localeCompare(y.id))
-  await Bun.write(`${values.out}/ask.json`, JSON.stringify(all.map(({ id, a, b }) => ({ id, a, b })), null, 1))
+  await Bun.write(`${values.out}/ask.json`, `[\n${all.map(({ id, a, b }) => JSON.stringify({ id, a, b })).join(",\n")}\n]\n`)
   await Bun.write(`${values.out}/map.json`, JSON.stringify(Object.fromEntries(all.map(({ id, places }) => [id, places])), null, 1))
   console.log(`${all.length} pairs of ${new Set(all.flatMap(({ places }) => places.map(({ scenario }) => scenario))).size} cases`)
 } else if (step === "join" && values.answers && values.map && values.out) {
