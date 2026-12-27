@@ -153,7 +153,7 @@ Every arm answered from the same 24 recorded explorations, and from 8 that try t
 
 ## Unseen cases
 
-24 scenarios of 23 families with 58 expectations, two runs of each, 144 runs in one batch from 14:36 to 14:59 UTC. Another agent wrote the cases, ran them once and handed over totals only. The [criteria](criteria.md#criteria-for-the-unseen-cases) were committed before the first run. No run was lost or repeated. [Against the matched control](results/unseen-money.md), [against the product limits](results/unseen-product.md), pairs [one](results/unseen-money-pairs.md) and [two](results/unseen-product-pairs.md).
+24 scenarios of 23 families with 58 expectations, two runs of each, 144 runs in one batch from 14:36 to 14:59 UTC. Another agent wrote the cases, ran them once and handed over totals only. The [criteria](criteria.md#criteria-for-the-unseen-cases) were committed before the first run. No run was lost or repeated. The cases are used up now and are not in this repository, only their [manifest](cases/unseen-manifest.json) with hashes and counts. [Against the matched control](results/unseen-money.md), [against the product limits](results/unseen-product.md), pairs [one](results/unseen-money-pairs.md) and [two](results/unseen-product-pairs.md).
 
 | Arm | Passed of 116 | Missed, needless questions | Lost Seeds of 210 | Cut-off answers | Cents | without a cache | Seconds |
 |---|---:|---:|---:|---:|---:|---:|---:|
