@@ -116,8 +116,11 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       const about = (items: Awaited<ReturnType<typeof listOf>>) => items.filter(({ target }) => target.type === "ticket" && target.ticketId === ticketId).map(({ kind }) => kind).toSorted()
       // Ben named Ana, and resolved a Ticket on which Ana had commented. The conclusion was that of Ben.
       const [ofAna, ofBen] = await until("everybody is told", async () => {
+        // Another question can be published just now. Its notification comes a moment later, and not between two reads below.
+        const published = await count("tickets where delivery = 'notify'")
         const both = await Promise.all([listOf(ana), listOf(ben)])
-        return about(both[0]).includes("ticket_resolved") && both[1].some(({ kind }) => kind === "conclusion_admitted") && both
+        const isTold = both.every(items => items.filter(({ kind }) => kind === "finding_published").length === published)
+        return isTold && about(both[0]).includes("ticket_resolved") && both[1].some(({ kind }) => kind === "conclusion_admitted") && both
       })
       equal("Ana", about(ofAna), ["finding_published", "mentioned", "ticket_resolved"])
       equal("Ben", about(ofBen), ["finding_published"])
