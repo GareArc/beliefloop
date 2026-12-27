@@ -66,14 +66,15 @@ const { $schema: _, ...plainSchema } = z.toJSONSchema(PlainSeed, { io: "input", 
 
 const KEY = /(?<![\w.-])[SBF]\d+(?![\w-]|\.\w)/g
 const BRACKETS = /\s*[[(]\s*[SBF]\d+(?:\s*(?:,|;|and)\s*[SBF]\d+)*\s*[\])]/g
-const keysIn = (...texts: (string | null | undefined)[]) => [...new Set(texts.flatMap(text => text?.match(KEY) ?? []))]
 const MOST_CITED = 12
 const MOST_SET_ASIDE = 5
 const strip = (text: string) => text.replace(BRACKETS, "").trim() || text
 
 // Turns one plain entry into the answer that the Investigator checks. An entry of another form is left as it is, so that its
 // problem is reported like any other.
-export function toSeedAnswer(entry: unknown): unknown {
+export function toSeedAnswer(entry: unknown, shown: string[]): unknown {
+  // A record can use such a name for something else, like a field F7 of a file.
+  const keysIn = (...texts: (string | null | undefined)[]) => [...new Set(texts.flatMap(text => text?.match(KEY) ?? []))].filter(key => shown.includes(key))
   const { data } = PlainSeed.safeParse(entry)
   if (!data) return entry
   const { seed, comparison, rationale, rule, unknown } = data
@@ -92,8 +93,8 @@ export function toSeedAnswer(entry: unknown): unknown {
   }
 }
 
-const convert = (given: unknown) => {
+const convert = (given: unknown, shown: string[]) => {
   const { data } = z.object({ results: z.array(z.unknown()) }).safeParse(given)
-  return data ? { results: data.results.map(toSeedAnswer) } : given
+  return data ? { results: data.results.map(entry => toSeedAnswer(entry, shown)) } : given
 }
-export const PLAIN_ANSWER = z.preprocess(convert, z.object({ results: z.array(z.unknown().meta(plainSchema)) }))
+export const plainAnswer = (shown: string[]) => z.preprocess(given => convert(given, shown), z.object({ results: z.array(z.unknown().meta(plainSchema)) }))

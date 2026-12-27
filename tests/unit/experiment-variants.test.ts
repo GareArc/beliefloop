@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, ModelPurpose, type ModelUsage, OperationError, OperationErrorCode, type RunActor } from "../../contracts"
 import { damage, linksByCode, LocalLabel, type LocalNote, pairsToJudge, pathsOf, renderAssistance } from "../../scripts/experiment-assistance"
-import { PLAIN_ANSWER, PLAIN_WRITE, toSeedAnswer } from "../../scripts/experiment-prompts"
+import { PLAIN_WRITE, plainAnswer, toSeedAnswer } from "../../scripts/experiment-prompts"
 import { rateAt } from "../../scripts/experiment-runs"
 import { change, counted, installEffort, recordsIn, type Setting, type Snapshot, type Variant, VARIANTS, vary } from "../../scripts/experiment-variants"
 import { INVESTIGATOR } from "../../src/modules/investigation/prompts"
@@ -69,8 +69,10 @@ describe("the wrapper of the reasoning experiments", () => {
   })
 
   test("A shared exploration ends in one answer per Seed in the same conversation", async () => {
-    const { asked, results } = await investigate(VARIANTS["shared-each"]!, [requestOf(situation("Investigate. The answer needs exactly one result for each of S1, S2."), 1)], each)
+    const { asked, results } = await investigate(VARIANTS["shared-each"]!, [requestOf(situation("Investigate with the tools, or answer now if this is enough. The answer needs exactly one result for each of S1, S2."), 1)], each)
     expect(asked.map(({ request }) => request.tools.length)).toEqual([1, 1, 1])
+    expect(String(asked[0]!.request.messages[0]!.content)).not.toContain("exactly one result")
+    expect(String(asked[1]!.request.messages[0]!.content)).toStartWith(String(asked[0]!.request.messages[0]!.content))
     expect(results[0]).toMatchObject({ output: { results: [{ seed: "S1" }, { seed: "S2" }] } })
   })
 
@@ -129,14 +131,14 @@ describe("the reasoning effort", () => {
 
 describe("the plain answer", () => {
   const entry = {
-    seed: "S1", comparison: "different", rationale: "The timeout exceeds the limit [S1, B2]. B3 is about another service.", rule: null, unknown: null,
+    seed: "S1", comparison: "different", rationale: "The timeout exceeds the limit [S1, B2]. B3 is about another service, and F7 is a field of a file.", rule: null, unknown: null,
     inferences: [{ subject: "client", aspect: "timeout", claim: "It can wait too long [S1, B1, B2].", scope: "all", confidence: "medium", reason: "B1 connects both.", ask: { question: "Is this intended?", reason: "The scan ends first [B2].", against: "B2", delivery: "board" } }], questions: [],
   }
   test("Code collects what a text names, takes the keys out of it and notes what was set aside", () => {
-    expect(toSeedAnswer(entry)).toMatchObject({ evidence: ["S1", "B2", "B3"], inferences: [{ claim: "It can wait too long.", evidence: ["S1", "B1", "B2"], ask: { against: "B2" } }], set_aside: [{ key: "B3" }] })
+    expect(toSeedAnswer(entry, ["S1", "B1", "B2", "B3"])).toMatchObject({ evidence: ["S1", "B2", "B3"], inferences: [{ claim: "It can wait too long.", evidence: ["S1", "B1", "B2"], ask: { against: "B2" } }], set_aside: [{ key: "B3" }] })
   })
   test("An entry of another form reaches the checks of the Investigator as it is", () => {
-    expect(PLAIN_ANSWER.parse({ results: [{ seed: "S1" }] })).toEqual({ results: [{ seed: "S1" }] })
+    expect(plainAnswer([]).parse({ results: [{ seed: "S1" }] })).toEqual({ results: [{ seed: "S1" }] })
   })
   test("The instructions still have the place that it changes", () => {
     expect(PLAIN_WRITE(INVESTIGATOR.instructions)).toContain("Code collects them")

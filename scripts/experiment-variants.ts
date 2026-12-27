@@ -22,7 +22,7 @@ import {
   type ToolCall,
 } from "../contracts"
 import { aroundSeeds, type LocalNote, linksByCode, pathsOf, renderAssistance, wordingOf } from "./experiment-assistance"
-import { PLAIN_ANSWER, PLAIN_WRITE, SHORT_INSTRUCTIONS } from "./experiment-prompts"
+import { PLAIN_WRITE, plainAnswer, SHORT_INSTRUCTIONS } from "./experiment-prompts"
 
 // The values of the vendor. `high` is what it does if nothing is said.
 export type Effort = "none" | "low" | "high"
@@ -205,10 +205,13 @@ export function vary(create: (ports: Ports) => Investigator, { read, gateway }: 
           const spare: RunAllowance = { ...context.allowance, remaining: () => ({ tokens: MANY, modelCalls: MANY }), recordUsage: usage => (limits ?? context.allowance).recordUsage(usage) }
           if (!isFinal) {
             const isShared = variant.isIndependent === true && request.purpose !== ModelPurpose.Planning && shared.length > 1
-            const result = await ask(isShared ? { ...request, instructions: `${request.instructions}\n\n${ONLY_EXPLORE}` } : request)
+            // The request for the results goes, or the model writes them all before it is asked for each.
+            const exploring = isShared ? { ...request, messages: request.messages.map(message => (message.role === "user" ? { ...message, content: message.content.replace(ASKED_TO_EXPLORE, ONLY_EXPLORE) } : message)) } : request
+            if (isShared && !textOf(exploring).includes(ONLY_EXPLORE)) throw new Error("The request to explore has another form than the experiment expects")
+            const result = await ask(exploring)
             if (!isShared || result.type !== "output") return result
             // The conversation goes on, so that the vendor has the evidence in its cache.
-            return answerEach({ ...request, maxOutputTokens: ANSWER_TOKENS }, shared, asked => ask(asked, effort, { ...inside, allowance: spare }))
+            return answerEach({ ...exploring, maxOutputTokens: ANSWER_TOKENS }, shared, asked => ask(asked, effort, { ...inside, allowance: spare }))
           }
           setting.sawEvidence(new Bun.CryptoHasher("sha256").update(textOf(request)).digest("hex").slice(0, 16))
           const changed = change(request, setting) as GenerationRequest<T>
@@ -274,7 +277,8 @@ async function answerEach<T>(request: GenerationRequest<T>, seeds: string[], ans
   const results = answers.flatMap(result => (result.type === "output" ? (result.output as { results: unknown[] }).results : []))
   return { ...answers.at(-1)!, type: "output", output: { results } as T }
 }
-const ONLY_EXPLORE = `In this conversation you only investigate. As soon as nothing more is worth reading, answer {"results": []} and nothing else. The results are then asked for one Seed at a time.`
+const ASKED_TO_EXPLORE = /Investigate with the tools, or answer now if this is enough\. The answer needs exactly one result for each of [S\d, ]+\./
+const ONLY_EXPLORE = `Investigate all Seeds with the tools. Give no result yet. As soon as nothing more is worth reading, answer {"results": []} and nothing else. The results are then asked for one Seed at a time, in this conversation.`
 // What the Investigator allows for the answer to one Seed.
 const ANSWER_TOKENS = 14_000
 
@@ -296,7 +300,7 @@ export function change(request: Request, { variant, notes, goldPath, nameOf }: P
     const assistance = renderAssistance({ links, local, paths })
     if (assistance) content = insertBefore(content, "\n\nSearched so far: ", assistance)
   }
-  return { ...request, instructions, messages: [{ role: "user", content }], ...(variant.isPlain && { output: PLAIN_ANSWER }) }
+  return { ...request, instructions, messages: [{ role: "user", content }], ...(variant.isPlain && { output: plainAnswer(recordsIn(message.content).map(({ key }) => key)) }) }
 }
 
 function insertBefore(text: string, mark: string, added: string): string {
