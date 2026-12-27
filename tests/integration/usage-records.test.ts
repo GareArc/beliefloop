@@ -2,9 +2,10 @@
 // the store as the recorder does, or with the same fields in another order. Every expected number is written out here.
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
+import { PgDialect } from "drizzle-orm/pg-core"
 import type { JsonValue } from "../../contracts"
 import { createAnalyticsRecords } from "../../src/infrastructure/postgres/analytics-records"
-import { createModelCallRecords } from "../../src/infrastructure/postgres/model-call-records"
+import { createModelCallRecords, modelCallsIn } from "../../src/infrastructure/postgres/model-call-records"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createMigratedDatabase } from "./support"
 
@@ -136,4 +137,39 @@ test("only what is counted is taken out of an event, without a word of its conte
     ["call.ended", null],
     ["call.ended", { failure: "text" }],
   ])
+})
+
+test("an end without an ID ends no call", async () => {
+  const { callId: _, ...nameless } = start("", "acme/large")[1]
+  await write("run-1", "dream", [["call.started", nameless], ["call.ended", { output: null, failure: null, model: { model: "acme/large", usage: usage(1, 1) } }], done])
+  expect(await linesOf()).toMatchObject([{ calls: 1, unfinished: 1, totalTokens: unknown() }])
+})
+
+// PostgreSQL plans a statement anew for its first five runs on a connection, and may then keep one plan for any period. That
+// one expects a single call, and it used to compare each begin of a call with each end.
+type PlanNode = { "Node Type": string; "Actual Rows": number; "Actual Loops": number; "Rows Removed by Join Filter"?: number; Plans?: PlanNode[] }
+const nodesIn = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesIn)]
+
+test.each(["force_custom_plan", "force_generic_plan"])("the work grows with the number of calls and not with its square, with %s", async mode => {
+  const [runs, calls] = [10, 100]
+  await migrated.database.db.execute(sql`insert into trace_runs (run_id, task_id, next_sequence) select 'run-' || r, 'task-' || r, 0 from generate_series(1, ${runs}::int) r`)
+  await migrated.database.db.execute(sql`
+    insert into trace_events (run_id, sequence, timestamp, name, links, data)
+    select 'run-' || r, 2 * c + side, ${`${DAY}T09:00:00Z`}::timestamptz, case side when 0 then 'call.started' else 'call.ended' end, '[]',
+      json_build_object('callId', 'call-' || c, 'model', json_build_object('model', 'acme/large', 'profile', 'standard'))
+    from generate_series(1, ${runs}::int) r, generate_series(1, ${calls}::int) c, generate_series(0, 1) side`)
+  await migrated.database.db.execute(sql`analyze trace_events, trace_runs`)
+  const { sql: text } = new PgDialect().sqlToQuery(sql`with ${modelCallsIn(SPAN.edges[0]!, SPAN.until)} select * from model_calls`)
+  const plan = await migrated.database.transaction(async queries => {
+    await queries.execute(sql.raw(`prepare counted (text, text) as ${text}`))
+    await queries.execute(sql.raw(`set local plan_cache_mode = ${mode}`))
+    const [row] = await queries.execute<{ "QUERY PLAN": [{ Plan: PlanNode }] }>(sql.raw(`explain (analyze, timing off, format json) execute counted ('${SPAN.edges[0]}', '${SPAN.until}')`))
+    await queries.execute(sql.raw("deallocate counted"))
+    return row!["QUERY PLAN"][0].Plan
+  })
+  expect(plan["Actual Rows"]).toBe(runs * calls)
+  const handled = nodesIn(plan).map(node => (node["Actual Rows"] + (node["Rows Removed by Join Filter"] ?? 0)) * node["Actual Loops"])
+  // Comparing each begin with each end would be a million rows for one step. On tables this small PostgreSQL may read all events
+  // once for each run, which is 20,000.
+  expect(Math.max(...handled)).toBeLessThan(100_000)
 })

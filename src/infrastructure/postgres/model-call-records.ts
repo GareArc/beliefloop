@@ -20,6 +20,8 @@ export const isModelEnd = (event: SQL) => sql`${isEvent(event, TraceEventName.Ca
 // The common table expressions behind every number about usage. `model_calls` has one row for each physical call that
 // started from `from` on and before `to`, whichever run and attempt made it, with the model that answered. Of an event that
 // was recorded twice, the first one counts. What a record leaves out is null, and never 0.
+// `paired` brings the begin and the end of a call together by grouping, never by a join. PostgreSQL cannot tell how many calls
+// there are, takes them for one as soon as it reuses a plan, and would then compare every begin with every end.
 export const modelCallsIn = (from: string, to: string): SQL => sql`
   asked as materialized (
     select distinct on (e.run_id, e.facts ->> 'callId') e.run_id, e.facts ->> 'callId' as call_id, e.timestamp as started_at, r.task_id, e.facts -> 'model' as model
@@ -30,27 +32,35 @@ export const modelCallsIn = (from: string, to: string): SQL => sql`
   answered as materialized (
     select distinct on (e.run_id, e.facts ->> 'callId') e.run_id, e.facts ->> 'callId' as call_id, e.facts -> 'model' as model, jsonb_typeof(e.facts -> 'failure') = 'object' as has_failure
     from (select distinct run_id from asked) as runs join ${traceEvents} e on e.run_id = runs.run_id
-    where ${isModelEnd(sql`e`)}
+    where ${isModelEnd(sql`e`)} and e.facts ->> 'callId' is not null
     order by e.run_id, e.facts ->> 'callId', e.sequence
+  ),
+  paired as (
+    select run_id, max(task_id) as task_id, max(started_at) as started_at, bool_or(is_end) as has_ended, coalesce(bool_or(has_failure), false) as has_failed,
+      (array_agg(model) filter (where not is_end))[1] as asked, (array_agg(model) filter (where is_end))[1] as answered
+    from (
+      select run_id, call_id, false as is_end, task_id, started_at, model, null::boolean as has_failure from asked
+      union all select run_id, call_id, true, null, null, model, has_failure from answered
+    ) as sides
+    group by run_id, call_id having not bool_and(is_end)
   ),
   model_calls as materialized (
     select
-      asked.task_id, asked.started_at,
+      paired.task_id, paired.started_at,
       begun.data -> 'invocation' -> 'actor' ->> 'kind' as role, begun.data -> 'invocation' -> 'actor' ->> 'id' as actor_id,
       begun.data -> 'invocation' -> 'causes' as causes,
-      asked.model ->> 'profile' as profile, asked.model ->> 'purpose' as purpose,
-      coalesce(answered.model, asked.model) ->> 'model' as model,
-      answered.run_id is not null as has_ended, coalesce(answered.has_failure, false) as has_failed,
-      (answered.model -> 'usage' ->> 'inputTokens')::numeric as input_tokens,
-      (answered.model -> 'usage' ->> 'cachedInputTokens')::numeric as cached_input_tokens,
-      (answered.model -> 'usage' ->> 'outputTokens')::numeric as output_tokens,
-      (answered.model -> 'usage' ->> 'reasoningTokens')::numeric as reasoning_tokens,
-      (answered.model -> 'usage' ->> 'totalTokens')::numeric as total_tokens,
+      paired.asked ->> 'profile' as profile, paired.asked ->> 'purpose' as purpose,
+      coalesce(paired.answered, paired.asked) ->> 'model' as model,
+      paired.has_ended, paired.has_failed,
+      (paired.answered -> 'usage' ->> 'inputTokens')::numeric as input_tokens,
+      (paired.answered -> 'usage' ->> 'cachedInputTokens')::numeric as cached_input_tokens,
+      (paired.answered -> 'usage' ->> 'outputTokens')::numeric as output_tokens,
+      (paired.answered -> 'usage' ->> 'reasoningTokens')::numeric as reasoning_tokens,
+      (paired.answered -> 'usage' ->> 'totalTokens')::numeric as total_tokens,
       -- Nobody charges for what this machine did, whatever it did not count.
-      case when starts_with(coalesce(answered.model, asked.model) ->> 'model', ${literal(LOCAL_MODEL_PREFIX)}) then 0 else (answered.model ->> 'estimatedCost')::numeric end as cost
-    from asked
-    left join answered on answered.run_id = asked.run_id and answered.call_id = asked.call_id
-    left join ${traceEvents} begun on begun.run_id = asked.run_id and begun.sequence = 0 and ${isEvent(sql`begun`, TraceEventName.RunStarted)}
+      case when starts_with(coalesce(paired.answered, paired.asked) ->> 'model', ${literal(LOCAL_MODEL_PREFIX)}) then 0 else (paired.answered ->> 'estimatedCost')::numeric end as cost
+    from paired
+    left join ${traceEvents} begun on begun.run_id = paired.run_id and begun.sequence = 0 and ${isEvent(sql`begun`, TraceEventName.RunStarted)}
   )`
 
 const COUNTED = { inputTokens: "input_tokens", cachedInputTokens: "cached_input_tokens", outputTokens: "output_tokens", reasoningTokens: "reasoning_tokens", totalTokens: "total_tokens", estimatedCostUsd: "cost" } as const satisfies Record<keyof ModelUsage | "estimatedCostUsd", string>
