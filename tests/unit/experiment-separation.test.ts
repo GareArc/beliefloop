@@ -110,9 +110,10 @@ describe("exploration and answers apart", () => {
   test("The exploration is shown less, so that its answers fit", async () => {
     const calls = async (name: string) => (await run(name, [requestOf(EXPLORING, { tools: 1 })], () => ({ toolCalls: true }))).shown[0]!
     expect(await calls("together@product")).toEqual({ tokens: 58_900, modelCalls: 9 })
-    expect(await calls("gather@product")).toEqual({ tokens: 57_900, modelCalls: 9 })
-    // Two more answers and three more readings.
-    expect(await calls("gather-each@product")).toEqual({ tokens: 53_900, modelCalls: 7 })
+    // The Investigator itself leaves room for one round and one answer, and that is all that gathering needs.
+    expect(await calls("gather@product")).toEqual({ tokens: 58_900, modelCalls: 9 })
+    // Two more answers that read the same again.
+    expect(await calls("gather-each@product")).toEqual({ tokens: 54_900, modelCalls: 7 })
   })
   test("A cut-off answer costs its Seed alone", async () => {
     const { results, report } = await run("gather-each@product", [requestOf(CONCLUDING)], text => (seedIn(text) === "S2" ? { error: OperationErrorCode.TruncatedOutput } : each(text)))

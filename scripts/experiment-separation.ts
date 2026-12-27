@@ -80,7 +80,7 @@ export function separate(create: (ports: Ports) => Investigator, { read, gateway
         remaining() {
           const { tokens, modelCalls } = group.whole.remaining()
           if (!isExploring()) return { tokens, modelCalls }
-          const kept = group.beyondPacing({ input, answers, seeds, isAskedAfter: plan.isGathering })
+          const kept = group.beyondPacing({ input, answers, seeds })
           return { tokens: Math.max(0, tokens - kept.tokens), modelCalls: Math.max(0, modelCalls - kept.calls) }
         },
       }

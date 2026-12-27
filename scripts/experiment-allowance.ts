@@ -64,12 +64,13 @@ export function createGroupAllowance({ tokens: limit, calls: mostCalls, counts }
     whole: allowanceFor(0),
     // For one of several answers at the same time, which read `input` tokens again.
     shareFor: (input: number) => allowanceFor(Math.round(input * REREAD[counts] + (ANSWER.base + ANSWER.perSeed) * WEIGHT[counts].output)),
-    // What the exploration has to leave besides what `pacing.ts` already reserves, which is one answer to all Seeds from a new
-    // request and its repair, with every token as one.
-    beyondPacing: ({ input, answers, seeds, isAskedAfter }: { input: number; answers: number; seeds: number; isAskedAfter: boolean }) => ({
+    // What the exploration has to leave besides what `pacing.ts` already reserves before each round: that round, one answer to
+    // all Seeds and its repair, with every token as one. So a request for the results after the model said that it is done
+    // needs nothing more: that word was the round.
+    beyondPacing: ({ input, answers, seeds }: { input: number; answers: number; seeds: number }) => ({
       calls: answers - 1,
       tokens: Math.round(
-        input * REREAD[counts] * (answers - 1 + Number(isAskedAfter)) +
+        input * REREAD[counts] * (answers - 1) +
           (WEIGHT[counts].output - 1) * (ANSWER.base + ANSWER.perSeed * seeds) +
           (answers - 1) * ANSWER.base * WEIGHT[counts].output,
       ),
