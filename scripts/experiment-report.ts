@@ -211,6 +211,6 @@ const markdown = [
   ] : []),
   "## Pass by category", table(["Category", ...entries.map(([name]) => name)], [...new Set(entries.flatMap(([, { byCategory }]) => Object.keys(byCategory)))].map(category => [category, ...entries.map(([, { byCategory }]) => (byCategory[category] ? `${byCategory[category].pass}/${byCategory[category].expectations}` : "–"))])),
 ].join("\n\n") + "\n"
-await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value), 1)}\n`)
+await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value))}\n`)
 await Bun.write(`${values.out}.md`, markdown)
 console.log(markdown)
