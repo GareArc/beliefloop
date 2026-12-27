@@ -29,3 +29,22 @@ export function intervalOf(pairs: { scenario: string; own: number; other: number
   }).toSorted((a, b) => a - b)
   return { ratio: add(pairs.map(({ own }) => own)) / add(pairs.map(({ other }) => other)), low: ratios[Math.floor(DRAWS * 0.025)]!, high: ratios[Math.floor(DRAWS * 0.975)]! }
 }
+
+// ---- Where a gain comes from
+
+export type CaseCount = { scenario: string; family: string; expectations: number; pass: number }
+// The same passes weighted three ways. A case with many expectations dominates the first, a case with variations the second.
+export function weigh(cases: CaseCount[]) {
+  const rate = (own: CaseCount[]) => add(own.map(({ pass }) => pass)) / add(own.map(({ expectations }) => expectations))
+  const average = (numbers: number[]) => add(numbers) / numbers.length
+  const families = [...Map.groupBy(cases, ({ family }) => family).values()]
+  return {
+    pass: add(cases.map(({ pass }) => pass)), expectations: add(cases.map(({ expectations }) => expectations)), scenarios: cases.length, families: families.length,
+    byExpectation: rate(cases), byScenario: average(cases.map(entry => rate([entry]))), byFamily: average(families.map(own => average(own.map(entry => rate([entry]))))),
+  }
+}
+export const leaveOneOut = (own: CaseCount[], other: CaseCount[]) =>
+  [...new Set(other.map(({ family }) => family))].map(left => {
+    const without = (cases: CaseCount[]) => weigh(cases.filter(({ family }) => family !== left))
+    return { family: left, own: without(own), other: without(other) }
+  })

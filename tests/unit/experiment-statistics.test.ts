@@ -1,5 +1,5 @@
 import { describe as group, expect, test } from "bun:test"
-import { describe, intervalOf } from "../../scripts/experiment-statistics"
+import { describe, intervalOf, leaveOneOut, weigh } from "../../scripts/experiment-statistics"
 
 group("Statistics of the experiments", () => {
   test("A sample keeps its extremes, and P95 is one of its values", () => {
@@ -29,5 +29,15 @@ group("Statistics of the experiments", () => {
     const once = [{ scenario: "a", own: 1, other: 2 }, { scenario: "b", own: 2, other: 2 }]
     const often = once.flatMap(pair => Array.from({ length: 50 }, () => pair))
     expect(intervalOf(often)).toEqual(intervalOf(once))
+  })
+
+  test("A gain of one large case is large by expectation, smaller by case and gone without its family", () => {
+    const own = [{ scenario: "large", family: "same", expectations: 8, pass: 8 }, { scenario: "variation", family: "same", expectations: 2, pass: 1 }, { scenario: "other", family: "other", expectations: 2, pass: 2 }]
+    const other = own.map(entry => (entry.scenario === "large" ? { ...entry, pass: 4 } : entry))
+    expect(weigh(other)).toMatchObject({ pass: 7, expectations: 12, scenarios: 3, families: 2, byScenario: (0.5 + 0.5 + 1) / 3, byFamily: 0.75 })
+    expect(weigh(own)).toMatchObject({ byExpectation: 11 / 12, byScenario: 2.5 / 3, byFamily: 0.875 })
+    const [without, rest] = leaveOneOut(own, other)
+    expect(without).toMatchObject({ family: "same", own: { pass: 2, expectations: 2 }, other: { pass: 2, expectations: 2 } })
+    expect(rest).toMatchObject({ family: "other", own: { pass: 9 }, other: { pass: 5 } })
   })
 })

@@ -5,9 +5,9 @@ How much generative reasoning can be saved by smaller questions, code, better or
 ## In short
 
 1. **No variant met its claim on unseen cases, so none is ready to be switched on.** Low effort in every call held its claim on the validation set and missed it on the holdout: quality no worse (49 of 51 against 47), 31% fewer reasoning tokens where 40% was claimed, 24% lower cost where 30% was claimed.
-2. **What decides the hard cases is what the exploration opens, not how the final answer reasons.** When all required evidence had been opened, the control passed 34 of 37, the best variant 46 of 47. The control got that far in 37 of 54 questions, the best variant in 47.
-3. **One exploration with one answer per Seed was clearly better on the five hard public cases** (58 of 66 against 45) at about the same billed cost. On the easier validation set it cost 21% more and had little to gain (51 of 51 against 49), so it missed its claim. It is the best candidate for more research.
-4. **Accurate local hints did not reduce reasoning** (ratio 1.01, 0.87–1.19), and neither did the correct path itself. This gives no reason to integrate a local judge for the final answer.
+2. **Most failed expectations on the hard cases lacked required evidence.** The control had opened all of it in 37 of 54 questions and passed 34 of these. The best variant had in 47 and passed 46. Part of this is built into the evaluation: a pass has to adopt and cite the required records, so without them none is possible. It does not show which way of exploring finds more.
+3. **One exploration with one answer per Seed passed more on the hard public cases** (58 of 66 against 45), with [more execution capacity](#execution-allowances) than the control and [mostly in one scenario](#where-the-gain-comes-from): 11 of the 13 net gains come from one family. The billed cost was about the same, the allowance was not. On the easier validation set it cost 21% more and had little to gain (51 of 51 against 49), so it missed its claim. It is exploratory evidence and the best candidate for more research.
+4. **Accurate local hints did not reduce reasoning in the final answer** (ratio 1.01, 0.87–1.19), and neither did the correct path itself. This gives no reason to integrate a local judge there. It says nothing about search and exploration, where none was tested.
 5. **Turning reasoning off is not safe:** 77% cheaper, but 5 answers got worse and 1 better, mostly at exceptions and controls.
 
 ## Answers to the nine questions
@@ -15,11 +15,11 @@ How much generative reasoning can be saved by smaller questions, code, better or
 | | Question | Answer | Strength |
 |---|---|---|---|
 | A | Does grouping of Seeds affect quality? | Yes, for groups of unrelated Seeds, and mainly through the shared limit. A Seed alone with a whole limit passed 27 of 33 against 24 of 33 in the group. With only its share of one limit it passed 15 of 33 | Five public cases, three runs each |
-| B | Does independent final reasoning help at equal total budget? | Not shown. On the same evidence, one answer per Seed was better twice and never worse in 26 pairs, and as expensive. Live it came with a longer exploration, which explains most of its gain | Two experiments that agree |
-| C | How much reasoning can code remove? | Letting code fill in citations and side lists: 31% (20–41%) on the same evidence, with no loss seen. Links found by code: nothing. The first was contradicted once (see [D](#d-organization-of-the-evidence)) and never ran live | Exploratory |
+| B | Does independent final reasoning help at equal total budget? | Not answered. No live arm with independent answers had the budget of the control. On the same evidence, one answer per Seed was better twice and never worse in 26 pairs, and as expensive. Live it came with more exploration and more allowance, and nothing here separates them | Frozen evidence only |
+| C | How much reasoning can code remove? | Letting code fill in citations and side lists: 31% (20–41%) on the same evidence, with no loss seen. An unknown part of that comes from [asking the model for less](#what-plain-really-removes), not from code. Links found by code: nothing. The first was contradicted once (see [D](#d-organization-of-the-evidence)) and never ran live | Exploratory |
 | D | Do accurate local judgments reduce reasoning? | No | 41 pairs, 14 cases |
 | E | Is less effort safe for some classes of question? | Low effort: no class of question lost visibly on the same evidence. No reasoning: only direct questions and stated paths of two steps came through | Small counts per class |
-| F | How do limits, reasoning and failures relate? | Reasoning grows with the number of Seeds and is not bounded by any limit of ours. It uses up the output allowance of the answer and the time of the unit. The token limit ends exploration early because cached input counts in full | Observed in every experiment |
+| F | How do limits, reasoning and failures relate? | Reasoning grows with the number of Seeds and is not bounded by any limit of ours. It uses up the output allowance of the answer and the time of the unit. The token limit counts cached input in full and often ends exploration | Observed in every experiment |
 | G | Does this justify integrating Jev? | No, not for the final answer. Whether it can help exploration to open the right records is open and was not tested | |
 | H | What may local assistance cost at most? | Nothing on the measured average. At the favourable end of the interval 0.05 ¢ per unit, see [break-even](#break-even-of-local-assistance) | |
 | I | What is ready, what needs research, what is rejected? | See [verdicts](#verdicts) | |
@@ -29,10 +29,10 @@ How much generative reasoning can be saved by smaller questions, code, better or
 | Change | Verdict | Why |
 |---|---|---|
 | Low effort in every call | **Undecided, close.** Needs harder unseen cases and an owner's decision on the smaller saving | Missed its claim on the holdout. The saving itself is real, both intervals are below 1. On the hard public cases equal passes (44 and 45 of 66), 9 better and 10 worse |
-| One exploration, one answer per Seed, low effort | **Research next** | Best quality of all, no lost Seed in 30 runs. Mixes three changes that must be taken apart |
-| Answer without lists that code can fill in | **Research next** | Largest saving that asks for no less reasoning. Not live yet, and it changes the answer format of the Harness |
+| One exploration, one answer per Seed, low effort | **Research next** | Most passes of all, no lost Seed in 30 runs. But it mixes three changes, had more allowance, and 11 of its 13 net gains come from one family |
+| Answer without lists that code can fill in | **Research next** | Largest saving that sets no lower effort. Only the idea: reading citations out of prose is no contract for evidence, see [below](#what-plain-really-removes). Not live yet |
 | Low effort in the final answer only | **Rejected as a saving of its own** | Missed its claim: 20% fewer tokens, interval includes 1 |
-| Counting cached input at its price | **Not alone** | Exploration goes on until the time limit, and a timeout loses every Seed of the unit: 2 of 15 runs |
+| Counting a cached token as a fiftieth | **Not alone** | Exploration goes on until the time limit, and a timeout loses every Seed of the unit: 2 of 15 runs |
 | Reserve for a second answer without reasoning | **Not shown** | 3 better, 5 worse. Cut-offs are too rare in 15 runs to judge it |
 | One investigation per Seed | **Rejected at equal total budget, too expensive otherwise** | 15 of 33, or 33% more cost |
 | No reasoning, also with a second try when doubtful | **Rejected** | Quality, and the second try eats the saving: cost ratio 0.89 (0.71–1.09) |
@@ -48,11 +48,52 @@ Model `deepseek-flash`, off-peak hours of one Sunday, 10:50 to 12:03 UTC. Local 
 | Explorations | 21 cases, twice, as implemented. They supply the frozen evidence | 42 | [table](results/explorations.md), [json](results/explorations.json) |
 | Frozen evidence | 14 cases. Every arm of a batch gets the same recorded exploration, and only the final answer is new | 700 | [table](results/frozen.md), [json](results/frozen.json) |
 | Robustness | The damaged hints against accurate ones, a part of the above | 112 | [table](results/robustness.md), [json](results/robustness.json) |
-| Live | 5 cases of several Seeds, complete investigations | 210 | [table](results/live.md), [json](results/live.json) |
+| Live | 5 cases of several Seeds, complete investigations | 210 | [table](results/live.md), [json](results/live.json), [sensitivity](results/live-sensitivity.md) |
 | Validation | 8 private cases, 4 arms, three runs | 96 | [table](results/validation.md), [json](results/validation.json) |
 | Holdout | 8 private cases, 2 arms, three runs, once | 48 | [table](results/holdout.md), [json](results/holdout.json) |
 
 **Money.** 8.37 USD by the balance of the provider, 8.61 by our own count, which rounds up. The ceiling was 10. The runner refuses a call that could pass its cap.
+
+### Execution allowances
+
+No live comparison here was matched in resources, except where a row says so. The arms had about the same **billed cost**, which is an observation and no limit.
+
+| | Tokens for a unit | Calls | Time | Output of an answer |
+|---|---|---|---|---|
+| Product, one unit | 60,000, every token counts as one | 10, two of them kept for the answer and its repair | 180 s, exploration stops at half | 12,000 + 2,000 per Seed |
+| Outer safety of the experiment | 3,000,000 | 100 | 180 s, for frozen evidence 900 s | as the variant |
+| `group`, `answers-low`, `low-everywhere`, `reserve` | as the product. `answers-low` may make one more call for the answer, `reserve` one more after a cut-off | 10 | 180 s | as the product |
+| `count-new`, `count-new-reserve` | 60,000 **adjusted** tokens | 10 | 180 s | as the product |
+| `group-large` | 60,000 per Seed of the group | 10 per Seed | 180 s | as the product |
+| `solo`, `solo-share` | per Seed 60,000, or its share of one 60,000 | 10 per Seed | 180 s per Seed, at the same time | 14,000 |
+| `shared-each`, `shared-each-low` | Exploration: 60,000 **adjusted** tokens. **Answers: only the outer limit** | Exploration 10. **Answers: only the outer limit** | 180 s for all | **14,000 per Seed**, 70,000 for five Seeds where the group has 22,000 |
+
+- **What uses which.** In every arm the plan, the rounds of exploration, the answer and the repair start against the limits of the variant. In `shared-each` the answers start against the outer limit (*spare allowance*). Their tokens are written to the limit of the variant afterwards, but they can neither be refused nor take calls from the exploration. So answers and exploration do **not** compete, as they do in the product. Only the 180 seconds are shared.
+- **Tokens are a soft limit.** The last call may pass it, so 16 of 30 runs of the control also ended above 60,000.
+- **Cached input** was 88% of all input of `shared-each-low`. Its mean of 133,741 raw tokens is 33,707 when a cached token counts a fiftieth, about as many as the control (32,064). That is why its billed cost is close, and why it is not without a cache.
+
+Totals per run, that is per group of Seeds, over all calls. Written by [experiment-sensitivity.ts](../../../scripts/experiment-sensitivity.ts), all arms in the [table](results/live-sensitivity.md).
+
+| | `group` | `low-everywhere` | `shared-each` | `shared-each-low` |
+|---|---:|---:|---:|---:|
+| Runs | 30 | 30 | 15 | 30 |
+| Model calls: total, mean, max | 132, 4.4, 6 | 143, 4.8, 7 | 154, 10.3, 12 | 312, 10.4, 14 |
+| Runs with more than 10 calls | 0 | 0 | 8 | 14 |
+| Rounds of exploration, mean | 2.2 | 2.5 | 3.1 | 3.5 |
+| Raw tokens, mean | 57,741 | 50,146 | 131,917 | 133,741 |
+| Runs above 60,000 raw tokens | 16 | 5 | 15 | 30 |
+| Runs above 60,000 adjusted tokens | 0 | 0 | 0 | 1 |
+| Billed, without cache | 1.41 ¢, 1.80 ¢ | 0.95 ¢, 1.34 ¢ | 1.47 ¢, 2.91 ¢ | 1.32 ¢, 2.82 ¢ |
+
+| Kind of equality with the control | `shared-each-low` |
+|---|---|
+| Observed cost | Close: 0.94 (0.85–1.03) |
+| Configured limit of money | None existed in any arm |
+| Token limit | No. Other accounting, and the answers were free of it |
+| Call limit | No. 14 of 30 runs could not have ended within the 10 of the product |
+| Time limit | Yes, 180 seconds |
+
+**Words for limits.** *Raw* counts every token as one. *Adjusted for cached input* counts a cached token as a fiftieth and every other one, input or output, still as one. *By price* would also count an output token at its own price, four times that of an uncached input token. No arm did that, so no limit by price has been evaluated. *Safety limits* stop a run that got out of hand, whatever it costs.
 
 **How it was compared.** Runs are paired by case, repetition and, for frozen evidence, by the same first request. Arms of a batch run in a mixed order. Intervals are 95% bootstrap intervals over whole cases, because repetitions of a case are no new cases. Cost is given twice: as billed, and as if nothing had been cached, because arms fill the cache for each other. [criteria.md](criteria.md) was committed before the private runs. Its last section, on what counts as cost, was added after the validation and before the holdout.
 
@@ -87,7 +128,7 @@ So a visible answer cannot be guaranteed by a larger `maxOutputTokens`, and no l
 
 ## A: granularity
 
-Live, five cases with four to six Seeds, budget as stated. The first four rows are three runs per case. Control in the same batch: 24 of 33.
+Live, five cases with four to six Seeds. The budgets differ, see [execution allowances](#execution-allowances). The first four rows are three runs per case. Control in the same batch: 24 of 33.
 
 | Arm | Budget | Pass | Reasoning | Billed cost | Without cache | Lost Seeds | Time, units at once |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -98,9 +139,29 @@ Live, five cases with four to six Seeds, budget as stated. The first four rows a
 | `shared-each-low`, six runs per case | The same, low effort in the answers | 58/66, control 45/66 | 0.81 (0.75–0.88) | 0.94 (0.85–1.03) | 1.57 | 0/150, control 9/150 | 0.75 |
 
 - **More money for the group does not help by itself.** `group-large` may use up to six times the limit, uses less, and is no better.
-- **The gain of shared exploration is mostly evidence.** Three things differ from the control: the exploration is told not to answer yet, cached input counts at its price, and each Seed gets its own answer. On frozen evidence, where only the last one differs, the effect is small: 25 of 29 against 23. `count-new-reserve` has the second one and did not gain. The first one is therefore the likely cause and has not been tested alone.
+- **Where shared exploration passed more, more required evidence had been opened.** Which change did that is open. At least four things differ from the control: the exploration is told not to answer yet, cached input counts less, the answers do not compete for the limits, and each Seed gets its own answer. On frozen evidence, where only the last one differs, the effect is small: 25 of 29 against 23. `count-new-reserve` has the second one and did not gain. That points to the first one, which was not tested alone. It is a hypothesis.
 - **Its cost depends on the cache.** It reads the same evidence once per Seed. With a cold cache it costs 57% more.
 - Units of at most two or three Seeds, and of related Seeds only, were not run, to stay within the budget. `solo` and `group` are the two ends of that range.
+
+### Where the gain comes from
+
+`shared-each-low` against the control, six runs each. All figures from the [sensitivity table](results/live-sensitivity.md).
+
+| Scenario | Control | `shared-each-low` | Gain |
+|---|---:|---:|---:|
+| `four-changes-stated` | 12/24 | 22/24 | **10** |
+| `four-changes` | 17/24 | 18/24 | 1 |
+| `cleanup-target` | 5/6 | 6/6 | 1 |
+| `stall-refund-told` | 5/6 | 6/6 | 1 |
+| `contractor-card-stated` | 6/6 | 6/6 | 0 |
+
+- **By topic**, 6 of the 13 are the amber card in the two `four-changes` scenarios, 3 are the temperature history there. In `four-changes` that topic got worse once.
+- **Weighted**: +20 points by expectation (68% to 88%), +16 by scenario (78% to 93%), +14 by family (82% to 96%).
+- **Leave one out**: without `four-changes-stated` 3 of the 13 remain (33 to 36 of 42). Without the whole family `four-changes`, whose two scenarios differ only in what the records state, 2 remain (16 to 18 of 18). Leaving out any other scenario keeps 12 or 13.
+- **66 expectations are 11 questions in 5 scenarios of 4 families, asked six times.** Repeated runs show how steady a result is for these questions. They are no further evidence for others.
+- `low-everywhere`: −1 in all, +3 in `four-changes-stated` and −3 in `four-changes`. That can be noise. It does not show that quality is kept in each scenario.
+
+So this is an improvement on one hard family, not of investigations in general.
 
 ## B: budget
 
@@ -111,10 +172,10 @@ Live, five cases with four to six Seeds, budget as stated. The first four rows a
 | `reserve` | 24/33 | 12/15 | 0 | 1/75 | 0.88 (0.86–0.89) |
 | both | 22/33 | 2/15 | 2 | 12/75 | 0.82 (0.63–0.96) |
 
-- **What the limits protect.** Tokens stand for cost and count a cached token like a new one, although it costs a fiftieth. Calls bound the loop, 180 seconds bound the time, and characters bound the context. Nothing bounds reasoning.
-- **The token limit hides the time limit.** Without it the exploration goes on, the answer starts late, and at 180 seconds everything is lost. A limit by price needs a hard stop of the exploration by time that leaves room for the answer. The pacing assumes 1,000 tokens and 1,500 per Seed for an answer. It takes about 3,000 per Seed in reasoning alone.
+- **What the limits protect.** Tokens stand for cost and count a cached token like a new one, although it costs a fiftieth, and an output token like an input token, although it costs four times as much. Calls bound the loop, 180 seconds bound the time, and characters bound the context. Nothing bounds reasoning.
+- **The token limit hides the time limit.** Without it the exploration goes on, the answer starts late, and at 180 seconds everything is lost. A looser limit needs a hard stop of the exploration by time that leaves room for the answer. The pacing assumes 1,000 tokens and 1,500 per Seed for an answer. It takes about 3,000 per Seed in reasoning alone.
 - `reserve` changes nothing unless an answer is cut off. Its 14% fewer tokens and 5 worse pairs are therefore noise, and show how much noise there is.
-- Prices stay out of the cognitive code. The variant weighs tokens in the wrapper around the model.
+- `count-new` is adjusted for cached input only. A limit by the price of the provider was not tested. The variant weighs tokens in the wrapper around the model, so prices stay out of the cognitive code.
 
 ## C: effort of the final answer
 
@@ -154,6 +215,19 @@ An expectation can count in several columns. Missing facts is one case whose lab
 | `each` | One answer per Seed | 28/34 | 0.84 (0.68–1.11) | 2, 0 |
 
 - **The bottleneck is not finding the path in the evidence.** Even the correct path saves nothing. It could hardly improve quality either: with all evidence opened, 82 of 87 already pass without it. A plausible reading is that the model checks a hint against the records and then weighs everything else as before. That is an interpretation. Token counts do not show what was reasoned about.
+<a id="what-plain-really-removes"></a>
+- **What `plain` really removes.** It is a prototype, and its way to get citations must not reach the product. The model writes keys such as [S1, B3] into its sentences, and code collects them. The product asks the model to choose the evidence of each statement. The two are not the same:
+
+  | Part | Done by | Risk |
+  |---|---|---|
+  | `seed`, serialization, keys to exact references | Code, from facts it holds | None seen |
+  | `evidence` of an inference or a question | Code reads every key in the text | A record that is **mentioned** counts as **adopted**. A record that speaks **against** the statement is listed like one that supports it. The model never states which it relies on |
+  | Keys in prose | A pattern | A name in a source can look like a key. It happened: F7, a field of a file |
+  | `set_aside` with a reason | Code writes "It was compared, and no output rests on it." | The reason is **made up by code**. The model no longer says why it dropped a record, and it may no longer think about it |
+  | More than 12 keys | Code cuts the list | A citation can be lost without a word |
+  | A record that the model used but did not name | Nobody | The citation is missing. Cited evidence per answer was not compared field by field |
+
+  So its 31% has two parts that this experiment cannot tell apart: less to write twice, and **a smaller duty to think about evidence**. The second one is no saving of engineering. The result is kept as it is. A form in which the model still names its evidence explicitly has to be tested next.
 - **`combined` contradicts `plain`.** With hints added, the saving is gone. Either the hints cost what the format saves, or the saving is smaller than it looks.
 
 **The judgments.** An independent agent gave 384 judgments for the 14 cases (175 different pairs of records), each from its two texts, without the case, the labels or the expected result. No request went to Jev or any new provider. Code chose the pairs by shared names and found only about half of the labelled steps, so a real judge would see no more. The agent read the pairs in batches and may have carried knowledge from one to the next. This is the optimistic end of what a small model can do.
@@ -198,7 +272,7 @@ The holdout is the number to use. The candidate was chosen for its validation re
 
 ## Failures
 
-- **Missing evidence.** On the hard cases the control did not pass 21 of 66 expectations. In 17 of them required evidence was never opened, in 3 all of it was, and 1 needs none. On the frozen evidence it did not pass 22 of 119: 11 with missing evidence, 6 that a reader has to judge, 5 with everything opened. Where evidence is missing no answer can pass, because a pass has to cite it.
+- **Missing evidence goes with most failures, by construction in part.** A pass needs the required records adopted and cited. On the hard cases the control did not pass 21 of 66 expectations. In 17 of them required evidence was never opened, in 3 all of it was, and 1 needs none. On the frozen evidence it did not pass 22 of 119: 11 with missing evidence, 6 that a reader has to judge, 5 with everything opened. An answer that reached the right decision another way would still not count.
 - **Cut off.** 4 answers of the control in 30 live runs. Nine of its 150 Seeds were lost. With low effort in the answers none was, in 75 live runs.
 - **Time.** All 5 timeouts happened in arms whose limit was raised, and each lost six Seeds.
 - **Everything opened, still not passed.** Of the 5 on frozen evidence, 3 are `path-exception`, where the evidence holds a rule and its exception. The same case also fails now and then in most other arms.
@@ -219,6 +293,7 @@ The holdout is the number to use. The candidate was chosen for its validation re
 
 - 14 frozen and 5 live public cases, all synthetic and known to the author of the variants. `four-changes` and `four-changes-stated` differ only in what the records state, so they are hardly two independent cases.
 - One agent wrote both private sets. They are easy for the control, which passes 47 and 49 of 51, so they can show a loss and hardly a gain.
+- **The live arms were not matched in resources**, and the best one had the most. A comparison under equal limits is missing.
 - "Pass" means the right decision with the right records. Nobody checked the wording. All labels come from agents.
 - One model, one provider, one day, off-peak. The provider can change what stands behind the alias.
 - Many arms were compared on few cases without correction, so a single interval that just misses 1 means little.
@@ -226,9 +301,9 @@ The holdout is the number to use. The candidate was chosen for its validation re
 ## Next
 
 1. Write harder unseen cases with several unrelated Seeds, by a person if possible. Without them no gain can be confirmed.
-2. Take `shared-each-low` apart: exploration without an early answer, accounting, and separate answers, one at a time.
-3. Give exploration a stop by time that leaves room for the answer, then test price-aware accounting again.
-4. Run `plain` live, alone and with low effort.
+2. Take `shared-each-low` apart under equal limits: exploration without an early answer, accounting, and separate answers, one at a time.
+3. Give exploration a stop by time that leaves room for the answer, then test other accounting again, also by price.
+4. Replace `plain` by a compact form in which the model names its evidence explicitly, and test that.
 5. Sort equally ranked records by something stable. Today two identical Belief Spaces can show the Investigator different records.
 6. Look for local assistance in the choice of what to open, where the misses are, before any provider is integrated.
 
@@ -245,4 +320,8 @@ bun run eval:investigator run --version 3 --out .inv/live --experiment live --va
 bun scripts/experiment-report.ts --in .inv/frozen --out .inv/frozen-report --reference final      # no key, no database
 ```
 
-Compare only arms of one batch, each with its own control.
+Compare only arms of one batch, each with its own control. The table of resources and concentration needs only the committed file:
+
+```sh
+bun scripts/experiment-sensitivity.ts --in $E/results/live.json --out $E/results/live-sensitivity --families four-changes+four-changes-stated
+```
