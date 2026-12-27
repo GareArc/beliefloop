@@ -406,7 +406,7 @@ type Unit = RunRecord["units"][number]
 
 export const parseJudgment = ({ data }: TraceEvent): JudgmentRecord => TRACE_EVENT_DATA[TraceEventName.JudgmentRecorded].parse(data)
 
-function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
+export function judgmentIn(events: TraceEvent[]): JudgmentRecord | null {
   const recorded = events.find(({ name }) => name === TraceEventName.JudgmentRecorded)
   return recorded ? parseJudgment(recorded) : null
 }
