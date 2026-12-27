@@ -357,7 +357,7 @@ export const Loss = {
   NotOpened: "4 returned but not opened",
   NotShown: "5 opened but in no request",
   NotExpanded: "6 the intermediate was shown, the next hop was never returned",
-  NotUsed: "7 or 8 shown but not adopted: misread, or reasoning failed",
+  NotUsed: "7 or 8 the model saw it and judged wrongly: misread, or reasoning failed",
   Budget: "9 a limit ended the exploration, or the answer was lost",
   Insufficient: "10 the evidence cannot decide it",
 } as const
@@ -380,6 +380,8 @@ export function lossesOf(score: ExpectationScore, units: UnitAudit[]): LossFindi
   const counted = evidence.filter(({ need }) => need === "required" || missedLink)
   for (const { loss } of counted) if (loss && !(isAnswerLost && loss === Loss.NotUsed)) factors.add(loss)
   if (isAnswerLost) factors.add(Loss.Budget)
+  // Every labelled record was adopted and the decision is still wrong, such as a needless question.
+  else if (evidence.length > 0 && evidence.every(({ loss }) => loss === null)) factors.add(Loss.NotUsed)
   if (association?.relationship === "missing") factors.add(Loss.Absent)
   const shown = counted.some(({ loss }) => loss === null || loss === Loss.NotUsed)
   if (missedLink && shown && counted.some(({ loss }) => loss === Loss.NotRetrieved)) factors.add(Loss.NotExpanded)

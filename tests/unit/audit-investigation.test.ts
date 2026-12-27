@@ -109,6 +109,8 @@ test("a loss is named from the last stage that the evidence reached, several can
   expect(factors(scored(Outcome.Fail, ["none"]), unit(null))).toEqual([Loss.NotRetrieved])
   expect(factors(scored(Outcome.Fail, ["none"]), unit(null, 2))).toEqual([Loss.Unavailable])
   expect(factors(scored(Outcome.Fail, ["retrieved", "opened", "visible"]), unit("tokens"))).toEqual([Loss.NotOpened, Loss.NotShown, Loss.NotUsed, Loss.Budget])
+  // A needless question that rests on everything it should have seen.
+  expect(factors(scored(Outcome.Fail, ["adopted"]), unit(null))).toEqual([Loss.NotUsed])
   // An answer that was cut off says nothing about how the evidence was read.
   expect(factors(scored(Outcome.Fail, ["visible"]), unit(null, 0, true))).toEqual([Loss.Budget])
   // A stall is no budget that ran out.
