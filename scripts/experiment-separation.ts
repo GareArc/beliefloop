@@ -36,8 +36,9 @@ export function variantOf(name: string): Variant {
   return found
 }
 
-// What the answers keep of the time of a unit. Set from the baseline of this phase, see evals/investigator/separation/README.md.
-export const RESERVED_MS = { fixed: 100_000, base: 40_000, perSeed: 15_000 }
+// What the answers keep of the time of a unit. From the first batch: 90 of 100 answers of `together@product` to four or five Seeds
+// took up to 101 seconds, and 90 of 100 of `gather-each@product` to one Seed up to 34.
+export const RESERVED_MS = { fixed: 100_000, base: 15_000, perSeed: 20_000 }
 const reservedFor = (clock: "fixed" | "scaled", seeds: number) => (clock === "fixed" ? RESERVED_MS.fixed : RESERVED_MS.base + RESERVED_MS.perSeed * seeds)
 // For recording the judgment after the last answer.
 const CLOSING_MS = 4_000

@@ -17,8 +17,8 @@ export type Budget = { why: string; tokens: number; calls: number; counts: Count
 export const BUDGETS = {
   product: { why: "The limits of the product", tokens: 60_000, calls: 10, counts: Counting.Raw },
   adjusted: { why: "The limits of the product, with a cached token as a fiftieth", tokens: 60_000, calls: 10, counts: Counting.Adjusted },
-  // 160,000 units are 2.4 cents.
-  money: { why: "The same money for every group. Calls stop only a run that got out of hand", tokens: 160_000, calls: 24, counts: Counting.Price },
+  // What 95 of 100 groups of `together@product` cost at most in the first batch: 1.73 cents.
+  money: { why: "The same money for every group. Calls stop only a run that got out of hand", tokens: 115_000, calls: 24, counts: Counting.Price },
   calls: { why: "The same calls for every group. Tokens stop only a run that got out of hand", tokens: 400_000, calls: 10, counts: Counting.Raw },
   wide: { why: "Generous for everybody, and still bounded", tokens: 400_000, calls: 24, counts: Counting.Raw },
 } satisfies Record<string, Budget>

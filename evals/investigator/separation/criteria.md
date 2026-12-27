@@ -12,3 +12,13 @@ Written on 27 December 2026 before the first complete batch of the development c
 - **Pass** means the right decision with every required record cited, by the scoring of the Investigator evaluation, unchanged. `reader` is neither a pass nor a failure.
 - **Repetitions are no independent observations.** Intervals resample whole scenarios. Gains are given by expectation, by scenario and by family, and without the family that gained most.
 - Arms were chosen on the development cases, so results there are exploratory, whatever their interval.
+
+## Settings taken from the first batch
+
+Set after the batch of experiment A and before any run of experiments B and C.
+
+| Setting | Value | From |
+|---|---|---|
+| Money for each group, `money` | 1.73 cents at list price off-peak, counted with cached, uncached and output tokens | What 95 of 100 groups of the baseline cost at most |
+| Fixed time kept for the answer | 100 s of 180 s | 90 of 100 joint answers of the baseline took up to 101 s |
+| Time kept by number of Seeds | 15 s and 20 s for each Seed | The same, and 34 s for 90 of 100 answers to one Seed |
