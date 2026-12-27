@@ -26,6 +26,18 @@ const SIGN_IN_ERROR_MESSAGES: Record<SignInError, { title: string; detail: strin
     title: "Account disabled",
     detail: "An administrator has disabled your account. Contact a workspace Admin if you need access restored.",
   },
+  [SignInError.WrongAccount]: {
+    title: "Wrong Google account",
+    detail: "This sign-in step requires a different Google account than the one you selected. Try again with the expected account.",
+  },
+  [SignInError.SettingsChanged]: {
+    title: "Sign-in settings changed",
+    detail: "Workspace sign-in settings were updated while sign-in was in progress. Start a fresh sign-in.",
+  },
+  [SignInError.SetupRequired]: {
+    title: "Initial setup required",
+    detail: "Nobody can sign in until an administrator completes the initial workspace setup.",
+  },
   [SignInError.Failed]: {
     title: "Sign-in failed",
     detail: "Google sign-in could not be completed. Please try again or contact your server operator.",

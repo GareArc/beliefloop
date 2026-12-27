@@ -169,6 +169,7 @@ export function ProcessingBadge({ state, className }: { state: ProcessingState; 
 export const OPERATIONAL_STATE_META: Record<OperationalState, { label: string; icon: LucideIcon; className: string }> = {
   unconfigured: { label: "Not configured", icon: SlidersHorizontal, className: "text-warning" },
   disabled: { label: "Disabled", icon: PauseCircle, className: "text-muted-foreground" },
+  paused: { label: "Paused", icon: PauseCircle, className: "text-warning" },
   waiting: { label: "Waiting", icon: Clock3, className: "text-secondary-text" },
   running: { label: "Running", icon: Loader2, className: "text-purple" },
   idle: { label: "Idle", icon: CheckCircle2, className: "text-green" },

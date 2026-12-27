@@ -9,11 +9,15 @@ export const STATUS_REASON_LABELS: Record<StatusReason, string> = {
   model_rejected: "Model provider rejected credentials or model",
   never_called: "Model has not been called yet",
   not_called_since_restart: "Model has not been called since restart",
+  not_called_since_change: "Model has not been called since settings changed",
   last_call_succeeded: "Last model call succeeded",
   last_call_failed: "Last model call failed",
 
   switched_on: "Background checks enabled",
+  serving: "Serving requests",
   background_off: "Background checks disabled",
+  switched_off: "Switched off",
+  paused: "Paid model calls paused",
   not_run_here: "Read-only server (no background computation)",
 
   nothing_added: "Nothing added yet",
@@ -38,6 +42,8 @@ export const STATUS_REASON_LABELS: Record<StatusReason, string> = {
 export const NEXT_ACTION_LABELS: Record<NextActionCode, string> = {
   set_model_key: "Configure model API credentials and restart the server",
   correct_model_configuration: "Correct model configuration and restart the server",
+  store_model_key: "Store a model API key in workspace settings",
+  change_model_settings: "Update model configuration in workspace settings",
   turn_on_background_work: "Enable BACKGROUND_WORK and restart the server",
   restore_memory_database: "Restore the memory database so search index sync resumes",
   set_github_token: "Configure a GitHub token for private repositories or higher rate limits",
@@ -50,6 +56,8 @@ export const NEXT_ACTION_LABELS: Record<NextActionCode, string> = {
   retry_documents: "Retry failed document versions",
   retry_pull_requests: "Retry failed pull requests",
   retry_conclusions: "Retry failed resolution processing",
+  resume_paid_calls: "Resume paid model calls",
+  switch_on_investigation: "Switch on background investigations",
   wait: "No manual action needed",
 }
 

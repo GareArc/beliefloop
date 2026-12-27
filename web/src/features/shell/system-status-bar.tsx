@@ -25,6 +25,7 @@ function isAttentionState(state: OperationalState): boolean {
     state === OperationalState.Failed ||
     state === OperationalState.Unconfigured ||
     state === OperationalState.Degraded ||
+    state === OperationalState.Paused ||
     state === OperationalState.Running ||
     state === OperationalState.Waiting
   )
