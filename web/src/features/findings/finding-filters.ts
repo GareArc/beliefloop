@@ -90,4 +90,5 @@ export const FINDING_STATUS_LABELS: Record<FindingStatus, string> = {
 export const SORT_LABELS: Record<FindingSort, string> = {
   [FindingSort.Newest]: "Newest first",
   [FindingSort.Oldest]: "Oldest first",
+  [FindingSort.LastResolved]: "Recently resolved",
 }

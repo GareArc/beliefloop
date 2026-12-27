@@ -136,9 +136,7 @@ function ComparisonCard({ item, tone, onOpen }: { item: CitedBeliefView; tone: "
           {belief.subject} · {belief.scope}
         </span>
         <span className="inline-flex items-center gap-1.5 font-mono">
-          <span>
-            {item.displayId}@{item.ref.revision}
-          </span>
+          <span>{item.displayId}</span>
           {!item.isActive && <span className="rounded-[4px] bg-accent px-1.5 py-0.5 font-sans text-[11px] font-medium text-muted-foreground">Retired</span>}
         </span>
       </div>
@@ -181,9 +179,7 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
       <li className={cn("flex flex-col gap-1.5", depth === 0 ? "bg-[color-mix(in_srgb,var(--conflict)_6%,transparent)] px-4 py-3" : "relative py-1")}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <TriangleAlert aria-hidden="true" className="size-3.5 text-destructive" />
-          <span className="font-mono text-secondary-text">
-            {labelId}@{beliefRef.revision}
-          </span>
+          <span className="font-mono text-secondary-text">{labelId}</span>
           <span className="text-destructive">This cited record is currently unavailable.</span>
         </div>
       </li>
@@ -199,8 +195,8 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
   const descendantSourceIds = hasPremises && rawSources.length > 0 ? collectDescendantSourceIds(premises, lookup) : new Set<string>()
   const visibleSources = rawSources.filter(sref => !descendantSourceIds.has(sref.source_id))
 
-  const isRetired = cited ? !cited.isActive || cited.current?.state === "retired" : summary.state === "retired"
-  const replacedByRef = cited?.current?.replaced_by ?? null
+  const isRetired = cited ? !cited.isActive || cited.belief?.state === "retired" : summary.state === "retired"
+  const replacedByRef = cited?.belief?.retirement?.replaced_by ?? null
   const showConfidence = summary.confidence === "low" || summary.confidence === "medium"
   const shouldCollapseChildren = hasPremises && depth >= 1 && !expandedDeep
 
@@ -230,9 +226,7 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
       </button>
 
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <span className="font-mono">
-          {labelId}@{beliefRef.revision}
-        </span>
+        <span className="font-mono">{labelId}</span>
         {showConfidence && (
           <>
             <span aria-hidden="true" className="opacity-55">
@@ -258,7 +252,7 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
                 onClick={() => pushInspect({ type: "belief", ref: replacedByRef })}
                 className="cursor-pointer font-mono text-xs text-purple underline-offset-2 hover:underline"
               >
-                Replaced by {displayId("B", replacedByRef.belief_id)}@{replacedByRef.revision}
+                Replaced by {displayId("B", replacedByRef.belief_id)}
               </button>
             )}
           </span>
@@ -298,7 +292,7 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
               </button>
             )}
             <ul
-              aria-label={`Supporting evidence for ${labelId}@${beliefRef.revision}`}
+              aria-label={`Supporting evidence for ${labelId}`}
               className="mt-2 ml-2 flex list-none flex-col gap-2.5 border-l-[1.5px] border-hairline-strong py-0.5 pl-4"
             >
               {premises.map(premiseRef => {
@@ -306,7 +300,7 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
                 if (nextPath.has(pk)) {
                   return (
                     <li key={pk} className="text-xs text-muted-foreground">
-                      Already cited: {displayId("B", premiseRef.belief_id)}@{premiseRef.revision}
+                      Already cited: {displayId("B", premiseRef.belief_id)}
                     </li>
                   )
                 }

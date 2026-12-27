@@ -84,7 +84,7 @@ export function FindingComposer({
     if (!selectedRefs.some(existing => beliefKey(existing.ref) === key)) {
       setSelectedRefs(prev => [...prev, item])
     }
-    insertToken(`${item.displayId}@${item.ref.revision}`)
+    insertToken(item.displayId)
     setCitePickerOpen(false)
   }
 
@@ -180,12 +180,10 @@ export function FindingComposer({
               return (
                 <span key={key} className="inline-flex items-center gap-1 rounded-[5px] bg-inset py-0.5 pr-1 pl-2 font-mono text-xs text-secondary-text">
                   <BookmarkCheck aria-hidden="true" className="size-3 text-purple" />
-                  <span>
-                    {item.displayId}@{item.ref.revision}
-                  </span>
+                  <span>{item.displayId}</span>
                   <button
                     type="button"
-                    aria-label={`Remove ${item.displayId}@${item.ref.revision}`}
+                    aria-label={`Remove ${item.displayId}`}
                     onClick={() => setSelectedRefs(prev => prev.filter(x => beliefKey(x.ref) !== key))}
                     className="inline-flex size-4 cursor-pointer items-center justify-center rounded-[3px] hover:bg-hover"
                   >
@@ -232,7 +230,7 @@ export function FindingComposer({
               <button
                 type="button"
                 aria-label="Cite Belief"
-                title="Cite a Belief (B-xxx@rev)"
+                title="Cite a Belief (B-xxxxx)"
                 className={cn(
                   "inline-flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
                   citePickerOpen && "bg-hover text-foreground",
@@ -272,9 +270,7 @@ export function FindingComposer({
                       className="flex w-full cursor-pointer flex-col gap-0.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-hover"
                     >
                       <span className="flex items-center gap-1.5 text-xs">
-                        <span className="font-mono font-semibold text-purple">
-                          {item.displayId}@{item.ref.revision}
-                        </span>
+                        <span className="font-mono font-semibold text-purple">{item.displayId}</span>
                         <KindBadge kind={item.kind} pill />
                         <span className="truncate text-muted-foreground">{item.subject}</span>
                       </span>

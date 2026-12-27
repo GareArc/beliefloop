@@ -13,7 +13,7 @@ import { useUiStore } from "@/store/ui"
 
 function BeliefRefChip({ beliefRef, label }: { beliefRef: BeliefRef; label?: string }) {
   const pushInspect = useUiStore(state => state.pushInspect)
-  const text = label ?? `${displayId("B", beliefRef.belief_id)}@${beliefRef.revision}`
+  const text = label ?? displayId("B", beliefRef.belief_id)
   return (
     <button
       type="button"
@@ -28,7 +28,7 @@ function BeliefRefChip({ beliefRef, label }: { beliefRef: BeliefRef; label?: str
 
 function DiscussionText({ text }: { text: string }) {
   const segments: Array<{ key: string; value: string; kind: "text" | "mention" | "ref" }> = []
-  const tokenRegex = /(?:^|(?<=\s))@[A-Za-z][A-Za-z0-9._-]*(?:\s[A-Z][a-z]+)?|\b[A-Z]-[A-Z0-9]{4,8}@\d+\b/g
+  const tokenRegex = /(?:^|(?<=\s))@[A-Za-z][A-Za-z0-9._-]*(?:\s[A-Z][a-z]+)?|\b[A-Z]-[A-Z0-9]{4,8}(?:@\d+)?\b/g
   let lastIndex = 0
   for (const match of text.matchAll(tokenRegex)) {
     const start = match.index ?? 0
@@ -156,9 +156,7 @@ function ResolutionCard({ ticketId, resolution }: { ticketId: string; resolution
                       className="flex w-full cursor-pointer flex-col gap-1 px-3 py-2 text-left transition-colors hover:bg-[var(--item-hover)]"
                     >
                       <span className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className="font-mono font-semibold text-green">
-                          {item.displayId}@{item.ref.revision}
-                        </span>
+                        <span className="font-mono font-semibold text-green">{item.displayId}</span>
                         {item.belief && (
                           <span className="font-medium text-secondary-text">
                             {item.belief.subject} · {item.belief.aspect}

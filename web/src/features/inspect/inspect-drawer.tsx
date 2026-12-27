@@ -11,7 +11,7 @@ import { useUiStore } from "@/store/ui"
 
 function BeliefQuickInspect({ beliefRef }: { beliefRef: BeliefRef }) {
   const pushInspect = useUiStore(state => state.pushInspect)
-  const query = useApiQuery("getBelief", { params: { beliefKey: beliefRef } })
+  const query = useApiQuery("getBelief", { params: { beliefId: beliefRef } })
   const data = query.data
 
   return (
@@ -26,9 +26,7 @@ function BeliefQuickInspect({ beliefRef }: { beliefRef: BeliefRef }) {
       {data && (
         <>
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-mono font-semibold text-foreground">
-              {data.displayId}@{data.belief.revision}
-            </span>
+            <span className="font-mono font-semibold text-foreground">{data.displayId}</span>
             <span>·</span>
             <KindBadge kind={data.belief.kind} />
             <span>·</span>
@@ -40,7 +38,7 @@ function BeliefQuickInspect({ beliefRef }: { beliefRef: BeliefRef }) {
           <div className="space-y-1.5">
             <h3 className="text-base font-semibold leading-snug text-foreground">{data.belief.claim}</h3>
             <p className="text-xs text-muted-foreground">
-              {data.belief.subject} · {data.belief.aspect} · <RelativeTime value={data.belief.recorded_at} />
+              {data.belief.subject} · {data.belief.aspect} · <RelativeTime value={data.belief.created_at} />
             </p>
           </div>
 
@@ -51,10 +49,10 @@ function BeliefQuickInspect({ beliefRef }: { beliefRef: BeliefRef }) {
             <dd className="text-secondary-text">{data.belief.basis.reason}</dd>
           </dl>
 
-          {data.belief.retirement_reason && (
+          {data.belief.retirement && (
             <div className="rounded-[8px] border border-hairline bg-inset p-3 text-xs text-secondary-text">
               <strong className="text-foreground">Retired: </strong>
-              {data.belief.retirement_reason}
+              {data.belief.retirement.reason}
             </div>
           )}
 
@@ -158,7 +156,7 @@ function AnalysisQuickInspect({ operationId }: { operationId: string }) {
                   onClick={() => pushInspect({ type: "belief", ref: res.seed })}
                   className="cursor-pointer font-mono font-semibold text-purple underline-offset-2 hover:underline"
                 >
-                  {displayId("B", res.seed.belief_id)}@{res.seed.revision}
+                  {displayId("B", res.seed.belief_id)}
                 </button>
                 {res.belief && <p className="mt-1 text-foreground">{res.belief.claim}</p>}
                 <p className="mt-1 text-muted-foreground">
@@ -184,7 +182,7 @@ export function InspectDrawer() {
 
   const title =
     current.type === "belief"
-      ? `Belief · ${displayId("B", current.ref.belief_id)}@${current.ref.revision}`
+      ? `Belief · ${displayId("B", current.ref.belief_id)}`
       : current.type === "source"
         ? `Source · ${displayId("S", current.ref.source_id)}`
         : `Analysis · ${displayId("J", current.operationId)}`
