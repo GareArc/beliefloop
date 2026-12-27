@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os"
+import { createLedger } from "../../scripts/experiment-runs"
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
 import { type ExecutionContext, type GenerationRequest, type Investigator, type ModelGateway, ModelPurpose, type ModelUsage, OperationError, OperationErrorCode, type RunActor, type RunAllowance } from "../../contracts"
@@ -181,5 +183,18 @@ describe("the compact answer", () => {
     const answer = compact(requestOf("x")).output.parse({ results: [entry] }) as { results: unknown[] }
     const repair = compact(requestOf(`S1:\n- wrong\nEarlier result: ${JSON.stringify(answer.results[0])}`))
     expect(String(repair.messages[0]!.content)).toBe(`S1:\n- wrong\nEarlier result: ${JSON.stringify(entry)}`)
+  })
+})
+
+describe("The cap of a batch", () => {
+  test("It stops a batch between two runs and refuses no call of a run that has started", async () => {
+    const ledger = await createLedger(`${tmpdir()}/${crypto.randomUUID()}.jsonl`, 0.1)
+    const finish = Promise.withResolvers<void>()
+    const running = [ledger.whileRunning(() => finish.promise), ledger.whileRunning(() => finish.promise)]
+    expect(ledger.whileRunning(async () => {})).rejects.toThrow("Not started")
+    for (let call = 0; call < 20; call += 1) ledger.admit()
+    finish.resolve()
+    await Promise.all(running)
+    expect(await ledger.whileRunning(async () => "started")).toBe("started")
   })
 })

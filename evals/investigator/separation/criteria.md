@@ -22,3 +22,9 @@ Set after the batch of experiment A and before any run of experiments B and C.
 | Money for each group, `money` | 1.73 cents at list price off-peak, counted with cached, uncached and output tokens | What 95 of 100 groups of the baseline cost at most |
 | Fixed time kept for the answer | 100 s of 180 s | 90 of 100 joint answers of the baseline took up to 101 s |
 | Time kept by number of Seeds | 15 s and 20 s for each Seed | The same, and 34 s for 90 of 100 answers to one Seed |
+
+## A departure from these rules
+
+Written after the batches of experiments A and B, and before the runs named here were done again.
+
+21 of 312 runs were broken by the experiment itself. In 11, the cap on spending refused a call, which looks like an unavailable provider. In 10, all at the start of the second batch, the local embedding model had not loaded and some searches failed. The rules ask to run whole batches again. That would cost the money of the confirmation, so only these 21 runs were done again, with the same arm, scenario and place. They were chosen by the recorded error and not by their result, and the report shows both versions. Since then the cap stops a batch between two runs, and a batch starts only with the model loaded.

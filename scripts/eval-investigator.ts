@@ -417,8 +417,10 @@ async function run(out: string) {
   let failed = 0
   let lost = 0
   // One run that breaks must not take the others with it: they cost money.
+  // Loaded before the first run. While the local model fails to load, the searches of a run fail without stopping it.
+  if (cells.length > 0) await encoder.embed(["warm"], { outsideRun: true })
   await inParallel(cells, Number(values.parallel), cell =>
-    perform(cell).catch(error => {
+    (ledger ? ledger.whileRunning(() => perform(cell)) : perform(cell)).catch(error => {
       lost += 1
       console.error(`NOT RECORDED ${cell.scenario.id} ${cell.configuration} #${cell.repeat + 1}: ${String(error)}`)
     }),
