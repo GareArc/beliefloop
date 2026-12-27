@@ -4,7 +4,7 @@
 // structure, order and recovery. They say nothing about judgment.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { OperationError, OperationErrorCode, ReadStatus, refOf, TraceEventName } from "../../contracts"
+import { ActorKind, Maintenance, type ModelMessage, MutationStatus, MutationType, OperationError, OperationErrorCode, ReadStatus, refOf, TRACE_EVENT_DATA, TraceEventName } from "../../contracts"
 import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../../src/composition"
@@ -13,14 +13,17 @@ import type { Database } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { failureOccurrences } from "../../src/infrastructure/postgres/schema/failures"
 import { candidates, seeds } from "../../src/infrastructure/postgres/schema/scheduling"
+import { findMissingLinks } from "../../src/modules/trace"
 import { type Clock, systemClock } from "../../src/shared/clock"
+import { as } from "../contract/examples"
 import { FakeGitHub, fromScenario } from "../github"
+import { recordsIn } from "../investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 import { SIMULATED_IDENTITY } from "../identity"
-import { answerAsVendor, MOBILE_CHANGE, MOBILE_DEFAULT, type VendorOptions, WEB_CHANGE, WEB_RULE } from "../simulated-vendor"
+import { answerAsVendor, MOBILE_CHANGE, MOBILE_DEFAULT, MOBILE_RULE, replaceRule, type VendorOptions, WEB_CHANGE, WEB_CONCLUSION, WEB_DEFAULT, WEB_RULE } from "../simulated-vendor"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -41,6 +44,8 @@ afterEach(async () => {
   asked.length = 0
   answers.skepticAsks = false
   answers.isUrgent = false
+  answers.concludes = false
+  delete answers.maintain
 })
 
 // Real time, moved ahead by hand. So real timers and polls work, and no test waits for a window.
@@ -60,10 +65,10 @@ async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) 
   const time = shiftedClock()
   const events: { event: string; fields: any }[] = []
   // A second call is the application after a restart, or another process beside the first.
-  const open = async () => {
+  const open = async (used = settings) => {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
+      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings: used, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
     )
     ends.push(async () => {
       await app.investigations.runtime.stop()
@@ -150,6 +155,139 @@ test("without any table of a product module, not even the one of what a person h
     advance(10 * 60_000)
   }
   expect(await app.database.db.$count(failureOccurrences)).toBe(1)
+})
+
+test("without any table of a product module, Dream selects, reads, decides, merges and retires, and a restart repeats nothing", async () => {
+  // Large enough for every Belief, so that chance decides nothing here.
+  const withSample = (sample: number): Settings => ({ ...SETTINGS, maintenance: { ...SETTINGS.maintenance, sample, retryDelayMs: 1 } })
+  answers.concludes = true
+  const { app: first, open, ticket } = await publishOne({ settings: withSample(50) })
+  await first.database.db.execute(sql`drop table ticket_receipts`)
+  await first.sources.setGuidance(DOCUMENTS.rule.name, false)
+  const beliefsIn = async (app: Application) => new Map((await app.core.snapshot()).beliefs.map(belief => [belief.id, belief]))
+  const named = async (app: Application, claim: string) => [...(await beliefsIn(app)).values()].filter(belief => belief.claim === claim)
+  const [rule] = await named(first, WEB_RULE)
+  const [change] = await named(first, WEB_CHANGE)
+  const [conclusion] = await named(first, WEB_CONCLUSION)
+
+  // SIMULATED: another run drew the same conclusion, and it cites the capture of the change beside the rule.
+  const { subject, aspect, claim, scope, confidence } = conclusion!
+  const basis = { source_refs: change!.basis.source_refs, premise_refs: [refOf(rule!)], reason: "The capture departs from the rule" }
+  const again = await first.core.commit({ operation_id: "infer-again", ...as(ActorKind.Investigator), causes: [], mutations: [{ type: MutationType.Create, draft: { subject, aspect, claim, scope, confidence, kind: "inferred", basis } }] }, as(ActorKind.Investigator))
+  if (again.status !== MutationStatus.Committed) throw new Error(again.status)
+  const [twin] = [...(await beliefsIn(first)).values()].filter(({ id }) => id === again.commit.changes[0]!.belief.belief_id)
+  await drained(first)
+
+  // The claims that the model was asked about, in order.
+  const checked: string[] = []
+  const targetIn = (messages: ModelMessage[]) => recordsIn(messages).find(({ key }) => key === "S1")!.claim as string
+  const nothing = { rationale: "Nothing here is outdated", retire: [] }
+  answers.maintain = messages => {
+    checked.push(targetIn(messages))
+    const equal = recordsIn(messages).find(({ key, claim }) => key !== "S1" && claim === WEB_CONCLUSION)
+    if (checked.at(-1) !== WEB_CONCLUSION || !equal) return nothing
+    return { rationale: "Both say the same", retire: [], merge: { with: [equal.key], scope: "same", wording_of: "S1", reason: "They say the same about the same editor" } }
+  }
+  // It looks at each Active Belief, and at nothing else.
+  const active = [...(await beliefsIn(first)).values()].filter(({ state }) => state === "active").map(refOf)
+  const sampled = await first.investigations.maintenance.pass()
+  expect(sampled.map(({ target }) => target.belief_id).sort()).toEqual(active.map(({ belief_id }) => belief_id).sort())
+  expect(new Set(sampled.map(({ trigger }) => trigger))).toEqual(new Set(["sample"]))
+  const merges = sampled.filter(({ outcome }) => outcome?.result !== "unchanged")
+  expect(merges.map(({ outcome }) => outcome)).toEqual([expect.objectContaining({ result: "consolidated", retired: expect.arrayContaining([refOf(conclusion!), refOf(twin!)]), created: [expect.anything()] })])
+  const merged = (await beliefsIn(first)).get(merges[0]!.outcome!.created[0]!.belief_id)!
+  // The one that remains rests on the evidence of both.
+  expect(merged).toMatchObject({ claim: WEB_CONCLUSION, state: "active", basis: { source_refs: basis.source_refs, premise_refs: expect.arrayContaining([refOf(rule!), refOf(change!)]) } })
+
+  // People decide otherwise. Their answer replaces the rule, and what was concluded from the rule falls with it.
+  await discuss(first.interaction, ticket.id)
+  await conclude(first.interaction, ticket.id)
+  expect(await first.interaction.processResolutions()).toMatchObject([{ admission: { status: "admitted" } }])
+  await drained(first)
+  const answer = (await named(first, WEB_DEFAULT))[0]!
+  const before = await beliefsIn(first)
+  await first.sources.setGuidance(DOCUMENTS.rule.name, true)
+  await first.investigations.runtime.stop()
+  await first.close()
+
+  checked.length = 0
+  answers.maintain = messages => {
+    checked.push(targetIn(messages))
+    return replaceRule(messages)
+  }
+  // The database goes away between the decision and its commit.
+  const second = await open(withSample(0))
+  await failOnce(second.database, "commits", "insert", "new.actor_kind = 'dream'")
+  expect((await second.investigations.maintenance.pass()).map(({ outcome }) => outcome?.result)).toEqual(["unchanged"])
+  expect(checked.toSorted()).toEqual([MOBILE_RULE, WEB_RULE].toSorted())
+  expect(await beliefsIn(second)).toEqual(before)
+  await second.investigations.runtime.stop()
+  await second.close()
+
+  // The next process writes what was decided, and asks only about what follows from it.
+  const third = await open(withSample(0))
+  const made = await third.investigations.maintenance.pass()
+  expect(made).toMatchObject([
+    { target: refOf(rule!), trigger: "guidance", outcome: { result: "retired", retired: [refOf(rule!)], created: [] } },
+    { target: refOf(merged), trigger: "dependent", outcome: { result: "retired", retired: [refOf(merged)], created: [] } },
+  ])
+  expect(checked).toHaveLength(3)
+  expect(checked.at(-1)).toBe(WEB_CONCLUSION)
+
+  // Both attempts together asked the model once. The decision cites the reads of the rule, of the answer and of its capture.
+  const store = createPostgresTraceStore(third.database)
+  const runs = await Promise.all((await store.runsOf(made[0]!.taskId)).map(id => store.findRun(id)))
+  expect(runs).toHaveLength(2)
+  const events = runs.flatMap(run => run!.events)
+  const calls = events.flatMap(({ name, data }) => (name === TraceEventName.CallStarted ? [TRACE_EVENT_DATA[name].parse(data)] : []))
+  expect(calls.filter(({ operation }) => operation === "model.generate")).toHaveLength(1)
+  const [decision, ...repeated] = events.filter(({ name }) => name === TraceEventName.MaintenanceRecorded)
+  expect(repeated).toEqual([])
+  const cited = Maintenance.parse(decision!.data).changes.flatMap(({ reads }) => reads).map(({ runId, sequence }) => {
+    const { callId } = events.find(event => event.runId === runId && event.sequence === sequence)!.data as { callId: string }
+    const { operation, input } = calls.find(call => call.callId === callId)!
+    return [operation, input]
+  })
+  expect(cited).toEqual([["read.get", refOf(rule!)], ["read.get", refOf(answer)], ["read.source", expect.objectContaining({ ref: answer.basis.source_refs[0]! })]])
+
+  // What was retired keeps its identity, its words and its evidence, and everything leads back to its sources.
+  const history = await beliefsIn(third)
+  const retirement = { at: expect.any(String), watermark: expect.any(Number), reason: expect.any(String) }
+  expect(history).toEqual(
+    new Map([...before, [rule!.id, { ...rule!, state: "retired", retirement: { ...retirement, replaced_by: refOf(answer) } }], [merged.id, { ...merged, state: "retired", retirement }]]) as never,
+  )
+  for (const old of [conclusion!, twin!]) expect(history.get(old.id)).toEqual({ ...old, state: "retired", retirement: { ...retirement, replaced_by: refOf(merged) } } as never)
+  const capture = await third.core.readSource(rule!.basis.source_refs[0]!)
+  if (capture.status !== ReadStatus.Ok) throw new Error(capture.status)
+  expect(new TextDecoder().decode(capture.value.bytes)).toContain(WEB_RULE)
+  const trace = await third.investigations.reader.resolve({ belief: refOf(rule!) })
+  expect([findMissingLinks(trace), trace.unavailable]).toEqual([[], []])
+
+  // Memory offers the answer in place of the rule, and all of them to whoever asks for the past.
+  const recalled = async (app: Application, include_retired: boolean) => {
+    await app.memory.sync.catchUp()
+    return (await app.memory.read.search({ text: `${WEB_RULE} ${WEB_CONCLUSION} ${answer.claim}`, include_retired, limit: 20 }, { outsideRun: true })).hits.map(({ belief_id }) => belief_id).sort()
+  }
+  const retired = [rule!, conclusion!, merged].map(({ id }) => id)
+  const offered = await recalled(third, false)
+  expect(offered).toContain(answer.id)
+  expect(offered.filter(id => retired.includes(id))).toEqual([])
+  expect(await recalled(third, true)).toEqual(expect.arrayContaining([answer.id, ...retired]))
+
+  // The acknowledgment of the document is lost, so after another restart the same tasks come up again.
+  const written = async (app: Application) => [(await app.core.snapshot()).watermark, (await app.core.read({ after: 0, limit: 100 })).length, await beliefsIn(app), await recalled(app, true)]
+  const [known, paid] = [await written(third), asked.length]
+  await third.database.db.execute(sql`update intake_document_versions set maintained_at = null`)
+  await third.investigations.runtime.stop()
+  await third.close()
+  const fourth = await open(withSample(0))
+  expect(await fourth.sources.pendingMaintenance()).toHaveLength(1)
+  expect(await fourth.investigations.maintenance.pass()).toEqual([])
+  expect(await fourth.sources.pendingMaintenance()).toEqual([])
+  expect(await written(fourth)).toEqual(known)
+  expect(asked.length).toBe(paid)
+  const tables = Array.from(await fourth.database.db.execute(sql`select tablename from pg_tables where schemaname = 'public'`)).map(({ tablename }) => tablename)
+  expect(tables.filter(name => [...PRODUCT_TABLES, "ticket_receipts"].includes(name as string))).toEqual([])
 })
 
 test("scenario 1: a finding goes from its sources to people and back, and its answer is used and traceable", async () => {

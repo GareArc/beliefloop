@@ -13,7 +13,7 @@ export const WEB_CHANGE = "The upload configuration of the web editor allows att
 export const WEB_FIX = "The upload configuration of the web editor allows attachments of 20 MB again"
 export const MOBILE_CHANGE = "The upload configuration of the mobile app allows attachments of 50 MB"
 export const WEB_CONCLUSION = "The web editor accepts attachments that the rule refuses"
-export const [, MOBILE_DEFAULT] = TWO_DEFAULTS.map(({ claim }) => claim) as [string, string]
+export const [WEB_DEFAULT, MOBILE_DEFAULT] = TWO_DEFAULTS.map(({ claim }) => claim) as [string, string]
 
 // The conclusion stands at the end of the frozen text, so its line depends on the discussion before it.
 function atConclusion(belief: ReturnType<typeof extracted>, prompt: string) {
@@ -85,6 +85,14 @@ function compare(messages: ModelMessage[]): object {
   return { asks: "Whether the statement still holds", closest: "T1", full_answer: "Whether the statement still holds, and why", left_open: null, verdict: isSame ? "repeated" : "distinct", why: "Both ask whether the same statement still holds." }
 }
 
+// SIMULATED maintenance: what people concluded replaces the rule, and what was concluded from the rule falls with it.
+export function replaceRule(messages: ModelMessage[]): object {
+  const { claim } = recordsIn(messages).find(({ key }) => key === "S1")!
+  if (claim === WEB_CONCLUSION) return { rationale: "It lost its premise", retire: [{ record: "S1", because: "lost_premise", reason: "The rule was withdrawn" }] }
+  if (claim !== WEB_RULE) return { rationale: "Nothing replaces it", retire: [] }
+  return { rationale: "People decided otherwise", retire: [{ record: "S1", by: keyOf(messages, WEB_DEFAULT), because: "stated", scope: "same", quote: WEB_DEFAULT, reason: "The answer replaces it" }] }
+}
+
 export type VendorOptions = {
   // Whether the answers call a question a priority.
   isUrgent: boolean
@@ -92,7 +100,7 @@ export type VendorOptions = {
   skepticAsks: boolean
   // Whether the web change also leads to a conclusion, which the question is then about.
   concludes?: boolean
-  // What Dream answers. Without it, nothing is outdated.
+  // What Dream answers, such as `replaceRule`. Without it, nothing is outdated.
   maintain?: (messages: ModelMessage[]) => object
   // The role of each call, in order.
   asked: string[]
