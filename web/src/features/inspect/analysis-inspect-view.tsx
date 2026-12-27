@@ -35,7 +35,7 @@ function EvidenceRecordRow({
   if ("belief" in item.record) {
     const ref = item.record.belief
     const summary = beliefByKey.get(beliefKey(ref))
-    const label = summary ? `${summary.displayId}@${ref.revision}` : `${displayId("B", ref.belief_id)}@${ref.revision}`
+    const label = summary ? summary.displayId : displayId("B", ref.belief_id)
     return (
       <div className="flex flex-col gap-1 border-b border-hairline-subtle py-2.5 last:border-b-0">
         <div className="flex flex-wrap items-center gap-2">
@@ -181,7 +181,7 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
         <div className="flex flex-col gap-2.5">
           {results.map(res => {
             const seedKey = beliefKey(res.seed)
-            const seedLabel = res.belief ? `${res.belief.displayId}@${res.seed.revision}` : `${displayId("B", res.seed.belief_id)}@${res.seed.revision}`
+            const seedLabel = res.belief ? res.belief.displayId : displayId("B", res.seed.belief_id)
             return (
               <div key={seedKey} className="flex flex-col gap-2 rounded-[8px] border border-hairline bg-card p-3">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -233,7 +233,7 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
                                 onClick={() => openBelief(out.belief!.ref)}
                                 className="cursor-pointer font-mono font-semibold text-purple underline-offset-2 hover:underline"
                               >
-                                {out.belief.displayId}@{out.belief.ref.revision}
+                                {out.belief.displayId}
                               </button>
                             )}
                           </div>
@@ -262,7 +262,7 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
                         onClick={() => openBelief(p)}
                         className="cursor-pointer font-mono text-purple underline-offset-2 hover:underline"
                       >
-                        {displayId("B", p.belief_id)}@{p.revision}
+                        {displayId("B", p.belief_id)}
                       </button>
                     ))}
                     {res.sources.map(s => (

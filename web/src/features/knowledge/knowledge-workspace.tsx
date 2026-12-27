@@ -76,7 +76,7 @@ function BeliefRowItem({ belief, selected, onSelect }: { belief: BeliefSummary; 
           <span className="text-secondary-text">{formatOriginAnchor(belief.origins)}</span>
         </span>
         <span className="ml-auto flex-none tabular-nums">
-          <RelativeTime value={belief.recordedAt} mode="calendar" compact inButton />
+          <RelativeTime value={belief.retiredAt ?? belief.createdAt} mode="calendar" compact inButton />
         </span>
       </span>
     </button>

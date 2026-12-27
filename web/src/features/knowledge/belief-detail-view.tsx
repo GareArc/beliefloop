@@ -1,7 +1,7 @@
 import { type BeliefRef, beliefKey, BeliefState } from "@contracts"
 import { type BeliefSummary, displayId } from "@contracts/http"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { AlertCircle, ChevronDown, ChevronRight, Copy, Hash, History, Loader2 } from "lucide-react"
+import { AlertCircle, ChevronDown, ChevronRight, Copy, Hash, Loader2 } from "lucide-react"
 import { useApiQuery } from "@/api/hooks"
 import { ActorLabel } from "@/components/domain/actor-label"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
@@ -34,7 +34,7 @@ export function BeliefDetailView({
   const clearInspect = useUiStore(state => state.clearInspect)
   const showToast = useUiStore(state => state.showToast)
 
-  const query = useApiQuery("getBelief", { params: { beliefKey: beliefRef } })
+  const query = useApiQuery("getBelief", { params: { beliefId: beliefRef } })
   const data = query.data
 
   const openBelief = (ref: BeliefRef) => {
@@ -70,8 +70,8 @@ export function BeliefDetailView({
 
   if (!data) return null
 
-  const { belief, displayId: beliefDisplayId, isCurrent, head, revisions, replacedBy, replaces, premises, sources, citedBy, findings } = data
-  const exactLabel = `${beliefDisplayId}@${belief.revision}`
+  const { belief, displayId: beliefDisplayId, created, retired, replacedBy, replaces, premises, sources, citedBy, findings } = data
+  const exactLabel = beliefDisplayId
 
   // Derive related Topics strictly from `findings[]` — Beliefs themselves have no Topic field.
   const topicMap = new Map<string, { id: string; name: string }>()
@@ -92,7 +92,7 @@ export function BeliefDetailView({
       isSelf: false,
     })),
     {
-      ref: { belief_id: belief.id, revision: belief.revision },
+      ref: { belief_id: belief.id },
       displayId: beliefDisplayId,
       state: belief.state,
       claim: belief.claim,
@@ -111,7 +111,28 @@ export function BeliefDetailView({
       : []),
   ]
 
-  const orderedRevisions = revisions.toReversed()
+  const historyEntries = [
+    ...(belief.retirement
+      ? [
+          {
+            key: "retired",
+            title: "Retired",
+            at: belief.retirement.at,
+            origin: retired,
+            detail: belief.retirement.reason,
+            isRetired: true,
+          },
+        ]
+      : []),
+    {
+      key: "created",
+      title: "Created",
+      at: belief.created_at,
+      origin: created,
+      detail: "Recorded in Belief Space.",
+      isRetired: false,
+    },
+  ]
 
   return (
     <div className="flex flex-col gap-6 text-secondary-text">
@@ -142,20 +163,6 @@ export function BeliefDetailView({
         <ConfidenceBadge confidence={belief.confidence} />
       </div>
 
-      {/* Historical revision notice */}
-      {!isCurrent && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[color-mix(in_srgb,var(--orange)_30%,transparent)] bg-[color-mix(in_srgb,var(--difference-soft)_42%,var(--background))] px-3.5 py-2.5 text-xs text-warning">
-          <History aria-hidden="true" className="size-4 flex-none" />
-          <span className="min-w-0 flex-1">
-            Viewing revision <strong className="font-mono text-foreground">@{belief.revision}</strong>. The current head is{" "}
-            <strong className="font-mono text-foreground">@{head.revision}</strong>.
-          </span>
-          <button type="button" onClick={() => openBelief(head)} className="cursor-pointer font-medium text-purple underline-offset-2 hover:underline">
-            View current
-          </button>
-        </div>
-      )}
-
       {/* Claim + context */}
       <div className="space-y-1.5">
         <h2 className="text-[clamp(1.1875rem,1.4vw,1.375rem)] font-semibold leading-[1.45] tracking-[-0.02em] text-foreground">{belief.claim}</h2>
@@ -166,16 +173,16 @@ export function BeliefDetailView({
           <span aria-hidden="true" className="opacity-55">
             ·
           </span>
-          <RelativeTime value={belief.recorded_at} />
+          <RelativeTime value={belief.created_at} />
         </div>
       </div>
 
       {/* Retirement notice */}
-      {belief.retirement_reason && (
+      {belief.retirement && (
         <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hairline bg-inset px-3.5 py-2.5 text-[0.8125rem] leading-relaxed text-secondary-text">
           <span className="min-w-0 flex-1">
             <strong className="font-semibold text-foreground">Retired: </strong>
-            {belief.retirement_reason}
+            {belief.retirement.reason}
           </span>
           {replacedBy && (
             <button
@@ -183,9 +190,7 @@ export function BeliefDetailView({
               onClick={() => openBelief(replacedBy.ref)}
               className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] bg-selected px-2 py-0.5 font-mono text-xs font-medium text-purple hover:bg-accent"
             >
-              <span>
-                Replaced by {replacedBy.displayId}@{replacedBy.ref.revision}
-              </span>
+              <span>Replaced by {replacedBy.displayId}</span>
             </button>
           )}
         </div>
@@ -238,7 +243,7 @@ export function BeliefDetailView({
           <div className="flex flex-col gap-1">
             {premises.map(({ ref, belief: premiseBelief }) => {
               const key = beliefKey(ref)
-              const label = premiseBelief ? `${premiseBelief.displayId}@${ref.revision}` : `${displayId("B", ref.belief_id)}@${ref.revision}`
+              const label = premiseBelief ? premiseBelief.displayId : displayId("B", ref.belief_id)
               return (
                 <button
                   key={key}
@@ -278,9 +283,7 @@ export function BeliefDetailView({
                 onClick={() => openBelief(other.ref)}
                 className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-left text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
               >
-                <span className="flex-none font-mono text-xs text-muted-foreground">
-                  {other.displayId}@{other.ref.revision}
-                </span>
+                <span className="flex-none font-mono text-xs text-muted-foreground">{other.displayId}</span>
                 <span className="min-w-0 flex-1 truncate text-foreground">{other.claim}</span>
                 <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
               </button>
@@ -311,52 +314,39 @@ export function BeliefDetailView({
         </section>
       )}
 
-      {/* Revision history timeline */}
-      <section aria-label="Revision history" className="flex flex-col gap-3">
-        <h3 className="text-sm font-semibold text-foreground">Revision history</h3>
+      {/* History timeline */}
+      <section aria-label="History" className="flex flex-col gap-3">
+        <h3 className="text-sm font-semibold text-foreground">History</h3>
         <ol className="flex list-none flex-col">
-          {orderedRevisions.map(({ belief: rev, origin }, idx) => {
-            const isRetiredRev = rev.state === BeliefState.Retired
-            const isLast = idx === orderedRevisions.length - 1
-            const revKey = `${beliefDisplayId}@${rev.revision}`
-            const dotClass = isRetiredRev
+          {historyEntries.map((entry, idx) => {
+            const isLast = idx === historyEntries.length - 1
+            const dotClass = entry.isRetired
               ? "border-muted-foreground bg-inset"
               : belief.state === BeliefState.Active
                 ? "border-green bg-green"
                 : "border-foreground/35 bg-background"
             return (
-              <li key={rev.revision} className={cn("relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-3", !isLast && "pb-3.5")}>
+              <li key={entry.key} className={cn("relative grid grid-cols-[20px_minmax(0,1fr)] gap-x-3", !isLast && "pb-3.5")}>
                 {!isLast && <span aria-hidden="true" className="absolute top-4 -bottom-1 left-[9.5px] w-px bg-hairline-strong" />}
                 <div className="relative z-1 flex items-start justify-center pt-1.5" aria-hidden="true">
                   <span className={cn("size-[9px] rounded-full border-2 ring-3", inDrawer ? "ring-card" : "ring-background", dotClass)} />
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                    <span className={cn("text-[0.8125rem] font-semibold", isRetiredRev ? "text-secondary-text" : "text-foreground")}>
-                      {isRetiredRev ? "Retired" : rev.revision === 1 ? "Created" : `Revision ${rev.revision}`}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openBelief({ belief_id: rev.id, revision: rev.revision })}
-                      className="cursor-pointer font-mono text-xs text-muted-foreground hover:text-purple hover:underline"
-                    >
-                      {revKey}
-                    </button>
-                    {origin && (
+                    <span className={cn("text-[0.8125rem] font-semibold", entry.isRetired ? "text-secondary-text" : "text-foreground")}>{entry.title}</span>
+                    {entry.origin && (
                       <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <span>by</span>
-                        <ActorLabel actor={origin.actor} size="xs" />
+                        <ActorLabel actor={entry.origin.actor} size="xs" />
                       </span>
                     )}
-                    <RelativeTime value={rev.recorded_at} className="ml-auto text-xs text-muted-foreground" />
+                    <RelativeTime value={entry.at} className="ml-auto text-xs text-muted-foreground" />
                   </div>
-                  <p className="text-[0.8125rem] leading-relaxed text-secondary-text">
-                    {isRetiredRev ? (rev.retirement_reason ?? "Retired and no longer active.") : "Recorded in Belief Space."}
-                  </p>
-                  {origin?.ticketId && (
+                  <p className="text-[0.8125rem] leading-relaxed text-secondary-text">{entry.detail}</p>
+                  {entry.origin?.ticketId && (
                     <button
                       type="button"
-                      onClick={() => openFinding(origin.ticketId ?? "")}
+                      onClick={() => openFinding(entry.origin?.ticketId ?? "")}
                       className="self-start cursor-pointer text-xs font-medium text-purple underline-offset-2 hover:underline"
                     >
                       From resolved finding →
@@ -386,7 +376,7 @@ export function BeliefDetailView({
                 <>
                   <span className="flex w-full flex-wrap items-center gap-2">
                     <span className={cn("font-mono text-xs font-semibold tabular-nums", node.isSelf ? "text-purple" : "text-foreground")}>
-                      {node.displayId}@{node.ref.revision}
+                      {node.displayId}
                     </span>
                     <span
                       className={cn(
