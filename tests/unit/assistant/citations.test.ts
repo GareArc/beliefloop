@@ -31,6 +31,9 @@ describe("the citations of an answer", () => {
     ["what is no number is marked", "[[cite:r1]] [[cite:]] [[cite:1-3]] [[cite:?]]", "[[cite:?]] [[cite:?]] [[cite:?]] [[cite:?]]", []],
     ["a marker inside another one makes no new one", "[[cite:[[cite:9]]1]] [[ci[[cite:1]]te:2]]", "[[cite:[[cite:?]]1]] [[ci[[cite:1]]te:2]]", [1]],
     ["one that is never closed is marked", "It holds [[cite:1", "It holds [[cite:?]]", []],
+    ["an open sign takes no words with it", "It begins with `[[cite:` and ends.", "It begins with `[[cite:` and ends.", []],
+    ["a long number is no way around", `x [[cite:${"9".repeat(60)}]] [[cite:${"0".repeat(50)}1]]`, "x [[cite:?]] [[cite:1]]", [1]],
+    ["a long group is a group", `x [[cite:${Array.from({ length: 30 }, (_, index) => index + 1).join(", ")}]]`, "x [[cite:1]][[cite:2]][[cite:3]][[cite:?]][[cite:12]]", [1, 2, 3, 12]],
     ["an open bracket at the end stays", "see [[ci", "see [[ci", []],
     ["NUL and half a character go", "a\u0000b [[ci\u0000te:1]] \ud83d", "ab [[cite:1]] \ufffd", [1]],
   ] as [string, string, string, number[]][])("%s", (_, written, text, numbers) => {
@@ -61,16 +64,17 @@ describe("the citations of an answer", () => {
     expect(filter.push("a [")).toEqual([{ type: "text", text: "a " }])
     expect(filter.push("1] b [[ci")).toEqual([{ type: "text", text: "[1] b " }])
     expect(filter.push("ty]] [[cite:")).toEqual([{ type: "text", text: "[[city]] " }])
-    const long = "9".repeat(60)
+    const long = "word ".repeat(12)
     expect(filter.push(long)).toEqual([{ type: "text", text: `[[cite:${long}` }])
   })
 
   test("a character that two pieces share is whole", () => {
-    expect(textOf(filtered(["ok \ud83d", "\ude00"]))).toBe("ok 😀")
+    for (const pieces of [["ok \ud83d", "\ude00"], ["ok \ud83d\0", "\ude00"], ["ok \ud83d\0\ude00"]]) expect(textOf(filtered(pieces))).toBe("ok 😀")
   })
 
   test("without its citations, a text keeps everything else", () => {
     expect(withoutCitations("a[1] = [2, 3] [[cite:1]][[cite:?]]. [[cite:x]] [[x]]")).toBe("a[1] = [2, 3] . [[cite:x]] [[x]]")
+    expect(withoutCitations("a [[cite:[[cite:1]]2]] b")).toBe("a  b")
   })
 
   test("it does not matter where the pieces are cut, and no unknown number ever gets out", () => {
@@ -92,7 +96,7 @@ describe("the citations of an answer", () => {
       expect(numbersIn(text).toSorted(), JSON.stringify(pieces)).toEqual(citedIn(parts).toSorted())
       // Nothing but citations changes, and none of them disappears.
       const marked = (whole: string, markers: RegExp) => whole.replace(markers, "¤").replace(/¤+/g, "¤")
-      expect(marked(text, /\[\[cite:(?:\d+|\?)\]\]/g), JSON.stringify(pieces)).toBe(marked(written, /\[\[cite:[^[\]]*(?:\]\]|\]?$)/g))
+      expect(marked(text, /\[\[cite:(?:\d+|\?)\]\]/g), JSON.stringify(pieces)).toBe(marked(written, /\[\[cite:(?:[^[\]]*\]\]|[\d,\s]*\]?$)/g))
       const told = new Set<number>()
       let before = ""
       for (const part of parts) {

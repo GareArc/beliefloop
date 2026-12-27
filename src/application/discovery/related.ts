@@ -50,7 +50,7 @@ export function createRelated({ catalog, interaction, topics, sources, judgments
 
   // The Tickets that cite any of this, beside these Beliefs. Only the newest ones are read.
   async function citedBy(citing: Entry[], total: number, refs: BeliefRef[], captures: Id[], limit: number): Promise<Group> {
-    const ids = await interaction.citing(refs, captures)
+    const ids = await interaction.citing({ beliefs: refs, sourceIds: captures })
     const newest = ids.length === 0 ? NONE : await tickets({ ids: ids.slice(-limit), limit })
     return { relation: RelationType.CitedBy, entries: [...citing, ...newest.entries], total: total + ids.length }
   }

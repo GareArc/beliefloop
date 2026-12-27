@@ -111,10 +111,10 @@ describe("publication", () => {
 
     // By a premise, by what the question is about, and never by another Belief or by what only the reviewer read.
     const { change, limit, inferred, importing } = finding.beliefs
-    expect(await interaction.citing([inferred])).toEqual([ticket.id])
-    expect(await interaction.citing([change, importing])).toEqual([ticket.id])
-    expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
-    for (const refs of [[], [importing], [{ belief_id: "B-unknown" }]]) expect(await interaction.citing(refs)).toEqual([])
+    expect(await interaction.citing({ beliefs: [inferred] })).toEqual([ticket.id])
+    expect(await interaction.citing({ beliefs: [change, importing] })).toEqual([ticket.id])
+    expect((await interaction.citing({ beliefs: [limit] })).sort()).toEqual([ticket.id, onTheBoard.id].sort())
+    for (const refs of [[], [importing], [{ belief_id: "B-unknown" }]]) expect(await interaction.citing({ beliefs: refs })).toEqual([])
 
     // The open ones for the final review: what shares the most comes first, up to the limit, and a resolution ends it.
     expect(await interaction.findOpen([limit, change], 5)).toEqual([ticket, onTheBoard])
@@ -122,7 +122,7 @@ describe("publication", () => {
     for (const refs of [[], [importing], [{ belief_id: "B-unknown" }]]) expect(await interaction.findOpen(refs, 5)).toEqual([])
     await interaction.resolve(ticket.id, { personId: "ana", conclusion: "The higher limit is intended." })
     expect(await interaction.findOpen([limit, change], 5)).toEqual([onTheBoard])
-    expect((await interaction.citing([limit])).sort()).toEqual([ticket.id, onTheBoard.id].sort())
+    expect((await interaction.citing({ beliefs: [limit] })).sort()).toEqual([ticket.id, onTheBoard.id].sort())
   })
 
   test("binds the Tag IDs that the composition supplies, and none twice", async () => {

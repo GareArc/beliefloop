@@ -1,6 +1,6 @@
-import { AdmissionStatus, type BeliefRef, type Id, type ResolutionIntake, type Text, type Ticket } from "../../contracts"
+import { AdmissionStatus, type Id, type ResolutionIntake, type Text, type Ticket } from "../../contracts"
 import { displayId, DisplayKind, FindingStatus, type FindingSummary, ProcessingState, type TopicRef } from "../../contracts/http"
-import type { Finding, Interaction } from "../modules/interaction"
+import type { CitedEvidence, Finding, Interaction } from "../modules/interaction"
 
 // What the other services need of Topics.
 export type TopicNames = {
@@ -18,7 +18,7 @@ export type FindingViews = {
   named(ticketIds: Id[], viewerId: Id): Promise<{ ticket: Ticket; finding: FindingSummary }[]>
   // Findings that are about one of these Beliefs, rest on one as a premise or cite one of these captures directly.
   // Newest first.
-  citing(evidence: { beliefs?: BeliefRef[]; sourceIds?: Id[] }, viewerId: Id): Promise<FindingSummary[]>
+  citing(evidence: CitedEvidence, viewerId: Id): Promise<FindingSummary[]>
   // Every word of `text` occurs in the question or in the reason. Newest first.
   search(text: Text, viewerId: Id, limit: number): Promise<{ items: FindingSummary[]; total: number }>
 }
@@ -77,8 +77,8 @@ export function createFindingViews({ interaction, topics }: FindingViewsPorts): 
   return {
     named,
     summaries,
-    citing: async ({ beliefs = [], sourceIds = [] }, viewerId) =>
-      summaries((await interaction.citing(beliefs, sourceIds)).reverse(), viewerId),
+    citing: async (evidence, viewerId) =>
+      summaries((await interaction.citing(evidence)).reverse(), viewerId),
     async search(text, viewerId, limit) {
       const { findings, total } = await interaction.list({ text, personId: viewerId, limit })
       return { items: await summariesOf(findings, topics), total }

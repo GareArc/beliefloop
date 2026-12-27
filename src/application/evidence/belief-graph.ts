@@ -22,7 +22,7 @@ import type { BeliefViews } from "./beliefs"
 import { adoptedBy, beliefNodes, beliefOf, findingNodes, sourceNodes, sourceOf, ticketOf } from "./graph"
 
 export type BeliefGraphPorts = {
-  catalog: Pick<BeliefCatalog, "named" | "restingOn" | "sourcesOf" | "commitsCreating">
+  catalog: Pick<BeliefCatalog, "named" | "restingOn" | "countRestingOn" | "sourcesOf" | "commitsCreating">
   interaction: Pick<Interaction, "citing" | "findByOperations">
   findings: Pick<FindingViews, "named">
   views: Pick<BeliefViews, "cited">
@@ -52,7 +52,7 @@ export function createBeliefGraph({ catalog, interaction, findings, views }: Bel
   type Way = { isUp: boolean; isDown: boolean }
   type Ring = { up: Belief[]; down: Belief[] }
   // What stands one step from these Beliefs: up from the ones and down from the others. `known` is left out, and without
-  // `steps` every Belief is. `more` counts the dependents that `limit` cut off. A premise that is not found is in no list.
+  // `steps` every Belief is. A premise that is not found is in no list.
   async function lookAround(ring: Ring, { isUp, isDown }: Way, { known, steps, limit }: { known: BeliefRef[]; steps: boolean; limit: number }) {
     const isKnown = new Set(known.map(beliefKey))
     const beliefs = distinct([...ring.up, ...ring.down], keyOf)
@@ -61,14 +61,13 @@ export function createBeliefGraph({ catalog, interaction, findings, views }: Bel
       catalog.named(upward.map(beliefKey)),
       catalog.restingOn((steps ? ring.down : []).map(keyOf), { except: [...known, ...upward].map(beliefKey), limit }),
       catalog.sourcesOf(isUp ? [...new Set(beliefs.flatMap(({ basis }) => basis.source_refs.map(({ source_id }) => source_id)))] : []),
-      isDown ? interaction.citing(beliefs.map(refOf)) : [],
+      isDown ? interaction.citing({ beliefs: beliefs.map(refOf) }) : [],
       isUp ? answersAmong(beliefs) : [],
     ])
     const found = new Map(named.map(belief => [keyOf(belief), belief]))
     return {
       up: upward.flatMap(ref => found.get(beliefKey(ref)) ?? []),
-      down: resting.beliefs,
-      more: resting.total - resting.beliefs.length,
+      down: resting,
       sources: distinct(beliefs.flatMap(({ basis }) => basis.source_refs), ({ source_id }) => source_id).flatMap(({ source_id }) => sources.find(({ id }) => id === source_id) ?? []),
       tickets: [...new Set([...asking, ...answers.map(({ ticketId }) => ticketId)])],
       answers,
@@ -106,6 +105,8 @@ export function createBeliefGraph({ catalog, interaction, findings, views }: Bel
     // One more look at everything that is in finds the links among them, and what a limit left out.
     const known = beliefs.map(refOf)
     const edge = await lookAround(reached, way, { known, steps: true, limit: NAMED_GAPS })
+    // The dependents that this limit cut off.
+    const more = edge.down.length < NAMED_GAPS ? 0 : (await catalog.countRestingOn(reached.down.map(keyOf), { except: [...known, ...edge.up.map(refOf)].map(beliefKey) })) - edge.down.length
     const distanceOf = (belief: Belief) => distances.get(keyOf(belief))!
     const names = (from: Belief, to: Belief) => premisesOf(from).some(ref => beliefKey(ref) === keyOf(to))
     const reasonOf = (neighbours: Belief[]) => (Math.min(...neighbours.map(distanceOf)) < depth ? GapReason.NodeLimit : GapReason.DepthLimit)
@@ -149,7 +150,7 @@ export function createBeliefGraph({ catalog, interaction, findings, views }: Bel
       direction,
       depth,
       nodeLimit,
-      graph: toGraph(nodes, links, { cut, unlisted: behind.length - named.length + edge.more }),
+      graph: toGraph(nodes, links, { cut, unlisted: behind.length - named.length + more }),
     }
   }
 }

@@ -113,6 +113,7 @@ export const contained = (value: unknown) => sql`${JSON.stringify(value)}::text:
 export const listOf = (ids: Id[]) => sql`(select jsonb_array_elements_text(${contained(ids)}))`
 const citesSource = (sourceId: Id) => sql`${beliefs.basis} @> ${contained({ source_refs: [{ source_id: sourceId }] })}`
 // Whether a citation names one of these IDs, looked up in the JSON of the Basis.
+const restsOn = (ids: Id[], except: Id[]) => and(namesAny("premise_refs", "belief_id", ids), except.length > 0 ? sql`${beliefs.id} not in ${listOf(except)}` : undefined)
 const namesAny = (refs: "source_refs" | "premise_refs", id: "source_id" | "belief_id", ids: Id[]) =>
   sql`exists (select from jsonb_array_elements(${beliefs.basis} -> ${refs}::text) as cited(ref) where cited.ref ->> ${id}::text in ${listOf(ids)})`
 const isRetired = isNotNull(beliefs.retiredWatermark)
@@ -157,26 +158,17 @@ function bindCatalog({ db: queries }: Pick<Database, "db">): BeliefCatalog {
     citing: beliefId =>
       translated(async () => beliefsOf(await beliefsWhere(sql`${beliefs.basis} @> ${contained({ premise_refs: [{ belief_id: beliefId }] })}`).orderBy(...lastChangedFirst))),
 
-    restingOn: async (beliefIds, { except = [], limit }) => {
-      if (beliefIds.length === 0) return { beliefs: [], total: 0 }
-      const matching = and(namesAny("premise_refs", "belief_id", beliefIds), except.length > 0 ? sql`${beliefs.id} not in ${listOf(except)}` : undefined)
-      const rows = await translated(() =>
-        queries
-          .select({ belief: beliefs, total: sql<number>`(count(*) over ())::int` })
-          .from(beliefs)
-          .where(matching)
-          .orderBy(beliefs.createdWatermark, beliefs.createdPosition)
-          .limit(limit),
-      )
-      return { beliefs: beliefsOf(rows.map(({ belief }) => belief)), total: rows[0]?.total ?? 0 }
-    },
+    restingOn: async (beliefIds, { except = [], limit }) =>
+      beliefIds.length === 0 ? [] : translated(async () => beliefsOf(await beliefsWhere(restsOn(beliefIds, except)).orderBy(beliefs.createdWatermark, beliefs.createdPosition).limit(limit))),
+
+    countRestingOn: (beliefIds, { except = [] } = {}) => (beliefIds.length === 0 ? Promise.resolve(0) : translated(() => queries.$count(beliefs, restsOn(beliefIds, except)))),
 
     replacedBy: beliefId => translated(async () => beliefsOf(await beliefsWhere(eq(beliefs.replacedBy, beliefId)).orderBy(...lastChangedFirst))),
 
     sourcesOf: async sourceIds => {
       if (sourceIds.length === 0) return []
       const { bytes: _bytes, ...metadata } = getTableColumns(sources)
-      return translated(async () => (await queries.select(metadata).from(sources).where(inArray(sources.id, sourceIds))).map(toSource))
+      return translated(async () => (await queries.select(metadata).from(sources).where(sql`${sources.id} in ${listOf(sourceIds)}`)).map(toSource))
     },
 
     citationsOf: (sourceId, limit) =>

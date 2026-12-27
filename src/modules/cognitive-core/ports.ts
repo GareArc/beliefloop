@@ -68,9 +68,6 @@ export type BeliefQuery = {
   offset: number
 }
 export type BeliefCountsByKind = Record<BeliefKind, number>
-export type RestingQuery = { except?: Id[]; limit: number }
-// `total` counts all that match, whatever `limit` cut off.
-export type RestingPage = { beliefs: Belief[]; total: number }
 export type BeliefPage = { beliefs: Belief[]; total: number; counts: Record<BeliefState, BeliefCountsByKind> }
 
 // Canonical lists for screens and for maintenance. Every Belief is as it is now, retired ones included.
@@ -81,8 +78,9 @@ export interface BeliefCatalog {
   named(beliefIds: Id[]): Promise<Belief[]>
   // All that have this one as a premise, the last created or retired first.
   citing(beliefId: Id): Promise<Belief[]>
-  // Those that have one of these as a premise, the first created first.
-  restingOn(beliefIds: Id[], query: RestingQuery): Promise<RestingPage>
+  // Those that have one of these as a premise, the first created first and at most `limit`.
+  restingOn(beliefIds: Id[], query: { except?: Id[]; limit: number }): Promise<Belief[]>
+  countRestingOn(beliefIds: Id[], query?: { except?: Id[] }): Promise<number>
   // The retired Beliefs whose replacement is this one.
   replacedBy(beliefId: Id): Promise<Belief[]>
   // The metadata of these captures, in no particular order. One that does not exist is left out.

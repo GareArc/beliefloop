@@ -15,7 +15,7 @@ import {
   type TicketRecord,
   type Timestamp,
 } from "../../../contracts"
-import { type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
+import { type CitedEvidence, type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
 import { wordsOf } from "../../shared/ranked"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
@@ -202,22 +202,15 @@ export function createInteractionStore({ db, transaction }: Pick<Database, "db" 
       return counts!
     },
 
-    async citing(beliefs, sourceIds, limit) {
-      if (beliefs.length + sourceIds.length === 0) return []
-      const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
-      const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
-      const isWantedBelief = sql`${asJson(beliefs)} @> jsonb_build_array(ref)`
-      const isWantedSource = sql`${asJson(sourceIds)} @> (ref -> 'source_id')`
+    async citing(evidence, { except = {}, limit } = {}) {
+      const named = isNaming(evidence)
+      if (!named) return []
+      const refused = isNaming(except)
       const rows = await translated(() => {
         const found = db
           .select({ id: tickets.id })
           .from(tickets)
-          .where(
-            or(
-              sql`exists (select from ${citedBeliefs} as ref where ${isWantedBelief})`,
-              sql`exists (select from ${citedSources} as ref where ${isWantedSource})`,
-            ),
-          )
+          .where(and(named, refused && not(refused)))
           .orderBy(asc(tickets.publishedAt), asc(tickets.id))
         return limit === undefined ? found : found.limit(limit)
       })
@@ -386,6 +379,15 @@ const readTurns = async (queries: Queries, ticketId: Id): Promise<DiscussionTurn
   return rows.map(({ turn }) => turn)
 }
 
+// Whether a Ticket names any of this evidence. Undefined if there is none to look for.
+function isNaming({ beliefs = [], sourceIds = [] }: CitedEvidence): SQL | undefined {
+  const citedBeliefs = sql`jsonb_array_elements(${tickets.basis} -> 'premise_refs' || jsonb_build_array(${tickets.target}))`
+  const citedSources = sql`jsonb_array_elements(${tickets.basis} -> 'source_refs')`
+  return or(
+    beliefs.length > 0 ? sql`exists (select from ${citedBeliefs} as ref where ${asJson(beliefs)} @> jsonb_build_array(ref))` : undefined,
+    sourceIds.length > 0 ? sql`exists (select from ${citedSources} as ref where ${asJson(sourceIds)} @> (ref -> 'source_id'))` : undefined,
+  )
+}
 const asJson = (value: unknown): SQL => sql`${JSON.stringify(value)}::text::jsonb`
 
 const isFailure = ({ status }: AdmissionResult) => status === AdmissionStatus.Failed || status === AdmissionStatus.Rejected

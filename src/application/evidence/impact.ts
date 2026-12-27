@@ -1,12 +1,12 @@
 import { type Belief, type BeliefRef, beliefKey, type Id, refOf, type Ticket } from "../../../contracts"
 import { ApiError, ApiErrorCode, type BeliefImpact, type EXPLORER_OPERATIONS, FindingStatus, type FindingSummary, type Handlers, NOT_SHOWN, ShortenedList } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
-import type { Interaction } from "../../modules/interaction"
+import type { CitedEvidence, Interaction } from "../../modules/interaction"
 import type { FindingViews } from "../findings"
 import { type BeliefViews, distinctSources } from "./beliefs"
 import { distinctRefs, evidenceFrom } from "./trace"
 
-export type ReachPorts = { catalog: Pick<BeliefCatalog, "restingOn">; interaction: Pick<Interaction, "citing">; findings: Pick<FindingViews, "named"> }
+export type ReachPorts = { catalog: Pick<BeliefCatalog, "restingOn" | "countRestingOn">; interaction: Pick<Interaction, "citing">; findings: Pick<FindingViews, "named"> }
 export type ImpactPorts = { catalog: Pick<BeliefCatalog, "named">; views: Pick<BeliefViews, "summaries" | "sources"> }
 
 export type Impact = {
@@ -23,9 +23,10 @@ export type Impact = {
 const MAX_STEPS = 20
 
 // What rests on these Beliefs, along premises alone, and the Tickets about all of them. One read for each distance, however
-// many Beliefs stand there. It asks for at most `limit` Beliefs and `limit` Tickets, and says so if there are more.
+// many Beliefs stand there. It asks for at most `limit` Beliefs and `limit` Tickets, and says so if there are more. Tickets that
+// name anything of `except` are left out as if they did not exist.
 export function createImpactReader({ catalog, interaction, findings }: ReachPorts) {
-  return async (roots: BeliefRef[], limit: number, viewerId: Id): Promise<Impact> => {
+  return async (roots: BeliefRef[], { limit, except }: { limit: number; except?: CitedEvidence }, viewerId: Id): Promise<Impact> => {
     const reached: { distance: number; belief: Belief }[] = []
     const visited = distinctRefs(roots)
     const distances = new Map(visited.map(ref => [beliefKey(ref), 0]))
@@ -33,10 +34,10 @@ export function createImpactReader({ catalog, interaction, findings }: ReachPort
     let isCut = false
     for (let distance = 1; ring.length > 0 && !isCut && distance <= MAX_STEPS; distance++) {
       const room = limit - reached.length
-      // Without room for another one it still has to be known whether there is one.
-      const { beliefs, total } = await catalog.restingOn(ring.map(beliefKey), { except: visited.map(beliefKey), limit: Math.max(room, 1) })
+      // One more than there is room for tells whether there are more.
+      const beliefs = await catalog.restingOn(ring.map(beliefKey), { except: visited.map(beliefKey), limit: room + 1 })
       const taken = beliefs.slice(0, room)
-      isCut = total > taken.length
+      isCut = beliefs.length > room
       reached.push(...taken.map(belief => ({ distance, belief })))
       ring = taken.map(refOf)
       for (const ref of ring) distances.set(beliefKey(ref), distance)
@@ -44,10 +45,9 @@ export function createImpactReader({ catalog, interaction, findings }: ReachPort
     }
     const known = visited.map(beliefKey)
     // Something can be left if a limit ended the loop with Beliefs whose dependents nobody looked at.
-    const unlisted = isCut || ring.length > 0 ? (await catalog.restingOn(known, { except: known, limit: 1 })).total : 0
+    const unlisted = isCut || ring.length > 0 ? await catalog.countRestingOn(known, { except: known }) : 0
 
-    // One more than there is room for tells whether there are more.
-    const ticketIds = await interaction.citing(visited, [], limit + 1)
+    const ticketIds = await interaction.citing({ beliefs: visited }, { except, limit: limit + 1 })
     const found = await findings.named(ticketIds.slice(0, limit), viewerId)
     return {
       beliefs: reached.map(({ distance, belief }) => ({ distance, belief, via: distinctRefs(belief.basis.premise_refs).filter(ref => distances.get(beliefKey(ref)) === distance - 1) })),
@@ -70,7 +70,7 @@ export function createBeliefImpact({ catalog, views }: ImpactPorts, impactOf: Im
     const [root] = await catalog.named([beliefId])
     if (!root) throw new ApiError(ApiErrorCode.NotFound, "There is no such Belief")
     const ref = refOf(root)
-    const { beliefs, tickets, unlisted, omitted } = await impactOf([ref], nodes, viewerId)
+    const { beliefs, tickets, unlisted, omitted } = await impactOf([ref], { limit: nodes }, viewerId)
     // What else they name, down to the captures. Where a limit left something out, a way can lead back here, and ends.
     const own = [ref, ...beliefs.map(({ belief }) => refOf(belief))]
     const bases = [...beliefs.map(({ belief }) => belief), ...tickets.map(({ ticket }) => ticket)].map(({ basis }) => basis)

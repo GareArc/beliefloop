@@ -427,6 +427,27 @@ describe("the impact of a Belief", () => {
     expect(stepsOf(downstream)).toEqual([["ofFirst", 1, ["first"]], ["ofBoth", 1, ["second", "first"]]])
   })
 
+  test("each list of a provenance has its own limit, and says only what itself left out", async () => {
+    const first = await observe("cited", ["S-limits"], ["S-limits"])
+    const later = await infer("rests", [first])
+    const provenance = (nodes: number) => get("getProvenance", `/api/provenance?sourceId=S-limits&nodes=${nodes}`)
+    const idsOf = ({ tickets }: { tickets: { finding: FindingSummary }[] }) => tickets.map(({ finding }) => finding.id)
+    for (const id of ["direct-0", "direct-1", "direct-2"]) await publish(id, first, resting([first]))
+    // Nothing is downstream but the one Belief, so a shortened `direct` does not touch it.
+    const before = await provenance(2)
+    expect([idsOf(before.direct), before.direct.omitted]).toEqual([["direct-0", "direct-1"], ["tickets"]])
+    expect(before.downstream).toMatchObject({ tickets: [], omitted: [], isComplete: true })
+    // These are younger than all the direct ones, and still have the room of their own list.
+    for (const id of ["behind-0", "behind-1", "behind-2"]) await publish(id, later, resting([later]))
+    const after = await provenance(2)
+    expect([idsOf(after.direct), idsOf(after.downstream), after.downstream.omitted, after.downstream.isComplete]).toEqual([["direct-0", "direct-1"], ["behind-0", "behind-1"], ["tickets"], false])
+    const whole = await provenance(3)
+    expect([idsOf(whole.direct), whole.direct.omitted, idsOf(whole.downstream), whole.downstream.omitted, whole.downstream.isComplete]).toEqual([["direct-0", "direct-1", "direct-2"], [], ["behind-0", "behind-1", "behind-2"], [], true])
+    // With a direct Belief cut off, neither its Tickets nor what rests on it can be shown.
+    await observe("alsoCited", ["S-limits"])
+    expect(await provenance(1)).toMatchObject({ direct: { omitted: ["beliefs"], tickets: [] }, downstream: { isComplete: false } })
+  })
+
   test("a long way costs a bounded number of reads in either direction, and says that it goes on", async () => {
     const top = await observe("top", ["S-top"], ["S-top"])
     const long = 60

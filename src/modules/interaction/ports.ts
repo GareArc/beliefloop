@@ -72,6 +72,10 @@ export const HandoffState = { Pending: "pending", Running: "running", Succeeded:
 export type HandoffState = ValueOf<typeof HandoffState>
 // The handoff of one resolution, for a list of work. One whose process died is pending once its lease is over.
 export type HandoffRecord = Processing & { ticketId: Id; question: string; resolvedAt: Timestamp; state: HandoffState }
+// The Beliefs that a Ticket is about or rests on, and the captures that it cites directly.
+export type CitedEvidence = { beliefs?: BeliefRef[]; sourceIds?: Id[] }
+// At most `limit` of them, and none that names anything of `except`.
+export type CitingOptions = { except?: CitedEvidence; limit?: number }
 // `ticketId` asks for the one of this Ticket.
 export type HandoffQuery = { state?: HandoffState; ticketId?: Id; limit: number; now: Date }
 
@@ -107,8 +111,8 @@ export interface InteractionStore {
   // The last resolved first.
   handoffs(query: HandoffQuery): Promise<HandoffRecord[]>
   // The Tickets that are about any of these Beliefs, rest on one as a premise or cite one of these captures
-  // directly, the oldest first and at most `limit`.
-  citing(beliefs: BeliefRef[], sourceIds: Id[], limit?: number): Promise<Id[]>
+  // directly, the oldest first.
+  citing(evidence: CitedEvidence, options?: CitingOptions): Promise<Id[]>
   // The Tickets, open and resolved, that carry one of these Tags, or any Tag for null. Without a person none is unread.
   tagged(tagIds: Id[] | null, personId?: Id): Promise<TaggedFinding[]>
   // Those of open Tickets only, by premise or target, those that share the most of these Beliefs first.

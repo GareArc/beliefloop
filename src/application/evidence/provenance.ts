@@ -1,8 +1,8 @@
-import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type Ticket, type TicketRecord } from "../../../contracts"
+import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type TicketRecord } from "../../../contracts"
 import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance, ShortenedList } from "../../../contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { humanTaskIdOf, operationNamedBy, sourceIdOf } from "../../modules/ingestion"
-import type { Interaction } from "../../modules/interaction"
+import type { CitedEvidence, Interaction } from "../../modules/interaction"
 import type { DeliveryKey, Processing, Sources } from "../../modules/sources"
 import { runRecord, type TraceCatalog, type TraceStore } from "../../modules/trace"
 import { lastFailureOf, shownFailure } from "../failures"
@@ -132,11 +132,10 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
       citing(sourceId, named, query.nodes),
       sourceId === null ? [] : views.sources([{ source_id: sourceId }]),
     ])
-    const [adoptingIds, impact] = await Promise.all([sourceId === null ? [] : interaction.citing(roots, [sourceId], query.nodes + 1), impactOf(roots, query.nodes, viewerId)])
+    const direct: CitedEvidence = { beliefs: roots, sourceIds: sourceId === null ? [] : [sourceId] }
+    const [adoptingIds, impact] = await Promise.all([interaction.citing(direct, { limit: query.nodes + 1 }), impactOf(roots, { limit: query.nodes, except: direct }, viewerId)])
     const adopting = await findings.named(adoptingIds.slice(0, query.nodes), viewerId)
     const isRoot = new Set(roots.map(beliefKey))
-    // By what the Ticket says and not by the list, which a limit can shorten.
-    const isDirect = ({ target, basis }: Ticket) => [target, ...basis.premise_refs].some(ref => isRoot.has(beliefKey(ref))) || basis.source_refs.some(({ source_id }) => source_id === sourceId)
     const capture = captured[0]?.source ? captured[0] : null
     const isWaiting = processing?.state === IntakeState.Pending
     // The ID of a conclusion is fixed before anybody reads it, and says nothing until then.
@@ -157,7 +156,7 @@ export function createProvenance({ catalog, traces, interaction, captures, findi
       },
       downstream: {
         beliefs: await shownBeliefs(views, impact.beliefs),
-        tickets: impact.tickets.filter(({ ticket }) => !isDirect(ticket)).map(({ finding, via }) => ({ finding, via })),
+        tickets: impact.tickets.map(({ finding, via }) => ({ finding, via })),
         unlisted: impact.unlisted,
         omitted: impact.omitted,
         isComplete: impact.omitted.length === 0 && !isCut,

@@ -6369,7 +6369,7 @@ Response:
 
 ### GET /api/beliefs/:beliefId/impact
 
-What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps. Operation `getBeliefImpact`. Errors: `not_found`.
+What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the citations in `sources`, each on its own, and it follows at most 20 steps in either direction. Operation `getBeliefImpact`. Errors: `not_found`.
 
 Query: `nodes` = 100.
 
@@ -6869,7 +6869,7 @@ Response:
 
 ### GET /api/provenance
 
-What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own. Operation `getProvenance`. Errors: `not_found`.
+What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own, and `downstream` goes at most 20 steps far. Operation `getProvenance`. Errors: `not_found`.
 
 Query: `sourceId`, `repository`, `number`, `document`, `version`, `ticketId`, `nodes` = 100.
 

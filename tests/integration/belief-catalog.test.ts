@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { type Belief, BeliefKind, BeliefState } from "../../contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
-import type { BeliefCatalog, RestingQuery } from "../../src/modules/cognitive-core"
+import type { BeliefCatalog } from "../../src/modules/cognitive-core"
 import { belief, prepared, retired } from "../contract/examples"
 import { entryOf } from "./canonical"
 import { createMigratedDatabase } from "./support"
@@ -94,10 +94,8 @@ test("samples Active Beliefs only, and at most as many as asked", async () => {
 })
 
 test("follows many Beliefs down at once, and counts what a limit leaves out", async () => {
-  const resting = async (refs: string[], query: Omit<RestingQuery, "limit"> & { limit?: number } = {}) => {
-    const { beliefs, total } = await catalog.restingOn(refs, { limit: 50, ...query })
-    return [ids(beliefs), total]
-  }
+  const resting = async (refs: string[], { limit = 50, except }: { limit?: number; except?: string[] } = {}) =>
+    [ids(await catalog.restingOn(refs, { limit, except })), await catalog.countRestingOn(refs, { except })]
   expect(await resting(["CODE", "RULE"])).toEqual([["GUESS"], 1])
   expect(await resting(["GUESS"])).toEqual([[], 0])
   expect(await resting([])).toEqual([[], 0])

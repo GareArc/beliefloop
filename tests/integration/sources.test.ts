@@ -422,7 +422,7 @@ const { rule, exception } = DOCUMENTS
 
 test("a new version is a Source of its own, and each version keeps its text, Beliefs and findings", async () => {
   const cited: BeliefRef[][] = []
-  const findings = { citing: async (beliefs: BeliefRef[]) => (cited.push(beliefs), ["T-1"]) }
+  const findings = { citing: async ({ beliefs }: { beliefs: BeliefRef[] }) => (cited.push(beliefs), ["T-1"]) }
   const line = (lines: string, quote: string) => answer(extracted({ claim: quote, evidence: [{ lines, quote }] }))
   const steps = [line("L2", "limited to 20 MB."), line("L5", "Uploads over 1 GB are refused.")]
   const { sources, core } = startProcess(new FakeGitHub([]), steps, { findings })

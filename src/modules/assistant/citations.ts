@@ -1,15 +1,19 @@
 export type CitedText = { type: "citation"; number: number } | { type: "text"; text: string }
 
 // The model cites with a sign that no code, list or quotation contains by chance: `[[cite:1]]`, or `[[cite:1,2]]`.
-const MARKER = /\[\[cite:([^[\]]{0,40})\]\]/i
+const MARKER = /\[\[cite:([\d,\s]*|[^[\]]{0,40})\]\]/i
 // What a later piece could still make such a marker of.
-const OPEN = /\[(?:\[(?:c(?:i(?:t(?:e(?::[^[\]]{0,40}\]?)?)?)?)?)?)?$/i
+const OPEN = /\[(?:\[(?:c(?:i(?:t(?:e(?::(?:[\d,\s]*|[^[\]]{0,40})\]?)?)?)?)?)?)?$/i
 const NUMBERS = /^\s*\d+(?:\s*,\s*\d+)*\s*$/
 // Stands where the model cited something that the server did not hand out. The reader sees that there is no evidence.
 const UNVERIFIED = "[[cite:?]]"
 const DELIVERED = /\[\[cite:(?:\d+|\?)\]\]/g
 
-export const withoutCitations = (text: string): string => text.replace(DELIVERED, "")
+// Until none is left, because taking one out can bring the parts of another one together.
+export function withoutCitations(text: string): string {
+  const plain = text.replace(DELIVERED, "")
+  return plain === text ? text : withoutCitations(plain)
+}
 
 // Only a number that the server handed out leaves this as a citation. It is told once, before the first text that has it. Any
 // other marker becomes UNVERIFIED in its place, and all other text passes as the model wrote it, also numbers in brackets.
@@ -45,8 +49,8 @@ export function createCitationFilter(isKnown: (number: number) => boolean) {
     text += waiting.slice(0, kept)
     waiting = waiting.slice(kept)
     if (isLast) {
-      // A marker that was never closed names nothing for certain.
-      text += /^\[\[cite:/i.test(waiting) ? UNVERIFIED : waiting
+      // Numbers that were never closed name nothing for certain. Anything else there is text.
+      text += /^\[\[cite:[\d,\s]*\]?$/i.test(waiting) ? UNVERIFIED : waiting
       waiting = ""
     }
     flush()
@@ -56,9 +60,9 @@ export function createCitationFilter(isKnown: (number: number) => boolean) {
   return {
     // The database refuses NUL and half a surrogate pair, whose other half comes with the next piece.
     push(piece: string): CitedText[] {
-      const text = half + piece
+      const text = half + piece.replaceAll("\u0000", "")
       half = /[\ud800-\udbff]$/.exec(text)?.[0] ?? ""
-      waiting += text.slice(0, text.length - half.length).replaceAll("\u0000", "").toWellFormed()
+      waiting += text.slice(0, text.length - half.length).toWellFormed()
       return take(false)
     },
     end(): CitedText[] {

@@ -169,7 +169,7 @@ export const ShortenedList = { Beliefs: "beliefs", Tickets: "tickets", Sources: 
 export type ShortenedList = ValueOf<typeof ShortenedList>
 const omitted = z
   .array(z.enum(ShortenedList))
-  .describe("Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`")
+  .describe("Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing`")
 const via = z.array(BeliefRef).min(1)
 export const BeliefImpact = z.strictObject({
   ref: BeliefRef,
@@ -263,7 +263,7 @@ export const EXPLORER_OPERATIONS = {
   getBeliefImpact: operation({
     method: HttpMethod.Get,
     path: "/api/beliefs/:beliefId/impact",
-    summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps",
+    summary: "What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the citations in `sources`, each on its own, and it follows at most 20 steps in either direction",
     params: beliefPath,
     query: { nodes },
     response: BeliefImpact,
@@ -280,7 +280,7 @@ export const EXPLORER_OPERATIONS = {
     method: HttpMethod.Get,
     path: "/api/provenance",
     summary:
-      "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own",
+      "What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own, and `downstream` goes at most 20 steps far",
     errors: [ApiErrorCode.NotFound],
     query: {
       sourceId: Id.optional(),

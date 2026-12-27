@@ -1329,7 +1329,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the captures, each on its own, and it follows at most 20 steps */
+        /** What would lose support without this Belief: the Beliefs that rest on it at any distance, the published Tickets about them, and the other captures behind those. It is no forecast, and nothing is changed by asking. `nodes` limits the Beliefs, the Tickets and the citations in `sources`, each on its own, and it follows at most 20 steps in either direction */
         get: operations["getBeliefImpact"];
         put?: never;
         post?: never;
@@ -1363,7 +1363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own */
+        /** What became of one thing that was read: its attempts, its capture, what cites it, what rests on that, and what the reading used. Name exactly one: `sourceId`, `repository` with `number`, `document` with `version`, or `ticketId` for the conclusion of a Ticket. It also answers while nothing was admitted. `nodes` limits every list of Beliefs and Tickets, each on its own, and `downstream` goes at most 20 steps far */
         get: operations["getProvenance"];
         put?: never;
         post?: never;
@@ -4426,7 +4426,7 @@ export interface components {
             sources: components["schemas"]["CitedSource"][];
             /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
             unlisted: number;
-            /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+            /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
             omitted: ("beliefs" | "tickets" | "sources")[];
             /** @description Every `belief` and `source` that a record of the answer names and that cannot be found */
             missing: {
@@ -4483,7 +4483,7 @@ export interface components {
                     /** @description Which of `beliefs` it names. Empty if it cites only the capture */
                     via: components["schemas"]["BeliefRef"][];
                 }[];
-                /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
                 omitted: ("beliefs" | "tickets" | "sources")[];
             };
             /** @description What rests on `direct.beliefs`, and the published Tickets that name only those. Nothing of `direct` stands here again */
@@ -4504,7 +4504,7 @@ export interface components {
                 }[];
                 /** @description How many more Beliefs stand just behind the limit. They can have dependents of their own */
                 unlisted: number;
-                /** @description Which lists a limit shortened. Ask with more `nodes`, or about a record of the answer, to see further. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
+                /** @description Which lists a limit shortened. Ask about one of the last records of the answer to see further, or with more `nodes` if that was the limit. With `beliefs` here, the Tickets about a Belief that was left out are not shown either. What cannot be found is no matter of a limit and stands in `missing` */
                 omitted: ("beliefs" | "tickets" | "sources")[];
                 /** @description Whether no limit left anything out here or in `direct.beliefs` */
                 isComplete: boolean;

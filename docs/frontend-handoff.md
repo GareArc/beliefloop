@@ -161,6 +161,8 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 
 **Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
 
+**Impact and provenance.** `omitted` names each list that a limit shortened, `unlisted` counts the Beliefs just behind it, and `missing` names what is recorded and cannot be found. Say "at least" beside a count when `isComplete` is false. `via` of a Belief leads one step back towards the start.
+
 **Answers of the assistant.** A model wrote the text from what sources say, so treat it as foreign. Simple Markdown is fine. The server changes nothing in it but the citations, so the safety of links lies with the client: show no HTML of it, load no image and open no address that it names. Only `citations` lead somewhere. First replace each `[[cite:N]]` with a link to the entry of that number, and each `[[cite:?]]` with a visible sign that no evidence backs that place. Then read the rest as Markdown. A plain `[1]` is part of the text. A valid citation shows which record was read, not that the record proves the sentence. A member can have two answers written at once.
 
 ## Setup of the workspace

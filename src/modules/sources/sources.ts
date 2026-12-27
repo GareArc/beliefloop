@@ -441,7 +441,7 @@ export function createSources(ports: SourcesPorts): Sources {
           throw new Error("A committed Belief is missing")
         }),
       )
-      return { operationId, beliefs, findings: findings ? await findings.citing(refs) : null }
+      return { operationId, beliefs, findings: findings ? await findings.citing({ beliefs: refs }) : null }
     },
     admittedBy,
     capturesOf: async subject => (await processingsOf(subject)).flatMap(processing => admittedOperation(processing) ?? []).map(sourceIdOf),

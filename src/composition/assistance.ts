@@ -1,4 +1,4 @@
-import { RunKind } from "../../contracts"
+import { type BeliefRef, RunKind } from "../../contracts"
 import { createAssistantHandlers } from "../application/assistant"
 import { createAssistantStore } from "../infrastructure/postgres/assistant-store"
 import { createAnswering, createAssistant, withoutContent } from "../modules/assistant"
@@ -22,8 +22,8 @@ export function createAssistance({ clock, log, settings, database, traces, memor
   const runner = createRunner({ clock, log, graceMs, recorderOf: run => withoutContent(createTraceRecorder({ store: traces, now }, run)) })
   const tickets = {
     search: async (text: string, limit: number) => (await interaction.list({ text, limit })).findings,
-    async about(beliefs: Parameters<typeof interaction.citing>[0], limit: number) {
-      const ids = await interaction.citing(beliefs)
+    async about(beliefs: BeliefRef[], limit: number) {
+      const ids = await interaction.citing({ beliefs })
       return ids.length > 0 ? (await interaction.list({ ids, limit })).findings : []
     },
   }
