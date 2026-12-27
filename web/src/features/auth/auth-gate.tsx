@@ -6,6 +6,7 @@ import { hasCode } from "@/api/client"
 import { useApiQuery } from "@/api/hooks"
 import { Brand } from "@/components/domain/brand"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { SignInPage } from "@/features/auth/sign-in-page"
 
 function ServiceUnavailableView({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -31,15 +32,22 @@ function ServiceUnavailableView({ message, onRetry }: { message: string; onRetry
           Your sign-in session has not been cleared. Try again shortly or contact your administrator.
         </p>
 
-        <details className="group rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2 text-xs text-muted-foreground">
-          <summary className="inline-flex cursor-pointer list-none items-center gap-1.5 font-medium text-secondary-text hover:text-foreground">
-            <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-            <span>For server operators</span>
-          </summary>
-          <p className="mt-2 border-t border-hairline-subtle pt-2 leading-relaxed">
-            Inspect <code className="font-mono text-foreground">/readyz</code> and the server logs to verify sign-in and database dependencies (HTTP 503).
-          </p>
-        </details>
+        <Collapsible className="rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2 text-xs text-muted-foreground">
+          <CollapsibleTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-secondary-text hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+            >
+              <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+              <span>For server operators</span>
+            </button>
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <p className="mt-2 border-t border-hairline-subtle pt-2 leading-relaxed">
+              Inspect <code className="font-mono text-foreground">/readyz</code> and the server logs to verify sign-in and database dependencies (HTTP 503).
+            </p>
+          </CollapsibleContent>
+        </Collapsible>
 
         <div className="flex items-center justify-end">
           <Button variant="outline" size="sm" onClick={onRetry}>

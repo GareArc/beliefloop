@@ -1,20 +1,10 @@
 import { type BeliefRef, beliefKey, Classification, type SourceRef } from "@contracts"
 import { type CitedBeliefView, displayId, type EvidenceNode, type TicketDetail, type TicketTrace } from "@contracts/http"
-import {
-  ArrowRight,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  EqualNot,
-  FileCode2,
-  FileText,
-  GitPullRequest,
-  Info,
-  MessageSquareText,
-  TriangleAlert,
-} from "lucide-react"
+import { ArrowRight, ArrowUpRight, ChevronRight, EqualNot, FileCode2, FileText, GitPullRequest, Info, MessageSquareText, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { ConfidenceBadge, KindBadge } from "@/components/domain/badges"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -55,20 +45,23 @@ export function SourceLinkChip({ sourceRef, location, compact = false }: { sourc
   const locText = formatLocator(sourceRef.locator)
   const fullLabel = locText ? `${baseLabel} · ${locText}` : baseLabel
 
+  const tooltipLabel = location ? `${location}${sourceRef.locator ? ` (${sourceRef.locator})` : ""}` : sourceRef.source_id
+
   return (
-    <button
-      type="button"
-      title={location ? `${location}${sourceRef.locator ? ` (${sourceRef.locator})` : ""}` : sourceRef.source_id}
-      onClick={() => pushInspect({ type: "source", ref: sourceRef })}
-      className={cn(
-        "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-[6px] text-left transition-colors duration-150 hover:text-purple hover:underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-        compact ? "py-0.5 text-xs text-muted-foreground" : "py-1 text-[0.8125rem] text-secondary-text",
-      )}
-    >
-      {!compact && <SourceIcon location={location} />}
-      <span className="min-w-0 truncate">{fullLabel}</span>
-      <ArrowUpRight aria-hidden="true" className="size-3 flex-none" strokeWidth={1.8} />
-    </button>
+    <Tooltip content={tooltipLabel}>
+      <button
+        type="button"
+        onClick={() => pushInspect({ type: "source", ref: sourceRef })}
+        className={cn(
+          "inline-flex min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-[6px] text-left transition-colors duration-150 hover:text-purple hover:underline underline-offset-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+          compact ? "py-0.5 text-xs text-muted-foreground" : "py-1 text-[0.8125rem] text-secondary-text",
+        )}
+      >
+        {!compact && <SourceIcon location={location} />}
+        <span className="min-w-0 truncate">{fullLabel}</span>
+        <ArrowUpRight aria-hidden="true" className="size-3 flex-none" strokeWidth={1.8} />
+      </button>
+    </Tooltip>
   )
 }
 
@@ -270,46 +263,53 @@ function EvidenceTreeNode({ beliefRef, depth, branchPath, lookup }: { beliefRef:
       </div>
 
       {hasPremises &&
-        (shouldCollapseChildren ? (
-          <button
-            type="button"
-            aria-expanded={false}
-            onClick={() => setExpandedDeep(true)}
-            className="mt-1 inline-flex cursor-pointer items-center gap-1 self-start rounded-[5px] bg-[color-mix(in_srgb,var(--selected)_60%,transparent)] px-2 py-0.5 text-xs font-medium text-purple transition-colors hover:bg-accent"
-          >
-            <ChevronRight aria-hidden="true" className="size-3.5" />
-            <span>Show supporting evidence ({premises.length})</span>
-          </button>
-        ) : (
-          <>
-            {depth >= 1 && (
+        (depth >= 1 ? (
+          <Collapsible open={expandedDeep} onOpenChange={setExpandedDeep} className="mt-1">
+            <CollapsibleTrigger asChild>
               <button
                 type="button"
-                aria-expanded={true}
-                onClick={() => setExpandedDeep(false)}
-                className="mt-1 inline-flex cursor-pointer items-center gap-1 self-start rounded-[5px] bg-[color-mix(in_srgb,var(--selected)_60%,transparent)] px-2 py-0.5 text-xs font-medium text-purple transition-colors hover:bg-accent"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] bg-[color-mix(in_srgb,var(--selected)_60%,transparent)] px-2 py-0.5 text-xs font-medium text-purple transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
               >
-                <ChevronDown aria-hidden="true" className="size-3.5" />
-                <span>Hide supporting evidence</span>
+                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+                <span>{expandedDeep ? "Hide supporting evidence" : `Show supporting evidence (${premises.length})`}</span>
               </button>
-            )}
-            <ul
-              aria-label={`Supporting evidence for ${labelId}`}
-              className="mt-2 ml-2 flex list-none flex-col gap-2.5 border-l-[1.5px] border-hairline-strong py-0.5 pl-4"
-            >
-              {premises.map(premiseRef => {
-                const pk = beliefKey(premiseRef)
-                if (nextPath.has(pk)) {
-                  return (
-                    <li key={pk} className="text-xs text-muted-foreground">
-                      Already cited: {displayId("B", premiseRef.belief_id)}
-                    </li>
-                  )
-                }
-                return <EvidenceTreeNode key={pk} beliefRef={premiseRef} depth={depth + 1} branchPath={nextPath} lookup={lookup} />
-              })}
-            </ul>
-          </>
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ul
+                aria-label={`Supporting evidence for ${labelId}`}
+                className="mt-2 ml-2 flex list-none flex-col gap-2.5 border-l-[1.5px] border-hairline-strong py-0.5 pl-4"
+              >
+                {premises.map(premiseRef => {
+                  const pk = beliefKey(premiseRef)
+                  if (nextPath.has(pk)) {
+                    return (
+                      <li key={pk} className="text-xs text-muted-foreground">
+                        Already cited: {displayId("B", premiseRef.belief_id)}
+                      </li>
+                    )
+                  }
+                  return <EvidenceTreeNode key={pk} beliefRef={premiseRef} depth={depth + 1} branchPath={nextPath} lookup={lookup} />
+                })}
+              </ul>
+            </CollapsibleContent>
+          </Collapsible>
+        ) : (
+          <ul
+            aria-label={`Supporting evidence for ${labelId}`}
+            className="mt-2 ml-2 flex list-none flex-col gap-2.5 border-l-[1.5px] border-hairline-strong py-0.5 pl-4"
+          >
+            {premises.map(premiseRef => {
+              const pk = beliefKey(premiseRef)
+              if (nextPath.has(pk)) {
+                return (
+                  <li key={pk} className="text-xs text-muted-foreground">
+                    Already cited: {displayId("B", premiseRef.belief_id)}
+                  </li>
+                )
+              }
+              return <EvidenceTreeNode key={pk} beliefRef={premiseRef} depth={depth + 1} branchPath={nextPath} lookup={lookup} />
+            })}
+          </ul>
         ))}
     </li>
   )

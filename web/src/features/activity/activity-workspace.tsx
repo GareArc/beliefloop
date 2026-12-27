@@ -30,6 +30,8 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useShell } from "@/features/shell/workbench-layout"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -501,52 +503,40 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
 
       {/* Subbar tabs */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-hairline-subtle px-5">
-        <div role="tablist" aria-label="Filter activity by category" className="-mb-px flex items-center gap-1 overflow-x-auto">
-          {ACTIVITY_TABS.map(tab => {
-            const selected = activeTab === tab.id
-            const count = countForTab(tab.id)
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setTab(tab.id)}
-                className={cn(
-                  "inline-flex flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]",
-                  selected ? "border-purple font-semibold text-purple" : "border-transparent text-secondary-text hover:text-foreground",
-                )}
-              >
-                <span>{tab.label}</span>
-                {count !== undefined && (
-                  <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+        <Tabs value={activeTab} onValueChange={next => setTab(next as ActivityTab)}>
+          <TabsList aria-label="Filter activity by category">
+            {ACTIVITY_TABS.map(tab => {
+              const selected = activeTab === tab.id
+              const count = countForTab(tab.id)
+              return (
+                <TabsTrigger key={tab.id} value={tab.id}>
+                  <span>{tab.label}</span>
+                  {count !== undefined && (
+                    <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
+                  )}
+                </TabsTrigger>
+              )
+            })}
+          </TabsList>
+        </Tabs>
 
         {/* Outcome filter pills when viewing Judgments */}
         {isJudgments && (
-          <div className="ml-auto flex items-center gap-1 py-1.5" role="group" aria-label="Filter judgments by outcome">
-            {JUDGMENT_OUTCOME_FILTERS.map(filter => {
-              const active = outcomeFilter === filter.id
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setOutcomeFilter(filter.id)}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-                    active ? "bg-accent text-purple" : "text-secondary-text hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  {filter.label}
-                </button>
-              )
-            })}
-          </div>
+          <ToggleGroup
+            type="single"
+            value={outcomeFilter}
+            onValueChange={next => {
+              if (next) setOutcomeFilter(next as JudgmentOutcomeFilter)
+            }}
+            aria-label="Filter judgments by outcome"
+            className="ml-auto py-1.5"
+          >
+            {JUDGMENT_OUTCOME_FILTERS.map(filter => (
+              <ToggleGroupItem key={filter.id} value={filter.id} variant="pill">
+                {filter.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         )}
       </div>
 

@@ -9,6 +9,7 @@ import { BELIEF_KIND_META } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { DetailLogoPlaceholder, EmptyState } from "@/components/ui/empty-state"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { formatSourceLocation } from "@/features/findings/evidence-tree"
 import { BeliefDetailView } from "@/features/knowledge/belief-detail-view"
 import { useShell } from "@/features/shell/workbench-layout"
@@ -185,35 +186,29 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
       </header>
 
       {/* Kind / State tabs */}
-      <div className="flex flex-none items-center gap-3 border-b border-hairline-subtle px-6">
-        <div role="tablist" aria-label="Filter Beliefs by kind and state" className="flex flex-1 items-stretch gap-5 overflow-x-auto [scrollbar-width:none]">
+      <Tabs
+        value={tab}
+        onValueChange={next => {
+          setTab(next as KnowledgeTab)
+          selectBelief(undefined)
+        }}
+        className="flex flex-none items-center gap-3 border-b border-hairline-subtle px-6"
+      >
+        <TabsList aria-label="Filter Beliefs by kind and state" className="flex-1 gap-5">
           {TABS.map(item => {
             const selected = tab === item.id
             const count = countForTab(item.id)
             return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => {
-                  setTab(item.id)
-                  selectBelief(undefined)
-                }}
-                className={cn(
-                  "relative inline-flex min-h-10 flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap pt-1 pb-2 text-[0.8125rem] transition-colors duration-150",
-                  selected
-                    ? "font-semibold text-foreground after:absolute after:right-0 after:bottom-0 after:left-0 after:h-0.5 after:rounded-t-xs after:bg-primary"
-                    : "font-normal text-muted-foreground hover:text-foreground",
-                )}
-              >
+              <TabsTrigger key={item.id} value={item.id} className="px-0.5 py-2.5">
                 <span>{item.label}</span>
-                {count !== null && <span className={cn("text-xs tabular-nums", selected ? "text-secondary-text" : "text-muted-foreground")}>{count}</span>}
-              </button>
+                {count !== null && (
+                  <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
+                )}
+              </TabsTrigger>
             )
           })}
-        </div>
-      </div>
+        </TabsList>
+      </Tabs>
 
       {/* Dual-pane library */}
       <div className="flex min-h-0 flex-1 overflow-hidden">

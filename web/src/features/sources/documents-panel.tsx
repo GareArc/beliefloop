@@ -4,7 +4,6 @@ import {
   AlertCircle,
   AlertTriangle,
   Check,
-  ChevronDown,
   ChevronRight,
   ClipboardPaste,
   Copy,
@@ -17,7 +16,7 @@ import {
   Sparkles,
   Upload,
 } from "lucide-react"
-import { type ChangeEvent, type DragEvent, useRef, useState } from "react"
+import { type ChangeEvent, type DragEvent, useId, useRef, useState } from "react"
 import type { ApiInput } from "@/api/client"
 import { base64Of } from "@/api/document-file"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
@@ -25,10 +24,15 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { OperationalStateBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorText, Field, Input, Textarea } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { AdmittedPanel, formatBytes, PROCESSING_REASON_LABELS } from "@/features/sources/intake-helpers"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
@@ -133,26 +137,22 @@ function DocumentVersionDrawer({
       <ModalBody className="flex flex-col gap-5">
         {/* Version switcher */}
         {doc && doc.versions.length > 1 && target && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Document versions">
-            {doc.versions.map((ver, index) => {
-              const selected = ver.version === target.version
-              return (
-                <button
-                  key={ver.version}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => onSelectVersion({ document: doc.name, version: ver.version })}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors",
-                    selected ? "bg-accent text-purple" : "bg-inset text-secondary-text hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  v{ver.version}
-                  {index === 0 ? " · latest" : ""}
-                </button>
-              )
-            })}
-          </div>
+          <ToggleGroup
+            type="single"
+            aria-label="Document versions"
+            value={String(target.version)}
+            onValueChange={next => {
+              if (next) onSelectVersion({ document: doc.name, version: Number(next) })
+            }}
+            className="gap-1.5"
+          >
+            {doc.versions.map((ver, index) => (
+              <ToggleGroupItem key={ver.version} value={String(ver.version)} variant="pill-inset">
+                v{ver.version}
+                {index === 0 ? " · latest" : ""}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         )}
 
         {query.error && <ApiErrorBanner error={query.error} onRetry={() => void query.refetch()} />}
@@ -242,29 +242,27 @@ function DocumentVersionDrawer({
             </section>
 
             {/* Verification details */}
-            <div className="rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2">
-              <button
-                type="button"
-                aria-expanded={showHash}
-                onClick={() => setShowHash(prev => !prev)}
-                className="flex w-full cursor-pointer items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-foreground"
-              >
-                {showHash ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}
-                <span>Verification details</span>
-              </button>
-              {showHash && (
-                <div className="mt-2 space-y-1 border-t border-hairline-subtle pt-2 text-xs text-muted-foreground">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span>Content hash</span>
-                    <code className="break-all font-mono text-[11px] text-secondary-text">{versionData.contentHash}</code>
-                  </div>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span>Attempts</span>
-                    <span className="tabular-nums">{versionData.processing.attempts}</span>
-                  </div>
+            <Collapsible open={showHash} onOpenChange={setShowHash} className="rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="flex w-full cursor-pointer items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+                >
+                  <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+                  <span>Verification details</span>
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="mt-2 space-y-1 border-t border-hairline-subtle pt-2 text-xs text-muted-foreground">
+                <div className="flex items-baseline justify-between gap-2">
+                  <span>Content hash</span>
+                  <code className="break-all font-mono text-[11px] text-secondary-text">{versionData.contentHash}</code>
                 </div>
-              )}
-            </div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <span>Attempts</span>
+                  <span className="tabular-nums">{versionData.processing.attempts}</span>
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
 
             <AdmittedPanel
               admitted={admitted}
@@ -480,42 +478,25 @@ function DocumentUploadDrawer({
         )}
 
         {/* Mode toggle */}
-        <div className="flex items-center gap-1 rounded-[var(--radius)] bg-inset p-1" role="tablist" aria-label="Document input method">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={inputMode === "file"}
-            onClick={() => {
-              setInputMode("file")
-              setClientError(null)
-              setPreviewData(null)
-            }}
-            className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors",
-              inputMode === "file" ? "bg-card text-foreground shadow-xs" : "text-secondary-text hover:text-foreground",
-            )}
-          >
-            <Upload aria-hidden="true" className="size-3.5" />
-            <span>Upload file</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={inputMode === "paste"}
-            onClick={() => {
-              setInputMode("paste")
-              setClientError(null)
-              setPreviewData(null)
-            }}
-            className={cn(
-              "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5 text-xs font-medium transition-colors",
-              inputMode === "paste" ? "bg-card text-foreground shadow-xs" : "text-secondary-text hover:text-foreground",
-            )}
-          >
-            <ClipboardPaste aria-hidden="true" className="size-3.5" />
-            <span>Paste text</span>
-          </button>
-        </div>
+        <Tabs
+          value={inputMode}
+          onValueChange={next => {
+            setInputMode(next as "file" | "paste")
+            setClientError(null)
+            setPreviewData(null)
+          }}
+        >
+          <TabsList variant="segmented" aria-label="Document input method">
+            <TabsTrigger value="file" variant="segmented">
+              <Upload aria-hidden="true" className="size-3.5" />
+              <span>Upload file</span>
+            </TabsTrigger>
+            <TabsTrigger value="paste" variant="segmented">
+              <ClipboardPaste aria-hidden="true" className="size-3.5" />
+              <span>Paste text</span>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
         {/* Document name */}
         <Field
@@ -574,20 +555,23 @@ function DocumentUploadDrawer({
         ) : (
           <>
             <Field label="Format" htmlFor="doc-upload-format">
-              <select
-                id="doc-upload-format"
+              <Select
                 value={format}
                 disabled={isSubmitting}
-                onChange={event => {
-                  setFormat(event.target.value as DocumentFormat | "auto")
+                onValueChange={next => {
+                  setFormat(next as DocumentFormat | "auto")
                   setPreviewData(null)
                 }}
-                className="w-full rounded-[var(--radius)] bg-input px-3 py-2 text-sm text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
               >
-                <option value="auto">Infer from name</option>
-                <option value="markdown">Markdown</option>
-                <option value="text">Plain text</option>
-              </select>
+                <SelectTrigger id="doc-upload-format" variant="filled">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Infer from name</SelectItem>
+                  <SelectItem value="markdown">Markdown</SelectItem>
+                  <SelectItem value="text">Plain text</SelectItem>
+                </SelectContent>
+              </Select>
             </Field>
             <Field label="Document text" htmlFor="doc-upload-text" required>
               <Textarea
@@ -611,15 +595,15 @@ function DocumentUploadDrawer({
         {!isUpdatingExisting && (
           <div className="flex items-start justify-between gap-3 rounded-[8px] border border-hairline-subtle bg-inset px-3.5 py-3">
             <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <Label htmlFor="doc-upload-guidance" className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-foreground">
                 <Sparkles aria-hidden="true" className="size-3.5 text-purple" />
                 <span>Mark as team guidance</span>
-              </div>
+              </Label>
               <p className="text-xs leading-relaxed text-muted-foreground">
                 Leave off for ordinary reference docs. Enable for authoritative team rules so older Beliefs are automatically checked against new versions.
               </p>
             </div>
-            <Switch checked={guidance} onCheckedChange={setGuidance} label="Mark as team guidance" />
+            <Switch id="doc-upload-guidance" checked={guidance} onCheckedChange={setGuidance} label="Mark as team guidance" />
           </div>
         )}
 
@@ -690,6 +674,7 @@ function DocumentCard({
 }) {
   const showToast = useUiStore(state => state.showToast)
   const setGuidanceMutation = useApiMutation("setDocument")
+  const guidanceSwitchId = useId()
 
   const latest = doc.versions[0]!
   const canSetGuidance = doc.allowedActions.includes(DocumentAction.SetGuidance)
@@ -773,9 +758,12 @@ function DocumentCard({
         {/* Actions strictly driven by allowedActions (never delete) */}
         <div className="flex flex-wrap items-center gap-3">
           {canSetGuidance && (
-            <div className="inline-flex items-center gap-2 text-xs font-medium text-secondary-text">
-              <span>Guidance</span>
+            <div className="inline-flex items-center gap-2">
+              <Label htmlFor={guidanceSwitchId} className="cursor-pointer text-xs font-medium text-secondary-text">
+                Guidance
+              </Label>
               <Switch
+                id={guidanceSwitchId}
                 checked={doc.guidance}
                 disabled={setGuidanceMutation.isPending}
                 onCheckedChange={handleToggleGuidance}

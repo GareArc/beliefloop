@@ -10,6 +10,7 @@ import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -322,28 +323,27 @@ export function CommandSearchModal() {
 
         {/* Category pills with live totals */}
         {categoryTabs.length > 0 && (
-          <div className="mt-2.5 flex flex-wrap items-center gap-1" role="group" aria-label="Filter search results by type">
-            {categoryTabs.map(tab => {
-              const selected = (tab.id === "all" && kindFilter === undefined) || kindFilter === tab.id
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setKindFilter(tab.id === "all" ? undefined : tab.id)
-                    setCursor(0)
-                  }}
-                  className={cn(
-                    "inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-                    selected ? "bg-accent text-purple" : "text-secondary-text hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  <span>{tab.label}</span>
-                  <span className={cn("text-[11px] tabular-nums", selected ? "text-purple" : "text-muted-foreground")}>{tab.count}</span>
-                </button>
-              )
-            })}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1">
+            <ToggleGroup
+              type="single"
+              aria-label="Filter search results by type"
+              value={kindFilter ?? "all"}
+              onValueChange={next => {
+                if (!next) return
+                setKindFilter(next === "all" ? undefined : (next as SearchKind))
+                setCursor(0)
+              }}
+            >
+              {categoryTabs.map(tab => {
+                const selected = (tab.id === "all" && kindFilter === undefined) || kindFilter === tab.id
+                return (
+                  <ToggleGroupItem key={tab.id} value={tab.id} variant="pill">
+                    <span>{tab.label}</span>
+                    <span className={cn("text-[11px] tabular-nums", selected ? "text-purple" : "text-muted-foreground")}>{tab.count}</span>
+                  </ToggleGroupItem>
+                )
+              })}
+            </ToggleGroup>
             {searchQuery.isFetching && <Loader2 aria-hidden="true" className="ml-auto size-3.5 animate-spin text-muted-foreground" />}
           </div>
         )}

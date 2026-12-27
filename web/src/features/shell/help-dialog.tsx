@@ -1,7 +1,5 @@
-import { ChevronRight } from "lucide-react"
-import { useState } from "react"
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Modal, ModalBody } from "@/components/ui/dialog"
-import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
 const FAQ_ITEMS = [
@@ -34,35 +32,20 @@ const SHORTCUTS = [
 export function HelpDialog() {
   const activeModal = useUiStore(state => state.activeModal)
   const setActiveModal = useUiStore(state => state.setActiveModal)
-  const [openIndex, setOpenIndex] = useState<number>(0)
 
   if (activeModal !== "help") return null
 
   return (
     <Modal open onOpenChange={open => !open && setActiveModal(null)} title="Help & keyboard shortcuts">
       <ModalBody className="flex flex-col gap-5">
-        <div className="divide-y divide-hairline-subtle">
-          {FAQ_ITEMS.map((item, idx) => {
-            const expanded = openIndex === idx
-            return (
-              <section key={item.q} className="py-1.5 first:pt-0">
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  onClick={() => setOpenIndex(expanded ? -1 : idx)}
-                  className="flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[7px] px-2 py-1.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-hover"
-                >
-                  <ChevronRight
-                    aria-hidden="true"
-                    className={cn("size-4 flex-none text-muted-foreground transition-transform duration-150", expanded && "rotate-90")}
-                  />
-                  <span>{item.q}</span>
-                </button>
-                {expanded && <p className="pt-1 pr-2 pb-2 pl-8 text-sm leading-relaxed text-secondary-text">{item.a}</p>}
-              </section>
-            )
-          })}
-        </div>
+        <Accordion type="single" collapsible defaultValue={FAQ_ITEMS[0].q}>
+          {FAQ_ITEMS.map(item => (
+            <AccordionItem key={item.q} value={item.q}>
+              <AccordionTrigger>{item.q}</AccordionTrigger>
+              <AccordionContent>{item.a}</AccordionContent>
+            </AccordionItem>
+          ))}
+        </Accordion>
 
         <div className="space-y-2 border-t border-hairline pt-4">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Keyboard shortcuts</h3>

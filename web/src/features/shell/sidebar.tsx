@@ -3,6 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router"
 import {
   Activity,
   BookOpen,
+  Check,
   ChevronsUpDown,
   CircleHelp,
   Compass,
@@ -23,8 +24,17 @@ import { signOut } from "@/api/client"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { Brand } from "@/components/domain/brand"
 import { MemberAvatar } from "@/components/domain/member-avatar"
-import { Dropdown, DropdownItem, DropdownLabel, DropdownSeparator, DropdownSwitchItem } from "@/components/ui/dropdown-menu"
-import { ToolButton } from "@/components/ui/tooltip"
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownLabel,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownSeparator,
+  DropdownSwitchItem,
+} from "@/components/ui/dropdown-menu"
+import { Progress } from "@/components/ui/progress"
+import { ToolButton, Tooltip } from "@/components/ui/tooltip"
 import { SystemStatusPill } from "@/features/shell/system-status-bar"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -140,28 +150,38 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           </DropdownLabel>
           <DropdownSeparator />
           <DropdownLabel>Workspace</DropdownLabel>
-          <DropdownItem icon={Activity} active={pathname === "/activity"} onSelect={closeMobile}>
-            <Link to="/activity" className="flex-1">
-              Activity
+          <DropdownItem asChild onSelect={closeMobile}>
+            <Link to="/activity">
+              <Activity aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+              <span className="flex min-w-0 flex-1 items-center gap-2">Activity</span>
+              {pathname === "/activity" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
             </Link>
           </DropdownItem>
-          <DropdownItem icon={Database} active={pathname === "/sources"} onSelect={closeMobile}>
-            <Link to="/sources" className="flex-1">
-              Data sources
-              {!canManageSources && <span className="ml-1.5 text-[11px] text-muted-foreground">(read-only)</span>}
+          <DropdownItem asChild onSelect={closeMobile}>
+            <Link to="/sources">
+              <Database aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+              <span className="flex min-w-0 flex-1 items-center gap-2">
+                Data sources
+                {!canManageSources && <span className="ml-1.5 text-[11px] text-muted-foreground">(read-only)</span>}
+              </span>
+              {pathname === "/sources" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
             </Link>
           </DropdownItem>
           {canManageMembers && (
-            <DropdownItem icon={Users} active={pathname === "/members"} onSelect={closeMobile}>
-              <Link to="/members" className="flex-1">
-                Members
+            <DropdownItem asChild onSelect={closeMobile}>
+              <Link to="/members">
+                <Users aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+                <span className="flex min-w-0 flex-1 items-center gap-2">Members</span>
+                {pathname === "/members" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
           {(canManageWorkspace || session.setupCompletedAt === null) && (
-            <DropdownItem icon={Compass} active={pathname === "/setup"} onSelect={closeMobile}>
-              <Link to="/setup" className="flex-1">
-                Workspace setup
+            <DropdownItem asChild onSelect={closeMobile}>
+              <Link to="/setup">
+                <Compass aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+                <span className="flex min-w-0 flex-1 items-center gap-2">Workspace setup</span>
+                {pathname === "/setup" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
@@ -173,23 +193,25 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
             <>
               <DropdownSeparator />
               <DropdownLabel>Simulated viewer</DropdownLabel>
-              {members.map(candidate => (
-                <DropdownItem
-                  key={candidate.id}
-                  active={candidate.id === member.id}
-                  onSelect={() => {
-                    if (candidate.id === member.id) return
-                    select(candidate.id)
-                    showToast(`Switched viewer to ${candidate.name}`)
-                  }}
-                >
-                  <MemberAvatar member={candidate} size="xs" />
-                  <span className="min-w-0 flex-1 truncate">
-                    {candidate.name}
-                    <span className="ml-1 text-xs text-muted-foreground">({candidate.role})</span>
-                  </span>
-                </DropdownItem>
-              ))}
+              <DropdownRadioGroup
+                value={member.id}
+                onValueChange={nextId => {
+                  const candidate = members.find(m => m.id === nextId)
+                  if (!candidate || candidate.id === member.id) return
+                  select(candidate.id)
+                  showToast(`Switched viewer to ${candidate.name}`)
+                }}
+              >
+                {members.map(candidate => (
+                  <DropdownRadioItem key={candidate.id} value={candidate.id}>
+                    <MemberAvatar member={candidate} size="xs" />
+                    <span className="min-w-0 flex-1 truncate">
+                      {candidate.name}
+                      <span className="ml-1 text-xs text-muted-foreground">({candidate.role})</span>
+                    </span>
+                  </DropdownRadioItem>
+                ))}
+              </DropdownRadioGroup>
             </>
           )}
 
@@ -236,15 +258,16 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           />
           <span>Inbox</span>
           {unreadPriority > 0 && (
-            <span
-              title="Unread priority findings"
-              className={cn(
-                "ml-auto min-w-5 text-center text-xs font-medium tabular-nums",
-                pathname === "/inbox" || pathname === "/" ? "text-purple" : "text-muted-foreground",
-              )}
-            >
-              {unreadPriority}
-            </span>
+            <Tooltip content="Unread priority findings" side="right">
+              <span
+                className={cn(
+                  "ml-auto min-w-5 text-center text-xs font-medium tabular-nums",
+                  pathname === "/inbox" || pathname === "/" ? "text-purple" : "text-muted-foreground",
+                )}
+              >
+                {unreadPriority}
+              </span>
+            </Tooltip>
           )}
         </Link>
 
@@ -333,22 +356,18 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               <strong className="text-xs font-semibold text-foreground">Workspace setup</strong>
               <span className="ml-auto text-xs tabular-nums text-muted-foreground">{setupDoneCount}/4</span>
             </div>
-            <div aria-hidden="true" className="grid grid-cols-4 gap-1.5">
-              {SETUP_STEP_KEYS.map((key, idx) => (
-                <span key={key} className={cn("block h-1 rounded-full transition-colors", idx < setupDoneCount ? "bg-primary" : "bg-hover")} />
-              ))}
-            </div>
+            <Progress value={setupDoneCount} max={4} segments={4} label="Workspace setup progress" valueText={`${setupDoneCount} of 4 steps done`} />
           </Link>
         )}
 
         <div className="mt-1 flex items-center justify-between gap-1.5 pt-1 pb-3">
           <Dropdown
             side="top"
+            triggerTooltip="App menu"
             trigger={
               <button
                 type="button"
                 aria-label="BeliefLoop menu"
-                title="App menu"
                 className="inline-flex min-h-9 cursor-pointer items-center justify-center rounded-[var(--radius)] px-3 py-1.5 transition-colors hover:bg-navhover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] data-[state=open]:bg-navhover"
               >
                 <Brand />

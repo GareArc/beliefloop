@@ -7,6 +7,7 @@ import { ActorLabel } from "@/components/domain/actor-label"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { ClassificationBadge, DeliveryBadge, KindBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { SourceLinkChip } from "@/features/findings/evidence-tree"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -358,16 +359,21 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
       )}
 
       {/* 5. Collapsible Technical Details (runs, projections, searches, model usage with known + unknownCalls) */}
-      <details className="group rounded-[8px] border border-hairline-subtle bg-inset">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-[8px] px-3 py-2 text-xs font-semibold text-secondary-text transition-colors hover:bg-hover hover:text-foreground">
-          <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
-          <span>Technical details</span>
-          <span className="ml-auto font-normal text-muted-foreground">
-            {runs.length} {runs.length === 1 ? "run" : "runs"} · {allUsage.length} {allUsage.length === 1 ? "usage entry" : "usage entries"}
-          </span>
-        </summary>
+      <Collapsible className="rounded-[8px] border border-hairline-subtle bg-inset">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[8px] px-3 py-2 text-left text-xs font-semibold text-secondary-text transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+          >
+            <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150" />
+            <span>Technical details</span>
+            <span className="ml-auto font-normal text-muted-foreground">
+              {runs.length} {runs.length === 1 ? "run" : "runs"} · {allUsage.length} {allUsage.length === 1 ? "usage entry" : "usage entries"}
+            </span>
+          </button>
+        </CollapsibleTrigger>
 
-        <div className="flex flex-col gap-4 border-t border-hairline-subtle px-3 pt-3 pb-4 text-xs">
+        <CollapsibleContent className="flex flex-col gap-4 border-t border-hairline-subtle px-3 pt-3 pb-4 text-xs">
           {causes.length > 0 && (
             <div className="space-y-1 border-b border-hairline-subtle pb-3">
               <p className="font-medium text-muted-foreground">Trigger operations</p>
@@ -463,8 +469,8 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
               )}
             </div>
           ))}
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

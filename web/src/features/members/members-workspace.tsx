@@ -5,9 +5,10 @@ import { hasCode } from "@/api/client"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { MemberAvatar } from "@/components/domain/member-avatar"
+import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useShell } from "@/features/shell/workbench-layout"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -56,16 +57,15 @@ function MemberRow({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label={`Role for ${member.name}`}
-          value={member.role}
-          disabled={isPending}
-          onChange={event => onChangeRole(event.target.value as MemberRole)}
-          className="cursor-pointer rounded-[var(--radius)] border border-hairline bg-background px-2.5 py-1.5 text-xs font-medium text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value={MemberRole.Admin}>Admin</option>
-          <option value={MemberRole.Member}>Member</option>
-        </select>
+        <Select value={member.role} disabled={isPending} onValueChange={value => onChangeRole(value as MemberRole)}>
+          <SelectTrigger aria-label={`Role for ${member.name}`} variant="outline" size="sm" className="w-[104px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value={MemberRole.Admin}>Admin</SelectItem>
+            <SelectItem value={MemberRole.Member}>Member</SelectItem>
+          </SelectContent>
+        </Select>
 
         {member.isActive ? (
           <Button size="sm" variant="ghost" disabled={isPending} onClick={onToggleActive} className="text-secondary-text hover:text-destructive">
@@ -237,37 +237,26 @@ export function MembersWorkspace() {
         </div>
       </div>
 
-      {/* Confirm disable modal */}
-      <Modal
+      {/* Confirm disable dialog */}
+      <ConfirmDialog
         open={Boolean(confirmDisable)}
         onOpenChange={open => !open && setConfirmDisable(null)}
         title={confirmDisable ? `Disable ${confirmDisable.name}?` : "Disable account?"}
-        description="Confirm disabling this member account."
-        modalStyle="compact"
-      >
-        <ModalBody className="space-y-2">
-          <p className="text-sm leading-relaxed text-secondary-text">
+        description={
+          <>
             Disabling <strong>{confirmDisable?.name}</strong> immediately signs them out and prevents future access until reactivated. Their past comments,
             resolutions, and attributions remain intact.
-          </p>
-        </ModalBody>
-        <ModalFooter>
-          <Button type="button" variant="outline" onClick={() => setConfirmDisable(null)}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={updateMutation.isPending || !confirmDisable}
-            onClick={() => {
-              if (!confirmDisable) return
-              runUpdate(confirmDisable, { isActive: false }, `Disabled ${confirmDisable.name}`)
-            }}
-          >
-            {updateMutation.isPending ? "Disabling..." : "Disable account"}
-          </Button>
-        </ModalFooter>
-      </Modal>
+          </>
+        }
+        confirmLabel={updateMutation.isPending ? "Disabling..." : "Disable account"}
+        destructive
+        pending={updateMutation.isPending}
+        confirmDisabled={!confirmDisable}
+        onConfirm={() => {
+          if (!confirmDisable) return
+          runUpdate(confirmDisable, { isActive: false }, `Disabled ${confirmDisable.name}`)
+        }}
+      />
     </div>
   )
 }

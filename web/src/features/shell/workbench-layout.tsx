@@ -37,8 +37,6 @@ export function WorkbenchLayout() {
   const setMobileNavOpen = useUiStore(state => state.setMobileNavOpen)
   const activeModal = useUiStore(state => state.activeModal)
   const setActiveModal = useUiStore(state => state.setActiveModal)
-  const inspectStack = useUiStore(state => state.inspectStack)
-  const popInspect = useUiStore(state => state.popInspect)
 
   const [isMobile, setIsMobile] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 1000px)").matches : false))
   const [isNarrow, setIsNarrow] = useState(() => (typeof window !== "undefined" ? window.matchMedia("(max-width: 760px)").matches : false))
@@ -68,25 +66,11 @@ export function WorkbenchLayout() {
         setActiveModal(activeModal === "search" ? null : "search")
         return
       }
-      if (event.key === "Escape") {
-        if (activeModal) {
-          setActiveModal(null)
-          return
-        }
-        if (mobileNavOpen) {
-          setMobileNavOpen(false)
-          return
-        }
-        if (inspectStack.length > 0) {
-          popInspect()
-          return
-        }
-      }
       const target = event.target instanceof HTMLElement ? event.target : null
       if (target?.closest("input, textarea, select, [contenteditable='true']") || event.metaKey || event.ctrlKey || event.altKey) {
         return
       }
-      if (activeModal || document.querySelector("[role='menu']")) return
+      if (activeModal || document.querySelector("[role='menu'], [role='dialog'], [role='alertdialog']")) return
       if (event.key === "[") {
         event.preventDefault()
         if (isMobile) setMobileNavOpen(!mobileNavOpen)
@@ -99,7 +83,7 @@ export function WorkbenchLayout() {
 
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
-  }, [activeModal, inspectStack.length, isMobile, mobileNavOpen, popInspect, setActiveModal, setMobileNavOpen, toggleSidebarCollapsed])
+  }, [activeModal, isMobile, mobileNavOpen, setActiveModal, setMobileNavOpen, toggleSidebarCollapsed])
 
   const shellValue = useMemo<ShellContextValue>(
     () => ({

@@ -2,6 +2,7 @@ import { Switch as RadixSwitch } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 export type SwitchProps = {
+  id?: string
   label: string
   checked: boolean
   onCheckedChange: (checked: boolean) => void
@@ -9,9 +10,10 @@ export type SwitchProps = {
   className?: string
 }
 
-export function Switch({ label, checked, onCheckedChange, disabled = false, className }: SwitchProps) {
+export function Switch({ id, label, checked, onCheckedChange, disabled = false, className }: SwitchProps) {
   return (
     <RadixSwitch.Root
+      id={id}
       aria-label={label}
       checked={checked}
       onCheckedChange={onCheckedChange}

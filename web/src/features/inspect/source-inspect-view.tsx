@@ -7,6 +7,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { DeliveryBadge, KindBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { formatLocator, formatSourceLocation } from "@/features/findings/evidence-tree"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
@@ -212,26 +213,33 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
             </dl>
 
             {/* Collapsible verification info */}
-            <details className="group pt-1">
-              <summary className="inline-flex min-h-7 cursor-pointer list-none items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
-                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform group-open:rotate-90" />
-                <span>Verification details</span>
-              </summary>
-              <dl className="mt-2 divide-y divide-hairline-subtle rounded-[8px] border border-hairline-subtle bg-inset px-3 py-1 text-xs">
-                <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
-                  <dt className="text-muted-foreground">Snapshot ID</dt>
-                  <dd className="break-all font-mono text-secondary-text">{detail?.displayId ? `${detail.displayId} (${source.id})` : source.id}</dd>
-                </div>
-                <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
-                  <dt className="text-muted-foreground">Media type</dt>
-                  <dd className="font-mono text-secondary-text">{source.media_type}</dd>
-                </div>
-                <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
-                  <dt className="text-muted-foreground">Content hash</dt>
-                  <dd className="break-all font-mono text-secondary-text">{source.content_hash}</dd>
-                </div>
-              </dl>
-            </details>
+            <Collapsible className="pt-1">
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="inline-flex min-h-7 cursor-pointer items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+                >
+                  <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+                  <span>Verification details</span>
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <dl className="mt-2 divide-y divide-hairline-subtle rounded-[8px] border border-hairline-subtle bg-inset px-3 py-1 text-xs">
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
+                    <dt className="text-muted-foreground">Snapshot ID</dt>
+                    <dd className="break-all font-mono text-secondary-text">{detail?.displayId ? `${detail.displayId} (${source.id})` : source.id}</dd>
+                  </div>
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
+                    <dt className="text-muted-foreground">Media type</dt>
+                    <dd className="font-mono text-secondary-text">{source.media_type}</dd>
+                  </div>
+                  <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3 py-2">
+                    <dt className="text-muted-foreground">Content hash</dt>
+                    <dd className="break-all font-mono text-secondary-text">{source.content_hash}</dd>
+                  </div>
+                </dl>
+              </CollapsibleContent>
+            </Collapsible>
           </section>
 
           {/* Direct citations by Beliefs */}

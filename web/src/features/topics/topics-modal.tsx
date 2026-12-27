@@ -7,6 +7,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Toggle } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -43,23 +44,18 @@ function TopicRow({ topic, isPending, onSelect, onTogglePin }: { topic: TopicSum
         </span>
       </button>
 
-      <Button
-        size="sm"
-        variant={topic.isPinned ? "secondary" : "ghost"}
-        aria-pressed={topic.isPinned}
-        disabled={isPending}
-        onClick={onTogglePin}
-        className={cn("flex-none", !topic.isPinned && "text-secondary-text")}
-      >
-        {isPending ? (
-          <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-        ) : topic.isPinned ? (
-          <PinOff aria-hidden="true" className="size-3.5" />
-        ) : (
-          <Pin aria-hidden="true" className="size-3.5" />
-        )}
-        <span>{topic.isPinned ? "Unpin" : "Pin"}</span>
-      </Button>
+      <Toggle pressed={topic.isPinned} onPressedChange={onTogglePin} disabled={isPending} asChild>
+        <Button size="sm" variant={topic.isPinned ? "secondary" : "ghost"} className={cn("flex-none", !topic.isPinned && "text-secondary-text")}>
+          {isPending ? (
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+          ) : topic.isPinned ? (
+            <PinOff aria-hidden="true" className="size-3.5" />
+          ) : (
+            <Pin aria-hidden="true" className="size-3.5" />
+          )}
+          <span>{topic.isPinned ? "Unpin" : "Pin"}</span>
+        </Button>
+      </Toggle>
     </div>
   )
 }

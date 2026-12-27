@@ -1,14 +1,14 @@
 import { type BeliefRef, beliefKey } from "@contracts"
 import type { TicketDetail } from "@contracts/http"
 import { AtSign, BookmarkCheck, Link2, Search, X } from "lucide-react"
-import { Popover } from "radix-ui"
 import { useRef, useState } from "react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { KindBadge } from "@/components/domain/badges"
 import { MemberAvatar } from "@/components/domain/member-avatar"
 import { Button } from "@/components/ui/button"
-import { ToolButton } from "@/components/ui/tooltip"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -195,24 +195,6 @@ export function FindingComposer({
           </div>
         )}
 
-        {/* Inline mention picker */}
-        {mentionPickerOpen && (
-          <div className="mt-2 flex flex-wrap items-center gap-1 rounded-[8px] border border-hairline-subtle bg-inset p-1.5">
-            {activeMembers.map(person => (
-              <button
-                key={person.id}
-                type="button"
-                onClick={() => addMention(person.id, person.name, true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[6px] px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-hover"
-              >
-                <MemberAvatar member={person} size="xs" />
-                <span>{person.name}</span>
-              </button>
-            ))}
-            <ToolButton icon={X} iconSize={14} label="Close mentions" onClick={() => setMentionPickerOpen(false)} className="ml-auto size-6" />
-          </div>
-        )}
-
         {validationError && (
           <p role="alert" className="mt-1.5 text-xs text-destructive">
             {validationError}
@@ -223,64 +205,97 @@ export function FindingComposer({
 
         {/* Composer actions */}
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-          <ToolButton icon={AtSign} label="Mention teammate" onClick={() => setMentionPickerOpen(prev => !prev)} />
-
-          <Popover.Root open={citePickerOpen} onOpenChange={setCitePickerOpen}>
-            <Popover.Trigger asChild>
-              <button
-                type="button"
-                aria-label="Cite Belief"
-                title="Cite a Belief (B-xxxxx)"
-                className={cn(
-                  "inline-flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground",
-                  citePickerOpen && "bg-hover text-foreground",
-                )}
-              >
-                <Link2 aria-hidden="true" className="size-[17px]" strokeWidth={1.8} />
-              </button>
-            </Popover.Trigger>
-            <Popover.Portal>
-              <Popover.Content
-                side="top"
-                align="start"
-                sideOffset={6}
-                collisionPadding={10}
-                className="z-120 flex max-h-[340px] w-[min(360px,calc(100vw-24px))] flex-col overflow-hidden rounded-[10px] border border-hairline bg-card text-foreground shadow-[var(--shadow-float)] animate-[bl-appear_var(--motion)_ease-out]"
-              >
-                <div className="flex items-center gap-2 border-b border-hairline-subtle px-2.5 py-2">
-                  <Search aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
-                  <input
-                    type="search"
-                    placeholder="Search Beliefs to cite…"
-                    value={citeSearch}
-                    onChange={event => setCiteSearch(event.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
-                  />
-                </div>
-                <div className="bl-scroll flex-1 overflow-y-auto p-1.5">
-                  {beliefsQuery.isLoading && <p className="px-2 py-3 text-center text-xs text-muted-foreground">Searching Beliefs…</p>}
-                  {!beliefsQuery.isLoading && (beliefsQuery.data?.items.length ?? 0) === 0 && (
-                    <p className="px-2 py-3 text-center text-xs text-muted-foreground">No matching Beliefs found.</p>
+          <Popover open={mentionPickerOpen} onOpenChange={setMentionPickerOpen}>
+            <Tooltip content="Mention teammate">
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Mention teammate"
+                  className={cn(
+                    "inline-flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+                    mentionPickerOpen && "bg-hover text-foreground",
                   )}
-                  {(beliefsQuery.data?.items ?? []).map(item => (
+                >
+                  <AtSign aria-hidden="true" className="size-[17px]" strokeWidth={1.8} />
+                </button>
+              </PopoverTrigger>
+            </Tooltip>
+            <PopoverContent
+              side="top"
+              align="start"
+              onOpenAutoFocus={event => event.preventDefault()}
+              className="max-h-[260px] w-[min(280px,calc(100vw-24px))] p-1.5"
+            >
+              <div className="bl-scroll flex max-h-[240px] flex-col gap-0.5 overflow-y-auto">
+                {activeMembers.length > 0 ? (
+                  activeMembers.map(person => (
                     <button
-                      key={beliefKey(item.ref)}
+                      key={person.id}
                       type="button"
-                      onClick={() => addReference({ ref: item.ref, displayId: item.displayId, claim: item.claim })}
-                      className="flex w-full cursor-pointer flex-col gap-0.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-hover"
+                      onClick={() => addMention(person.id, person.name, true)}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-hover"
                     >
-                      <span className="flex items-center gap-1.5 text-xs">
-                        <span className="font-mono font-semibold text-purple">{item.displayId}</span>
-                        <KindBadge kind={item.kind} pill />
-                        <span className="truncate text-muted-foreground">{item.subject}</span>
-                      </span>
-                      <span className="line-clamp-2 text-xs text-secondary-text">{item.claim}</span>
+                      <MemberAvatar member={person} size="xs" />
+                      <span className="min-w-0 flex-1 truncate">{person.name}</span>
+                      {person.title && <span className="truncate text-[11px] font-normal text-muted-foreground">{person.title}</span>}
                     </button>
-                  ))}
-                </div>
-              </Popover.Content>
-            </Popover.Portal>
-          </Popover.Root>
+                  ))
+                ) : (
+                  <p className="px-2 py-2 text-center text-xs text-muted-foreground">No active members available.</p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          <Popover open={citePickerOpen} onOpenChange={setCitePickerOpen}>
+            <Tooltip content="Cite a Belief (B-xxxxx)">
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Cite Belief"
+                  className={cn(
+                    "inline-flex size-[30px] flex-none cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+                    citePickerOpen && "bg-hover text-foreground",
+                  )}
+                >
+                  <Link2 aria-hidden="true" className="size-[17px]" strokeWidth={1.8} />
+                </button>
+              </PopoverTrigger>
+            </Tooltip>
+            <PopoverContent side="top" align="start" className="flex max-h-[340px] w-[min(360px,calc(100vw-24px))] flex-col">
+              <div className="flex items-center gap-2 border-b border-hairline-subtle px-2.5 py-2">
+                <Search aria-hidden="true" className="size-3.5 flex-none text-muted-foreground" />
+                <input
+                  type="search"
+                  placeholder="Search Beliefs to cite…"
+                  value={citeSearch}
+                  onChange={event => setCiteSearch(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                />
+              </div>
+              <div className="bl-scroll flex-1 overflow-y-auto p-1.5">
+                {beliefsQuery.isLoading && <p className="px-2 py-3 text-center text-xs text-muted-foreground">Searching Beliefs…</p>}
+                {!beliefsQuery.isLoading && (beliefsQuery.data?.items.length ?? 0) === 0 && (
+                  <p className="px-2 py-3 text-center text-xs text-muted-foreground">No matching Beliefs found.</p>
+                )}
+                {(beliefsQuery.data?.items ?? []).map(item => (
+                  <button
+                    key={beliefKey(item.ref)}
+                    type="button"
+                    onClick={() => addReference({ ref: item.ref, displayId: item.displayId, claim: item.claim })}
+                    className="flex w-full cursor-pointer flex-col gap-0.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-hover"
+                  >
+                    <span className="flex items-center gap-1.5 text-xs">
+                      <span className="font-mono font-semibold text-purple">{item.displayId}</span>
+                      <KindBadge kind={item.kind} pill />
+                      <span className="truncate text-muted-foreground">{item.subject}</span>
+                    </span>
+                    <span className="line-clamp-2 text-xs text-secondary-text">{item.claim}</span>
+                  </button>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
 
           <span className="hidden text-xs text-muted-foreground sm:inline">⌘ Enter to comment</span>
 

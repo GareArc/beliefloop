@@ -5,7 +5,6 @@ import {
   AlertTriangle,
   Archive,
   ArchiveRestore,
-  ChevronDown,
   ChevronRight,
   ExternalLink,
   GitMerge,
@@ -25,10 +24,13 @@ import { useApiMutation, useApiQuery, usePagedApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { OperationalStateBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
+import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorText, Field, Input } from "@/components/ui/input"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { AdmittedPanel, formatSyncInterval, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -500,121 +502,121 @@ function RepositoryCard({
 
         {actionError && <ApiErrorBanner error={actionError} />}
 
-        {/* PR counts strip & history expander */}
-        <div className="flex flex-wrap items-center gap-3 border-t border-hairline-subtle pt-2.5 text-xs">
-          <button
-            type="button"
-            aria-expanded={historyOpen}
-            onClick={() => setHistoryOpen(prev => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-secondary-text transition-colors hover:text-foreground"
-          >
-            {historyOpen ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5" />}
-            <span>Pull request history ({totalPrs})</span>
-          </button>
+        {/* PR counts strip & expandable Pull Request history */}
+        <Collapsible open={historyOpen} onOpenChange={setHistoryOpen}>
+          <div className="flex flex-wrap items-center gap-3 border-t border-hairline-subtle pt-2.5 text-xs">
+            <CollapsibleTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-secondary-text transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+              >
+                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+                <span>Pull request history ({totalPrs})</span>
+              </button>
+            </CollapsibleTrigger>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2.5 text-muted-foreground tabular-nums">
-            <span className="text-green">{repo.pullRequests.admitted} recorded</span>
-            {repo.pullRequests.pending > 0 && (
-              <span className="text-purple">
-                {repo.pullRequests.pending} pending
-                {repo.runningPullRequests > 0 ? ` (${repo.runningPullRequests} running)` : ""}
-              </span>
-            )}
-            {repo.pullRequests.empty > 0 && <span>{repo.pullRequests.empty} no beliefs</span>}
-            {repo.pullRequests.failed > 0 && <span className="font-medium text-destructive">{repo.pullRequests.failed} failed</span>}
-          </div>
-        </div>
-      </div>
-
-      {/* Expandable Pull Request history */}
-      {historyOpen && (
-        <div className="border-t border-hairline-subtle bg-inset px-4 py-3">
-          <div className="mb-2.5 flex flex-wrap items-center gap-1" role="group" aria-label={`Filter pull requests for ${repo.repository}`}>
-            {PR_STATE_FILTERS.map(filter => {
-              const active = stateFilter === filter.id
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setStateFilter(filter.id)}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2.5 py-0.5 text-xs font-medium transition-colors",
-                    active ? "bg-accent text-purple" : "text-secondary-text hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  {filter.label}
-                </button>
-              )
-            })}
-          </div>
-
-          {prListQuery.error && <ApiErrorBanner error={prListQuery.error} onRetry={() => void prListQuery.refetch()} />}
-
-          {prListQuery.isLoading ? (
-            <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-              <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-              <span>Loading pull requests...</span>
-            </div>
-          ) : prItems.length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {prItems.map(pr => (
-                <div
-                  key={pr.number}
-                  className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hairline-subtle bg-card px-3 py-2 text-xs transition-colors hover:border-hairline"
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectPullRequest({ repository: pr.repository, number: pr.number })}
-                    className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left"
-                  >
-                    <span className="flex items-center gap-2">
-                      <span className="flex-none font-mono font-semibold text-purple">#{pr.number}</span>
-                      <span className="truncate font-medium text-foreground">{pr.title}</span>
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                      <OperationalStateBadge state={pr.status.state} />
-                      <span>{PROCESSING_REASON_LABELS[pr.status.reason]}</span>
-                      <span aria-hidden="true" className="opacity-55">
-                        ·
-                      </span>
-                      <span>
-                        Merged <RelativeTime value={pr.mergedAt} compact inButton />
-                      </span>
-                      <span aria-hidden="true" className="opacity-55">
-                        ·
-                      </span>
-                      <span className="tabular-nums">
-                        {pr.beliefCount} {pr.beliefCount === 1 ? "Belief" : "Beliefs"}
-                      </span>
-                    </span>
-                    {pr.processing.failure && <span className="text-[11px] text-destructive">{pr.processing.failure.message}</span>}
-                  </button>
-
-                  {pr.allowedActions.includes("retry") && (
-                    <Button size="sm" variant="outline" disabled={retryPrMutation.isPending && retryingNumber === pr.number} onClick={() => handleRetryPr(pr)}>
-                      <RotateCcw aria-hidden="true" className={cn("size-3", retryPrMutation.isPending && retryingNumber === pr.number && "animate-spin")} />
-                      <span>Retry</span>
-                    </Button>
-                  )}
-                </div>
-              ))}
-
-              {prListQuery.hasNextPage && (
-                <div className="flex justify-center pt-1">
-                  <Button variant="ghost" size="sm" disabled={prListQuery.isFetchingNextPage} onClick={() => void prListQuery.fetchNextPage()}>
-                    {prListQuery.isFetchingNextPage ? "Loading more..." : "Load more pull requests"}
-                  </Button>
-                </div>
+            <div className="ml-auto flex flex-wrap items-center gap-2.5 text-muted-foreground tabular-nums">
+              <span className="text-green">{repo.pullRequests.admitted} recorded</span>
+              {repo.pullRequests.pending > 0 && (
+                <span className="text-purple">
+                  {repo.pullRequests.pending} pending
+                  {repo.runningPullRequests > 0 ? ` (${repo.runningPullRequests} running)` : ""}
+                </span>
               )}
+              {repo.pullRequests.empty > 0 && <span>{repo.pullRequests.empty} no beliefs</span>}
+              {repo.pullRequests.failed > 0 && <span className="font-medium text-destructive">{repo.pullRequests.failed} failed</span>}
             </div>
-          ) : (
-            <p className="py-4 text-center text-xs text-muted-foreground">
-              {stateFilter === "all" ? "No merged pull requests collected for this repository yet." : `No pull requests in "${stateFilter}" state.`}
-            </p>
-          )}
-        </div>
-      )}
+          </div>
+
+          <CollapsibleContent className="-mx-4 mt-3 -mb-4 rounded-b-[10px] border-t border-hairline-subtle bg-inset px-4 py-3">
+            <ToggleGroup
+              type="single"
+              aria-label={`Filter pull requests for ${repo.repository}`}
+              value={stateFilter}
+              onValueChange={next => {
+                if (next) setStateFilter(next as IntakeState | "all")
+              }}
+              className="mb-2.5"
+            >
+              {PR_STATE_FILTERS.map(filter => (
+                <ToggleGroupItem key={filter.id} value={filter.id} variant="pill" className="py-0.5">
+                  {filter.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+
+            {prListQuery.error && <ApiErrorBanner error={prListQuery.error} onRetry={() => void prListQuery.refetch()} />}
+
+            {prListQuery.isLoading ? (
+              <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
+                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+                <span>Loading pull requests...</span>
+              </div>
+            ) : prItems.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {prItems.map(pr => (
+                  <div
+                    key={pr.number}
+                    className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hairline-subtle bg-card px-3 py-2 text-xs transition-colors hover:border-hairline"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectPullRequest({ repository: pr.repository, number: pr.number })}
+                      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left"
+                    >
+                      <span className="flex items-center gap-2">
+                        <span className="flex-none font-mono font-semibold text-purple">#{pr.number}</span>
+                        <span className="truncate font-medium text-foreground">{pr.title}</span>
+                      </span>
+                      <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                        <OperationalStateBadge state={pr.status.state} />
+                        <span>{PROCESSING_REASON_LABELS[pr.status.reason]}</span>
+                        <span aria-hidden="true" className="opacity-55">
+                          ·
+                        </span>
+                        <span>
+                          Merged <RelativeTime value={pr.mergedAt} compact inButton />
+                        </span>
+                        <span aria-hidden="true" className="opacity-55">
+                          ·
+                        </span>
+                        <span className="tabular-nums">
+                          {pr.beliefCount} {pr.beliefCount === 1 ? "Belief" : "Beliefs"}
+                        </span>
+                      </span>
+                      {pr.processing.failure && <span className="text-[11px] text-destructive">{pr.processing.failure.message}</span>}
+                    </button>
+
+                    {pr.allowedActions.includes("retry") && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={retryPrMutation.isPending && retryingNumber === pr.number}
+                        onClick={() => handleRetryPr(pr)}
+                      >
+                        <RotateCcw aria-hidden="true" className={cn("size-3", retryPrMutation.isPending && retryingNumber === pr.number && "animate-spin")} />
+                        <span>Retry</span>
+                      </Button>
+                    )}
+                  </div>
+                ))}
+
+                {prListQuery.hasNextPage && (
+                  <div className="flex justify-center pt-1">
+                    <Button variant="ghost" size="sm" disabled={prListQuery.isFetchingNextPage} onClick={() => void prListQuery.fetchNextPage()}>
+                      {prListQuery.isFetchingNextPage ? "Loading more..." : "Load more pull requests"}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                {stateFilter === "all" ? "No merged pull requests collected for this repository yet." : `No pull requests in "${stateFilter}" state.`}
+              </p>
+            )}
+          </CollapsibleContent>
+        </Collapsible>
+      </div>
 
       {/* Backfill modal */}
       <Modal
@@ -654,30 +656,24 @@ function RepositoryCard({
         </form>
       </Modal>
 
-      {/* Archive confirmation modal */}
-      <Modal
+      {/* Archive confirmation dialog */}
+      <ConfirmDialog
         open={archiveConfirmOpen}
         onOpenChange={open => !open && setArchiveConfirmOpen(false)}
         title={`Archive ${repo.repository}?`}
-        description="Confirm archiving this repository subscription."
-        modalStyle="compact"
-      >
-        <ModalBody className="space-y-2">
-          <p className="text-sm leading-relaxed text-secondary-text">
+        description={
+          <>
             Archiving hides <strong>{repo.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and findings
             remain readable, and you can restore the repository later.
-          </p>
-          {archiveMutation.error && <ApiErrorBanner error={archiveMutation.error} />}
-        </ModalBody>
-        <ModalFooter>
-          <Button type="button" variant="outline" onClick={() => setArchiveConfirmOpen(false)}>
-            Cancel
-          </Button>
-          <Button type="button" variant="destructive" disabled={archiveMutation.isPending} onClick={handleArchiveConfirm}>
-            {archiveMutation.isPending ? "Archiving..." : "Archive repository"}
-          </Button>
-        </ModalFooter>
-      </Modal>
+          </>
+        }
+        confirmLabel={archiveMutation.isPending ? "Archiving..." : "Archive repository"}
+        destructive
+        pending={archiveMutation.isPending}
+        onConfirm={handleArchiveConfirm}
+      >
+        {archiveMutation.error && <ApiErrorBanner error={archiveMutation.error} />}
+      </ConfirmDialog>
     </article>
   )
 }
@@ -759,30 +755,22 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
           <p className="text-xs text-muted-foreground">Read-only view. Only workspace Admins can add or manage repositories.</p>
         )}
 
-        <div className="flex items-center gap-1 rounded-[var(--radius)] bg-inset p-1" role="group" aria-label="Repository visibility filter">
-          <button
-            type="button"
-            aria-pressed={!showArchived}
-            onClick={() => setShowArchived(false)}
-            className={cn(
-              "cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors",
-              !showArchived ? "bg-card text-foreground shadow-xs" : "text-secondary-text hover:text-foreground",
-            )}
-          >
+        <ToggleGroup
+          type="single"
+          aria-label="Repository visibility filter"
+          value={showArchived ? "archived" : "active"}
+          onValueChange={next => {
+            if (next) setShowArchived(next === "archived")
+          }}
+          className="rounded-[var(--radius)] bg-inset p-1"
+        >
+          <ToggleGroupItem value="active" variant="segmented">
             Active ({activeRepos.length})
-          </button>
-          <button
-            type="button"
-            aria-pressed={showArchived}
-            onClick={() => setShowArchived(true)}
-            className={cn(
-              "cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors",
-              showArchived ? "bg-card text-foreground shadow-xs" : "text-secondary-text hover:text-foreground",
-            )}
-          >
+          </ToggleGroupItem>
+          <ToggleGroupItem value="archived" variant="segmented">
             Archived ({archivedRepos.length})
-          </button>
-        </div>
+          </ToggleGroupItem>
+        </ToggleGroup>
       </div>
 
       {currentQuery.error && <ApiErrorBanner error={currentQuery.error} onRetry={() => void currentQuery.refetch()} />}

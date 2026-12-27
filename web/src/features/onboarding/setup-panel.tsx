@@ -6,6 +6,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 import { ACTION_BY_LABELS, NEXT_ACTION_LABELS, routeForOperation } from "@/features/shell/status-translations"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -77,11 +78,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
 
             {setup && (
               <div className="flex items-center gap-3">
-                <div aria-hidden="true" className="grid flex-1 grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map(idx => (
-                    <span key={idx} className={cn("block h-1 rounded-full transition-colors", idx < doneCount ? "bg-primary" : "bg-hover")} />
-                  ))}
-                </div>
+                <Progress value={doneCount} max={4} segments={4} label="Workspace setup progress" valueText={`${doneCount} of 4 steps done`} />
                 <span className="text-xs tabular-nums text-muted-foreground">{doneCount} / 4 steps done</span>
               </div>
             )}
@@ -286,12 +283,12 @@ function SetupStepRow({
             const label = NEXT_ACTION_LABELS[need.code]
             const key = `${need.code}:${need.by}:${need.operation ?? ""}`
             return canFollow && route ? (
-              <Link key={key} to={route}>
-                <Button size="sm" variant={idx === 0 ? "outline" : "ghost"}>
+              <Button key={key} size="sm" variant={idx === 0 ? "outline" : "ghost"} asChild>
+                <Link to={route}>
                   {label}
                   <ArrowRight aria-hidden="true" className="size-3.5" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
               <span key={key} className="inline-flex items-center gap-1.5 rounded-[6px] bg-inset px-2.5 py-1 text-xs text-secondary-text">
                 <span className="font-medium text-foreground">{ACTION_BY_LABELS[need.by]}:</span>

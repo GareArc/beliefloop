@@ -7,7 +7,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { ClassificationBadge, DeliveryBadge } from "@/components/domain/badges"
 import { Button } from "@/components/ui/button"
 import { Dropdown, DropdownItem } from "@/components/ui/dropdown-menu"
-import { ToolButton } from "@/components/ui/tooltip"
+import { ToolButton, Tooltip } from "@/components/ui/tooltip"
 import { ComparisonSides, EvidenceSection } from "@/features/findings/evidence-tree"
 import { FindingComposer } from "@/features/findings/finding-composer"
 import { FindingTimeline } from "@/features/findings/finding-timeline"
@@ -77,37 +77,35 @@ export function FindingDetail({ ticketId, mode, isNarrow, onBack }: { ticketId: 
         )}
 
         {ticket && (
-          <button
-            type="button"
-            title="Copy display ID"
-            onClick={() => void handleCopy(ticket.finding.displayId, ticket.finding.displayId)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-1.5 py-1 font-mono text-[0.8125rem] font-medium text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
-          >
-            <span>{ticket.finding.displayId}</span>
-            <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
-          </button>
+          <Tooltip content="Copy display ID">
+            <button
+              type="button"
+              onClick={() => void handleCopy(ticket.finding.displayId, ticket.finding.displayId)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-1.5 py-1 font-mono text-[0.8125rem] font-medium text-secondary-text transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+            >
+              <span>{ticket.finding.displayId}</span>
+              <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
+            </button>
+          </Tooltip>
         )}
 
         {ticket && (
           <div className="ml-auto flex items-center gap-1">
-            <Button
-              variant={ticket.finding.isRead ? "ghost" : "secondary"}
-              size="sm"
-              disabled={markFindings.isPending}
-              onClick={handleToggleRead}
-              title={ticket.finding.isRead ? "Mark as unread for yourself" : "Mark as read for yourself"}
-            >
-              {ticket.finding.isRead ? <Mail aria-hidden="true" className="size-3.5" /> : <MailOpen aria-hidden="true" className="size-3.5" />}
-              <span>{ticket.finding.isRead ? "Mark unread" : "Mark read"}</span>
-            </Button>
+            <Tooltip content={ticket.finding.isRead ? "Mark as unread for yourself" : "Mark as read for yourself"}>
+              <Button variant={ticket.finding.isRead ? "ghost" : "secondary"} size="sm" disabled={markFindings.isPending} onClick={handleToggleRead}>
+                {ticket.finding.isRead ? <Mail aria-hidden="true" className="size-3.5" /> : <MailOpen aria-hidden="true" className="size-3.5" />}
+                <span>{ticket.finding.isRead ? "Mark unread" : "Mark read"}</span>
+              </Button>
+            </Tooltip>
 
             <Dropdown
               align="end"
+              triggerTooltip="More actions"
               trigger={
                 <button
                   type="button"
                   aria-label="More actions"
-                  className="inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground hover:bg-hover hover:text-foreground"
+                  className="inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                 >
                   <Ellipsis aria-hidden="true" className="size-[18px]" />
                 </button>

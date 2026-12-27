@@ -68,7 +68,7 @@ export function Modal({
         <RadixDialog.Content
           ref={contentRef}
           data-slot={isSheet ? "sheet-content" : "dialog-content"}
-          aria-describedby={description ? undefined : undefined}
+          aria-describedby={undefined}
           onOpenAutoFocus={event => {
             event.preventDefault()
             const target =

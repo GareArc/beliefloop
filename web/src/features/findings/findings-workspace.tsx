@@ -5,8 +5,9 @@ import { useEffect, useMemo, useState } from "react"
 import { useApiMutation, useApiQuery, usePagedApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { Button } from "@/components/ui/button"
-import { Dropdown, DropdownItem, DropdownLabel } from "@/components/ui/dropdown-menu"
+import { Dropdown, DropdownLabel, DropdownRadioGroup, DropdownRadioItem } from "@/components/ui/dropdown-menu"
 import { DetailLogoPlaceholder, EmptyState } from "@/components/ui/empty-state"
+import { Toggle } from "@/components/ui/toggle-group"
 import { ToolButton } from "@/components/ui/tooltip"
 import { FindingDetail } from "@/features/findings/finding-detail"
 import { ActiveFilterChips, FindingFilterPopover } from "@/features/findings/finding-filter-popover"
@@ -161,17 +162,13 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
 
             <div className="ml-auto flex items-center gap-0.5">
               {isInbox && (
-                <button
-                  type="button"
-                  aria-pressed={effectiveFilters.unread === true}
-                  onClick={() => updateFilters({ unread: effectiveFilters.unread === true ? undefined : true })}
-                  className={cn(
-                    "inline-flex h-7 cursor-pointer items-center rounded-[6px] px-2 text-xs font-medium transition-colors",
-                    effectiveFilters.unread === true ? "bg-selected font-semibold text-purple" : "text-muted-foreground hover:bg-hover hover:text-foreground",
-                  )}
+                <Toggle
+                  variant="subtle"
+                  pressed={effectiveFilters.unread === true}
+                  onPressedChange={pressed => updateFilters({ unread: pressed ? true : undefined })}
                 >
                   Unread
-                </button>
+                </Toggle>
               )}
 
               {unreadVisibleIds.length > 0 && (
@@ -205,13 +202,13 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
 
               <Dropdown
                 align="end"
+                triggerTooltip="Sort order"
                 trigger={
                   <button
                     type="button"
                     aria-label="Sort findings"
-                    title="Sort order"
                     className={cn(
-                      "inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-hover hover:text-foreground",
+                      "inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
                       effectiveFilters.sort === FindingSort.Oldest ? "text-purple" : "text-muted-foreground",
                     )}
                   >
@@ -220,16 +217,13 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
                 }
               >
                 <DropdownLabel>Sort order</DropdownLabel>
-                {([FindingSort.Newest, FindingSort.Oldest] as const).map(sortOption => (
-                  <DropdownItem
-                    key={sortOption}
-                    icon={ArrowUpDown}
-                    active={effectiveFilters.sort === sortOption}
-                    onSelect={() => updateFilters({ sort: sortOption })}
-                  >
-                    {SORT_LABELS[sortOption]}
-                  </DropdownItem>
-                ))}
+                <DropdownRadioGroup value={effectiveFilters.sort} onValueChange={next => updateFilters({ sort: next as FindingSort })}>
+                  {([FindingSort.Newest, FindingSort.Oldest] as const).map(sortOption => (
+                    <DropdownRadioItem key={sortOption} value={sortOption} icon={ArrowUpDown}>
+                      {SORT_LABELS[sortOption]}
+                    </DropdownRadioItem>
+                  ))}
+                </DropdownRadioGroup>
               </Dropdown>
             </div>
           </header>
@@ -335,17 +329,13 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
                     Clear filters
                   </Button>
                 ) : isInbox ? (
-                  <Link to="/findings">
-                    <Button variant="outline" size="sm">
-                      Browse All findings
-                    </Button>
-                  </Link>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/findings">Browse All findings</Link>
+                  </Button>
                 ) : (
-                  <Link to="/sources">
-                    <Button variant="outline" size="sm">
-                      Open Data sources
-                    </Button>
-                  </Link>
+                  <Button variant="outline" size="sm" asChild>
+                    <Link to="/sources">Open Data sources</Link>
+                  </Button>
                 )}
               </EmptyState>
             )}
