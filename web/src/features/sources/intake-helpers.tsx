@@ -121,9 +121,7 @@ export function AdmittedPanel({
                   <span className="min-w-0 flex-1 space-y-1">
                     <span className="block text-sm leading-snug font-medium text-foreground">{item.claim}</span>
                     <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                      <span className="font-mono text-[11px]">
-                        {displayId("B", item.ref.belief_id)}@{item.ref.revision}
-                      </span>
+                      <span className="font-mono text-[11px]">{displayId("B", item.ref.belief_id)}</span>
                       <span aria-hidden="true" className="opacity-55">
                         ·
                       </span>
