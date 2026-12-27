@@ -25,3 +25,9 @@ Written on 27 December 2026 after the exploratory runs on public cases, and comm
 A saving counts only if the whole 95% interval of the paired ratio is below 1. A candidate is **rejected** if it passes more than 4 of 51 fewer. Anything between is **undecided** and needs more cases. The targets of the research brief, 40% fewer reasoning tokens and 30% lower cost, are reported for every candidate.
 
 **What this can show.** Eight cases find a large loss and cannot exclude a small one. The exploratory runs hold an accidental test of that: `reserve` differs from `group` only when an answer is cut off, and still got 3 expectations better, 5 worse and 14% fewer reasoning tokens. So a difference of this size is noise, and the intervals are too narrow with so few cases. "Holds" means that no loss was found at this size.
+
+## Added after step 1 and before step 2
+
+- **The candidate for the holdout is `low-everywhere`.** It is the only one that held its claim in the validation.
+- **"Cost" is the billed cost at list prices, with cached input at its own price.** The text above did not say so. The evaluator used it for step 1 and asked. This matters: without the cache the saving of `low-everywhere` in step 1 was 23%, which would miss the 30%. The holdout reports both, and a claim that holds only with the cache is reported as such.
+- Nothing else changes: same variants, same limits, three runs per case.
