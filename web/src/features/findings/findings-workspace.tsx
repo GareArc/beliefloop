@@ -237,7 +237,7 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
           {/* Search box in All Findings */}
           {!isInbox && (
             <div className="px-3.5 pb-2">
-              <label className="flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
+              <label className="relative flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
                 <Search aria-hidden="true" className="size-3.5 flex-none" />
                 <span className="sr-only">Filter findings by keyword</span>
                 <input

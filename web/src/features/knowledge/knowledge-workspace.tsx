@@ -160,7 +160,7 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
         {menuButton}
         <h1 className="text-base font-semibold tracking-[-0.015em] text-foreground">Knowledge</h1>
         <div className="ml-auto w-full max-w-[260px]">
-          <label className="flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
+          <label className="relative flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
             <Search aria-hidden="true" className="size-3.5 flex-none" />
             <span className="sr-only">Filter Beliefs by keyword</span>
             <input

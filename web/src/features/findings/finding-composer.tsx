@@ -121,7 +121,7 @@ export function FindingComposer({
 
   return (
     <div className="mt-5">
-      <div className="rounded-[10px] border border-hairline-strong bg-card px-3.5 py-3 transition-colors focus-within:border-[var(--focus)] focus-within:shadow-[0_0_0_2px_color-mix(in_srgb,var(--focus)_18%,transparent)]">
+      <div className="relative rounded-[10px] border border-hairline-strong bg-card px-3.5 py-3 transition-colors focus-within:border-[var(--focus)] focus-within:shadow-[0_0_0_2px_color-mix(in_srgb,var(--focus)_18%,transparent)]">
         <label htmlFor={`composer-${ticket.finding.id}`} className="sr-only">
           Add a discussion comment or draft a resolution
         </label>

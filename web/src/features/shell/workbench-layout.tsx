@@ -118,7 +118,7 @@ export function WorkbenchLayout() {
 
   return (
     <TooltipProvider>
-      <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
         <ModeBanner />
         <AuthGate>
           <ShellContext.Provider value={shellValue}>

@@ -546,7 +546,7 @@ function DocumentUploadDrawer({
 
         {/* Input body */}
         {inputMode === "file" ? (
-          <div className="space-y-2">
+          <div className="relative space-y-2">
             <input ref={fileInputRef} type="file" accept={acceptedExtensions} onChange={handleFileChange} className="sr-only" />
             <button
               type="button"
