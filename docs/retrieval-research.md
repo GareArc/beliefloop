@@ -60,6 +60,7 @@ The brief orders the phases 1, 2, 3, 4, 5. The baseline suggests a different emp
 |---|---|
 | Question | What does an investigation spend, on what, and where does it lose evidence? |
 | Hypothesis | Most tokens are input that is sent again, and most losses happen in retrieval |
+| Outcome | Half right. 53% of the input was sent before, but it costs almost nothing. Losses split between search (a needed record was never returned in 10 of 19 misses) and judgment (13 of 19), and one miss can have both |
 | Scope | Audit of the code and of recorded traces, cost per operation, failure attribution, a suite with new multi-step cases. No change of behavior |
 | Boundaries | Scripts and evaluation assets only. Nothing under `src/` or `contracts/` changes |
 | Controls | Frozen corpora, default limits, one commit, three runs per case |
@@ -170,19 +171,24 @@ Prices and versions were read on 2026-12-27.
 
 ## What Phase 0 changes about the order
 
-The numbers are from 66 runs of 22 cases with the default limits. Shares are of the list cost.
+The numbers are from the [baseline](../evals/investigator/baseline/README.md), mostly from 66 runs of 22 cases with the default limits. Shares are of the list cost.
 
 1. **The money goes into reasoning, not into input.** Reasoning tokens are 73% of the cost and all input together is 14%. Sending 60% less input would save at most 8%, unless it also shortens the reasoning, which nobody has measured. Removing the planning call saves at most 10%. So the aim of 40% less cost cannot be reached by phases 1 and 4 alone.
-2. **Final answers are lost to their own length.** Three of 66 were cut off at the output limit after 20,000 tokens and more of reasoning. Two of these units had nothing left for a repair, so every Seed stayed unresolved.
-3. **The token limit counts a cached token like any other.** 28 of 66 units reached it, and 47% of what they had used was cached input, which costs a fiftieth. A smaller context therefore buys rounds and not money.
-4. **The plan earns its call.** It was the first to return 66 of 174 pieces of labelled evidence, as many as the first search with 69. Phase 1 has to match that before the call can go.
-5. **Direct questions are solved, chains are not.** All 30 direct expectations passed. Of the chains from the old regression cases, one of 12 was found.
+2. **Grouping seems to hide chains.** The same Seed named a whole chain in 7 of 8 runs alone and in 2 of 6 runs in a group of four or six. One task per Seed used 3.3 times the tokens and cost 1.3 times as much. This is a hypothesis from two old cases and few runs. A Seed alone also has the whole token limit for itself, so the step below has to separate grouping from the limit.
+3. **Final answers are lost to their own length.** Three of 66 were cut off after 20,000 tokens and more of reasoning. Two of these units had nothing left for a repair, so every Seed stayed unresolved.
+4. **The token limit counts a cached token like any other.** 28 of 66 units reached it, and 47% of what they had used was cached input, which costs a fiftieth. A smaller context therefore buys rounds and not money.
+5. **The plan earns its call, and so do the rounds for chains.** The plan was the first to return 66 of 174 pieces of labelled evidence, the first search 69. The model's own rounds add almost nothing to direct questions, but found most of the later steps of chains. Code has to match both before either can go.
 6. **Small collections flatter the search.** Among 5,000 synthetic Beliefs every path case still has one record in the first ten hits, but the next step of its chain falls from rank 11 or 12 to 36 and lower, or out of the first 50.
 
-**Proposed order.** Phase 1 first, as in the brief, because its retrieval part needs no key and every later phase uses its queries. Three changes around it:
+**Proposed order.**
 
-- **A small phase before it, on limits and final answers.** Does it help to count tokens by cost, to bound the reasoning of the final answer, or to answer fewer Seeds per call? This has the strongest evidence and needs neither a new provider nor new retrieval. It changes the behavior of budgets, so it needs its own approval.
-- **Phases 1 and 3B together as one retrieval experiment.** Chains break between the first record and the next one. Better first queries alone do not repair that, and both parts can be measured by recall without a model.
-- **Phase 2 later, and only for ranking what an expansion returns.** In these small collections nearly everything that was returned was also shown, so there is nothing for a judge to rank yet. Larger collections have to come first.
+| Step | What | Why here |
+|---|---|---|
+| New, first | **Limits and grouping.** Seeds per unit or per final answer, counting tokens by cost, a bound for the reasoning of the final answer | The clearest losses and the largest costs. No new provider and no new retrieval. It changes what a limit means, so it needs its own approval |
+| 1 with 3B | **Queries and one step of expansion by code, as one retrieval experiment** | Chains break between one record and the next, and better first queries alone do not repair that. Both can be measured by recall without a model |
+| 4 | **Context assembly** | Independent. Its aim should be rounds within the limit and a shorter final answer, not input tokens |
+| 2 | **Local judgments** | In these small collections nearly everything that was returned was also shown, so there is nothing to rank yet. Larger collections have to come first |
+| 3C, 3D | **Exploration with a judge and a fallback** | Needs all of the above |
+| 5 | **Integration** | As in the brief |
 
-Phase 4 keeps its place. Its aim should be rounds within the limit and a shorter final answer, not input tokens.
+If the first step is not wanted, phase 1 can start at once. Its retrieval part depends on nothing else.

@@ -1,0 +1,638 @@
+{
+ "note": "Rank in the first 50 results of the default search, null if it is not among them. The filler is synthetic, so this shows rank and time only. A rank from the intermediate is an oracle, because the label names the intermediate.",
+ "code": {
+  "commit": "dc9383863aea34c6509995a46e1eba5e65faab1c",
+  "dirty": false
+ },
+ "limit": 50,
+ "results": [
+  {
+   "beliefs": 132,
+   "syntheticBeliefs": 0,
+   "commitAndIndexMs": 5676,
+   "searchMs": {
+    "n": 20,
+    "median": 96,
+    "p95": 118,
+    "max": 121
+   },
+   "cases": [
+    {
+     "case": "path-two-hop",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 6,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 11,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-consistent",
+     "seed": "P-4#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 11,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-large",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 6,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 11,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    },
+    {
+     "case": "path-three-hop",
+     "seed": "P-9#1",
+     "evidence": [
+      {
+       "id": "export",
+       "role": "link",
+       "rankFromSeed": 2,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "feed",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "agreement",
+       "role": "rule",
+       "rankFromSeed": 12,
+       "rankFromIntermediateOracle": 9
+      }
+     ]
+    },
+    {
+     "case": "path-temporal",
+     "seed": "P-12#2",
+     "evidence": [
+      {
+       "id": "current-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception",
+     "seed": "P-15#1",
+     "evidence": [
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 3,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 10,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception-outside",
+     "seed": "P-16#1",
+     "evidence": [
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 11,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 15,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-cross-region",
+     "seed": "P-19#1",
+     "evidence": [
+      {
+       "id": "single-track",
+       "role": "link",
+       "rankFromSeed": 2,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "door-rule",
+       "role": "rule",
+       "rankFromSeed": 4,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "beliefs": 632,
+   "syntheticBeliefs": 500,
+   "commitAndIndexMs": 4967,
+   "searchMs": {
+    "n": 20,
+    "median": 118,
+    "p95": 138,
+    "max": 142
+   },
+   "cases": [
+    {
+     "case": "path-two-hop",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 22,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-consistent",
+     "seed": "P-4#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 19,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-large",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 22,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-three-hop",
+     "seed": "P-9#1",
+     "evidence": [
+      {
+       "id": "export",
+       "role": "link",
+       "rankFromSeed": 2,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "feed",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "agreement",
+       "role": "rule",
+       "rankFromSeed": 44,
+       "rankFromIntermediateOracle": 41
+      }
+     ]
+    },
+    {
+     "case": "path-temporal",
+     "seed": "P-12#2",
+     "evidence": [
+      {
+       "id": "current-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception",
+     "seed": "P-15#1",
+     "evidence": [
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 3,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 6,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception-outside",
+     "seed": "P-16#1",
+     "evidence": [
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 5,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 26,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-cross-region",
+     "seed": "P-19#1",
+     "evidence": [
+      {
+       "id": "single-track",
+       "role": "link",
+       "rankFromSeed": 22,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "door-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "beliefs": 2132,
+   "syntheticBeliefs": 2000,
+   "commitAndIndexMs": 14011,
+   "searchMs": {
+    "n": 20,
+    "median": 258,
+    "p95": 272,
+    "max": 275
+   },
+   "cases": [
+    {
+     "case": "path-two-hop",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 32,
+       "rankFromIntermediateOracle": 18
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-consistent",
+     "seed": "P-4#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 29,
+       "rankFromIntermediateOracle": 18
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-large",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 32,
+       "rankFromIntermediateOracle": 18
+      }
+     ]
+    },
+    {
+     "case": "path-three-hop",
+     "seed": "P-9#1",
+     "evidence": [
+      {
+       "id": "export",
+       "role": "link",
+       "rankFromSeed": 2,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "feed",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "agreement",
+       "role": "rule",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-temporal",
+     "seed": "P-12#2",
+     "evidence": [
+      {
+       "id": "current-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception",
+     "seed": "P-15#1",
+     "evidence": [
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 3,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 5,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception-outside",
+     "seed": "P-16#1",
+     "evidence": [
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 34,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-cross-region",
+     "seed": "P-19#1",
+     "evidence": [
+      {
+       "id": "single-track",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "door-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "beliefs": 5132,
+   "syntheticBeliefs": 5000,
+   "commitAndIndexMs": 28368,
+   "searchMs": {
+    "n": 20,
+    "median": 334,
+    "p95": 347,
+    "max": 357
+   },
+   "cases": [
+    {
+     "case": "path-two-hop",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 36,
+       "rankFromIntermediateOracle": 16
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-consistent",
+     "seed": "P-4#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 9,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 42,
+       "rankFromIntermediateOracle": 16
+      }
+     ]
+    },
+    {
+     "case": "path-two-hop-large",
+     "seed": "P-3#2",
+     "evidence": [
+      {
+       "id": "client",
+       "role": "link",
+       "rankFromSeed": 7,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "gate-limit",
+       "role": "rule",
+       "rankFromSeed": 36,
+       "rankFromIntermediateOracle": 16
+      }
+     ]
+    },
+    {
+     "case": "path-three-hop",
+     "seed": "P-9#1",
+     "evidence": [
+      {
+       "id": "export",
+       "role": "link",
+       "rankFromSeed": 2,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "feed",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "agreement",
+       "role": "rule",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-temporal",
+     "seed": "P-12#2",
+     "evidence": [
+      {
+       "id": "current-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception",
+     "seed": "P-15#1",
+     "evidence": [
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": 3,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 8,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-exception-outside",
+     "seed": "P-16#1",
+     "evidence": [
+      {
+       "id": "general-rule",
+       "role": "rule",
+       "rankFromSeed": 10,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "exception",
+       "role": "exception",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      }
+     ]
+    },
+    {
+     "case": "path-cross-region",
+     "seed": "P-19#1",
+     "evidence": [
+      {
+       "id": "single-track",
+       "role": "link",
+       "rankFromSeed": null,
+       "rankFromIntermediateOracle": null
+      },
+      {
+       "id": "door-rule",
+       "role": "rule",
+       "rankFromSeed": 6,
+       "rankFromIntermediateOracle": 3
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
