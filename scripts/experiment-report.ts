@@ -10,6 +10,7 @@ import { z } from "zod"
 import { SeedStatus } from "../contracts"
 import { checkIdentities, Expected, judgmentIn, loadCorpus, loadLabels, Outcome, type RunRecord, scoreRun, Trial } from "../evals/investigator/evaluation"
 import { auditUnit, costOf, Operation, PriceList } from "./audit-investigation-units"
+import { add, describe, intervalOf } from "./experiment-statistics"
 
 const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string" }, reference: { type: "string" }, experiment: { type: "string" }, cases: { type: "string" }, aggregates: { type: "boolean", default: false } } })
 if (!values.in || !values.out || !values.reference) throw new Error("--in, --out and --reference are required")
@@ -20,17 +21,6 @@ const Suite = z.object({ cases: z.array(z.object({ scenario: z.string(), split: 
 const suite = new Map([...Suite.parse(await Bun.file(new URL("suite.json", home)).json()).cases, ...(cases ? Suite.parse(await Bun.file(`${cases}/suite.json`).json()).cases : [])].map(entry => [entry.scenario, entry]))
 const price = PriceList.parse(await Bun.file(new URL("prices.json", home)).json()).models["deepseek/deepseek-flash"]!["off-peak"]!
 const [corpus, labels] = [await loadCorpus(VERSION, cases), await loadLabels(VERSION, cases)]
-
-const add = (numbers: number[]) => numbers.reduce((sum, value) => sum + value, 0)
-export function describe(numbers: number[]) {
-  const sorted = numbers.toSorted((a, b) => a - b)
-  const { length: n } = sorted
-  if (n === 0) return null
-  const mean = add(sorted) / n
-  const median = (sorted[Math.floor((n - 1) / 2)]! + sorted[Math.ceil((n - 1) / 2)]!) / 2
-  const sd = n > 1 ? Math.sqrt(add(sorted.map(value => (value - mean) ** 2)) / (n - 1)) : null
-  return { n, mean, median, min: sorted[0]!, max: sorted.at(-1)!, sd, p95: sorted[Math.ceil(0.95 * n) - 1]! }
-}
 
 // ---- One run
 
@@ -91,6 +81,7 @@ function qualityOf(all: Judged[]) {
   const nones = all.filter(({ expected }) => expected === Expected.None)
   const open = all.filter(({ expected }) => expected === Expected.Uncertain)
   const paths = all.filter(({ isPath }) => isPath)
+  const complete = all.filter(({ required, requiredOpened }) => required > 0 && requiredOpened === required)
   return {
     expectations: all.length, pass: count(all, ({ outcome }) => outcome === Outcome.Pass), partial: count(all, ({ outcome }) => outcome === Outcome.Partial), fail: count(all, ({ outcome }) => outcome === Outcome.Fail), needsAReader: count(all, ({ outcome }) => outcome === Outcome.Reader),
     // The decision alone, whatever it cites.
@@ -98,6 +89,8 @@ function qualityOf(all: Judged[]) {
     missedQuestions: `${count(asks, ({ asked }) => !asked)}/${asks.length}`, needlessQuestions: `${count(nones, ({ asked }) => asked)}/${nones.length}`, uncertainPassed: `${count(open, ({ outcome }) => outcome === Outcome.Pass || outcome === Outcome.Reader)}/${open.length}`,
     pathsFound: `${count(paths, ({ finding }) => finding?.startsWith("found") ?? false)}/${paths.length}`, pathsInPart: count(paths, ({ finding }) => finding?.startsWith("part") ?? false),
     requiredOpened: `${add(all.map(({ requiredOpened }) => requiredOpened))}/${add(all.map(({ required }) => required))}`,
+    // Expectations whose required evidence was all opened, and how many of these passed. A pass has to cite it, so without it there is none.
+    allOpened: `${complete.length}/${count(all, ({ required }) => required > 0)}`, passWithAllOpened: `${count(complete, ({ outcome }) => outcome === Outcome.Pass)}/${complete.length}`,
     requiredCited: `${add(all.map(({ requiredCited }) => requiredCited))}/${add(all.map(({ required }) => required))}`,
     unnecessaryReviews: add(all.map(({ unnecessary }) => unnecessary)), interference: add(all.map(({ interference }) => interference)),
   }
@@ -109,24 +102,6 @@ const groupBy = (all: Judged[], keys: (item: Judged) => string[]) =>
 
 const placeOf = ({ scenario, repeat }: { scenario: string; repeat: number }) => `${scenario} ${repeat}`
 const RANK: Record<string, number> = { [Outcome.Fail]: 0, [Outcome.Partial]: 1, [Outcome.Reader]: 1, [Outcome.Pass]: 2 }
-const DRAWS = 4_000
-// Resamples whole cases, because repetitions of one case are no independent observations. Seeded, so a report can be repeated.
-function intervalOf(pairs: { scenario: string; own: number; other: number }[]) {
-  const byCase = [...Map.groupBy(pairs, ({ scenario }) => scenario).values()].map(own => ({ own: add(own.map(({ own }) => own)), other: add(own.map(({ other }) => other)) }))
-  // Mulberry32. Every step stays within 32 bits, because a product beyond the exact integers makes the sequence repeat early.
-  let state = 20261227
-  const next = () => {
-    state = (state + 0x6d2b79f5) | 0
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state)
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4_294_967_296
-  }
-  const ratios = Array.from({ length: DRAWS }, () => {
-    const drawn = byCase.map(() => byCase[Math.floor(next() * byCase.length)]!)
-    return add(drawn.map(({ own }) => own)) / add(drawn.map(({ other }) => other))
-  }).toSorted((a, b) => a - b)
-  return { ratio: add(pairs.map(({ own }) => own)) / add(pairs.map(({ other }) => other)), low: ratios[Math.floor(DRAWS * 0.025)]!, high: ratios[Math.floor(DRAWS * 0.975)]! }
-}
 function compare(own: Arm, other: Arm) {
   const others = new Map(other.measured.map(run => [placeOf(run), run]))
   const matched = own.measured.flatMap(run => (others.has(placeOf(run)) ? [{ run, base: others.get(placeOf(run))! }] : []))
@@ -196,8 +171,8 @@ const mean = (arm: (typeof summary)[string], field: (typeof NUMBERS)[number]) =>
 const spread = ({ ratio, low, high }: { ratio: number; low: number; high: number }) => `${ratio.toFixed(2)} (${low.toFixed(2)}–${high.toFixed(2)})`
 const markdown = [
   `# ${report.experiment.join(", ")}`, report.note, `Code: ${report.code.join(", ")}. Reference: \`${values.reference}\`. Runs that broke before the first model call and are left out: ${report.brokenBeforeTheFirstModelCall}.`,
-  "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence opened", "cited", "Pass without open labels"],
-    entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredOpened, q.requiredCited, `${w.pass}/${w.expectations}`])),
+  "## Quality", table(["Arm", "Runs", "Pass", "Partial", "Fail", "Reader", "Right decision", "Missed questions", "Needless questions", "Paths found", "in part", "Required evidence opened", "cited", "All of it opened", "Pass of these", "Pass without open labels"],
+    entries.map(([name, { runs, quality: q, withoutOpenLabels: w }]) => [name, runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.needsAReader, q.rightDecision, q.missedQuestions, q.needlessQuestions, q.pathsFound, q.pathsInPart, q.requiredOpened, q.requiredCited, q.allOpened, q.passWithAllOpened, `${w.pass}/${w.expectations}`])),
   "## Tokens, cost and time per run", table(["Arm", "Calls", "Input", "of it cached", "Output", "Reasoning, mean", "median", "min", "max", "SD", "P95", "Visible", "Cost ¢, mean", "SD", "P95", "¢ without cache", "¢ per pass", "One after the other s", "At once s"],
     entries.map(([name, arm]) => { const r = arm.perRun.reasoning!; const c = arm.perRun.cents!; return [name, mean(arm, "calls").toFixed(1), whole(mean(arm, "input")), whole(mean(arm, "cached")), whole(mean(arm, "output")), whole(r.mean), whole(r.median), whole(r.min), whole(r.max), whole(r.sd ?? 0), whole(r.p95), whole(mean(arm, "visible")), c.mean.toFixed(3), (c.sd ?? 0).toFixed(3), c.p95.toFixed(3), mean(arm, "coldCents").toFixed(3), arm.centsPerPass.toFixed(3), (mean(arm, "sequentialMs") / 1000).toFixed(0), (mean(arm, "concurrentMs") / 1000).toFixed(0)] })),
   "## Completion", table(["Arm", "Complete runs", "Lost Seeds", "Answers cut off", "Repairs", "Units at the token limit", "Failed units", "Questions per run"],
