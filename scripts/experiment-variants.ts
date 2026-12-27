@@ -69,8 +69,10 @@ export const VARIANTS: Record<string, Variant> = {
   "reserve": { why: "A second answer without reasoning if the first is cut off", hasReserve: true },
   "count-new-reserve": { why: "Both", counts: "new", hasReserve: true },
   "shared-each": { why: "One exploration for the group, then one answer per Seed from the same evidence. Counts new tokens, because it reads the same evidence again", isIndependent: true, counts: "new" },
-  "shared-each-low": { why: "The same, with low effort in the answers", isIndependent: true, counts: "new", effort: "low" },
-  "answers-low": { why: "Exploration as today, then one answer for all Seeds with low effort", isSeparate: true, effort: "low" },
+  // Their answers have low effort only where a limit ended the exploration. Otherwise they follow in its conversation, at the
+  // default effort. The results of phase 0.5 were made like this, so it stays.
+  "shared-each-low": { why: "The same, with low effort in about half of the answers", isIndependent: true, counts: "new", effort: "low" },
+  "answers-low": { why: "Exploration as today, then one answer for all Seeds, mostly with low effort", isSeparate: true, effort: "low" },
   "low-everywhere": { why: "Less reasoning in every call", effort: "low", effortIn: "everything" },
   // Final answers from recorded evidence, and live where that says so
   "final": { why: "The final answer as implemented" },

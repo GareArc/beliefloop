@@ -29,9 +29,9 @@ How much generative reasoning can be saved by smaller questions, code, better or
 | Change | Verdict | Why |
 |---|---|---|
 | Low effort in every call | **Undecided, close.** Needs harder unseen cases and an owner's decision on the smaller saving | Missed its claim on the holdout. The saving itself is real, both intervals are below 1. On the hard public cases equal passes (44 and 45 of 66), 9 better and 10 worse |
-| One exploration, one answer per Seed, low effort | **Research next** | Most passes of all, no lost Seed in 30 runs. But it mixes three changes, had more allowance, and 11 of its 13 net gains come from one family |
+| One exploration, one answer per Seed, low effort | **Research next** | Most passes of all, no lost Seed in 30 runs. But it mixes three changes, had more allowance, [low effort reached only half of its answers](#low-effort-did-not-reach-every-answer), and 11 of its 13 net gains come from one family |
 | Answer without lists that code can fill in | **Research next** | Largest saving that sets no lower effort. Only the idea: reading citations out of prose is no contract for evidence, see [below](#what-plain-really-removes). Not live yet |
-| Low effort in the final answer only | **Rejected as a saving of its own** | Missed its claim: 20% fewer tokens, interval includes 1 |
+| Low effort in the final answer only | **Rejected as a saving of its own** | Missed its claim: 20% fewer tokens, interval includes 1. About [a third of its answers](#low-effort-did-not-reach-every-answer) had default effort, so the saving was probably understated |
 | Counting a cached token as a fiftieth | **Not alone** | Exploration goes on until the time limit, and a timeout loses every Seed of the unit: 2 of 15 runs |
 | Reserve for a second answer without reasoning | **Not shown** | 3 better, 5 worse. Cut-offs are too rare in 15 runs to judge it |
 | One investigation per Seed | **Rejected at equal total budget, too expensive otherwise** | 15 of 33, or 33% more cost |
@@ -113,6 +113,21 @@ Totals per run, that is per group of Seeds, over all calls. Written by [experime
 
 `answers-low` ran live after the other arms, not mixed with them.
 
+### Low effort did not reach every answer
+
+Found on 27 December while preparing the next phase. In a live run, `shared-each-low` and `answers-low` ask for the answer in one of two places. If a limit ended the exploration, the answer is a request of its own, and it had low effort. If the model ended the exploration itself, the answer follows in the same conversation, and there the harness did not set the effort. So these answers ran at default effort.
+
+| Public live runs | Answers with low effort | With default effort | Repairs, all with low effort |
+|---|---:|---:|---:|
+| `shared-each-low`, 30 runs | 80 | **75** | 11 |
+| `answers-low`, 15 runs | 12 | **6** | 2 |
+
+- **What stands:** passes, tokens, cost and lost Seeds. They were measured on what really ran. `shared-each-low` is the name of this mixture.
+- **What does not:** any statement about low effort in the answers of a live run, and the comparison of `shared-each-low` with `shared-each` as one of effort. The private runs used the same harness. Their share is not known, and the claim of `answers-low` was therefore not tested as written.
+- **Not affected:** `low-everywhere`, which sets the effort in every call, and all frozen evidence, where every answer is a request of its own.
+
+The variants stay as they ran. The next phase tests low effort in all answers under a name of its own.
+
 ## What the provider offers
 
 From the [documentation](https://api-docs.deepseek.com/guides/thinking_mode) and from requests we sent.
@@ -136,7 +151,7 @@ Live, five cases with four to six Seeds. The budgets differ, see [execution allo
 | `solo-share` | One Seed, its share of one limit | 15/33 | 0.92 (0.81–1.03) | 0.94 (0.85–1.07) | 0.89 | 1/75 | 0.33 |
 | `group-large` | Group, with the limits of all its Seeds | 23/33 | 0.75 (0.58–0.89) | 0.79 (0.68–0.90) | 1.02 | 6/75 | 0.85 |
 | `shared-each` | One exploration, one answer per Seed | 28/33 | 0.94 (0.79–1.09) | 1.04 (0.93–1.16) | 1.62 | 0/75 | 0.83 |
-| `shared-each-low`, six runs per case | The same, low effort in the answers | 58/66, control 45/66 | 0.81 (0.75–0.88) | 0.94 (0.85–1.03) | 1.57 | 0/150, control 9/150 | 0.75 |
+| `shared-each-low`, six runs per case | The same, low effort in [half of the answers](#low-effort-did-not-reach-every-answer) | 58/66, control 45/66 | 0.81 (0.75–0.88) | 0.94 (0.85–1.03) | 1.57 | 0/150, control 9/150 | 0.75 |
 
 - **More money for the group does not help by itself.** `group-large` may use up to six times the limit, uses less, and is no better.
 - **Where shared exploration passed more, more required evidence had been opened.** Which change did that is open. At least four things differ from the control: the exploration is told not to answer yet, cached input counts less, the answers do not compete for the limits, and each Seed gets its own answer. On frozen evidence, where only the last one differs, the effect is small: 25 of 29 against 23. `count-new-reserve` has the second one and did not gain. That points to the first one, which was not tested alone. It is a hypothesis.
@@ -273,7 +288,7 @@ The holdout is the number to use. The candidate was chosen for its validation re
 ## Failures
 
 - **Missing evidence goes with most failures, by construction in part.** A pass needs the required records adopted and cited. On the hard cases the control did not pass 21 of 66 expectations. In 17 of them required evidence was never opened, in 3 all of it was, and 1 needs none. On the frozen evidence it did not pass 22 of 119: 11 with missing evidence, 6 that a reader has to judge, 5 with everything opened. An answer that reached the right decision another way would still not count.
-- **Cut off.** 4 answers of the control in 30 live runs. Nine of its 150 Seeds were lost. With low effort in the answers none was, in 75 live runs.
+- **Cut off.** 4 answers of the control in 30 live runs. Nine of its 150 Seeds were lost. In the 75 live runs of the three arms with low effort in all or part of their answers, none was.
 - **Time.** All 5 timeouts happened in arms whose limit was raised, and each lost six Seeds.
 - **Everything opened, still not passed.** Of the 5 on frozen evidence, 3 are `path-exception`, where the evidence holds a rule and its exception. The same case also fails now and then in most other arms.
 - **The unstated connection** (`four-changes`) was found in 2 of 6 runs by `shared-each-low` and in none by any other arm.
