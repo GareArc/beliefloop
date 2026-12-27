@@ -17,6 +17,14 @@ export function toIndexed(belief: Belief): IndexedBelief {
   }
 }
 
+// The order of records that nothing else ranks: by what they say, then by the captures they cite. The ID of a Belief is random,
+// so it decides last, and only between records that say the same and cite the same captures. The store sorts the ranked
+// channels by the same rule in SQL. It prefers no record for a reason. It only prefers the same one every time.
+export function byContent(a: IndexedBelief, b: IndexedBelief): number {
+  return compare(a.text, b.text) || compare(JSON.stringify(a.sources), JSON.stringify(b.sources)) || compare(a.ref.belief_id, b.ref.belief_id)
+}
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
 // Vectors are comparable only if every field matches.
 const fieldsOf = (space: VectorSpace) =>
   JSON.stringify([

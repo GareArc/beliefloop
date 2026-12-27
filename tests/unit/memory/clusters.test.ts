@@ -23,6 +23,19 @@ test("clusters join premises and shared captures, leave retired Beliefs out and 
   expect(members.get(2)!.map(ref => ref.belief_id)).toEqual(["B-3", "B-4"])
 })
 
+test("a limit keeps the same members of a cluster, whatever their IDs are", async () => {
+  const texts = ["Delta", "Alfa", "Charlie", "Bravo", "Echo"]
+  const membersFor = async (idOf: (place: number) => string) => {
+    const beliefs = texts.map((text, place): IndexedBelief => ({ ...belief(idOf(place), { sources: ["S"] }), text }))
+    const clusters = createClusters({ graph: async () => ({ index: { id: "g", space: undefined as never, checkpoint: 1, active: true }, beliefs }) })
+    await clusters.refresh()
+    const { hits } = await clusters.invoke({ ref: beliefs[4]!.ref, limit: 2 })
+    return hits.map(hit => beliefs.find(({ ref }) => ref.belief_id === hit.belief_id)!.text)
+  }
+  expect(await membersFor(place => `B-${place}`)).toEqual(["Alfa", "Bravo"])
+  expect(await membersFor(place => `B-${9 - place}`)).toEqual(["Alfa", "Bravo"])
+})
+
 test("membership is published with the checkpoint of the graph it came from, and is not ready before", async () => {
   let graph: { index: { id: string; space: never; checkpoint: number; active: boolean }; beliefs: IndexedBelief[] } | null = null
   const clusters = createClusters({ graph: async () => graph })
