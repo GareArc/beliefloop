@@ -68,7 +68,7 @@ No live comparison here was matched in resources, except where a row says so. Th
 | `solo`, `solo-share` | per Seed 60,000, or its share of one 60,000 | 10 per Seed | 180 s per Seed, at the same time | 14,000 |
 | `shared-each`, `shared-each-low` | Exploration: 60,000 **adjusted** tokens. **Answers: only the outer limit** | Exploration 10. **Answers: only the outer limit** | 180 s for all | **14,000 per Seed**, 70,000 for five Seeds where the group has 22,000 |
 
-- **What uses which.** In every arm the plan, the rounds of exploration, the answer and the repair start against the limits of the variant. In `shared-each` the answers start against the outer limit (*spare allowance*). Their tokens are written to the limit of the variant afterwards, but they can neither be refused nor take calls from the exploration. So answers and exploration do **not** compete, as they do in the product. Only the 180 seconds are shared.
+- **What uses which.** In every arm the plan, the rounds of exploration, the answer and the repair start against the limits of the variant. In `shared-each` the answers start against the outer limit (*spare allowance*). Their tokens are written to the limit of the variant afterwards, but they can neither be refused nor take calls from the exploration. So answers and exploration do **not** compete here. In the product they do. Only the 180 seconds are shared.
 - **Tokens are a soft limit.** The last call may pass it, so 16 of 30 runs of the control also ended above 60,000.
 - **Cached input** was 88% of all input of `shared-each-low`. Its mean of 133,741 raw tokens is 33,707 when a cached token counts a fiftieth, about as many as the control (32,064). That is why its billed cost is close, and why it is not without a cache.
 
