@@ -77,7 +77,7 @@ async function answer(request: Request): Promise<Response> {
     }
     if (stream) {
       vendor.asked.push("assistant")
-      return streamed(["The records name a limit [", "1", "]. Nothing else", " is known [99]."], { usage: USAGE })()
+      return streamed(["The records name a limit [[ci", "te:1", "]]. Nothing else", " is known [[cite:99]]. The list was items[1]."], { usage: USAGE })()
     }
     const answered = answerAsVendor(messages, vendor)
     // Each role plans on its own, and only the plan of a review is private.

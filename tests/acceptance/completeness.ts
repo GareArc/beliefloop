@@ -205,11 +205,9 @@ export function completeness({ ana, ben, browser, check, equal, holds, until, qu
       const last = events.at(-1) as Extract<AssistantEvent, { type: "completed" }>
       equal("the order", [events[0]!.type, last.type, events.filter(({ type }) => ["completed", "failed", "interrupted"].includes(type)).length], ["started", "completed", 1])
       equal("the text", last.answer.text, text)
-      holds("citations", last.answer.citations.length > 0 && !text.includes("[99]"))
-      for (const { number, link } of last.answer.citations) {
-        holds("its number in the text", text.includes(`[${number}]`))
-        await open(ben, link.ref)
-      }
+      equal("what stands in it", text, "The records name a limit [[cite:1]]. Nothing else is known [[cite:?]]. The list was items[1].")
+      equal("the citations", last.answer.citations.map(({ number }) => number), [1])
+      for (const { link } of last.answer.citations) await open(ben, link.ref)
       equal("the stored answer", (await ben.call("getConversation", { params: { conversationId: conversation.id } })).messages.at(-1), last.answer)
       equal("the records", await rowsOf(COGNITION), before)
       kept.conversation = conversation.id
