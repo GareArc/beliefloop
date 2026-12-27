@@ -270,7 +270,7 @@ Reasoning about several records together, a hypothesis that no record states, am
 
 ## What the numbers do not show
 
-- **Estimated, not measured:** the share of each part of a request (by characters), and the cost (list price). The account of the provider went down by 0.86 USD for all paid work of this phase, against 0.89 USD at list prices for the recorded runs with a pilot of two, and without the three interrupted ones. It books in cents and with a delay, so this is a check of the order of magnitude and no invoice.
+- **Estimated, not measured:** the share of each part of a request (by characters), and the cost (list price). The account of the provider went down by 0.91 USD for all paid work of this phase, against 0.89 USD at list prices for the recorded runs with a pilot of two, and without the three interrupted ones. It books in cents and with a delay, so this is a check of the order of magnitude and no invoice.
 - **Not separable:** what reasoning was spent on, and which of misreading and bad reasoning (7 or 8) happened, without a reader.
 - **Not in these numbers:** extraction, the final review before publication, the comparison with open Tickets and Dream.
 - **Unknown:** quality in large collections, on real pull requests with labels, with other models, and on cases that nobody here has seen. Whether less context shortens the reasoning. How stable the provider's cache is under load.
