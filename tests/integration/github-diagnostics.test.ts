@@ -2,7 +2,7 @@
 // SIMULATED local server, and so are the model and the sign-in.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { GITHUB_ANSWER_MEANINGS, KEPT_SYNCS, type SyncAttempt } from "../../contracts/http"
+import { GITHUB_ANSWER_MEANINGS, SYNC_HISTORY, type SyncAttempt } from "../../contracts/http"
 import { DEFAULT_SOURCES_POLICY } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"
 import { extracted } from "../ingestion-harness"
@@ -352,18 +352,18 @@ describe("the history of a repository", () => {
     await add("design")
     await add("secret")
     await send("PATCH", `${REPOSITORIES}/example/secret`, "alex", { enabled: false })
-    const filled = (repository: string, kind: string) => sql`insert into intake_syncs (repository, kind, started_at, ended_at, found) select ${repository}, ${kind}, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 0 from generate_series(1, ${KEPT_SYNCS + 5}::int)`
+    const filled = (repository: string, kind: string) => sql`insert into intake_syncs (repository, kind, started_at, ended_at, found) select ${repository}, ${kind}, '2026-12-01T00:00:00.000Z', '2026-12-01T00:00:00.000Z', 0 from generate_series(1, ${SYNC_HISTORY.keptSyncs + 5}::int)`
     for (const [repository, kind] of [["example/gateway", "sync"], ["example/gateway", "backfill"], ["example/secret", "sync"]] as const) await app.database.db.execute(filled(repository, kind))
     await app.sources.drain()
     const counts = [...(await app.database.db.execute(sql`select repository, kind, count(*)::int as kept from intake_syncs group by 1, 2 order by 1, 2`))]
     expect(counts.map(({ repository, kind, kept }) => [repository, kind, kept])).toEqual([
       ["example/design", "sync", 1],
-      ["example/gateway", "backfill", KEPT_SYNCS + 5],
-      ["example/gateway", "sync", KEPT_SYNCS],
-      ["example/secret", "sync", KEPT_SYNCS + 5],
+      ["example/gateway", "backfill", SYNC_HISTORY.keptSyncs + 5],
+      ["example/gateway", "sync", SYNC_HISTORY.keptSyncs],
+      ["example/secret", "sync", SYNC_HISTORY.keptSyncs + 5],
     ])
     expect((await syncs("gateway", "?limit=1"))[0]).toMatchObject({ kind: "sync", outcome: "completed", startedAt: at(0) })
-    expect((await get(`${REPOSITORIES}/example/gateway/syncs?limit=2`)).total).toBe(2 * KEPT_SYNCS + 5)
+    expect((await get(`${REPOSITORIES}/example/gateway/syncs?limit=2`)).total).toBe(2 * SYNC_HISTORY.keptSyncs + 5)
   })
 
   test("a member reads the history and learns nothing else about GitHub", async () => {

@@ -3,18 +3,17 @@ import { Glob } from "bun"
 import { dirname, join, normalize } from "node:path"
 
 const ROOT = new URL("../..", import.meta.url).pathname
-const IMPORT = /(?:\bfrom|\bimport)\s*\(?\s*["']([^"']+)["']/g
+const IMPORT = /(?:\bfrom|\bimport|\brequire)\s*\(?\s*["']([^"']+)["']/g
 // What the cognitive loops consist of. The assistant, notifications, audit, personal state and every view may read from
 // these modules and their records. None of these may know that such a thing exists, so each of those can be removed.
 const COGNITIVE = "cognitive-core|dream|ingestion|interaction|investigation|memory|sources|topics|trace"
 const COGNITIVE_ENTRY = new RegExp(`^src/modules/(${COGNITIVE})(/index)?$`)
-const COGNITIVE_STORE = "(canonical-stores|(candidate|dispatch|intake|interaction|projection|topic|trace)-store|schema/(cognition|dispatch|failures|intake|interaction|scheduling|topics|trace))"
-const STORE_PATHS = [
-  /^contracts$/,
-  /^src\/(shared|runtime)\//,
-  COGNITIVE_ENTRY,
-  new RegExp(`^src/infrastructure/postgres/(${COGNITIVE_STORE}|memory-schema/projection|columns|database|errors|ranked-search|transaction)$`),
-]
+// With the helpers that these stores share. A new file in this folder has to be named here or in PRODUCT_STORE.
+const COGNITIVE_STORE =
+  "(canonical-stores|(candidate|dispatch|intake|interaction|projection|topic|trace)-store|schema/(cognition|dispatch|failures|intake|interaction|scheduling|topics|trace)|memory-schema/projection|columns|connection-slots|database|errors|memory-database|ranked-search|transaction)"
+// The pause of paid calls is here because an Admin sets it together with its audit record. The loops only ask its port.
+const PRODUCT_STORE =
+  "((analytics|model-call|operational)-records|record-search|paid-call-gate|sign-in-history|(assistant|audit|group|member|notification|personal|session|settings|setup|sign-in)-store|schema/(assistant|audit|members|notifications|personal|settings|workspace))"
 const MODULE_ENTRY = /^src\/modules\/[\w-]+(\/index)?$/
 // A file of the folder itself, or the entry of a capability that has a folder of its own.
 const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/
@@ -24,6 +23,7 @@ type Zone = { files: RegExp; paths: (RegExp | "own folder")[]; types?: RegExp; p
 
 // The first zone that matches a file applies. Files outside every zone are unrestricted: the command line and tests.
 const ZONES: Zone[] = [
+  { files: /^contracts\/(?!http\/)/, paths: [/^contracts\/(?!http(\/|$))/], packages: /^zod$/ },
   { files: /^contracts\//, paths: [/^contracts\//], packages: /^zod$/ },
   { files: new RegExp(`^src/modules/(${COGNITIVE})/`), paths: [/^contracts$/, /^src\/shared\//, COGNITIVE_ENTRY, "own folder"], packages: /^zod$/ },
   {
@@ -36,9 +36,11 @@ const ZONES: Zone[] = [
   { files: /^src\/http\//, paths: [/^contracts(\/http(\/examples)?)?$/, /^src\/(shared|http)\//], packages: /^(zod|hono(\/[\w/]+)?)$/ },
   { files: /^src\/application\//, paths: [/^contracts(\/http)?$/, /^src\/shared\//, SERVICE_ENTRY, MODULE_ENTRY, "own folder"], packages: /^zod$/ },
   { files: /^src\/runtime\//, paths: [/^contracts$/, /^src\/(shared|runtime)\//, COGNITIVE_ENTRY], packages: /^zod$/ },
-  // The log of collections keeps as many entries as its operation promises, and that number is defined once.
-  { files: /^src\/infrastructure\/postgres\/intake-store\.ts$/, paths: [...STORE_PATHS, /^contracts\/http$/], packages: /^drizzle-orm(\/|$)/ },
-  { files: new RegExp(`^src/infrastructure/postgres/${COGNITIVE_STORE}\\.ts$`), paths: STORE_PATHS, packages: /^drizzle-orm(\/|$)/ },
+  {
+    files: new RegExp(`^src/infrastructure/postgres/${COGNITIVE_STORE}\\.ts$`),
+    paths: [/^contracts$/, /^src\/(shared|runtime)\//, COGNITIVE_ENTRY, new RegExp(`^src/infrastructure/postgres/${COGNITIVE_STORE}$`)],
+    packages: /^(bun|drizzle-orm(\/.+)?)$/,
+  },
   // An adapter answers the ports that modules, Runtime and services declare. It decides nothing that they decide.
   { files: /^src\/infrastructure\//, paths: [/^contracts(\/http)?$/, /^src\/(shared|infrastructure|runtime)\//, MODULE_ENTRY], types: SERVICE_ENTRY, packages: /./ },
   // The only place that knows everything, and it knows it by its entries.
@@ -109,6 +111,10 @@ test.each([
   ["src/modules/investigation/investigator.ts", `import type { Citation } from "../assistant"`],
   ["src/infrastructure/postgres/interaction-store.ts", `import { notifications } from "./schema/notifications"`],
   ["src/infrastructure/postgres/canonical-stores.ts", `import type { RecordSearch } from "../../application/discovery"`],
+  ["src/infrastructure/postgres/ranked-search.ts", `import { notifications } from "./schema/notifications"`],
+  ["src/infrastructure/postgres/intake-store.ts", `import { NOTIFICATION_KINDS } from "../../../contracts/http"`],
+  ["src/modules/dream/dream.ts", `const audit = require("../audit")`],
+  ["contracts/ticket.ts", `import type { Citation } from "./http/assistant"`],
   ["src/infrastructure/postgres/schema/trace.ts", `import type { Span } from "../../../application/analytics"`],
   ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
 ])("flags %s: %s", (file, statement) => {
@@ -131,6 +137,12 @@ test.each([
   ["web/src/router.tsx", `import { cn } from "@/lib/utils"`],
 ])("allows %s: %s", (file, statement) => {
   expect(violations(file, statement)).toEqual([])
+})
+
+test("every table and adapter of PostgreSQL belongs to the cognitive loops or to the product", () => {
+  const files = [...new Glob("**/*.ts").scanSync(join(ROOT, "src/infrastructure/postgres"))].map(file => file.slice(0, -".ts".length))
+  expect(files.length).toBeGreaterThan(40)
+  expect(files.filter(file => new RegExp(`^${COGNITIVE_STORE}$`).test(file) === new RegExp(`^${PRODUCT_STORE}$`).test(file))).toEqual([])
 })
 
 test("the repository respects its import boundaries", async () => {

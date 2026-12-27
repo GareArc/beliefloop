@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, t
 import { SQL } from "bun"
 import { sql } from "drizzle-orm"
 import { type AdmissionResult, AdmissionStatus, type BeliefRef, MutationStatus, OperationError, OperationErrorCode, type Timestamp } from "../../contracts"
+import { SYNC_HISTORY } from "../../contracts/http"
 import type { Notification, NotificationCounts, NotificationKind } from "../../contracts/http"
 import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS } from "../../src/composition"
 import { NOTIFICATIONS_POLL_MS } from "../../src/composition/background"
@@ -487,7 +488,7 @@ describe("a failure that nobody was told of yet", () => {
     }
     const app = await open({ github })
     const { mira, ben } = await begin(app)
-    const [intake, interaction] = [createIntakeStore(app.database), createInteractionStore(app.database)]
+    const [intake, interaction] = [createIntakeStore(app.database, SYNC_HISTORY), createInteractionStore(app.database)]
     // Each process dies with its claim. Only a later one finds that no attempt is left.
     const dead = () => ({ now: app.clock.now(), leaseEnd: app.clock.now() })
     await intake.claimDelivery(dead())
@@ -512,7 +513,7 @@ describe("a failure that nobody was told of yet", () => {
   test("is recorded by the owner of the claim alone, together with the end of the work or not at all", async () => {
     const app = await open()
     const { mira, ben } = await begin(app)
-    const [intake, interaction] = [createIntakeStore(app.database), createInteractionStore(app.database)]
+    const [intake, interaction] = [createIntakeStore(app.database, SYNC_HISTORY), createInteractionStore(app.database)]
     const now = app.clock.now()
     const failure = { code: OperationErrorCode.Refused, message: "Refused", retryable: false }
     const failDelivery = (owner: { id: string; claim: string }) => intake.settleDelivery(owner, { state: DeliveryState.Failed, failure }, now)

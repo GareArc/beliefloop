@@ -1,4 +1,5 @@
 import { ActorKind, topicsOf } from "../../contracts"
+import { SYNC_HISTORY } from "../../contracts/http"
 import { readGitHubToken } from "../application/github-settings"
 import { createGitHubReader } from "../infrastructure/github/reader"
 import { createIntakeStore } from "../infrastructure/postgres/intake-store"
@@ -44,7 +45,7 @@ export function createCognition(foundation: Foundation, options: Pick<Compositio
     paidWork,
   })
   const sources = createSources({
-    store: createIntakeStore(database),
+    store: createIntakeStore(database, SYNC_HISTORY),
     github: options.github ?? createGitHubReader({ token: () => readGitHubToken(gitHubCredential), apiUrl: options.gitHubUrl, now }),
     ingestion,
     canonical: core,

@@ -1,6 +1,5 @@
 import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm"
 import type { OperationFailure, Timestamp } from "../../../contracts"
-import { KEPT_SYNCS, SHOWN_PULL_REQUESTS } from "../../../contracts/http"
 import {
   AccessStatus,
   type ClaimedDelivery,
@@ -52,10 +51,10 @@ const isFoundBy = and(gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.starte
 // Whoever calls these three holds the row of the repository under the present claim, so the last reading is its own.
 const lastSync = (repository: string) => sql`(select max(id) from intake_syncs where repository = ${repository})`
 
-async function beginSync(queries: Queries, repository: string, kind: SyncRecord["kind"], at: Timestamp): Promise<void> {
+async function beginSync(queries: Queries, repository: string, kind: SyncRecord["kind"], at: Timestamp, kept: number): Promise<void> {
   await queries.insert(syncs).values({ repository, kind, startedAt: at, endedAt: at, found: 0, failure: CUT_OFF })
   const isOfKind = and(eq(syncs.repository, repository), eq(syncs.kind, kind))
-  const firstLeft = queries.select({ id: syncs.id }).from(syncs).where(isOfKind).orderBy(desc(syncs.id)).limit(1).offset(KEPT_SYNCS)
+  const firstLeft = queries.select({ id: syncs.id }).from(syncs).where(isOfKind).orderBy(desc(syncs.id)).limit(1).offset(kept)
   await queries.delete(syncs).where(and(isOfKind, lte(syncs.id, firstLeft)))
 }
 async function advanceSync(queries: Queries, repository: string, { found, at, isOver }: { found: number; at: Timestamp; isOver: boolean }): Promise<void> {
@@ -72,7 +71,10 @@ async function closeSync(queries: Queries, repository: string, failure: Operatio
     .where(and(eq(syncs.id, lastSync(repository)), isNotNull(syncs.failure)))
 }
 
-export function createIntakeStore(database: Pick<Database, "db" | "transaction">): IntakeStore {
+// How many readings of each kind stay for a repository, and how many pull requests are named for each.
+export type SyncHistory = { keptSyncs: number; shownPullRequests: number }
+
+export function createIntakeStore(database: Pick<Database, "db" | "transaction">, { keptSyncs, shownPullRequests }: SyncHistory): IntakeStore {
   const { db, transaction } = database
 
   const changeRepository = async (
@@ -131,7 +133,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       .select({ sync: claimed.sync, number: claimed.number, rank: sql<number>`row_number() over (partition by ${claimed.sync} order by ${claimed.mergedAt} desc, ${claimed.number} desc)`.mapWith(Number).as("rank") })
       .from(claimed)
       .as("ranked")
-    const rows = await translated(() => db.select().from(ranked).where(lte(ranked.rank, SHOWN_PULL_REQUESTS)).orderBy(asc(ranked.rank)))
+    const rows = await translated(() => db.select().from(ranked).where(lte(ranked.rank, shownPullRequests)).orderBy(asc(ranked.rank)))
     return new Map([...Map.groupBy(rows, ({ sync }) => sync)].map(([sync, own]) => [sync, own.map(({ number }) => number)]))
   }
 
@@ -292,7 +294,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .where(eq(repositories.repository, due.repository))
           .returning()
         const { repository, collectFrom, syncedTo, backfill } = row!
-        await beginSync(queries, repository, "sync", now.toISOString())
+        await beginSync(queries, repository, "sync", now.toISOString(), keptSyncs)
         return { repository, claim, collectFrom, syncedTo, backfill }
       }),
 
@@ -308,7 +310,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         // Written together with what the page showed and how far the listing was read, so that they cannot contradict each other.
         const note = async (found: number) => {
           await advanceSync(queries, repository, { found, at, isOver: syncedTo !== undefined || (backfill !== undefined && backfill.finishedAt !== null) })
-          if (syncedTo !== undefined && owned[0]!.backfill?.nextPage) await beginSync(queries, repository, "backfill", at)
+          if (syncedTo !== undefined && owned[0]!.backfill?.nextPage) await beginSync(queries, repository, "backfill", at, keptSyncs)
           return found
         }
         if (merged.length === 0) return note(0)

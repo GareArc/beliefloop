@@ -102,9 +102,8 @@ export type SyncKind = ValueOf<typeof SyncKind>
 export const SyncOutcome = { Running: "running", Completed: "completed", Failed: "failed", Interrupted: "interrupted" } as const
 export type SyncOutcome = ValueOf<typeof SyncOutcome>
 
-// Of each kind and repository the last ones are kept.
-export const KEPT_SYNCS = 100
-export const SHOWN_PULL_REQUESTS = 20
+// Of each kind and repository the last readings are kept, and each names its last pull requests.
+export const SYNC_HISTORY = { keptSyncs: 100, shownPullRequests: 20 } as const
 const SyncNumber = z.int().positive()
 export const SyncReference = z.strictObject({ id: SyncNumber, repository: Repository, kind: z.enum(SyncKind), startedAt: Timestamp })
 export type SyncReference = z.infer<typeof SyncReference>
@@ -122,8 +121,8 @@ export const SyncAttempt = z.strictObject({
   failure: z.strictObject({ code: z.enum(OperationErrorCode), message: Text, retryable: z.boolean() }).nullable().describe("Only of a failed one. Never what GitHub answered"),
   pullRequests: z
     .array(z.strictObject({ number: z.int().positive(), taskId: Id.describe("For `getTask`, which only an Admin can ask") }))
-    .max(SHOWN_PULL_REQUESTS)
-    .describe(`The last merged ones among those that it found, at most ${SHOWN_PULL_REQUESTS}`),
+    .max(SYNC_HISTORY.shownPullRequests)
+    .describe(`The last merged ones among those that it found, at most ${SYNC_HISTORY.shownPullRequests}`),
 })
 export type SyncAttempt = z.infer<typeof SyncAttempt>
 
@@ -155,7 +154,7 @@ export const GITHUB_DIAGNOSTICS_OPERATIONS = {
     method: HttpMethod.Get,
     path: "/api/integrations/github/repositories/:owner/:name/syncs",
     access: Access.Member,
-    summary: `The last readings of the listing of one repository, the last first, with what each found or why it failed. At most ${KEPT_SYNCS} of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says \`getRepository\``,
+    summary: `The last readings of the listing of one repository, the last first, with what each found or why it failed. At most ${SYNC_HISTORY.keptSyncs} of each kind are kept. Disabling, archiving and retries leave them as they are. When the next one is due says \`getRepository\``,
     params: repositoryPath,
     query: pageQuery,
     response: pageOf(SyncAttempt),

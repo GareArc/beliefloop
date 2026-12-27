@@ -52,6 +52,9 @@ function shiftedClock() {
 
 const SETTINGS: Settings = { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20 }
 
+// The tables of what only presents, explores or tells. No scenario here has them, so the loops depend on none.
+const PRODUCT_TABLES = ["assistant_messages", "assistant_conversations", "audit_events", "notifications", "notification_events", "notification_preferences", "member_preferences", "saved_filters", "tag_pins"]
+
 async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) {
   const database = await createEmptyDatabase()
   const time = shiftedClock()
@@ -69,7 +72,9 @@ async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) 
     return app
   }
   ends.push(() => database.drop())
-  return { app: await open(), open, github, events, settings, ...time }
+  const app = await open()
+  await app.database.db.execute(sql.raw(`drop table ${PRODUCT_TABLES.join(", ")}`))
+  return { app, open, github, events, settings, ...time }
 }
 type Started = Awaited<ReturnType<typeof start>>
 
@@ -111,12 +116,9 @@ async function publishOne(options: Parameters<typeof start>[0] = {}) {
   return { ...found, ticket: findings[0]!.ticket }
 }
 
-// The tables of what only presents, explores or tells. The start of the application may read them, and the loops must not.
-const OPTIONAL_TABLES = ["assistant_messages", "assistant_conversations", "audit_events", "notifications", "notification_events", "notification_preferences", "member_preferences", "saved_filters", "tag_pins"]
-
-test("without the assistant, notifications, audit and personal state, the loops judge, publish, admit, fail and recover as before", async () => {
+test("without any table of a product module, not even the one of what a person has read, the loops publish, admit, fail and recover", async () => {
   const { app: first, open, settings, advance, github } = await start({ github: new FakeGitHub([fromScenario("webLimit")]) })
-  await first.database.db.execute(sql.raw(`drop table ${OPTIONAL_TABLES.join(", ")}`))
+  await first.database.db.execute(sql`drop table ticket_receipts`)
   await first.sources.addDocument({ name: DOCUMENTS.rule.name, content: DOCUMENTS.rule.text, guidance: true })
   await first.sources.drain()
   await addRepository(first)

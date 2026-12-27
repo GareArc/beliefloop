@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { DOCUMENTS } from "../../evals/development/scenario"
 import { type BeliefRef, type ModelGateway, OperationError, OperationErrorCode, ReadStatus, refOf } from "../../contracts"
+import { SYNC_HISTORY } from "../../contracts/http"
 import { compose } from "../../src/composition"
 import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
@@ -54,7 +55,7 @@ function startProcess(github: FakeGitHub, steps: ScriptedStep[], options: Option
   const { clock = new ControlledClock(START), findings, gateway = new ScriptedModel(steps) } = options
   const core = (options.core ?? (same => same))(createStoredCore(migrated.database))
   const { ingestion } = ingestionHarness({ lifecycle: core, gateway, store: createPostgresTraceStore(migrated.database) })
-  const store = (options.store ?? (same => same))(createIntakeStore(migrated.database))
+  const store = (options.store ?? (same => same))(createIntakeStore(migrated.database, SYNC_HISTORY))
   const sources = createSources({ store, github, ingestion, canonical: core, clock, log: () => {}, findings, credentialVersion: options.credentialVersion })
   const statesOf = async () =>
     Object.fromEntries((await sources.pullRequests(REPOSITORY)).map(({ number, processing }) => [number, processing.state]))

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm"
-import { API_OPERATIONS, Authentication, SESSION_COOKIE } from "../../contracts/http"
+import { SYNC_HISTORY, API_OPERATIONS, Authentication, SESSION_COOKIE } from "../../contracts/http"
 import { type IdentityService, unauthenticated } from "../../src/application/identity"
 import { createIntakeService } from "../../src/application/intake"
 import { createMemberHandlers } from "../../src/application/members"
@@ -74,7 +74,7 @@ export function serveMembers(database: Database, { clock = new ControlledClock()
   const interaction = createInteraction({ store: createInteractionStore(database), beliefs: core, deliver: deliver ?? ingestion.human.deliver, tagsOf: () => topics.bind([UPLOADS]), clock, attempts: 1, retryDelayMs: 1, leaseMs: 60_000 })
   const { catalog } = createCanonicalStores(database)
   const topics = createTopics({ store: createTopicStore(database), tickets: interaction, beliefsOf: catalog.named, clock, activeAt: 1 })
-  const sources = createSources({ store: createIntakeStore(database), github: new FakeGitHub([]), ingestion, canonical: core, clock, log: () => {}, findings: interaction })
+  const sources = createSources({ store: createIntakeStore(database, SYNC_HISTORY), github: new FakeGitHub([]), ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const members = createStoredMembers(database, clock)
   const groups = createGroups({ store: createGroupStore(database), clock })
   const people = memberPeople({ members, groups, participants: interaction.participants, preset: directory })
