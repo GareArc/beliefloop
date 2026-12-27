@@ -1,5 +1,5 @@
 // The compact answer of phase 0.6: the model decides everything it decides today, but writes each record once with its role,
-// and leaves out what has a usual value. Code rebuilds the answer that the Investigator checks. It moves decisions, it never
+// and leaves out what is empty. Code rebuilds the answer that the Investigator checks. It moves decisions, it never
 // makes one: it reads no key out of a text, adopts no record that is only mentioned, and drops nothing without a word.
 import { z } from "zod"
 import { type GenerationRequest, Confidence, ReviewDelivery } from "../contracts"
@@ -29,8 +29,8 @@ const isUsed = (role: string): role is Used => role in USED
 
 const RECORDS = `- "records" lists each record that you weighed for this Seed once, as [key, role]. Roles of what you rest on: ${Object.entries(USED).map(([role, what]) => `"${role}" ${what}`).join("; ")}. Roles of what you considered and rest nothing on, at most five: ${Object.entries(LEFT).map(([role, what]) => `"${role}" ${what[0]!.toLowerCase()}${what.slice(1, -1)}`).join("; ")}. Only what stands there counts. A key or a name in a text cites nothing. To cite a source, read it and cite the fragment.
 - An inference or a question rests on its own records, whatever "records" says. For a question "about" and "against" count already, so "evidence" names only what it needs besides them.
-- Leave out every field that would be empty, except "against", which you always give.`
-const URGENT = `- "urgent": true only if the consequence is serious, the evidence is direct and waiting would make it worse. Leave it out otherwise.`
+- Leave out every field that would be empty, except "against" and "urgent", which you always give.`
+const URGENT = `- "urgent": true only if the consequence is serious, the evidence is direct and waiting would make it worse, and false if the question can wait. Always say which.`
 
 const replaced = (lines: string[], start: string, text: string) => {
   const at = lines.findIndex(line => line.startsWith(start))
@@ -46,7 +46,7 @@ const Question = {
   question: Text.describe("One question a person can answer, naming the case it is about"),
   reason: Text.describe("Why the answer matters and why the records do not settle it"),
   against: z.string().nullable().describe("Key of the record on the other side. Null only if the question is about the wording of one record alone"),
-  urgent: z.boolean().optional(),
+  urgent: z.boolean().describe("Whether somebody has to be told now"),
 }
 export const CompactSeed = z.object({
   seed: z.string(),
@@ -74,7 +74,7 @@ export function rebuild(given: unknown): Rebuilt {
     if (roles.has(key) && roles.get(key) !== role) return { entry: given, problem: `records: ${key} has the roles "${roles.get(key)}" and "${role}". Give the one that counts` }
     roles.set(key, role)
   }
-  const deliveryOf = (urgent?: boolean) => (urgent ? ReviewDelivery.Notify : ReviewDelivery.Board)
+  const deliveryOf = (urgent: boolean) => (urgent ? ReviewDelivery.Notify : ReviewDelivery.Board)
   const own = [...roles]
   // "Complies with" is what the Investigator calls a rule beside an agreement. A rule beside a difference is departed from.
   const rule = data.comparison === Comparison.Consistent ? (own.find(([, role]) => role === "rule")?.[0] ?? null) : null

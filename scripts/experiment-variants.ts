@@ -96,7 +96,7 @@ export const VARIANTS: Record<string, Variant> = {
   "local-low": { why: "Prepared judgments with low effort", assistance: ["local"], notes: "prepared", effort: "low" },
   "local-wrong": { why: "ROBUSTNESS: a third of the prepared judgments is wrong", assistance: ["local"], notes: "wrong" },
   "local-incomplete": { why: "ROBUSTNESS: no judgment about the records of the label", assistance: ["local"], notes: "incomplete" },
-  "compact": { why: "Every decision as today, each record once with its role, nothing that has a usual value", isCompact: true },
+  "compact": { why: "Every decision as today, each record once with its role", isCompact: true },
   "compact-low": { why: "The same with low effort", isCompact: true, effort: "low" },
   "local-misleading": { why: "ROBUSTNESS: false exceptions and false conflicts at the Seeds", assistance: ["local"], notes: "misleading" },
 }

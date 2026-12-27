@@ -136,14 +136,14 @@ describe("exploration and answers apart", () => {
 })
 
 describe("the compact answer", () => {
-  const question = { about: "S1", question: "Is it intended?", reason: "The limit is lower.", against: "B2" }
+  const question = { about: "S1", question: "Is it intended?", reason: "The limit is lower.", against: "B2", urgent: false }
   const entry = { seed: "S1", comparison: "different", rationale: "It exceeds the limit.", records: [["B2", "rule"], ["F1", "depends"], ["B7", "other_scope"]], questions: [question] }
   const rebuilt = (given: unknown) => SeedAnswer.parse(rebuild(given).entry)
 
-  test("It rebuilds the answer that the Investigator checks, and usual values come from code", () => {
+  test("It rebuilds the answer that the Investigator checks", () => {
     expect(rebuilt(entry)).toEqual({
       seed: "S1", comparison: "different", rationale: "It exceeds the limit.", evidence: ["B2", "F1"], rule: null, unknown: null, inferences: [],
-      questions: [{ ...question, evidence: [], delivery: "board", topics: [] }], set_aside: [{ key: "B7", why: "It holds for another variant, place or period." }],
+      questions: [{ about: "S1", question: "Is it intended?", reason: "The limit is lower.", against: "B2", evidence: [], delivery: "board", topics: [] }], set_aside: [{ key: "B7", why: "It holds for another variant, place or period." }],
     } as never)
     expect(rebuilt({ ...entry, questions: [{ ...question, urgent: true }] }).questions[0]!.delivery).toBe("notify")
   })
@@ -168,9 +168,8 @@ describe("the compact answer", () => {
     const records = ["B1", "B2", "B3", "B4", "B5", "B6"].map(key => [key, "other_thing"])
     expect(SeedAnswer.safeParse(rebuild({ ...entry, records }).entry).success).toBe(false)
   })
-  test("A question that does not say what stands against it is no compact answer", () => {
-    const { against: _, ...open } = question
-    expect(rebuild({ ...entry, questions: [open] }).problem).toContain("against")
+  test("A question has to say what stands against it and whether it is urgent", () => {
+    for (const field of ["against", "urgent"] as const) expect(rebuild({ ...entry, questions: [{ ...question, [field]: undefined }] }).problem).toContain(field)
   })
   test("One record can serve two Seeds, each with its own role", () => {
     expect([rebuilt({ ...entry, records: [["B2", "rule"]] }).evidence, rebuilt({ ...entry, seed: "S2", records: [["B2", "context"]] }).evidence]).toEqual([["B2"], ["B2"]])

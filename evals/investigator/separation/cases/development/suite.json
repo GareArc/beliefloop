@@ -1,0 +1,381 @@
+{
+  "note": "Evaluator only. The family, the topic and the categories of every expectation. All are development cases: exposed, and free to use while a variant is built.",
+  "cases": [
+    {
+      "scenario": "dev-parcel-depot",
+      "family": "parcel depots",
+      "topic": "line-departure",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "unrelated-seeds",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "dev-parcel-depot",
+      "family": "parcel depots",
+      "topic": "counter-hours",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "cross-scope",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-parcel-depot",
+      "family": "parcel depots",
+      "topic": "charging-window",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "unrelated-seeds",
+        "distractors",
+        "human review"
+      ]
+    },
+    {
+      "scenario": "dev-test-laboratory",
+      "family": "test laboratory",
+      "topic": "stretch-formula",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "unrelated-seeds"
+      ]
+    },
+    {
+      "scenario": "dev-test-laboratory",
+      "family": "test laboratory",
+      "topic": "hardness-load-time",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "conflict",
+        "first-hit-misleads",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "dev-test-laboratory",
+      "family": "test laboratory",
+      "topic": "paint-signature",
+      "split": "development",
+      "categories": [
+        "exception",
+        "distractors",
+        "cross-repository",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-test-laboratory",
+      "family": "test laboratory",
+      "topic": "balance-return",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "similar-entities",
+        "unrelated-seeds"
+      ]
+    },
+    {
+      "scenario": "dev-heat-network",
+      "family": "district heating",
+      "topic": "elder-stop",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "unrelated-seeds",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "dev-heat-network",
+      "family": "district heating",
+      "topic": "fennel-meters",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "conflict",
+        "similar-entities",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-heat-network",
+      "family": "district heating",
+      "topic": "moss-lane-fuel",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "similar-entities",
+        "false-association"
+      ]
+    },
+    {
+      "scenario": "dev-event-services",
+      "family": "event services",
+      "topic": "rename-event",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "cross-repository",
+        "unrelated-seeds"
+      ]
+    },
+    {
+      "scenario": "dev-event-services",
+      "family": "event services",
+      "topic": "practice-host",
+      "split": "development",
+      "categories": [
+        "exception",
+        "two-hop",
+        "similar-entities",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-map-library",
+      "family": "map library",
+      "topic": "cropped-sheet-number",
+      "split": "development",
+      "categories": [
+        "related-seeds",
+        "indirect",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "dev-map-library",
+      "family": "map library",
+      "topic": "letter-resolution",
+      "split": "development",
+      "categories": [
+        "distractors",
+        "cross-scope",
+        "needless-question",
+        "interference"
+      ]
+    },
+    {
+      "scenario": "dev-map-library",
+      "family": "map library",
+      "topic": "tape-generation",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "similar-entities",
+        "two-hop"
+      ]
+    },
+    {
+      "scenario": "dev-fruit-cooperative",
+      "family": "fruit cooperative",
+      "topic": "pear-spray",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "cross-repository",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "dev-fruit-cooperative",
+      "family": "fruit cooperative",
+      "topic": "lettuce-cut",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "similar-entities",
+        "unrelated-seeds"
+      ]
+    },
+    {
+      "scenario": "dev-theatre-evening",
+      "family": "theatre",
+      "topic": "follow-spot",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "cross-repository",
+        "distractors"
+      ]
+    },
+    {
+      "scenario": "dev-theatre-evening",
+      "family": "theatre",
+      "topic": "late-curtain",
+      "split": "development",
+      "categories": [
+        "exception",
+        "two-hop",
+        "similar-entities",
+        "needless-question",
+        "interference"
+      ]
+    },
+    {
+      "scenario": "dev-town-office",
+      "family": "town office",
+      "topic": "seating-letter",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "dev-town-office",
+      "family": "town office",
+      "topic": "closed-lane",
+      "split": "development",
+      "categories": [
+        "similar-entities",
+        "false-association",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-town-office",
+      "family": "town office",
+      "topic": "pitch-applications",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "unrelated-seeds",
+        "limit"
+      ]
+    },
+    {
+      "scenario": "dev-ebike-devices",
+      "family": "electric bicycles",
+      "topic": "lock-radio",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "competing-directions"
+      ]
+    },
+    {
+      "scenario": "dev-ebike-devices",
+      "family": "electric bicycles",
+      "topic": "wet-brake",
+      "split": "development",
+      "categories": [
+        "insufficient",
+        "similar-entities",
+        "shared-evidence"
+      ]
+    },
+    {
+      "scenario": "dev-ebike-devices",
+      "family": "electric bicycles",
+      "topic": "seat-post-number",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "similar-entities",
+        "shared-evidence",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-aquarium-day",
+      "family": "aquarium",
+      "topic": "shallow-pool-feeding",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "multi-hop",
+        "first-hit-misleads",
+        "cross-repository"
+      ]
+    },
+    {
+      "scenario": "dev-aquarium-day",
+      "family": "aquarium",
+      "topic": "seal-time",
+      "split": "development",
+      "categories": [
+        "distractors",
+        "competing-directions",
+        "needless-question",
+        "interference"
+      ]
+    },
+    {
+      "scenario": "dev-weather-service",
+      "family": "weather service",
+      "topic": "silent-gauge",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "unrelated-seeds"
+      ]
+    },
+    {
+      "scenario": "dev-weather-service",
+      "family": "weather service",
+      "topic": "gust-field",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "distractors",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "dev-weather-service",
+      "family": "weather service",
+      "topic": "east-interval",
+      "split": "development",
+      "categories": [
+        "temporal",
+        "exception",
+        "direct",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "dev-caption-bureau",
+      "family": "caption bureau",
+      "topic": "starred-words",
+      "split": "development",
+      "categories": [
+        "indirect",
+        "two-hop",
+        "cross-repository",
+        "similar-entities"
+      ]
+    },
+    {
+      "scenario": "dev-caption-bureau",
+      "family": "caption bureau",
+      "topic": "songs-left-out",
+      "split": "development",
+      "categories": [
+        "exception",
+        "similar-entities",
+        "distractors",
+        "needless-question"
+      ]
+    }
+  ]
+}

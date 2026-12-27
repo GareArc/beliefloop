@@ -1,0 +1,155 @@
+{
+  "note": "Evaluator only. The family, the topic and the categories of every expectation. A category that begins with ref- names the confusion that the case holds. All are development cases.",
+  "cases": [
+    {
+      "scenario": "ref-lifting-gear",
+      "family": "shipyard lifting gear",
+      "topic": "hook-on-beam",
+      "split": "development",
+      "categories": [
+        "ref-shared",
+        "ref-identifiers",
+        "ref-rejected",
+        "indirect"
+      ]
+    },
+    {
+      "scenario": "ref-lifting-gear",
+      "family": "shipyard lifting gear",
+      "topic": "beam-inspection",
+      "split": "development",
+      "categories": [
+        "ref-shared",
+        "ref-duplicate",
+        "ref-identifiers",
+        "indirect"
+      ]
+    },
+    {
+      "scenario": "ref-lifting-gear",
+      "family": "shipyard lifting gear",
+      "topic": "shackle-form",
+      "split": "development",
+      "categories": [
+        "ref-identifiers",
+        "temporal",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "ref-seed-store",
+      "family": "seed bank",
+      "topic": "cold-room-temperature",
+      "split": "development",
+      "categories": [
+        "ref-alternative",
+        "ref-counterevidence",
+        "conflict",
+        "temporal"
+      ]
+    },
+    {
+      "scenario": "ref-seed-store",
+      "family": "seed bank",
+      "topic": "lot-for-growers",
+      "split": "development",
+      "categories": [
+        "ref-counterevidence",
+        "ref-duplicate",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "ref-seed-store",
+      "family": "seed bank",
+      "topic": "foil-bags",
+      "split": "development",
+      "categories": [
+        "ref-qualifying",
+        "exception",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "ref-seed-store",
+      "family": "seed bank",
+      "topic": "blue-cap",
+      "split": "development",
+      "categories": [
+        "ref-ambiguous",
+        "insufficient"
+      ]
+    },
+    {
+      "scenario": "ref-radio-house",
+      "family": "radio house",
+      "topic": "studio-exits",
+      "split": "development",
+      "categories": [
+        "ref-counterevidence",
+        "ref-rejected",
+        "temporal",
+        "conflict"
+      ]
+    },
+    {
+      "scenario": "ref-radio-house",
+      "family": "radio house",
+      "topic": "traffic-minute",
+      "split": "development",
+      "categories": [
+        "ref-duplicate",
+        "temporal",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "ref-radio-house",
+      "family": "radio house",
+      "topic": "second-programme",
+      "split": "development",
+      "categories": [
+        "ref-rejected",
+        "ref-identifiers",
+        "similar-entities",
+        "needless-question"
+      ]
+    },
+    {
+      "scenario": "ref-tile-works",
+      "family": "tile works",
+      "topic": "worktop-glaze",
+      "split": "development",
+      "categories": [
+        "ref-shared",
+        "ref-identifiers",
+        "ref-counterevidence",
+        "indirect"
+      ]
+    },
+    {
+      "scenario": "ref-tile-works",
+      "family": "tile works",
+      "topic": "worktop-label",
+      "split": "development",
+      "categories": [
+        "ref-shared",
+        "ref-duplicate",
+        "ref-identifiers",
+        "indirect"
+      ]
+    },
+    {
+      "scenario": "ref-tile-works",
+      "family": "tile works",
+      "topic": "kiln-temperature",
+      "split": "development",
+      "categories": [
+        "ref-ambiguous",
+        "ref-identifiers",
+        "insufficient",
+        "human review"
+      ]
+    }
+  ]
+}

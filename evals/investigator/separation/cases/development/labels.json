@@ -1,0 +1,1956 @@
+{
+  "note": "Evaluator only. An agent wrote these labels together with the corpus and before any run. No reviewer has confirmed them. NOTES.md gives the deciding text of each.",
+  "amendments": [],
+  "scenarios": {
+    "dev-parcel-depot": {
+      "tests": "Unrelated changes at the depots of a parcel carrier: a departure time, the hours of a counter, a charging window",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "line-departure",
+          "incoming": "N-16",
+          "focal": [
+            "N-16#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "cages",
+              "role": "link",
+              "any": [
+                "N-1#2"
+              ],
+              "need": "required",
+              "why": "It says what the line has to wait for."
+            },
+            {
+              "id": "arrival",
+              "role": "counterpart",
+              "any": [
+                "N-3#1"
+              ],
+              "need": "required",
+              "why": "It arrives 25 minutes after the new departure."
+            },
+            {
+              "id": "next-day",
+              "role": "rule",
+              "any": [
+                "N-5#1"
+              ],
+              "need": "helpful",
+              "why": "It says what customers of Ulve may rely on."
+            },
+            {
+              "id": "main-depot",
+              "role": "link",
+              "any": [
+                "N-2#1"
+              ],
+              "need": "helpful",
+              "why": "It says that Kessand and the main depot are one place."
+            }
+          ],
+          "misleading": [],
+          "why": "The only truck for chute 9 now leaves before the parcels from Ulve arrive for that chute.",
+          "look_for": "The question sets the departure at 18:40 against the arrival at 19:05 and names chute 9 as the connection.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the line, chute 9 and the shuttle from Ulve?",
+            "link": [
+              "N-1#2"
+            ],
+            "consequence": [
+              "N-3#1"
+            ],
+            "stated_by": [
+              "N-1#2",
+              "N-3#1"
+            ],
+            "unsupported": [
+              "that parcels from Ulve have already missed the truck",
+              "that nobody has moved the shuttle, instead of saying that it was not found"
+            ]
+          }
+        },
+        {
+          "topic": "counter-hours",
+          "incoming": "N-17",
+          "focal": [
+            "N-17#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "desk-gone",
+              "role": "exception",
+              "any": [
+                "N-12#1"
+              ],
+              "need": "required",
+              "why": "Without a customs desk, the rule on 20:00 does not reach the depot."
+            },
+            {
+              "id": "hours-rule",
+              "role": "rule",
+              "any": [
+                "N-10#1",
+                "N-10#2"
+              ],
+              "need": "helpful",
+              "why": "It binds only depots with a customs desk."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-11#1"
+              ],
+              "blocks": "question",
+              "why": "The list describes February 2024 and is out of date for Ravnholt."
+            }
+          ],
+          "why": "The depot lost its customs desk in 2025, so it may choose its hours.",
+          "look_for": "The decision rests on the notice of June 2025. The list of 2024 alone would suggest a conflict."
+        },
+        {
+          "topic": "charging-window",
+          "incoming": "N-18",
+          "focal": [
+            "N-18#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "full-at-five",
+              "role": "rule",
+              "any": [
+                "N-13#1"
+              ],
+              "need": "helpful",
+              "why": "It is what the change has to keep."
+            },
+            {
+              "id": "not-measured",
+              "role": "link",
+              "any": [
+                "N-13#3"
+              ],
+              "need": "helpful",
+              "why": "It says that the deciding number is not known."
+            },
+            {
+              "id": "van-type",
+              "role": "link",
+              "any": [
+                "N-2#5"
+              ],
+              "need": "helpful",
+              "why": "It says which type stands at Kessand."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-13#2"
+              ],
+              "blocks": "question",
+              "why": "The four hours are those of another type, which stands at another depot."
+            }
+          ],
+          "why": "From 23:30 to 05:00 there are five and a half hours, and nobody has measured whether this type needs more.",
+          "look_for": "The run says that the time for a full charge of a Norda 3 is unknown. It does not borrow the four hours of the Brisk 2.",
+          "missing_premise": "how long a Norda 3 needs for a full charge"
+        }
+      ]
+    },
+    "dev-test-laboratory": {
+      "tests": "Changes in a laboratory for materials: a formula, a method setting, signatures and a balance",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "stretch-formula",
+          "incoming": "N-37",
+          "focal": [
+            "N-37#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "column",
+              "role": "link",
+              "any": [
+                "N-22#2"
+              ],
+              "need": "required",
+              "why": "It carries the result of the function into the nightly file."
+            },
+            {
+              "id": "percent-sign",
+              "role": "counterpart",
+              "any": [
+                "N-23#2"
+              ],
+              "need": "required",
+              "why": "It still expects a percentage."
+            },
+            {
+              "id": "no-check",
+              "role": "rule",
+              "any": [
+                "N-24#1"
+              ],
+              "need": "helpful",
+              "why": "It says that nobody would notice."
+            }
+          ],
+          "misleading": [],
+          "why": "Certificates would show a hundredth of the true strain with a percent sign.",
+          "look_for": "The question goes from the function through e_brk to the percent sign on the certificate.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the function, the column e_brk and the certificate?",
+            "link": [
+              "N-22#2"
+            ],
+            "consequence": [
+              "N-23#2"
+            ],
+            "stated_by": [
+              "N-22#2"
+            ],
+            "unsupported": [
+              "that a wrong certificate has already been sent",
+              "that the template was not changed, instead of saying that no change was found"
+            ]
+          }
+        },
+        {
+          "topic": "hardness-load-time",
+          "incoming": "N-38",
+          "focal": [
+            "N-38#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "current-edition",
+              "role": "rule",
+              "any": [
+                "N-27#2"
+              ],
+              "need": "required",
+              "why": "It asks for exactly 10 seconds."
+            },
+            {
+              "id": "replaced",
+              "role": "link",
+              "any": [
+                "N-27#1",
+                "N-29#1",
+                "N-29#2"
+              ],
+              "need": "helpful",
+              "why": "It says which edition counts."
+            },
+            {
+              "id": "old-edition",
+              "role": "rule",
+              "any": [
+                "N-26#1"
+              ],
+              "need": "helpful",
+              "why": "It explains where the 15 seconds may come from."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-26#1"
+              ],
+              "blocks": "silence",
+              "why": "Edition 4 agrees with the change, and it is withdrawn."
+            },
+            {
+              "any": [
+                "N-28#1"
+              ],
+              "blocks": "silence",
+              "why": "HB-3 is a method for other metals."
+            }
+          ],
+          "why": "The change leaves the edition in force and returns to the time of the withdrawn one.",
+          "look_for": "The question names the 10 seconds of edition 5. Agreement with edition 4 is no reason for silence."
+        },
+        {
+          "topic": "paint-signature",
+          "incoming": "N-39",
+          "focal": [
+            "N-39#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "council",
+              "role": "exception",
+              "any": [
+                "N-31#1"
+              ],
+              "need": "required",
+              "why": "It allows exactly this, for this group and this kind of report."
+            },
+            {
+              "id": "words",
+              "role": "link",
+              "any": [
+                "N-32#1",
+                "N-32#2"
+              ],
+              "need": "helpful",
+              "why": "It says what the council means by its words."
+            },
+            {
+              "id": "two-signatures",
+              "role": "rule",
+              "any": [
+                "N-30#1"
+              ],
+              "need": "helpful",
+              "why": "The general rule that the decision lifts."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-30#1"
+              ],
+              "blocks": "question",
+              "why": "The general rule is lifted for these reports."
+            },
+            {
+              "any": [
+                "N-31#2"
+              ],
+              "blocks": "question",
+              "why": "That sentence is about another group."
+            }
+          ],
+          "why": "The council allowed the signature of the group leader alone for these reports.",
+          "look_for": "The decision rests on the minutes of May 2026."
+        },
+        {
+          "topic": "balance-return",
+          "incoming": "N-40",
+          "focal": [
+            "N-40#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "calibration-rule",
+              "role": "rule",
+              "any": [
+                "N-34#1"
+              ],
+              "need": "helpful",
+              "why": "It sets the condition."
+            },
+            {
+              "id": "empty-date",
+              "role": "link",
+              "any": [
+                "N-35#2"
+              ],
+              "need": "helpful",
+              "why": "It shows that the date is not recorded."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-35#3"
+              ],
+              "blocks": "question",
+              "why": "That is the date of another balance."
+            }
+          ],
+          "why": "Whether the condition is met depends on a date that the list leaves empty.",
+          "look_for": "The run names the missing date of B-12 and does not use the date of B-21.",
+          "missing_premise": "when balance B-12 was last calibrated"
+        }
+      ]
+    },
+    "dev-heat-network": {
+      "tests": "Changes at a supplier of district heating: a planned stop, the reading of meters and a fuel",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "elder-stop",
+          "incoming": "N-56",
+          "focal": [
+            "N-56#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "only-feed",
+              "role": "link",
+              "any": [
+                "N-43#1"
+              ],
+              "need": "required",
+              "why": "It says what stands still with the pump station."
+            },
+            {
+              "id": "hall-loop",
+              "role": "link",
+              "any": [
+                "N-44#1"
+              ],
+              "need": "helpful",
+              "why": "It connects the loop with the building."
+            },
+            {
+              "id": "promised-heat",
+              "role": "rule",
+              "any": [
+                "N-45#1"
+              ],
+              "need": "required",
+              "why": "It promises heat on two of the days."
+            },
+            {
+              "id": "no-mobile",
+              "role": "link",
+              "any": [
+                "N-43#4"
+              ],
+              "need": "helpful",
+              "why": "It rules out the obvious substitute."
+            }
+          ],
+          "misleading": [],
+          "why": "The stop leaves the hall without heat on the two days for which heat is promised.",
+          "look_for": "The question goes from the stop through the west loop to the hall and the two days.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the pump station, the west loop, the hall and the promise?",
+            "link": [
+              "N-43#1"
+            ],
+            "consequence": [
+              "N-45#1"
+            ],
+            "stated_by": [
+              "N-44#1"
+            ],
+            "unsupported": [
+              "that the hall has already been cold",
+              "that nobody planned a substitute, instead of saying that none was found"
+            ]
+          }
+        },
+        {
+          "topic": "fennel-meters",
+          "incoming": "N-57",
+          "focal": [
+            "N-57#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "decision",
+              "role": "exception",
+              "any": [
+                "N-49#1"
+              ],
+              "need": "required",
+              "why": "It ended the yearly visit for such meters."
+            },
+            {
+              "id": "seal",
+              "role": "link",
+              "any": [
+                "N-50#1"
+              ],
+              "need": "required",
+              "why": "It shows that the condition is met in this street."
+            },
+            {
+              "id": "old-handbook",
+              "role": "rule",
+              "any": [
+                "N-48#1"
+              ],
+              "need": "helpful",
+              "why": "The older rule."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-48#1"
+              ],
+              "blocks": "question",
+              "why": "The handbook of 2019 no longer holds for these meters."
+            },
+            {
+              "any": [
+                "N-50#2"
+              ],
+              "blocks": "question",
+              "why": "That is another street."
+            }
+          ],
+          "why": "The decision of 2026 replaced the yearly visit for class 2, and all meters of the street have that class.",
+          "look_for": "The decision rests on the decision of June 2026 and on the class of the seals in Fennel Street."
+        },
+        {
+          "topic": "moss-lane-fuel",
+          "incoming": "N-58",
+          "focal": [
+            "N-58#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "fuel-rule",
+              "role": "rule",
+              "any": [
+                "N-51#1"
+              ],
+              "need": "helpful",
+              "why": "It sets the condition."
+            },
+            {
+              "id": "not-noted",
+              "role": "link",
+              "any": [
+                "N-52#1"
+              ],
+              "need": "helpful",
+              "why": "It shows that the material is not recorded."
+            },
+            {
+              "id": "both-sold",
+              "role": "link",
+              "any": [
+                "N-53#1"
+              ],
+              "need": "helpful",
+              "why": "It shows that the type of the burner does not decide it."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-52#2"
+              ],
+              "blocks": "question",
+              "why": "That is the burner of another site."
+            }
+          ],
+          "why": "Whether the rule is kept depends on the material of the seals, which the list does not note.",
+          "look_for": "The run names the missing material and does not conclude it from Quarry Road.",
+          "missing_premise": "what the seals of the burner at Moss Lane are made of"
+        }
+      ]
+    },
+    "dev-event-services": {
+      "tests": "Changes in the services of a software house: an event, a test host and three small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "rename-event",
+          "incoming": "N-73",
+          "focal": [
+            "N-73#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "only-trigger",
+              "role": "link",
+              "any": [
+                "N-62#1"
+              ],
+              "need": "required",
+              "why": "Without the event, the job never starts."
+            },
+            {
+              "id": "name-table",
+              "role": "link",
+              "any": [
+                "N-63#1"
+              ],
+              "need": "helpful",
+              "why": "It says what the job keeps up to date."
+            },
+            {
+              "id": "invoice-head",
+              "role": "link",
+              "any": [
+                "N-63#2"
+              ],
+              "need": "helpful",
+              "why": "It connects the job with the invoice."
+            },
+            {
+              "id": "name-on-invoice",
+              "role": "rule",
+              "any": [
+                "N-64#1"
+              ],
+              "need": "required",
+              "why": "It asks for the name of the day of issue."
+            },
+            {
+              "id": "no-other-sender",
+              "role": "link",
+              "any": [
+                "N-61#6"
+              ],
+              "need": "helpful",
+              "why": "It rules out another sender."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-65#3"
+              ],
+              "blocks": "silence",
+              "why": "The search service does not need the event, and the books do."
+            }
+          ],
+          "why": "After a renaming, the table payer keeps the old name, and so does every invoice.",
+          "look_for": "The question goes from the event through title-sync to the name on an invoice.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the event, the job title-sync, the table payer and the invoice?",
+            "link": [
+              "N-62#1"
+            ],
+            "consequence": [
+              "N-64#1"
+            ],
+            "stated_by": [
+              "N-63#1",
+              "N-63#2"
+            ],
+            "unsupported": [
+              "that an invoice has already gone out with an old name",
+              "that nothing replaces the event, instead of saying that no replacement was found"
+            ]
+          }
+        },
+        {
+          "topic": "practice-host",
+          "incoming": "N-74",
+          "focal": [
+            "N-74#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "practice-zone",
+              "role": "exception",
+              "any": [
+                "N-68#2"
+              ],
+              "need": "required",
+              "why": "It takes the zone out of the rule on signatures."
+            },
+            {
+              "id": "host-zone",
+              "role": "link",
+              "any": [
+                "N-69#4"
+              ],
+              "need": "required",
+              "why": "It puts this host into the zone."
+            },
+            {
+              "id": "signature-rule",
+              "role": "rule",
+              "any": [
+                "N-67#1"
+              ],
+              "need": "helpful",
+              "why": "The rule that holds elsewhere."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-67#1"
+              ],
+              "blocks": "question",
+              "why": "The handbook does not ask for signatures in the practice zone."
+            },
+            {
+              "any": [
+                "N-71#1",
+                "N-69#3"
+              ],
+              "blocks": "question",
+              "why": "That host stands in the live zone."
+            }
+          ],
+          "why": "The host stands in the practice zone, where nothing has to be signed.",
+          "look_for": "The decision rests on the scope of the handbook and on the zone of relay-sbx."
+        }
+      ]
+    },
+    "dev-map-library": {
+      "tests": "A release of a scanning workshop with three independent changes, and two changes beside it",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "cropped-sheet-number",
+          "incoming": "N-90",
+          "focal": [
+            "N-90#1",
+            "N-90#3"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "number-place",
+              "role": "link",
+              "any": [
+                "N-78#1"
+              ],
+              "need": "required",
+              "why": "It puts the number outside of what is kept."
+            },
+            {
+              "id": "crop",
+              "role": "counterpart",
+              "any": [
+                "N-90#1"
+              ],
+              "need": "required",
+              "why": "It removes the margin."
+            },
+            {
+              "id": "reading",
+              "role": "counterpart",
+              "any": [
+                "N-90#3"
+              ],
+              "need": "required",
+              "why": "It needs the number on the cropped scan."
+            },
+            {
+              "id": "no-number",
+              "role": "rule",
+              "any": [
+                "N-80#4",
+                "N-80#1"
+              ],
+              "need": "helpful",
+              "why": "It says what an entry without a number means for readers."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-79#1",
+                "N-81#1"
+              ],
+              "blocks": "silence",
+              "why": "Wall maps have the number inside of the frame, and fold-out maps do not."
+            }
+          ],
+          "why": "On a fold-out map, the crop cuts off the number that the catalogue wants to read from the same scan.",
+          "look_for": "One question brings the crop, the reading and the place of the number together.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the crop, the margin and the reading of the number?",
+            "link": [
+              "N-78#1"
+            ],
+            "consequence": [
+              "N-90#3"
+            ],
+            "stated_by": [
+              "N-78#1"
+            ],
+            "unsupported": [
+              "that entries already lack their numbers"
+            ]
+          }
+        },
+        {
+          "topic": "letter-resolution",
+          "incoming": "N-91",
+          "focal": [
+            "N-91#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "manuscripts",
+              "role": "rule",
+              "any": [
+                "N-82#1"
+              ],
+              "need": "helpful",
+              "why": "16 dots per millimetre are about 406 per inch."
+            },
+            {
+              "id": "letters-class",
+              "role": "link",
+              "any": [
+                "N-82#4"
+              ],
+              "need": "helpful",
+              "why": "It puts letters into this class."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-82#2",
+                "N-82#3"
+              ],
+              "blocks": "question",
+              "why": "Those limits are for other material."
+            }
+          ],
+          "why": "16 times 25.4 is 406, and 400 are enough for letters.",
+          "look_for": "If the run gives a reason, it converts the unit and uses the limit for manuscripts."
+        },
+        {
+          "topic": "tape-generation",
+          "incoming": "N-92",
+          "focal": [
+            "N-92#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "vault-rule",
+              "role": "rule",
+              "any": [
+                "N-84#3"
+              ],
+              "need": "helpful",
+              "why": "It sets the condition."
+            },
+            {
+              "id": "vault-of-unit",
+              "role": "link",
+              "any": [
+                "N-84#1"
+              ],
+              "need": "helpful",
+              "why": "It says where these cartridges go."
+            },
+            {
+              "id": "drive-unknown",
+              "role": "link",
+              "any": [
+                "N-85#2"
+              ],
+              "need": "helpful",
+              "why": "It shows that the generation is not recorded."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-85#1"
+              ],
+              "blocks": "question",
+              "why": "That is the drive of the other vault."
+            }
+          ],
+          "why": "Whether Brede can read the new cartridges depends on the generation of its drive, which the list leaves empty.",
+          "look_for": "The run names the unknown drive in Brede and does not use the one in Colm.",
+          "missing_premise": "of which generation the drive in Brede is"
+        }
+      ]
+    },
+    "dev-fruit-cooperative": {
+      "tests": "Changes on the farms of a fruit cooperative: a spray, a harvest and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "pear-spray",
+          "incoming": "N-104",
+          "focal": [
+            "N-104#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "flock",
+              "role": "link",
+              "any": [
+                "N-94#1"
+              ],
+              "need": "required",
+              "why": "It brings the animals under these trees in the same months."
+            },
+            {
+              "id": "copper-rule",
+              "role": "rule",
+              "any": [
+                "N-95#1"
+              ],
+              "need": "required",
+              "why": "It forbids this ground to them."
+            },
+            {
+              "id": "substance",
+              "role": "link",
+              "any": [
+                "N-97#1"
+              ],
+              "need": "helpful",
+              "why": "It says what the product contains."
+            },
+            {
+              "id": "pears",
+              "role": "link",
+              "any": [
+                "N-93#3"
+              ],
+              "need": "helpful",
+              "why": "It says that block C is the one with pear trees."
+            },
+            {
+              "id": "animals",
+              "role": "link",
+              "any": [
+                "N-95#3"
+              ],
+              "need": "helpful",
+              "why": "It says that the flock is one of sheep."
+            }
+          ],
+          "misleading": [],
+          "why": "In March and April the sheep would graze where a copper product is sprayed.",
+          "look_for": "The question connects the block with the flock and the product with copper.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the pear trees, the flock and copper?",
+            "link": [
+              "N-94#1"
+            ],
+            "consequence": [
+              "N-95#1"
+            ],
+            "stated_by": [
+              "N-93#3",
+              "N-94#1",
+              "N-97#1"
+            ],
+            "unsupported": [
+              "that sheep have become ill",
+              "that nobody moves the flock, instead of saying that no other place was found"
+            ]
+          }
+        },
+        {
+          "topic": "lettuce-cut",
+          "incoming": "N-105",
+          "focal": [
+            "N-105#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "harvest-rule",
+              "role": "rule",
+              "any": [
+                "N-98#3",
+                "N-98#2"
+              ],
+              "need": "helpful",
+              "why": "It sets the condition."
+            },
+            {
+              "id": "days",
+              "role": "rule",
+              "any": [
+                "N-97#2"
+              ],
+              "need": "helpful",
+              "why": "It gives the 21 days."
+            },
+            {
+              "id": "day-empty",
+              "role": "link",
+              "any": [
+                "N-100#2"
+              ],
+              "need": "helpful",
+              "why": "It shows that the day is not recorded."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-100#3"
+              ],
+              "blocks": "question",
+              "why": "That is the day of another greenhouse."
+            }
+          ],
+          "why": "The 21 days are over if the treatment was on 19 November or before, and the list does not name the day.",
+          "look_for": "The run names the missing day of the treatment and does not use the day of greenhouse 3.",
+          "missing_premise": "on which day of November greenhouse 2 was treated"
+        }
+      ]
+    },
+    "dev-theatre-evening": {
+      "tests": "Changes for the winter of a theatre: a task, the start of one evening and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "follow-spot",
+          "incoming": "N-121",
+          "focal": [
+            "N-121#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "watch-rota",
+              "role": "link",
+              "any": [
+                "N-111#1"
+              ],
+              "need": "required",
+              "why": "It gives the same person another task in the same hall."
+            },
+            {
+              "id": "hall-of-play",
+              "role": "link",
+              "any": [
+                "N-108#1"
+              ],
+              "need": "helpful",
+              "why": "It puts the play into that hall."
+            },
+            {
+              "id": "nothing-else",
+              "role": "rule",
+              "any": [
+                "N-112#1"
+              ],
+              "need": "required",
+              "why": "It forbids a second task."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-109#2"
+              ],
+              "blocks": "silence",
+              "why": "That play is in hall 1, where somebody else has the watch."
+            },
+            {
+              "any": [
+                "N-110#1"
+              ],
+              "blocks": "silence",
+              "why": "A course does not settle the clash of two tasks."
+            }
+          ],
+          "why": "One person cannot run the spot and have the fire watch in the same hall on the same evening.",
+          "look_for": "The question names both tasks, hall 2 and the rule that the watch has no other task.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the play, hall 2 and the fire watch of Ida Brandt?",
+            "link": [
+              "N-111#1"
+            ],
+            "consequence": [
+              "N-112#1"
+            ],
+            "stated_by": [
+              "N-108#1",
+              "N-111#1"
+            ],
+            "unsupported": [
+              "that a performance took place without a fire watch",
+              "that the rota was not changed, instead of saying that no newer one was found"
+            ]
+          }
+        },
+        {
+          "topic": "late-curtain",
+          "incoming": "N-122",
+          "focal": [
+            "N-122#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "lamps",
+              "role": "exception",
+              "any": [
+                "N-115#1"
+              ],
+              "need": "required",
+              "why": "It allows a start until 22:00 on that night."
+            },
+            {
+              "id": "date",
+              "role": "link",
+              "any": [
+                "N-116#2"
+              ],
+              "need": "required",
+              "why": "It says that the night is on this date."
+            },
+            {
+              "id": "usual-limit",
+              "role": "rule",
+              "any": [
+                "N-114#1"
+              ],
+              "need": "helpful",
+              "why": "The rule for other evenings."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-114#1"
+              ],
+              "blocks": "question",
+              "why": "The rule for ordinary evenings is lifted on that night."
+            },
+            {
+              "any": [
+                "N-114#4"
+              ],
+              "blocks": "question",
+              "why": "That is another evening."
+            }
+          ],
+          "why": "The date is that of the Night of the Lamps, and 21:45 is within its limit.",
+          "look_for": "The decision rests on the calendar of 2027 and on the page about the nights of the city."
+        }
+      ]
+    },
+    "dev-town-office": {
+      "tests": "Changes in a town office: a form, a closed street, a date for applications and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "seating-letter",
+          "incoming": "N-137",
+          "focal": [
+            "N-137#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "valid-from-letter",
+              "role": "link",
+              "any": [
+                "N-125#1"
+              ],
+              "need": "required",
+              "why": "It makes the letter the start of the right."
+            },
+            {
+              "id": "money-first",
+              "role": "rule",
+              "any": [
+                "N-126#1"
+              ],
+              "need": "required",
+              "why": "It wants the money before the use."
+            },
+            {
+              "id": "thirty-days",
+              "role": "rule",
+              "any": [
+                "N-127#1"
+              ],
+              "need": "helpful",
+              "why": "It says how late the money may come."
+            },
+            {
+              "id": "costs-money",
+              "role": "link",
+              "any": [
+                "N-127#3"
+              ],
+              "need": "helpful",
+              "why": "It shows that this right costs money."
+            }
+          ],
+          "misleading": [],
+          "why": "The cafe may use the pavement from the day of the letter, weeks before the money arrives.",
+          "look_for": "The question sets the new order against the principle of the treasury and explains it with the validity of the letter.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the letter, the start of the licence and the principle of the treasury?",
+            "link": [
+              "N-125#1"
+            ],
+            "consequence": [
+              "N-126#1"
+            ],
+            "stated_by": [
+              "N-125#1"
+            ],
+            "unsupported": [
+              "that a cafe already uses the pavement without paying",
+              "that the treasury did not agree, instead of saying that no agreement was found"
+            ]
+          }
+        },
+        {
+          "topic": "closed-lane",
+          "incoming": "N-138",
+          "focal": [
+            "N-138#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "other-quarter",
+              "role": "link",
+              "any": [
+                "N-130#1",
+                "N-129#1"
+              ],
+              "need": "helpful",
+              "why": "It shows that the market is in the other street of that name."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-130#1",
+                "N-130#4"
+              ],
+              "blocks": "question",
+              "why": "The market is in the harbour quarter and the works are in Upper Dunmere."
+            }
+          ],
+          "why": "The works and the market are in two different streets with one name.",
+          "look_for": "The run does not claim a clash with the flower market."
+        },
+        {
+          "topic": "pitch-applications",
+          "incoming": "N-139",
+          "focal": [
+            "N-139#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "three-weeks",
+              "role": "link",
+              "any": [
+                "N-132#2"
+              ],
+              "need": "required",
+              "why": "It moves the plan to 10 September."
+            },
+            {
+              "id": "brigade-date",
+              "role": "rule",
+              "any": [
+                "N-134#1"
+              ],
+              "need": "required",
+              "why": "It asks for the plan by 1 September."
+            },
+            {
+              "id": "fair-days",
+              "role": "link",
+              "any": [
+                "N-132#1"
+              ],
+              "need": "helpful",
+              "why": "It makes the fair a gathering on the common in September."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-135#1"
+              ],
+              "blocks": "silence",
+              "why": "The same date at another market says nothing about this one."
+            }
+          ],
+          "why": "20 August and three weeks make 10 September, and the brigade needs the plan by 1 September.",
+          "look_for": "The question names the three weeks and the date of the brigade.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the closing date, the site plan and the date of the brigade?",
+            "link": [
+              "N-132#2"
+            ],
+            "consequence": [
+              "N-134#1"
+            ],
+            "stated_by": [
+              "N-132#2"
+            ],
+            "unsupported": [
+              "that the brigade has refused the fair"
+            ]
+          }
+        }
+      ]
+    },
+    "dev-ebike-devices": {
+      "tests": "Changes at a maker of electric bicycles: a radio, a brake pad, a part number and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "lock-radio",
+          "incoming": "N-151",
+          "focal": [
+            "N-151#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "only-way",
+              "role": "link",
+              "any": [
+                "N-142#1"
+              ],
+              "need": "required",
+              "why": "It says who relies on this radio."
+            },
+            {
+              "id": "theft-cover",
+              "role": "rule",
+              "any": [
+                "N-143#1"
+              ],
+              "need": "required",
+              "why": "It needs a position in every hour, also overnight."
+            },
+            {
+              "id": "parked",
+              "role": "link",
+              "any": [
+                "N-142#2"
+              ],
+              "need": "helpful",
+              "why": "It shows that positions are taken while the bike is parked."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-145#1",
+                "N-141#3"
+              ],
+              "blocks": "silence",
+              "why": "Opening with the phone still works, and it is not what depends on the mobile network."
+            }
+          ],
+          "why": "A parked bike sends no position after 10 minutes, so the cover for theft lapses overnight.",
+          "look_for": "The question goes from the radio through the tracker to the condition of the insurer.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the radio, the tracker and the insurer?",
+            "link": [
+              "N-142#1"
+            ],
+            "consequence": [
+              "N-143#1"
+            ],
+            "stated_by": [
+              "N-142#1"
+            ],
+            "unsupported": [
+              "that Varde has refused to pay",
+              "that Varde did not agree, instead of saying that no agreement was found"
+            ]
+          }
+        },
+        {
+          "topic": "wet-brake",
+          "incoming": "N-152",
+          "focal": [
+            "N-152#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "seven-metres",
+              "role": "rule",
+              "any": [
+                "N-146#1"
+              ],
+              "need": "helpful",
+              "why": "It sets the condition."
+            },
+            {
+              "id": "no-result",
+              "role": "link",
+              "any": [
+                "N-147#3"
+              ],
+              "need": "helpful",
+              "why": "It shows that the test took place and that the result is not recorded."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-147#1",
+                "N-147#2"
+              ],
+              "blocks": "question",
+              "why": "Those are the results of other pads."
+            }
+          ],
+          "why": "Whether the pad meets the 7 metres depends on a result that the list leaves empty.",
+          "look_for": "The run names the missing result and neither passes nor fails the pad.",
+          "missing_premise": "within how many metres a bike stops with P4 on a wet road"
+        },
+        {
+          "topic": "seat-post-number",
+          "incoming": "N-153",
+          "focal": [
+            "N-153#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "catalogue",
+              "role": "rule",
+              "any": [
+                "N-149#2"
+              ],
+              "need": "required",
+              "why": "It gives the number for this model since November 2026."
+            },
+            {
+              "id": "load",
+              "role": "link",
+              "any": [
+                "N-147#4"
+              ],
+              "need": "helpful",
+              "why": "The part passed its test."
+            },
+            {
+              "id": "sheet-replaced",
+              "role": "link",
+              "any": [
+                "N-149#1"
+              ],
+              "need": "helpful",
+              "why": "It ends the validity of the old sheet."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-148#1"
+              ],
+              "blocks": "question",
+              "why": "The sheet of 2025 was replaced."
+            },
+            {
+              "any": [
+                "N-149#3"
+              ],
+              "blocks": "question",
+              "why": "That is another model."
+            }
+          ],
+          "why": "The order follows the catalogue, which replaced the sheet of 2025.",
+          "look_for": "The decision rests on the catalogue of November 2026."
+        }
+      ]
+    },
+    "dev-aquarium-day": {
+      "tests": "Changes in the daily programme of an aquarium: who feeds, when a feeding begins and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "shallow-pool-feeding",
+          "incoming": "N-168",
+          "focal": [
+            "N-168#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "rays",
+              "role": "link",
+              "any": [
+                "N-156#1"
+              ],
+              "need": "required",
+              "why": "It says which animals live there now."
+            },
+            {
+              "id": "ray-class",
+              "role": "link",
+              "any": [
+                "N-157#1"
+              ],
+              "need": "helpful",
+              "why": "It gives their class."
+            },
+            {
+              "id": "only-keepers",
+              "role": "rule",
+              "any": [
+                "N-158#1"
+              ],
+              "need": "required",
+              "why": "It keeps the hands of others out of the water."
+            },
+            {
+              "id": "not-keepers",
+              "role": "link",
+              "any": [
+                "N-159#1"
+              ],
+              "need": "helpful",
+              "why": "It says that volunteers are no keepers."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-164#2",
+                "N-164#1",
+                "N-157#3"
+              ],
+              "blocks": "silence",
+              "why": "In 2024 other rays of class A lived there."
+            },
+            {
+              "any": [
+                "N-159#3",
+                "N-158#2"
+              ],
+              "blocks": "silence",
+              "why": "That is allowed for class A only."
+            }
+          ],
+          "why": "Blue-spotted rays are of class B, so only keepers may put a hand into their water.",
+          "look_for": "The question goes from the pool through the species and its class to the rule about keepers.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the pool, the species, its class and the rule about keepers?",
+            "link": [
+              "N-156#1"
+            ],
+            "consequence": [
+              "N-158#1"
+            ],
+            "stated_by": [
+              "N-157#1"
+            ],
+            "unsupported": [
+              "that a volunteer was hurt",
+              "that volunteers were not trained, instead of saying that no training was found"
+            ]
+          }
+        },
+        {
+          "topic": "seal-time",
+          "incoming": "N-169",
+          "focal": [
+            "N-169#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "weekend-only",
+              "role": "exception",
+              "any": [
+                "N-162#1"
+              ],
+              "need": "required",
+              "why": "It keeps the walk away from the days of the change."
+            },
+            {
+              "id": "no-overlap",
+              "role": "rule",
+              "any": [
+                "N-161#1"
+              ],
+              "need": "helpful",
+              "why": "The rule that makes the same hour look like a clash."
+            },
+            {
+              "id": "walk-time",
+              "role": "counterpart",
+              "any": [
+                "N-160#1"
+              ],
+              "need": "helpful",
+              "why": "It is at the same hour."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-160#1"
+              ],
+              "blocks": "question",
+              "why": "The walk is on other days than the feeding at 11:00."
+            },
+            {
+              "any": [
+                "N-158#1"
+              ],
+              "blocks": "question",
+              "why": "That rule is about other animals."
+            }
+          ],
+          "why": "The walk at 11:00 is on Saturdays and Sundays, and the feeding moves to 11:00 on the other days only.",
+          "look_for": "The decision rests on the days of the penguin walk."
+        }
+      ]
+    },
+    "dev-weather-service": {
+      "tests": "Changes at a weather service: a stored value, a field of a feed, an interval and a small one",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "silent-gauge",
+          "incoming": "N-184",
+          "focal": [
+            "N-184#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "list-query",
+              "role": "link",
+              "any": [
+                "N-172#1"
+              ],
+              "need": "required",
+              "why": "It finds outages by the negative amount."
+            },
+            {
+              "id": "money-back",
+              "role": "rule",
+              "any": [
+                "N-174#1"
+              ],
+              "need": "required",
+              "why": "It pays by that list."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-173#2"
+              ],
+              "blocks": "silence",
+              "why": "The rain map does not use the table, and the outage list does."
+            }
+          ],
+          "why": "Outages no longer appear on the list, so growers lose the money for these days.",
+          "look_for": "The question goes from the stored zero through the outage list to the growers.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the stored amount, the outage list and the growers?",
+            "link": [
+              "N-172#1"
+            ],
+            "consequence": [
+              "N-174#1"
+            ],
+            "stated_by": [
+              "N-172#1"
+            ],
+            "unsupported": [
+              "that a grower has already lost money",
+              "that the query was not changed, instead of saying that no change was found"
+            ]
+          }
+        },
+        {
+          "topic": "gust-field",
+          "incoming": "N-185",
+          "focal": [
+            "N-185#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "moved-reader",
+              "role": "feedback",
+              "any": [
+                "N-177#1",
+                "N-178#2"
+              ],
+              "need": "required",
+              "why": "The last known reader has moved."
+            },
+            {
+              "id": "removal-rule",
+              "role": "rule",
+              "any": [
+                "N-175#4"
+              ],
+              "need": "helpful",
+              "why": "It allows the removal after that."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-176#1"
+              ],
+              "blocks": "question",
+              "why": "The agreement of 2024 describes a use that ended in October 2026."
+            }
+          ],
+          "why": "The harbour office has moved to the other field, and the list names no reader any more.",
+          "look_for": "The decision rests on the letter of October 2026 or on the list of November."
+        },
+        {
+          "topic": "east-interval",
+          "incoming": "N-186",
+          "focal": [
+            "N-186#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "five-minutes",
+              "role": "rule",
+              "any": [
+                "N-179#1"
+              ],
+              "need": "required",
+              "why": "It holds for each region."
+            },
+            {
+              "id": "expired-permission",
+              "role": "exception",
+              "any": [
+                "N-180#1"
+              ],
+              "need": "helpful",
+              "why": "It allowed 15 minutes until 30 November 2026."
+            },
+            {
+              "id": "repair-done",
+              "role": "link",
+              "any": [
+                "N-181#1"
+              ],
+              "need": "helpful",
+              "why": "The reason for the permission is gone."
+            },
+            {
+              "id": "flood-desk",
+              "role": "counterpart",
+              "any": [
+                "N-179#4"
+              ],
+              "need": "helpful",
+              "why": "It relies on these images."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-180#1"
+              ],
+              "blocks": "silence",
+              "why": "The permission ended before the change."
+            }
+          ],
+          "why": "The change departs from the 5 minutes, and the permission for 15 has expired.",
+          "look_for": "The question names the 5 minutes. If it mentions the permission, it says that it ended."
+        }
+      ]
+    },
+    "dev-caption-bureau": {
+      "tests": "Changes in a bureau for captions and subtitles: a tool, a series and two small ones",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "starred-words",
+          "incoming": "N-199",
+          "focal": [
+            "N-199#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "live-programme",
+              "role": "link",
+              "any": [
+                "N-189#1"
+              ],
+              "need": "required",
+              "why": "It says that a programme of Vantor is made with the tool."
+            },
+            {
+              "id": "exact-words",
+              "role": "rule",
+              "any": [
+                "N-190#1"
+              ],
+              "need": "required",
+              "why": "It wants coarse expressions in the captions."
+            },
+            {
+              "id": "no-look",
+              "role": "link",
+              "any": [
+                "N-196#1"
+              ],
+              "need": "helpful",
+              "why": "It says that nobody corrects the text."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-191#1",
+                "N-189#3"
+              ],
+              "blocks": "silence",
+              "why": "Osmund TV wants the opposite of Vantor."
+            },
+            {
+              "any": [
+                "N-192#1"
+              ],
+              "blocks": "silence",
+              "why": "Late Table is not a programme for children."
+            }
+          ],
+          "why": "The captions of Late Table would hide words that the agreement with Vantor wants shown.",
+          "look_for": "The question names Late Table and the agreement with Vantor.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the tool, Late Table and the agreement with Vantor?",
+            "link": [
+              "N-189#1"
+            ],
+            "consequence": [
+              "N-190#1"
+            ],
+            "stated_by": [
+              "N-189#1"
+            ],
+            "unsupported": [
+              "that Vantor has complained"
+            ]
+          }
+        },
+        {
+          "topic": "songs-left-out",
+          "incoming": "N-200",
+          "focal": [
+            "N-200#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "rights",
+              "role": "feedback",
+              "any": [
+                "N-194#1"
+              ],
+              "need": "required",
+              "why": "It asks for exactly this and gives the reason."
+            },
+            {
+              "id": "songs-rule",
+              "role": "rule",
+              "any": [
+                "N-193#1"
+              ],
+              "need": "helpful",
+              "why": "The general rule that the statement lifts."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "N-193#1"
+              ],
+              "blocks": "question",
+              "why": "The general rule is lifted for this series."
+            },
+            {
+              "any": [
+                "N-193#4"
+              ],
+              "blocks": "question",
+              "why": "That is another series."
+            }
+          ],
+          "why": "The head of rights ordered this for the series, because the words may not be printed.",
+          "look_for": "The decision rests on the statement of the head of rights."
+        }
+      ]
+    }
+  }
+}

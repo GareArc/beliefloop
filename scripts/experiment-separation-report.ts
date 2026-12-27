@@ -29,17 +29,25 @@ const count = <T>(items: T[], is: (item: T) => boolean) => items.filter(is).leng
 
 const LOST = /^(The budget ran out|The model refused|The model gave no usable|No valid result)/
 type Call = ReturnType<typeof auditUnit>["calls"][number]
-const isAnswer = ({ operation }: Call) => operation === Operation.AnswerFresh || operation === Operation.AnswerInConversation || operation === Operation.Repair
+const isResult = ({ operation }: Call) => operation === Operation.AnswerFresh || operation === Operation.AnswerInConversation || operation === Operation.Repair
 
+// "Nothing more is worth reading" ends an exploration that only gathers. It looks like an answer in the conversation and is none.
 const NOTHING = /^\s*\{\s*"results"\s*:\s*\[\s*\]\s*\}\s*$/
-const Said = z.object({ content: z.string().default("") })
+const Started = z.object({ callId: z.string(), operation: z.string() })
+const Ended = z.object({ callId: z.string(), output: z.object({ content: z.string() }) })
+function endingsIn(events: RunRecord["units"][number]["events"]): boolean[] {
+  const empty = new Set(events.flatMap(({ name, data }) => (name === "call.ended" ? (Ended.safeParse(data).data ?? []) : [])).filter(({ output }) => NOTHING.test(output.content)).map(({ callId }) => callId))
+  return events.flatMap(({ name, data }) => (name === "call.started" ? (Started.safeParse(data).data ?? []) : [])).filter(({ operation }) => operation.startsWith("model.")).map(({ callId }) => empty.has(callId))
+}
 function measure(record: RunRecord) {
   const units = record.units.map(auditUnit)
-  // The words "nothing more to read" end an exploration and are no answer.
-  const empty = count(record.units.flatMap(({ events }) => events), ({ name, data }) => name === "call.ended" && NOTHING.test(Said.safeParse((data as { output?: unknown }).output).data?.content ?? ""))
-  const calls = units.flatMap(({ calls }) => calls).filter(({ operation }) => operation !== Operation.Embedding)
-  const answers = calls.filter(isAnswer)
-  const exploring = calls.filter(call => !isAnswer(call))
+  const known = units.flatMap(({ calls }, unit) => {
+    const endings = endingsIn(record.units[unit]!.events)
+    return calls.map((call, position) => ({ call, isEnding: endings[position]! }))
+  }).filter(({ call }) => call.operation !== Operation.Embedding)
+  const calls = known.map(({ call }) => call)
+  const answers = known.filter(({ call, isEnding }) => isResult(call) && !isEnding).map(({ call }) => call)
+  const exploring = calls.filter(call => !answers.includes(call))
   const total = (own: Call[], field: "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens") => add(own.map(({ usage }) => usage?.[field] ?? 0))
   const cents = (own: Call[], isCold = false) => 100 * add(own.flatMap(({ usage }) => (usage ? [add(Object.values(costOf(isCold ? { ...usage, cachedInputTokens: 0 } : usage, price) ?? {}))] : [])))
   const results = record.units.flatMap(({ events, seeds }) => {
@@ -53,7 +61,7 @@ function measure(record: RunRecord) {
   return {
     scenario: record.scenario, repeat: record.repeat, seeds: results.length, calls: calls.length, rounds: add(units.map(({ ending }) => ending?.rounds ?? 0)),
     input, cached, uncached: input - cached, output, reasoning: total(calls, "reasoningTokens"), visible: output - total(calls, "reasoningTokens"), raw: input + output, adjusted: input - cached + cached / 50 + output, priced: input - cached + cached / 50 + 4 * output,
-    exploringReasoning: total(exploring, "reasoningTokens"), exploringOutput: total(exploring, "outputTokens"), exploringCents: cents(exploring), exploringCalls: exploring.length, answerReasoning: total(answers, "reasoningTokens"), answerOutput: total(answers, "outputTokens"), answerInput: total(answers, "inputTokens"), answerCents: cents(answers), answerCalls: answers.length, empty,
+    exploringReasoning: total(exploring, "reasoningTokens"), exploringOutput: total(exploring, "outputTokens"), exploringCents: cents(exploring), exploringCalls: exploring.length, answerReasoning: total(answers, "reasoningTokens"), answerOutput: total(answers, "outputTokens"), answerInput: total(answers, "inputTokens"), answerCents: cents(answers), answerCalls: answers.length,
     cents: cents(calls), coldCents: cents(calls, true), seconds: Math.max(...record.units.map(({ ms }) => ms)) / 1000,
     withoutUsage: count(calls, ({ usage }) => usage === null), repairs: count(calls, ({ operation }) => operation === Operation.Repair), cutOff: count(calls, ({ cutOff }) => cutOff), retries: count(calls, ({ isRetry }) => isRetry),
     lost, completed: results.length - lost, unresolved: count(results, result => result?.status === SeedStatus.Unresolved) - count(results, result => result?.status === SeedStatus.Unresolved && LOST.test(result.reason ?? "")),
@@ -138,7 +146,7 @@ const summary = Object.fromEntries([...arms].toSorted(([a], [b]) => Number(b ===
     used: { overTheTokenLimit: configured ? count(measured, run => limitOf(run) > configured.tokens) : null, refused: add(measured.map(({ separated }) => separated?.used.refused ?? 0)) },
     ends: Object.fromEntries([...Map.groupBy(measured, ({ stopped }) => stopped)].map(([why, runs]) => [why, runs.length])),
     answersEnded: Object.fromEntries([...Map.groupBy(measured.flatMap(({ separated }) => separated?.answers ?? []), ({ ending }) => ending)].map(([why, all]) => [why, all.length])), repairsSkipped: count(measured, ({ separated }) => separated?.repairSkipped ?? false),
-    completion: { seeds: total("seeds"), lost: total("lost"), runsWithLoss: count(measured, ({ lost }) => lost > 0), unresolved: total("unresolved"), cutOff: total("cutOff"), repairs: total("repairs"), retries: total("retries"), timeouts: count(measured, ({ error }) => error?.startsWith("timeout") ?? false), withoutUsage: total("withoutUsage"), answerCalls: total("answerCalls") - total("empty") },
+    completion: { seeds: total("seeds"), lost: total("lost"), runsWithLoss: count(measured, ({ lost }) => lost > 0), unresolved: total("unresolved"), cutOff: total("cutOff"), repairs: total("repairs"), retries: total("retries"), timeouts: count(measured, ({ error }) => error?.startsWith("timeout") ?? false), withoutUsage: total("withoutUsage"), answerCalls: total("answerCalls") },
     cost: { cacheShare: total("cached") / total("input"), centsPerPass: total("cents") / Math.max(1, quality.pass), centsPerSeed: total("cents") / Math.max(1, total("completed")), shareToMatchReference: name === values.reference ? null : sharesFor(measured, reference.measured) },
     perRun: Object.fromEntries(NUMBERS.map(field => [field, describe(measured.map(run => run[field]))])),
     weighed: weigh(own), answerReasoning: ratio("answerReasoning"), exploringReasoning: ratio("exploringReasoning"),
