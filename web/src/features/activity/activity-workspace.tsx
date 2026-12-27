@@ -356,9 +356,7 @@ function ActivityRow({
                 onClick={() => onInspectBelief(ref)}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 font-mono text-[11px] font-medium text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
               >
-                <span>
-                  {displayId("B", ref.belief_id)}@{ref.revision}
-                </span>
+                <span>{displayId("B", ref.belief_id)}</span>
               </button>
             ))}
             {event.intake && (

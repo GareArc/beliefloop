@@ -177,7 +177,7 @@ export function CommandSearchModal() {
       return {
         id: `belief:${beliefKey(item.ref)}`,
         section: "belief",
-        code: `${item.displayId}@${item.ref.revision}`,
+        code: item.displayId,
         title: item.claim,
         caption: `${item.subject} · ${item.aspect}`,
         badge: item.state === "retired" ? <span className="rounded bg-inset px-1.5 py-0.5 text-[10px] font-medium text-retired">Retired</span> : undefined,
