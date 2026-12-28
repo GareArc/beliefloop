@@ -104,7 +104,14 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
         if (current.version > 0) return current.secrets[name] ?? null
         return providers.get(name)?.variables.map(variable => inEnvironment.get(variable)).find(value => value !== undefined) ?? null
       },
-      priceOf: (model, profile = "") => (Object.hasOwn(current.values.prices, model) ? current.values.prices[model]! : (selection.profiles.get(profile)?.listed?.price ?? null)),
+      // By the model that answered. Another one than was asked for has no price that anybody entered, so none is guessed. The
+      // provider's own price is for the model that was asked for, whatever name it answers with, and one of an Admin replaces it.
+      priceOf(model, name = "") {
+        const { prices } = current.values
+        const entered = (each: string) => (Object.hasOwn(prices, each) ? prices[each]! : null)
+        const { profile, listed } = selection.profiles.get(name) ?? {}
+        return entered(model) ?? (profile && listed?.price ? (entered(`${profile.provider}/${profile.model}`) ?? listed.price) : null)
+      },
       problemOf(role) {
         const { profile } = selection.roleOf(role)
         if (!profile) return { role, code: "profile_missing" }

@@ -37,13 +37,15 @@ const answered = (model: string, usage: object = {}) => Response.json({ model, c
 
 let models = OPENROUTER_MODELS
 let failure: number | null = null
+// The name in its answers. Null: the one it was asked for.
+let answersAs: string | null = null
 const openRouter = startServer(({ path, key, body }) => {
   if (failure) return Response.json({ error: { code: failure, message: "kestrel says no" } }, { status: failure })
   if (key !== `Bearer ${ROUTER_KEY}` && key !== `Bearer ${OTHER_KEY}`) return Response.json({ error: { code: 401, message: "No auth credentials found" } }, { status: 401 })
   if (path === "GET /api/v1/key") return Response.json({ data: { label: "sk-or-…", usage: 1, limit: null, limit_remaining: null, is_free_tier: false } })
   // Each account sees what its own settings allow.
   if (path === "GET /api/v1/models/user") return Response.json({ data: key === `Bearer ${ROUTER_KEY}` ? models : models.slice(0, 1) })
-  if (path === "POST /api/v1/chat/completions") return answered(body.model, { cost: 0.00021, prompt_tokens_details: { cached_tokens: 0 } })
+  if (path === "POST /api/v1/chat/completions") return answered(answersAs ?? body.model, { cost: 0.00021, prompt_tokens_details: { cached_tokens: 0 } })
   return new Response(null, { status: 404 })
 })
 const local = startServer(({ path, body }) => (path === "GET /v1/models" ? Response.json({ object: "list", data: [{ id: "qwen3:8b" }] }) : answered(body.model)))
@@ -67,7 +69,7 @@ let told: string[] = []
 const clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z"))
 beforeEach(async () => {
   for (const { seen } of SERVERS) seen.length = 0
-  ;[models, failure, open, told] = [OPENROUTER_MODELS, null, [], []]
+  ;[models, failure, answersAs, open, told] = [OPENROUTER_MODELS, null, null, [], []]
   database = await createEmptyDatabase()
 })
 afterEach(async () => {
@@ -363,4 +365,14 @@ test("one odd entry spoils neither the list nor the prices", async () => {
   expect(found[1]).toMatchObject({ price: null, endsOn: null, inputModalities: ["text"] })
   await process.update(1, { profiles: profile(second.id) })
   expect((await process.prices()).reported).toEqual([])
+})
+
+test("the price of an Admin comes before the one of the provider, also when the answer has a dated name", async () => {
+  answersAs = "qwen/qwen3.5-flash-20260224"
+  const process = await start()
+  const { version } = await process.update(0, { ...ADDED, profiles: profile("qwen/qwen3.5-flash"), generation: "main" })
+  await process.resume()
+  expect((await process.ask()).ended.model).toMatchObject({ model: `openrouter/${answersAs}`, estimatedCost: 0.00014 })
+  await process.send("PATCH", `${PATH}/prices`, { expectedVersion: version, prices: { "openrouter/qwen/qwen3.5-flash": { inputUsdPerMillion: 10, cachedInputUsdPerMillion: null, outputUsdPerMillion: 0 } } })
+  expect((await process.ask()).ended.model.estimatedCost).toBe(0.01)
 })

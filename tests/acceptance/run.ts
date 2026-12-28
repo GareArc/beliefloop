@@ -287,7 +287,7 @@ async function dynamicSettings(): Promise<void> {
     equal("a removal while it is used", (await ana.refused("updateModelSettings", { body: { expectedVersion: active.version, providers: { openrouter: null } } })).code, "invalid_input")
     await ana.call("updateModelSettings", { body: { expectedVersion: active.version, roles: { provider: null }, profiles: { routed: null }, providers: { openrouter: null } } })
     equal("after the removal", await readOne("eighth.md"), { key: 1, model: ACCEPTANCE.models[0] })
-    const line = (await ana.call("getModelUsage")).lines.find(({ model }) => model === `openrouter/${ACCEPTANCE.routedModel}`)
+    const line = (await ana.call("getModelUsage")).lines.find(({ model }) => model.startsWith("openrouter/"))
     holds("the usage and its estimate stay", line && line.calls >= 1 && line.estimatedCostUsd!.known! > 0)
   })
 }
