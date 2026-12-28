@@ -24,7 +24,7 @@ else console.log(ticket?.finding.question)
 | To | Do |
 |---|---|
 | Set the address, headers or `fetch` once | `createClient({ baseUrl, headers, fetch })`. Without `client` a function calls the origin of the page. `client.setConfig` changes that one |
-| Sign in | In a browser nothing: it sends the session cookie to the same origin. Elsewhere, `createClient({ baseUrl, auth: () => session })` sends that value as the cookie. The four steps of the sign-in and setup that answer with a redirect are for the browser to navigate to and not for a call. [How the sign-in works](../docs/frontend-handoff.md#sign-in-roles-and-errors) |
+| Sign in | In a browser nothing: it sends the session cookie to the same origin. Elsewhere, send it yourself: `createClient({ baseUrl, headers: { Cookie: "beliefloop_session=…" } })`. Do not use `auth` for it: that leaves out the operations that need no session, so `signOut` would answer 204 and end nothing. The four steps of the sign-in and setup that answer with a redirect are for the browser to navigate to and not for a call. [How the sign-in works](../docs/frontend-handoff.md#sign-in-roles-and-errors) |
 | Handle a refusal | `error` is the body of the contract. With `throwOnError: true` it is thrown instead, and `data` is always there |
 | Tell a lost connection | `response` is undefined, and `error` is what `fetch` threw. A proxy that answers something else than JSON gives its text as `error` |
 | Cancel | Pass `signal`. The `error` is then an `AbortError` |

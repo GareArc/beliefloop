@@ -1,6 +1,6 @@
 // What somebody outside this repository writes. `package.test.ts` copies this file and `openapi/` to an empty folder,
 // compiles both and runs this. Each `@ts-expect-error` fails there as soon as the types allow what it marks.
-import { addComment, askAssistant, type AskAssistantData, type AssistantEvent, createClient, createConfig, getAnalyticsOverview, getTicket, listFindings, type NotShown, type TicketDetail, updateWorkspace } from "@beliefloop/api"
+import { addComment, askAssistant, type AskAssistantData, type AssistantEvent, createClient, createConfig, getAnalyticsOverview, getTicket, listFindings, type NotShown, signOut, type TicketDetail, updateWorkspace } from "@beliefloop/api"
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false
 const equal = <A, B>(_: Equal<A, B>) => undefined
@@ -8,8 +8,7 @@ const equal = <A, B>(_: Equal<A, B>) => undefined
 const seen: string[] = []
 const client = createClient(createConfig({
   baseUrl: "https://beliefs.example.com/base",
-  auth: () => "session-1",
-  headers: { "X-Trace": "1" },
+  headers: { Cookie: "beliefloop_session=session-1", "X-Trace": "1" },
   fetch: (async (request: Request) => {
     seen.push(`${request.method} ${request.url} ${request.headers.get("X-Trace")} ${request.headers.get("Cookie")} ${await request.text()}`)
     return Response.json({ error: { code: "conflict", message: "Changed", retryable: false } }, { status: 409 })
@@ -35,6 +34,7 @@ equal<typeof response, Response | undefined>(true)
 await listFindings({ client, query: { status: "open", limit: 20, unread: "true" } })
 await addComment({ client, path: { ticketId: "1" }, body: { text: "Hello" } })
 await updateWorkspace({ client, body: { expectedVersion: 1, name: "New" } })
+await signOut({ client, body: {} })
 void (async () => {
   const { data } = await getTicket({ client, path: { ticketId: "1" }, throwOnError: true })
   equal<typeof data, TicketDetail>(true)

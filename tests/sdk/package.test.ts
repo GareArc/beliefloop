@@ -48,6 +48,7 @@ test("its functions run there, with the address, the headers and the `fetch` of 
       "GET https://beliefs.example.com/base/api/findings?status=open&limit=20&unread=true 1 beliefloop_session=session-1 ",
       'POST https://beliefs.example.com/base/api/tickets/1/comments 1 beliefloop_session=session-1 {"text":"Hello"}',
       'PATCH https://beliefs.example.com/base/api/workspace 1 beliefloop_session=session-1 {"expectedVersion":1,"name":"New"}',
+      "POST https://beliefs.example.com/base/api/auth/logout 1 beliefloop_session=session-1 {}",
       "GET https://beliefs.example.com/base/api/tickets/1 1 beliefloop_session=session-1 ",
       'POST https://beliefs.example.com/base/api/me/assistant/conversations/1/messages 1 beliefloop_session=session-1 {"text":"Is there a limit?"}',
     ],
