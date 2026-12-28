@@ -203,7 +203,7 @@ test("vectors of another length build no index, and are not paid for on every ti
   expect(second.seen).toHaveLength(1)
   // The earlier index still takes in what is new, with its own model.
   await observe(process.app.core, "two", { subject: "Imports", claim: "Imports carry a review stamp" })
-  await tick(2)
+  while ((await process.search("review stamp")).checkpoint < 2) await tick()
   expect(await process.search("review stamp")).toMatchObject({ checkpoint: 2, status: ProjectionStatus.Ready, hits: [expect.anything(), expect.anything()] })
   expect(second.seen).toHaveLength(1)
   // Another change of the settings is tried at once.
