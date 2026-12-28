@@ -254,7 +254,7 @@ function DocumentVersionDrawer({
               onInspectBelief={ref => pushInspect({ type: "belief", ref })}
               onOpenFinding={ticketId => {
                 onClose()
-                void navigate({ to: "/findings", search: { ticket: ticketId } })
+                void navigate({ to: "/findings/$ticketId", params: { ticketId } })
               }}
             />
           </>
