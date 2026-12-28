@@ -1,6 +1,7 @@
 import { type ActionBy, OperationalState, Permission, type SystemStatus } from "@contracts/http"
 import { Link } from "@tanstack/react-router"
-import { AlertCircle, AlertTriangle, ChevronDown, ChevronUp, Loader2, SlidersHorizontal } from "lucide-react"
+import { AlertCircle, AlertTriangle, ArrowRight, Loader2, SlidersHorizontal } from "lucide-react"
+import { Popover } from "radix-ui"
 import { useState } from "react"
 import { useApiQuery } from "@/api/hooks"
 import { OperationalStateBadge } from "@/components/domain/badges"
@@ -84,8 +85,18 @@ function collectStatusItems(status: SystemStatus, canManageSources: boolean): St
   return items
 }
 
-export function SystemStatusBar() {
-  const [expanded, setExpanded] = useState(false)
+export function SystemStatusPill({
+  compact = false,
+  side = "top",
+  align = "start",
+  onNavigate,
+}: {
+  compact?: boolean
+  side?: "top" | "bottom"
+  align?: "start" | "end"
+  onNavigate?: () => void
+}) {
+  const [open, setOpen] = useState(false)
   const { data: session } = useApiQuery("getSession")
   const { data: status } = useApiQuery("getStatus", undefined, { enabled: Boolean(session) })
 
@@ -95,109 +106,126 @@ export function SystemStatusBar() {
   const items = collectStatusItems(status, canManageSources)
   if (items.length === 0) return null
 
-  const severity: "failed" | "degraded" | "running" = items.some(item => item.state === OperationalState.Failed)
-    ? "failed"
-    : items.some(item => item.state === OperationalState.Unconfigured || item.state === OperationalState.Degraded)
-      ? "degraded"
-      : "running"
+  const hasFailed = items.some(item => item.state === OperationalState.Failed)
+  const hasDegraded = items.some(item => item.state === OperationalState.Unconfigured || item.state === OperationalState.Degraded)
+  const hasRunning = items.some(item => item.state === OperationalState.Running)
 
-  const LeadIcon =
-    severity === "failed"
-      ? AlertCircle
-      : severity === "degraded"
-        ? AlertTriangle
-        : items.some(i => i.state === OperationalState.Running)
-          ? Loader2
-          : SlidersHorizontal
-  const primary = items[0]
+  const severity: "failed" | "degraded" | "running" = hasFailed ? "failed" : hasDegraded ? "degraded" : "running"
+  const LeadIcon = severity === "failed" ? AlertCircle : severity === "degraded" ? AlertTriangle : hasRunning ? Loader2 : SlidersHorizontal
+
+  const pillLabel = severity === "failed" ? "Failed" : severity === "degraded" ? "Degraded" : hasRunning ? "Running" : "Waiting"
+  const ariaLabel = `System status: ${pillLabel} (${items.length} ${items.length === 1 ? "item" : "items"})`
 
   return (
-    <section
-      aria-label="System status"
-      className={cn(
-        "flex-none border-b border-hairline text-xs",
-        severity === "failed"
-          ? "bg-[color-mix(in_srgb,var(--red-bg)_50%,var(--background))]"
-          : severity === "degraded"
-            ? "bg-[color-mix(in_srgb,var(--difference-soft)_42%,var(--background))]"
-            : "bg-inset",
-      )}
-    >
-      <div className="flex min-h-9 items-center gap-2.5 px-4 py-1.5">
-        <LeadIcon
-          aria-hidden="true"
-          className={cn(
-            "size-3.5 flex-none",
-            severity === "failed" && "text-destructive",
-            severity === "degraded" && "text-warning",
-            severity === "running" && "text-purple",
-            severity === "running" && items.some(i => i.state === OperationalState.Running) && "animate-spin",
-          )}
-        />
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
-          {primary && (
-            <>
-              <span className="font-medium text-foreground">{primary.label}:</span>
-              <span className="text-secondary-text">{primary.reason}</span>
-              {primary.detail && <span className="text-muted-foreground">({primary.detail})</span>}
-              {primary.until && (
-                <span className="text-muted-foreground">
-                  · resumes <RelativeTime value={primary.until} compact />
-                </span>
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger asChild>
+        {compact ? (
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            title={ariaLabel}
+            className={cn(
+              "relative inline-flex size-8 flex-none cursor-pointer items-center justify-center rounded-[var(--radius)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+              severity === "failed" && "text-destructive hover:bg-red-bg/60",
+              severity === "degraded" && "text-warning hover:bg-difference-soft/70",
+              severity === "running" && "text-purple hover:bg-hover",
+            )}
+          >
+            <LeadIcon aria-hidden="true" className={cn("size-4", severity === "running" && hasRunning && "animate-spin")} strokeWidth={1.9} />
+            <span
+              aria-hidden="true"
+              className={cn(
+                "absolute top-1.5 right-1.5 size-1.5 rounded-full",
+                severity === "failed" && "bg-destructive",
+                severity === "degraded" && "bg-warning",
+                severity === "running" && "bg-purple",
               )}
-            </>
-          )}
-          {items.length > 1 && <span className="text-muted-foreground">+{items.length - 1} more</span>}
-        </div>
+            />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label={ariaLabel}
+            title="View system status"
+            className={cn(
+              "inline-flex min-h-8 max-w-full flex-none cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+              severity === "failed" && "bg-[color-mix(in_srgb,var(--red-bg)_85%,transparent)] text-destructive hover:bg-red-bg data-[state=open]:bg-red-bg",
+              severity === "degraded" &&
+                "bg-[color-mix(in_srgb,var(--difference-soft)_85%,transparent)] text-warning hover:bg-difference-soft data-[state=open]:bg-difference-soft",
+              severity === "running" && "bg-navhover text-secondary-text hover:bg-selected hover:text-purple data-[state=open]:bg-selected",
+            )}
+          >
+            <LeadIcon aria-hidden="true" className={cn("size-3.5 flex-none", severity === "running" && hasRunning && "animate-spin")} strokeWidth={1.9} />
+            <span className="truncate">{pillLabel}</span>
+            {items.length > 1 && <span className="rounded-full bg-background/70 px-1.5 py-0.2 text-[11px] font-semibold tabular-nums">{items.length}</span>}
+          </button>
+        )}
+      </Popover.Trigger>
 
-        <button
-          type="button"
-          onClick={() => setExpanded(prev => !prev)}
-          aria-expanded={expanded}
-          className="inline-flex flex-none cursor-pointer items-center gap-1 rounded-[5px] px-2 py-0.5 font-medium text-muted-foreground hover:bg-hover hover:text-foreground"
+      <Popover.Portal>
+        <Popover.Content
+          side={side}
+          align={align}
+          sideOffset={8}
+          collisionPadding={12}
+          className="z-120 flex w-[min(368px,calc(100vw-24px))] flex-col overflow-hidden rounded-[12px] border border-hairline bg-card text-foreground shadow-[var(--shadow-float)] animate-[bl-appear_var(--motion)_ease-out]"
         >
-          <span>{expanded ? "Hide details" : "Details"}</span>
-          {expanded ? <ChevronUp aria-hidden="true" className="size-3.5" /> : <ChevronDown aria-hidden="true" className="size-3.5" />}
-        </button>
-      </div>
+          <div className="flex items-center justify-between gap-2 border-b border-hairline-subtle px-4 py-2.5">
+            <span className="text-xs font-semibold text-foreground">System status</span>
+            <span className="rounded-full bg-inset px-2 py-0.5 text-[11px] font-medium text-muted-foreground tabular-nums">
+              {items.length} active {items.length === 1 ? "item" : "items"}
+            </span>
+          </div>
 
-      {expanded && (
-        <div className="border-t border-hairline-subtle bg-background/80 px-4 py-2.5">
-          <ul className="divide-y divide-hairline-subtle">
+          <ul className="bl-scroll max-h-[min(360px,55dvh)] divide-y divide-hairline-subtle overflow-y-auto px-4">
             {items.map(item => (
-              <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2 first:pt-0 last:pb-0">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="font-medium text-foreground">{item.label}</span>
+              <li key={item.id} className="flex flex-col gap-1.5 py-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-foreground">{item.label}</span>
                   <OperationalStateBadge state={item.state} />
-                  <span className="text-secondary-text">{item.reason}</span>
-                  {item.detail && <span className="text-muted-foreground">· {item.detail}</span>}
+                </div>
+                <p className="text-xs leading-relaxed text-secondary-text">
+                  {item.reason}
+                  {item.detail && <span className="text-muted-foreground"> · {item.detail}</span>}
                   {item.until && (
                     <span className="text-muted-foreground">
+                      {" "}
                       · resumes <RelativeTime value={item.until} compact />
                     </span>
                   )}
-                </div>
-                <div className="flex items-center gap-2">
-                  {item.actionText && (
-                    <span className="text-muted-foreground">
-                      {item.actionBy ? `${ACTION_BY_LABELS[item.actionBy]}: ` : ""}
-                      {item.actionText}
-                    </span>
-                  )}
-                  {item.actionRoute && (
-                    <Link to={item.actionRoute} className="font-medium text-purple underline-offset-2 hover:underline" onClick={() => setExpanded(false)}>
-                      Open
-                    </Link>
-                  )}
-                </div>
+                </p>
+                {(item.actionText || item.actionRoute) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11px]">
+                    {item.actionText && (
+                      <span className="text-muted-foreground">
+                        {item.actionBy ? `${ACTION_BY_LABELS[item.actionBy]}: ` : ""}
+                        {item.actionText}
+                      </span>
+                    )}
+                    {item.actionRoute && (
+                      <Link
+                        to={item.actionRoute}
+                        onClick={() => {
+                          setOpen(false)
+                          onNavigate?.()
+                        }}
+                        className="ml-auto inline-flex items-center gap-1 font-medium text-purple hover:underline"
+                      >
+                        <span>Open</span>
+                        <ArrowRight aria-hidden="true" className="size-3" />
+                      </Link>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
-          <p className="mt-2 border-t border-hairline-subtle pt-2 text-[0.7rem] text-muted-foreground">
+
+          <p className="border-t border-hairline-subtle bg-inset px-4 py-2 text-[11px] leading-relaxed text-muted-foreground">
             Status reflects recorded server operations only. Private review disposition is withheld, and an idle system does not prove agreement.
           </p>
-        </div>
-      )}
-    </section>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
