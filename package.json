@@ -27,7 +27,7 @@
     "format:web": "oxfmt -c web/.oxfmtrc.json --write web",
     "format:web:check": "oxfmt -c web/.oxfmtrc.json --check web",
     "test": "bun test tests/unit tests/contract tests/sdk",
-    "test:integration": "docker compose up --detach --wait db && bun test tests/integration",
+    "test:integration": "docker compose --project-name beliefloop-test --file compose.yaml --file compose.test.yaml up --detach --wait db && bun test tests/integration",
     "db:generate": "drizzle-kit generate",
     "db:generate:memory": "drizzle-kit generate --config drizzle-memory.config.ts",
     "eval:retrieval": "bun scripts/eval-retrieval.ts",

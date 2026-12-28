@@ -58,7 +58,7 @@ Install Bun per [package.json](package.json), Docker and Python 3. Run `bun inst
 - [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `docker compose up -d --wait db` before `bun run start`.
 - [Paid work](docs/paid-work.md) · With credentials, startup, ingestion, maintenance, demos and live evals may spend money. Background limits do not stop all paid calls. Prefer [demo replay](evals/demo/README.md) for development.
 - [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` and `bun run dev:web`. Generate [OpenAPI and the SDK](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
-- Run `bun run check` without a database, then `bun run test:integration` for database paths. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
+- Run `bun run check` without a database, then `bun run test:integration` for database paths. Tests use `compose.test.yaml` and never the data of a deployment in `volumes/`. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
 - Generate Core and Memory migrations separately with `bun run db:generate --name <name>` and `bun run db:generate:memory --name <name>`.
 - Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Compare a change with its baseline [offline](evals/offline/README.md), without a key. Respect Gate 3 reserved captures and single-run restrictions.
 

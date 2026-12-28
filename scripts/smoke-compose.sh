@@ -3,7 +3,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" DB_PORT="${SMOKE_DB_PORT:-54329}"
+# With compose.test.yaml, so that it never touches the data of a deployment.
+export COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml}:compose.test.yaml"
+export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" TEST_DB_PORT="${SMOKE_DB_PORT:-54329}"
 # All that a new installation needs, with invented values. Nobody signs in here.
 export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters SETTINGS_ENCRYPTION_KEY=smoke-settings-key-of-32-characters
 export GOOGLE_CLIENT_ID='' GOOGLE_CLIENT_SECRET='' GOOGLE_ALLOWED_DOMAIN='' BOOTSTRAP_ADMIN_EMAIL=''

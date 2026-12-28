@@ -40,7 +40,7 @@ curl -fsS http://127.0.0.1:3000/readyz
 
 **A server for your team** needs HTTPS and a domain name: see [deployment](docs/deployment.md), which also covers roles, the setup of the workspace, backup and troubleshooting. Keep the ports of the app and the database on the loopback interface.
 
-Stop with `docker compose down` to keep the database volume. Adding `--volumes` deletes the data.
+Stop with `docker compose down`. The database stays in the folder `volumes/db/data`, and the next start goes on with it. Only deleting the folder deletes the data.
 
 ### Try a real change
 

@@ -136,14 +136,22 @@ An entry is one exact base URL with its path. There are no patterns, and a query
 
 Before production every installation starts empty. There is no upgrade from an earlier version. The first start sets both databases up, and a restart keeps all data.
 
+**Where the data is.** In `volumes/` beside `compose.yaml`, which Git ignores. `docker compose down` and `up` keep it, also with `--volumes`.
+
+| Folder | Content |
+|---|---|
+| `volumes/db/data` | PostgreSQL with both databases, Core and Memory |
+
+To move or copy the folder, stop the stack with `docker compose down` first, because a copy of a running database can be broken. On Linux the files belong to the user of the database in the container, so this needs `sudo`. Keep the `.env` with it: without its `SETTINGS_ENCRYPTION_KEY` the stored secrets cannot be read.
+
 **Backup.** `docker compose exec -T db pg_dump --username beliefloop --format custom beliefloop > beliefloop.dump`. It belongs to the version that wrote it. The Memory database needs none, because the server builds it again from this one.
 
 **"Another version of BeliefLoop set this database up, and this version cannot read or upgrade it. Nothing was changed."** The server found a database that an earlier or another version created. It changed and deleted nothing. If that is the Core database, the server does not start. If it is only the Memory database, the server starts without it, the log has `memory_unavailable`, and `/readyz` stays at 503. Two ways lead on:
 
-- *Start empty and keep the old data.* `docker compose down`, set another project name in `.env`, such as `COMPOSE_PROJECT_NAME=beliefloop2`, then `docker compose up --build --wait`. Compose creates a new volume, and the old one stays. With your own PostgreSQL, name an empty database in `DATABASE_URL` and another one in `MEMORY_DATABASE_URL`. Then do the [first setup](#5-first-setup).
+- *Start empty and keep the old data.* `docker compose down`, rename the folder `volumes`, for example to `volumes-old`, then `docker compose up --build --wait`. Docker creates a new folder, and the old one stays. With your own PostgreSQL, name an empty database in `DATABASE_URL` and another one in `MEMORY_DATABASE_URL`. Then do the [first setup](#5-first-setup).
 - *Keep working with the old data.* Run the version that wrote it.
 
-Nothing is ever deleted automatically. `docker compose down --volumes` deletes all data of the project for good. Use it only if you do not need them.
+Nothing is ever deleted automatically. To delete all data for good, run `docker compose down` and delete `volumes/`.
 
 ## 9. Another domain and a lost Admin
 
