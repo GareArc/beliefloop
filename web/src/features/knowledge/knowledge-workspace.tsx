@@ -218,7 +218,7 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
           <BeliefGraphExplorer
             rootBelief={graphRoot}
             availableBeliefs={items}
-            onSelectRootBelief={ref => void navigate({ to: "/knowledge", search: prev => ({ ...prev, belief: beliefKey(ref) }) })}
+            onSelectRootBelief={ref => void navigate({ to: "/knowledge/$beliefId", params: { beliefId: beliefKey(ref) } })}
           />
         ) : listQuery.isLoading ? (
           <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">

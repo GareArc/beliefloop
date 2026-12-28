@@ -164,7 +164,7 @@ export function BeliefGraphExplorer({
         return
       }
       case EntityKind.Ticket:
-        void navigate({ to: "/findings", search: { ticket: record.finding.id } })
+        void navigate({ to: "/findings/$ticketId", params: { ticketId: record.finding.id } })
         return
       case EntityKind.Judgment:
         pushInspect({ type: "analysis", operationId: record.judgment.operationId, ticketId: record.judgment.ticketIds[0] })
