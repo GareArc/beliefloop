@@ -5,6 +5,7 @@ import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Checkbox } from "@/components/ui/checkbox"
 import { ModelProvidersPanel } from "@/features/model-providers/model-providers-panel"
+import { ModelsAdvancedSection } from "@/features/settings/models-advanced-section"
 import { describeModelServerChanges } from "@/features/settings/settings-helpers"
 import { ConflictNotice, SettingsResetGroup } from "@/features/settings/settings-shared"
 import { useUiStore } from "@/store/ui"
@@ -67,6 +68,8 @@ export function ModelsSettingsSection() {
       <ConflictNotice changes={conflictChanges} onDismiss={() => setConflictChanges([])} />
 
       <ModelProvidersPanel />
+
+      {settings && <ModelsAdvancedSection settings={settings} readOnly={readOnly} onConflict={snapshot => void refreshAndShowConflict(snapshot)} />}
 
       {settings && !readOnly && (
         <SettingsResetGroup

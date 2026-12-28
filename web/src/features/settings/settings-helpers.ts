@@ -1,5 +1,6 @@
 import {
   type GitHubTokenOutcome,
+  type ModelProviderView,
   type ModelRole,
   type ModelSettings,
   OperationalState,
@@ -177,4 +178,28 @@ export function describeSignInServerChanges(previous: SignInSettings, latest: Si
     changes.push("Another Admin updated sign-in settings. Latest values loaded.")
   }
   return changes
+}
+
+export const MIN_REQUEST_BYTES = 1_024
+export const MAX_REQUEST_BYTES = 16 * 1024 * 1024
+
+export function isValidMaxRequestBytes(bytes: number): boolean {
+  return Number.isInteger(bytes) && bytes >= MIN_REQUEST_BYTES && bytes <= MAX_REQUEST_BYTES
+}
+
+export function formatBytesShort(bytes: number): string {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes % (1024 * 1024) === 0 ? 0 : 1)} MiB`
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KiB`
+  return `${bytes} B`
+}
+
+export function requiresKeepKeyConfirmation(provider: Pick<ModelProviderView, "canChangeBaseUrl" | "credential" | "baseUrl">, nextBaseUrl: string): boolean {
+  return provider.canChangeBaseUrl && provider.credential.isSet && nextBaseUrl !== provider.baseUrl
+}
+
+export function validateRuntimeValues(values: RuntimeSettingsValues): string | null {
+  if (values.investigation.inferredBeliefsPerHour > values.investigation.beliefsPerHour) {
+    return "Inferred Beliefs per hour cannot exceed total Beliefs per hour."
+  }
+  return null
 }
