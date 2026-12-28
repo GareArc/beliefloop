@@ -13,7 +13,13 @@ export type Connection = EmbeddingConnection & { structuredOutput: ModelLimits["
 // here. The gateways own limits, retries, the budget, the pause and Trace, so an implementation has none of them.
 //
 // Each type of model is one part, and each part has one gateway. A provider has the parts that it serves.
-export type ProviderAdapter = Omit<ProviderDefinition, "generation" | "embedding"> & { generation?: GenerationPart; embedding?: RemoteEmbeddingPart | KnownEmbeddings }
+export type ProviderAdapter = Omit<ProviderDefinition, "generation" | "embedding"> & {
+  generation?: GenerationPart
+  embedding?: RemoteEmbeddingPart | KnownEmbeddings
+  // How the key, and whatever else the vendor insists on, goes with the requests for `models` and `key`. Left out if it is a
+  // bearer token. `connect` leaves this to the SDK.
+  headersWith?(apiKey: string): Record<string, string>
+}
 
 export type GenerationPart = NonNullable<ProviderDefinition["generation"]> & {
   // Made anew for each physical call, so no key outlives a change of the settings. Every request has to go through `fetch`,

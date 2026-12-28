@@ -154,7 +154,7 @@ To offer such a vendor with its address and its models, add an entry to [presets
 
 For another protocol:
 
-1. Write one file in [providers/](../backend/src/infrastructure/models/providers/index.ts) with a `ProviderAdapter`: its ID and label, default name and address, and one part for each type of model that it serves. `generation` says what holds for all its models, and has `connect`, which returns a model of the AI SDK, and `readUsage`. Add `readCost` or `models`, the list of models, only if the vendor offers it. Without a list, a name is typed. `embedding` has a `connect` too, and says how many texts one call takes.
+1. Write one file in [providers/](../backend/src/infrastructure/models/providers/index.ts) with a `ProviderAdapter`: its ID and label, default name and address, and one part for each type of model that it serves. `generation` says what holds for all its models, and has `connect`, which returns a model of the AI SDK, and `readUsage`. Add `readCost` or `models`, the list of models, only if the vendor offers it. Without a list, a name is typed. If the list takes the key in another way than as a bearer token, say so with `headersWith`. `embedding` has a `connect` too, and says how many texts one call takes.
 2. Send every request through the `fetch` that `connect` receives.
 3. Add it to `PROVIDERS`.
 4. Run `bun test tests/unit/models`. [providers.test.ts](../backend/tests/unit/models/providers.test.ts) runs every registered provider through the same checks.

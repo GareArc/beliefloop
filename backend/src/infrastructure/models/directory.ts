@@ -64,9 +64,10 @@ export function createModelDirectory(providers: ProviderRegistry, { timeLimitMs 
     },
   }
 
-  async function ask({ baseUrl, apiKey }: Endpoint, path: string, signal: AbortSignal): Promise<Asked> {
+  async function ask({ adapter, baseUrl, apiKey }: Endpoint, path: string, signal: AbortSignal): Promise<Asked> {
     try {
-      const headers = { Accept: "application/json", ...(apiKey !== null && { Authorization: `Bearer ${apiKey}` }) }
+      const headersWith = providers.get(adapter)?.headersWith ?? bearer
+      const headers = { Accept: "application/json", ...(apiKey !== null && headersWith(apiKey)) }
       // A redirect would carry the key to another host.
       const response = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, { headers, redirect: "manual", signal })
       if (response.status === 200) return { outcome: CheckOutcome.Listed, httpStatus: 200, body: await readJson(response) }
@@ -78,6 +79,8 @@ export function createModelDirectory(providers: ProviderRegistry, { timeLimitMs 
     }
   }
 }
+
+const bearer = (apiKey: string): Record<string, string> => ({ Authorization: `Bearer ${apiKey}` })
 
 function outcomeOf(status: number): CheckOutcome {
   if (status === 401 || status === 403) return CheckOutcome.Refused

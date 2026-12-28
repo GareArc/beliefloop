@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
-import { createModelDirectory, PROVIDERS } from "../../../src/infrastructure/models"
+import { createModelDirectory, createProviderRegistry, PROVIDERS } from "../../../src/infrastructure/models"
+import { mockProvider } from "../../mock-provider"
 import { OPENROUTER_MODELS } from "../../openrouter-models"
 
 // SIMULATED OpenRouter and another provider on localhost.
@@ -115,4 +116,21 @@ test("one model is described from the list, also one that writes no text, which 
 test.each([["no list", { models: [] }], ["an error in a successful answer", { error: { code: 502, message: "kestrel" } }], ["text", "hello"]])("%s is no list", async (_, body) => {
   listAnswer = () => Response.json(body)
   expect(await directory().list(at())).toMatchObject({ outcome: "no_list", httpStatus: 200, models: null })
+})
+
+test("a provider can send its key in a way of its own, and then no bearer token goes out", async () => {
+  let received = new Headers()
+  await using vendor = Bun.serve({
+    port: 0,
+    fetch({ headers }) {
+      received = headers
+      return headers.get("x-api-key") === "sk-own" ? Response.json([{ id: "own-model" }]) : new Response(null, { status: 401 })
+    },
+  })
+  const models = { ...PROVIDERS.get("openrouter")!.models!, path: "/models", read: (body: unknown) => PROVIDERS.get("openrouter")!.models!.read({ data: body }) }
+  const provider = { ...mockProvider().provider, models, headersWith: (apiKey: string) => ({ "x-api-key": apiKey, "x-version": "2" }) }
+  const own = createModelDirectory(createProviderRegistry([provider]))
+  expect(await own.check({ adapter: "mock", baseUrl: vendor.url.origin, apiKey: "sk-own" })).toMatchObject({ outcome: "listed", isKeyValid: true, models: [{ id: "own-model" }] })
+  expect([received.get("x-version"), received.get("authorization")]).toEqual(["2", null])
+  expect(await own.check({ adapter: "mock", baseUrl: vendor.url.origin, apiKey: "sk-other" })).toMatchObject({ outcome: "refused", isKeyValid: false })
 })
