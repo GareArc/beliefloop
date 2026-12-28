@@ -27,7 +27,7 @@ export function Note({ tone, title, children }: { tone: Tone; title: ReactNode; 
 export function OutcomeNote({ outcome, isKeyValid, children }: { outcome: ModelCheckOutcome; isKeyValid: boolean | null; children?: ReactNode }) {
   const { title, detail, tone } = OUTCOME_LABELS[outcome]
   return (
-    <Note tone={tone} title={isKeyValid && outcome === "listed" ? "Connected, and the key is valid" : title}>
+    <Note tone={tone} title={isKeyValid && outcome === "listed" ? "Connected — API key verified" : title}>
       <p>{detail}</p>
       {children}
     </Note>

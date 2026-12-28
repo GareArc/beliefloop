@@ -185,10 +185,10 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           )}
           {canManageWorkspace && (
             <DropdownItem asChild onSelect={closeMobile}>
-              <Link to="/settings/models">
+              <Link to="/settings">
                 <Settings aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
-                <span className="flex min-w-0 flex-1 items-center gap-2">Models</span>
-                {isRouteActive(pathname, "/settings/models") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+                <span className="flex min-w-0 flex-1 items-center gap-2">Settings</span>
+                {isRouteActive(pathname, "/settings") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}

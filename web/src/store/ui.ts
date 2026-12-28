@@ -17,10 +17,19 @@ export type ToastAction = {
   onClick: () => void
 }
 
+export type ToastTone = "success" | "error"
+
 export type ToastItem = {
   id: number
   message: string
+  tone?: ToastTone
   action?: ToastAction
+}
+
+function errorMessageOf(error: unknown, fallback: string): string {
+  if (error instanceof Error && error.message.trim()) return error.message
+  if (typeof error === "string" && error.trim()) return error
+  return fallback
 }
 
 type UiState = {
@@ -45,6 +54,7 @@ type UiState = {
   clearInspect: () => void
   setActiveModal: (modal: ActiveModal) => void
   showToast: (message: string, action?: ToastAction) => void
+  showErrorToast: (error: unknown, fallback?: string) => void
   dismissToast: () => void
 }
 
@@ -96,7 +106,9 @@ export const useUiStore = create<UiState>()(
       popInspect: () => set(state => ({ inspectStack: state.inspectStack.slice(0, -1) })),
       clearInspect: () => set({ inspectStack: [] }),
       setActiveModal: activeModal => set({ activeModal }),
-      showToast: (message, action) => set({ toast: { id: ++toastSerial, message, action } }),
+      showToast: (message, action) => set({ toast: { id: ++toastSerial, message, tone: "success", action } }),
+      showErrorToast: (error, fallback = "Action failed. Please try again.") =>
+        set({ toast: { id: ++toastSerial, message: errorMessageOf(error, fallback), tone: "error" } }),
       dismissToast: () => set({ toast: null }),
     }),
     {

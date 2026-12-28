@@ -1,13 +1,16 @@
 import { type ModelProviderCheck, type ModelProviderView, type ModelRole, type ModelSettings, WAITING_FOR_START } from "@beliefloop/contracts/http"
-import { AlertTriangle, Loader2, Plus } from "lucide-react"
+import { Link } from "@tanstack/react-router"
+import { AlertTriangle, ArrowRight, KeyRound, Loader2, MoreHorizontal, PlugZap, Plus, Search as SearchIcon, SlidersHorizontal, Trash2 } from "lucide-react"
 import { type ReactNode, useState } from "react"
 import { uniqueBy, useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Dropdown, DropdownItem, DropdownSeparator } from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip } from "@/components/ui/tooltip"
 import { AddProviderDialog } from "@/features/model-providers/add-provider-dialog"
 import { ChooseModelDialog, ModelFacts } from "@/features/model-providers/choose-model-dialog"
 import { ChooseSearchModelDialog } from "@/features/model-providers/choose-search-model-dialog"
@@ -24,6 +27,7 @@ import {
   usersOf,
 } from "@/features/model-providers/model-choice"
 import { Note, OutcomeNote } from "@/features/model-providers/outcome-note"
+import { ReadOnlyEncryptionBanner, SettingsGroup } from "@/features/settings/settings-shared"
 import { useUiStore } from "@/store/ui"
 
 // Which providers there are, which model each task has, and whether paid work runs. It holds the whole way from a key to an
@@ -46,17 +50,12 @@ export function ModelProvidersPanel() {
   const choosing = settings.providers.find(({ name }) => name === choosingAt)
 
   return (
-    <div className="flex flex-col gap-7">
-      {!settings.canChange && (
-        <Note tone="unsure" title="Read-only">
-          The operator has not set <code className="font-mono">SETTINGS_ENCRYPTION_KEY</code>, so no key can be stored and nothing can be changed here.
-        </Note>
-      )}
+    <div className="flex flex-col gap-6">
+      {!settings.canChange && <ReadOnlyEncryptionBanner />}
       <PaidWork settings={settings} />
 
-      <Section
+      <SettingsGroup
         title="Providers"
-        description="Where models run. Each has its own key."
         action={
           settings.canChange && (
             <Button size="sm" onClick={() => setAdding(true)}>
@@ -66,10 +65,12 @@ export function ModelProvidersPanel() {
           )
         }
       >
-        {settings.providers.map(provider => (
-          <ProviderRow key={provider.name} settings={settings} provider={provider} onChooseModel={() => setChoosingAt(provider.name)} />
-        ))}
-      </Section>
+        <div className="divide-y divide-hairline-subtle">
+          {settings.providers.map(provider => (
+            <ProviderRow key={provider.name} settings={settings} provider={provider} onChooseModel={() => setChoosingAt(provider.name)} />
+          ))}
+        </div>
+      </SettingsGroup>
 
       <Roles settings={settings} />
       <Search settings={settings} />
@@ -89,72 +90,53 @@ export function ModelProvidersPanel() {
   )
 }
 
-function Section({ title, description, action, children }: { title: string; description: string; action?: ReactNode; children: ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-0.5">
-          <h2 className="text-sm font-semibold tracking-[-0.01em] text-foreground">{title}</h2>
-          <p className="text-xs text-muted-foreground">{description}</p>
-        </div>
-        {action}
-      </div>
-      <div className="divide-y divide-hairline-subtle overflow-hidden rounded-[10px] border border-hairline bg-card">{children}</div>
-    </section>
-  )
-}
-
-// A model that is ready is no permission to pay. This asks for it in its own step.
+// A model that is ready is no permission to pay. First-time start lives here; daily pause/resume lives in Runtime settings.
 function PaidWork({ settings }: { settings: ModelSettings }) {
   const { data } = useApiQuery("getRuntime")
   const resume = useApiMutation("resumePaidCalls")
-  const pause = useApiMutation("pausePaidCalls")
   const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const [isAsking, setAsking] = useState(false)
-  if (!data) return null
-  if (!data.paidCalls.isPaused) {
+  if (!data || !data.paidCalls.isPaused) return null
+
+  const isWaiting = isWaitingForStart(data.paidCalls, WAITING_FOR_START)
+  if (!isWaiting) {
     return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        <span>Models may be called. The providers charge for it.</span>
-        <Button
-          variant="link"
-          size="sm"
-          className="text-xs"
-          disabled={pause.isPending}
-          onClick={() => pause.mutate({ body: {} }, { onSuccess: () => showToast("Paid calls are paused") })}
-        >
-          Pause paid calls
+      <Note tone="unsure" title="Paid model calls are paused">
+        <p>{data.paidCalls.reason ?? "Paid calls were paused."} Changing models will not resume them automatically.</p>
+        <Button variant="outline" size="sm" className="mt-2" asChild>
+          <Link to="/settings/$section" params={{ section: "runtime" }}>
+            <span>Manage in Runtime</span>
+            <ArrowRight aria-hidden="true" className="size-3.5" />
+          </Link>
         </Button>
-        <ApiErrorBanner error={pause.error} />
-      </div>
+      </Note>
     )
   }
-  const isWaiting = isWaitingForStart(data.paidCalls, WAITING_FOR_START)
+
   const hasTasks = hasTaskModel(settings)
   const isReady = hasTasks || isPaidSearch(settings)
   return (
     <>
-      <Note tone="unsure" title={isWaiting ? "Paid work has not started yet" : "Paid calls are paused"}>
+      <Note tone="unsure" title="Paid model calls have not started">
         <p>
-          {isWaiting
-            ? !isReady
-              ? "No model is ready yet. Choose one, and start then."
-              : "A model is ready and nothing was sent to it. Everything that was added so far waits until you start."
-            : `${data.paidCalls.reason ?? "Somebody paused them."} A change of the models does not end the pause.`}
+          {!isReady
+            ? "No model is ready yet. Choose a model first, then start paid work."
+            : "A model is ready, but nothing has been sent yet. Queued items will wait until you start."}
         </p>
         <Button size="sm" className="mt-2" disabled={!isReady || resume.isPending} onClick={() => setAsking(true)}>
-          {isWaiting ? "Start paid work…" : "Resume…"}
+          Start paid work…
         </Button>
       </Note>
       <ConfirmDialog
         open={isAsking}
         onOpenChange={setAsking}
-        title={isWaiting ? "Start paid work?" : "Resume paid calls?"}
+        title="Start paid work?"
         description={`${
           hasTasks
-            ? "The server then sends waiting documents, pull requests, conclusions and questions to the models below, and goes on by itself."
-            : "The server then sends the text of every Belief to the model for the search, and later every new Belief and every search."
-        } The providers charge for that. You can pause it here at any time.`}
+            ? "BeliefLoop will send queued documents, pull requests, conclusions, and questions to the configured models and continue processing automatically."
+            : "BeliefLoop will send existing Beliefs, new Beliefs, and search queries to the selected search model."
+        } Providers charge per usage. You can pause paid calls at any time in Runtime settings.`}
         confirmLabel={resume.isPending ? "Starting…" : "Start"}
         pending={resume.isPending}
         onConfirm={() =>
@@ -163,20 +145,20 @@ function PaidWork({ settings }: { settings: ModelSettings }) {
             {
               onSuccess: () => {
                 setAsking(false)
-                showToast("Paid work runs")
+                showToast("Paid model calls started")
               },
+              onError: error => showErrorToast(error),
             },
           )
         }
-      >
-        <ApiErrorBanner error={resume.error} />
-      </ConfirmDialog>
+      />
     </>
   )
 }
 
 function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSettings; provider: ModelProviderView; onChooseModel: () => void }) {
   const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const test = useApiMutation("testModelProvider")
   const credential = useApiMutation("setModelCredential")
   const update = useApiMutation("updateModelSettings")
@@ -199,6 +181,15 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
   )
   const gone = check?.profiles.filter(({ isListed }) => isListed === false) ?? []
 
+  const runTest = () =>
+    test.mutate(
+      { params: { provider: name }, body: {} },
+      {
+        onSuccess: setCheck,
+        onError: error => showErrorToast(error),
+      },
+    )
+
   const saveKey = () =>
     credential.mutate(
       { params: { provider: name }, body: { expectedVersion: settings.version, credential: { action: "replace", value: key.trim() } } },
@@ -209,8 +200,9 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
           credential.reset()
           setEditing(false)
           setCheck(null)
-          showToast(`Stored the key of ${label}`)
+          showToast(`Saved API key for ${label}`)
         },
+        onError: error => showErrorToast(error),
       },
     )
   const confirm = () => {
@@ -218,12 +210,31 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
       onSuccess: () => {
         setAsking(null)
         setCheck(null)
-        showToast(asking === "remove" ? `Removed ${label}` : `Cleared the key of ${label}`)
+        showToast(asking === "remove" ? `Removed ${label}` : `Cleared API key for ${label}`)
+      },
+      onError: (error: unknown) => {
+        setAsking(null)
+        showErrorToast(error)
       },
     }
     if (asking === "remove") update.mutate({ body: { expectedVersion: settings.version, ...removalOf(settings, name) } }, done)
     else credential.mutate({ params: { provider: name }, body: { expectedVersion: settings.version, credential: { action: "clear" } } }, done)
   }
+
+  const canChooseModel = provider.modelTypes.includes("generation")
+  const primaryAction: "set-key" | "choose-model" | "test" | null = isServer
+    ? null
+    : settings.canChange && !isReady
+      ? "set-key"
+      : settings.canChange && canChooseModel
+        ? "choose-model"
+        : "test"
+  const canRemove = settings.canChange && provider.origin === "added" && !isInUse
+  const canClearKey = settings.canChange && !canRemove && stored.isSet
+  const showMenuTest = !isServer && primaryAction !== "test"
+  const showMenuKey = !isServer && settings.canChange && primaryAction !== "set-key"
+  const showMenuChoose = !isServer && settings.canChange && canChooseModel && primaryAction !== "choose-model"
+  const hasMenuItems = showMenuTest || showMenuKey || showMenuChoose || canRemove || canClearKey
 
   return (
     <div data-provider={name} className="flex flex-col gap-2.5 px-4 py-3">
@@ -236,45 +247,76 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
               {stored.isSet ? (stored.isReadable ? "Key stored" : "Key unreadable") : provider.needsKey ? "No key" : "No key needed"}
             </Badge>
           </p>
-          <p className="truncate font-mono text-[11px] text-muted-foreground">{provider.baseUrl ?? "Runs here and costs nothing"}</p>
+          <p className="truncate font-mono text-[11px] text-muted-foreground">{provider.baseUrl ?? "Runs on this server (free)"}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {!isServer && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={test.isPending || !isReady}
-              onClick={() => test.mutate({ params: { provider: name }, body: {} }, { onSuccess: setCheck })}
-            >
-              {test.isPending && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
-              Test connection
-            </Button>
-          )}
-          {settings.canChange && !isServer && (
-            <>
+        {!isServer && (
+          <div className="flex items-center gap-1">
+            {primaryAction === "set-key" && (
               <Button variant="outline" size="sm" onClick={() => setEditing(!isEditing)} aria-expanded={isEditing}>
-                {stored.isSet ? "Replace key" : "Set key"}
+                Set API key
               </Button>
-              {provider.modelTypes.includes("generation") && (
-                <Button variant="outline" size="sm" disabled={!isReady} onClick={onChooseModel}>
-                  Choose model
-                </Button>
-              )}
-              {provider.origin === "added" && !isInUse ? (
-                <Button variant="ghost" size="sm" onClick={() => setAsking("remove")}>
-                  Remove
-                </Button>
-              ) : (
-                stored.isSet && (
-                  <Button variant="ghost" size="sm" onClick={() => setAsking("clear")}>
-                    Clear key
+            )}
+            {primaryAction === "choose-model" && (
+              <Button variant="outline" size="sm" disabled={!isReady} onClick={onChooseModel}>
+                Choose model
+              </Button>
+            )}
+            {primaryAction === "test" && (
+              <Button variant="outline" size="sm" disabled={test.isPending || !isReady} onClick={runTest}>
+                {test.isPending && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+                Test connection
+              </Button>
+            )}
+            {hasMenuItems && (
+              <Dropdown
+                align="end"
+                trigger={
+                  <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${label}`}>
+                    <MoreHorizontal aria-hidden="true" className="size-4" />
                   </Button>
-                )
-              )}
-            </>
-          )}
-        </div>
+                }
+              >
+                {primaryAction !== "test" && (
+                  <DropdownItem icon={PlugZap} disabled={test.isPending || !isReady} onSelect={runTest}>
+                    {test.isPending ? "Testing connection…" : "Test connection"}
+                  </DropdownItem>
+                )}
+                {settings.canChange && primaryAction !== "set-key" && (
+                  <DropdownItem icon={KeyRound} onSelect={() => setEditing(prev => !prev)}>
+                    {stored.isSet ? "Replace API key" : "Set API key"}
+                  </DropdownItem>
+                )}
+                {settings.canChange && canChooseModel && primaryAction !== "choose-model" && (
+                  <DropdownItem icon={SlidersHorizontal} disabled={!isReady} onSelect={onChooseModel}>
+                    Choose model
+                  </DropdownItem>
+                )}
+                {(canRemove || canClearKey) && (
+                  <>
+                    <DropdownSeparator />
+                    {canRemove ? (
+                      <DropdownItem icon={Trash2} danger onSelect={() => setAsking("remove")}>
+                        Remove provider
+                      </DropdownItem>
+                    ) : (
+                      <DropdownItem icon={Trash2} danger onSelect={() => setAsking("clear")}>
+                        Clear API key
+                      </DropdownItem>
+                    )}
+                  </>
+                )}
+              </Dropdown>
+            )}
+          </div>
+        )}
       </div>
+
+      {test.isPending && primaryAction !== "test" && (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+          <span>Testing connection to {label}…</span>
+        </p>
+      )}
 
       {isEditing && (
         <form
@@ -287,8 +329,8 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
           <Input
             type="password"
             autoComplete="new-password"
-            aria-label={`API key of ${label}`}
-            placeholder="Paste the API key"
+            aria-label={`API key for ${label}`}
+            placeholder="Paste API key"
             value={key}
             onChange={event => setKey(event.target.value)}
             disabled={credential.isPending}
@@ -297,29 +339,36 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
           <Button type="submit" size="sm" disabled={!key.trim() || credential.isPending}>
             {credential.isPending ? "Saving…" : "Save key"}
           </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={credential.isPending} onClick={() => setEditing(false)}>
+            Cancel
+          </Button>
         </form>
       )}
 
-      <ApiErrorBanner error={test.error ?? credential.error ?? update.error} />
       {check && <OutcomeNote outcome={check.outcome} isKeyValid={check.isKeyValid} />}
       {gone.length > 0 && (
         <Note tone="unsure" title={`No longer offered: ${gone.map(({ model }) => model).join(", ")}`}>
-          The provider ended it, or your account may not use it. It stays configured, and nothing takes its place by itself. Choose another model.
+          This model was discontinued or is no longer available to your account. It remains selected until you choose another model.
         </Note>
       )}
 
       {(profiles.length > 0 || isSearch) && (
         <ul className="space-y-1.5">
           {profiles.map(profile => (
-            <li key={profile.name} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <li key={profile.name} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="font-mono text-foreground">{profile.model}</span>
               <ProfileFacts settings={settings} name={profile.name} />
             </li>
           ))}
           {isSearch && (
-            <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <li className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs">
               <span className="font-mono text-foreground">{settings.embedding.model}</span>
-              <Badge variant="outline">For the search</Badge>
+              <Tooltip content="Used for semantic Belief search">
+                <span className="inline-flex items-center gap-1 rounded-[5px] bg-inset px-1.5 py-0.5 text-[11px] text-secondary-text">
+                  <SearchIcon aria-hidden="true" className="size-3 flex-none" />
+                  <span>Search</span>
+                </span>
+              </Tooltip>
             </li>
           )}
         </ul>
@@ -328,13 +377,13 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={open => !open && setAsking(null)}
-        title={asking === "remove" ? `Remove ${label}?` : `Clear the key of ${label}?`}
+        title={asking === "remove" ? `Remove ${label}?` : `Clear API key for ${label}?`}
         description={
           asking === "remove"
-            ? "Its key, its prices and its models are removed from BeliefLoop. What was recorded about earlier calls stays."
+            ? "Removes this provider's API key, prices, and models from BeliefLoop. Past usage history is kept."
             : isInUse
-              ? "What uses it stops until a key is stored again. A key in the environment does not take its place."
-              : "Nothing uses this provider at the moment."
+              ? "Tasks using this provider will pause until a new API key is saved. Server environment keys will not be used as a fallback."
+              : "No tasks currently use this provider."
         }
         confirmLabel={asking === "remove" ? "Remove" : "Clear key"}
         destructive
@@ -363,7 +412,7 @@ function ProfileFacts({ settings, name }: { settings: ModelSettings; name: strin
 const INHERITED = "-"
 
 function Roles({ settings }: { settings: ModelSettings }) {
-  const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const update = useApiMutation("updateModelSettings")
   const labelOf = (name: string) => {
     const profile = settings.profiles.find(each => each.name === name)
@@ -372,54 +421,54 @@ function Roles({ settings }: { settings: ModelSettings }) {
     const provider = settings.providers.find(each => each.name === profile.provider)?.label ?? profile.provider
     return `${profile.model} · ${provider}${isTwice ? ` (${name})` : ""}`
   }
-  const change = (body: object, message: string) =>
-    update.mutate({ body: { expectedVersion: settings.version, ...body } }, { onSuccess: () => showToast(message) })
+  const change = (body: object) => update.mutate({ body: { expectedVersion: settings.version, ...body } }, { onError: error => showErrorToast(error) })
   const items = settings.profiles.map(({ name }) => (
     <SelectItem key={name} value={name}>
       {labelOf(name)}
     </SelectItem>
   ))
   const isLocked = !settings.canChange || update.isPending
-  const setRole = (role: ModelRole, value: string) => change({ roles: { [role]: value === INHERITED ? null : value } }, `${ROLE_LABELS[role].label} changed`)
+  const setRole = (role: ModelRole, value: string) => change({ roles: { [role]: value === INHERITED ? null : value } })
 
   return (
-    <Section title="Models in use" description="One default is enough. Give a task a model of its own only if it needs one.">
-      <Row label="Default" htmlFor="model-default" task="For every task without a model of its own">
-        <Select value={settings.generation.profile} disabled={isLocked} onValueChange={value => change({ generation: value }, "Default changed")}>
-          <SelectTrigger id="model-default" variant="outline" size="sm">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>{items}</SelectContent>
-        </Select>
-      </Row>
-      {settings.roles.map(({ role, profile, source, problem, notices }) => (
-        <Row key={role} label={ROLE_LABELS[role].label} htmlFor={`model-${role}`} task={ROLE_LABELS[role].task}>
-          <Select value={source === "assigned" ? profile : INHERITED} disabled={isLocked} onValueChange={value => setRole(role, value)}>
-            <SelectTrigger id={`model-${role}`} variant="outline" size="sm" data-source={source}>
+    <SettingsGroup title="Models in use">
+      <div className="divide-y divide-hairline-subtle">
+        <Row label="Default" htmlFor="model-default" task="Used by tasks without a dedicated model">
+          <Select value={settings.generation.profile} disabled={isLocked} onValueChange={value => change({ generation: value })}>
+            <SelectTrigger id="model-default" variant="outline" size="sm">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={INHERITED}>
-                {source === "assigned" ? "No model of its own" : `${source === "built_in" ? "Built in" : "Default"}: ${labelOf(profile)}`}
-              </SelectItem>
-              {items}
-            </SelectContent>
+            <SelectContent>{items}</SelectContent>
           </Select>
-          {problem && <Hint isProblem>{PROBLEM_LABELS[problem]}</Hint>}
-          {!problem && notices.map(notice => <Hint key={notice}>{NOTICE_LABELS[notice]}</Hint>)}
         </Row>
-      ))}
-      {(update.error || settings.unusableProfiles.length > 0) && (
-        <div className="space-y-2 px-4 py-3">
-          <ApiErrorBanner error={update.error} />
-          {settings.unusableProfiles.map(({ name, problem }) => (
-            <Hint key={name} isProblem>
-              {name}: {problem}
-            </Hint>
-          ))}
-        </div>
-      )}
-    </Section>
+        {settings.roles.map(({ role, profile, source, problem, notices }) => (
+          <Row key={role} label={ROLE_LABELS[role].label} htmlFor={`model-${role}`} task={ROLE_LABELS[role].task}>
+            <Select value={source === "assigned" ? profile : INHERITED} disabled={isLocked} onValueChange={value => setRole(role, value)}>
+              <SelectTrigger id={`model-${role}`} variant="outline" size="sm" data-source={source}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={INHERITED}>
+                  {source === "assigned" ? "Use default" : `${source === "built_in" ? "Built-in" : "Default"}: ${labelOf(profile)}`}
+                </SelectItem>
+                {items}
+              </SelectContent>
+            </Select>
+            {problem && <Hint isProblem>{PROBLEM_LABELS[problem]}</Hint>}
+            {!problem && notices.map(notice => <Hint key={notice}>{NOTICE_LABELS[notice]}</Hint>)}
+          </Row>
+        ))}
+        {settings.unusableProfiles.length > 0 && (
+          <div className="space-y-2 px-4 py-3">
+            {settings.unusableProfiles.map(({ name, problem }) => (
+              <Hint key={name} isProblem>
+                {name}: {problem}
+              </Hint>
+            ))}
+          </div>
+        )}
+      </div>
+    </SettingsGroup>
   )
 }
 
@@ -429,9 +478,9 @@ function Search({ settings }: { settings: ModelSettings }) {
   const { provider, model, source, problem, isIndexed } = settings.embedding
   const label = settings.providers.find(({ name }) => name === provider)?.label ?? provider
   return (
-    <Section
+    <SettingsGroup
       title="Search"
-      description="The model that finds Beliefs by their meaning."
+      description="Semantic search model for Beliefs."
       action={
         settings.canChange && (
           <Button variant="outline" size="sm" onClick={() => setChoosing(true)}>
@@ -445,18 +494,18 @@ function Search({ settings }: { settings: ModelSettings }) {
           <span className="font-mono text-xs text-foreground">{model}</span>
           <span className="text-xs text-muted-foreground">
             {label}
-            {source === "built_in" && " · built in"}
+            {source === "built_in" && " · built-in"}
           </span>
-          {isIndexed && <Badge variant="success">Index is ready</Badge>}
+          {isIndexed && <Badge variant="success">Index ready</Badge>}
         </p>
         {problem ? (
-          <Hint isProblem>{PROBLEM_LABELS[problem]}. The earlier index stays, and a search may compare words only</Hint>
+          <Hint isProblem>{PROBLEM_LABELS[problem]} The previous index remains active, or search may fall back to keyword matching.</Hint>
         ) : (
-          isIndexed === false && <Hint>The index for this model is not ready yet. The search uses the earlier one until then</Hint>
+          isIndexed === false && <Hint>Building search index for this model. Search will continue using the previous index until ready.</Hint>
         )}
       </div>
       {isChoosing && <ChooseSearchModelDialog settings={settings} onClose={() => setChoosing(false)} />}
-    </Section>
+    </SettingsGroup>
   )
 }
 

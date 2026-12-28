@@ -7,7 +7,7 @@ import { OperationalStateBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Tooltip } from "@/components/ui/tooltip"
-import { ACTION_BY_LABELS, NEXT_ACTION_LABELS, routeForOperation, STATUS_REASON_LABELS } from "@/features/shell/status-translations"
+import { ACTION_BY_LABELS, NEXT_ACTION_LABELS, type OperationRoute, routeForOperation, STATUS_REASON_LABELS } from "@/features/shell/status-translations"
 import { cn } from "@/lib/utils"
 
 type StatusItem = {
@@ -17,7 +17,7 @@ type StatusItem = {
   reason: string
   actionText: string | null
   actionBy: ActionBy | null
-  actionRoute: "/sources" | "/findings" | null
+  actionRoute: OperationRoute | null
   until: string | null
   detail?: string
 }
@@ -33,7 +33,7 @@ function isAttentionState(state: OperationalState): boolean {
   )
 }
 
-function collectStatusItems(status: SystemStatus, canManageSources: boolean): StatusItem[] {
+function collectStatusItems(status: SystemStatus, canManageSources: boolean, canManageWorkspace: boolean): StatusItem[] {
   const items: StatusItem[] = []
   const push = (
     id: string,
@@ -42,7 +42,7 @@ function collectStatusItems(status: SystemStatus, canManageSources: boolean): St
     extra: { until?: string | null; detail?: string } = {},
   ) => {
     const route = routeForOperation(part.action?.operation ?? null)
-    const allowedRoute = route === "/sources" && !canManageSources ? null : route
+    const allowedRoute = route?.to === "/sources" && !canManageSources ? null : route?.to === "/settings/$section" && !canManageWorkspace ? null : route
     items.push({
       id,
       label,
@@ -104,7 +104,8 @@ export function SystemStatusPill({
   if (!status || !session) return null
 
   const canManageSources = session.permissions.includes(Permission.ManageSources)
-  const items = collectStatusItems(status, canManageSources)
+  const canManageWorkspace = session.permissions.includes(Permission.ManageWorkspace)
+  const items = collectStatusItems(status, canManageSources, canManageWorkspace)
   if (items.length === 0) return null
 
   const hasFailed = items.some(item => item.state === OperationalState.Failed)
@@ -198,7 +199,7 @@ export function SystemStatusPill({
                   )}
                   {item.actionRoute && (
                     <Link
-                      to={item.actionRoute}
+                      {...item.actionRoute}
                       onClick={() => {
                         setOpen(false)
                         onNavigate?.()
