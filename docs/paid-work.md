@@ -42,6 +42,7 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 - A refused key or an unknown model stops the work, and the tasks wait. It goes on when an Admin changes the model, the address or the key of that role, and never against a pause. A price or a setting of another role changes nothing. The same holds for an account without credit: once it has some, store the key again, or restart.
 - **Another model** for a role costs what that provider asks. The limits count calls and tokens, also if a [price](#what-it-comes-to) is known.
 - A test of a provider asks for its list of models only and costs nothing.
+- A [command-line tool](cli-models.md) as a model uses up the plan of a personal account. All limits here and the pause hold for it as well, and its cost is shown as unknown.
 
 ## What it comes to
 

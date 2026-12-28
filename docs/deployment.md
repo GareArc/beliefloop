@@ -24,6 +24,7 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in
 | `BACKGROUND_WORK` | optional | `full`, `reduced` or `off`, the upper bound of what the server does on its own. See [paid work](paid-work.md) |
 | `MODEL_ENDPOINT_ALLOWLIST` | optional | Further [addresses of models](#6-set-up-the-workspace) that an Admin may choose, separated by commas |
 | `PORT`, `DB_PORT` | optional | Ports on this machine, 3000 and 54320 |
+| `APP_TARGET` | optional | `api` builds an image without [command-line tools as models](cli-models.md). The default `bundled` downloads them at the build |
 
 **Taken over once.** The first start with `SETTINGS_ENCRYPTION_KEY` copies these variables into the settings of the product, if they are set and nothing is stored yet. From then on they have no effect, also after somebody cleared a stored value. The log event `environment_ignored` names those that can be removed.
 
@@ -96,6 +97,8 @@ Nobody creates a Ticket or edits a Belief by hand.
 3. completes the setup. One document, one readable repository or existing knowledge is enough, and nothing has to be read before. It happens once for the workspace and says nothing about how good or complete the knowledge is. Later members only get their personal welcome.
 
 **Model.** `GET /api/settings/models` lists providers, profiles and roles. `testModelProvider` asks a provider for its list of models, which is free, and `setModelCredential` stores a key. The next call uses it, in every process. `resetModelSettings` goes back to [models.yaml](../models.yaml) and keeps the keys. The embedding model cannot be changed at run time, because the index holds its vectors.
+
+**A personal plan instead of a key.** For a workspace with one member, Claude Code in the image can answer for a role. See [command-line tools as models](cli-models.md).
 
 **Addresses of models.** Keys and prompts go to the addresses in [models.yaml](../models.yaml), which work without a setting, and to those that you list in `MODEL_ENDPOINT_ALLOWLIST`:
 

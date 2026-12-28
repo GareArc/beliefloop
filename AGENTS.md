@@ -56,6 +56,7 @@ Agree on scope and checkable acceptance before implementation. Use [.agents/skil
 Install Bun per [package.json](package.json), Docker and Python 3. Run `bun install`. See package scripts for the full command list.
 
 - [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `docker compose up -d --wait db` before `bun run start`.
+- [Command-line tools as models](docs/cli-models.md) · A driver may answer only with one request, no tools of its own and an output limit. Never use somebody's login for a check without their go-ahead.
 - [Paid work](docs/paid-work.md) · With credentials, startup, ingestion, maintenance, demos and live evals may spend money. Background limits do not stop all paid calls. Prefer [demo replay](evals/demo/README.md) for development.
 - [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` and `bun run dev:web`. Generate [OpenAPI and types](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
 - Run `bun run check` without a database, then `bun run test:integration` for database paths. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
