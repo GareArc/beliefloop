@@ -4,15 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": { "types": "./api.d.ts" },
+    ".": "./index.ts",
     "./openapi.json": "./openapi.json"
   },
-  "files": ["api.d.ts", "openapi.json"],
   "scripts": {
-    "types": "openapi-typescript openapi.json --output api.d.ts --root-types --root-types-no-schema-prefix --default-non-nullable=false"
+    "generate": "openapi-ts"
   },
   "devDependencies": {
-    "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
+    "@hey-api/openapi-ts": "0.99.0",
+    "typescript": "6.0.3"
   }
 }

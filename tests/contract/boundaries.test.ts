@@ -21,6 +21,8 @@ const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/
 // `types` can only be imported as types: the shape that an adapter has to answer in, and no code.
 type Zone = { files: RegExp; paths: (RegExp | "own folder")[]; types?: RegExp; packages: RegExp }
 
+const WEB_PATHS = [/^contracts(\/http(\/examples)?)?$/, /^web\/src\//]
+
 // The first zone that matches a file applies. Files outside every zone are unrestricted: the command line and tests.
 const ZONES: Zone[] = [
   { files: /^contracts\/(?!http\/)/, paths: [/^contracts\/(?!http(\/|$))/], packages: /^zod$/ },
@@ -51,9 +53,11 @@ const ZONES: Zone[] = [
   },
   { files: /^tests\/(doubles|conformance)\//, paths: [/^contracts$/, /^tests\//], packages: /^(bun:test|node:crypto)$/ },
   { files: /^evals\//, paths: [/^contracts$/], packages: /^(zod|node:(crypto|fs\/promises))$/ },
+  // Only this folder sends requests. It checks each answer against the contract, and the generated SDK does not.
+  { files: /^web\/src\/api\//, paths: WEB_PATHS, packages: /^(@beliefloop\/api$|@\/api\/|@contracts(\/http)?$|@tanstack\/react-query$|zustand(\/|$)|zod$|react$)/ },
   {
     files: /^web\/src\//,
-    paths: [/^contracts(\/http(\/examples)?)?$/, /^web\/src\//],
+    paths: WEB_PATHS,
     packages:
       /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod|@pierre\/diffs|react-markdown|remark-gfm)(\/|$))/,
   },
@@ -117,6 +121,7 @@ test.each([
   ["contracts/ticket.ts", `import type { Citation } from "./http/assistant"`],
   ["src/infrastructure/postgres/schema/trace.ts", `import type { Span } from "../../../application/analytics"`],
   ["web/src/features/example.tsx", `import { createMemory } from "../../../src/modules/memory"`],
+  ["web/src/features/example.tsx", `import { getTicket } from "@beliefloop/api"`],
 ])("flags %s: %s", (file, statement) => {
   expect(violations(file, statement)).toHaveLength(1)
 })
@@ -135,6 +140,7 @@ test.each([
   ["src/composition/knowledge.ts", `import { createEvidenceHandlers } from "../application/evidence"`],
   ["web/src/router.tsx", `import { Belief } from "@contracts"`],
   ["web/src/router.tsx", `import { cn } from "@/lib/utils"`],
+  ["web/src/api/client.ts", `import * as sdk from "@beliefloop/api"`],
 ])("allows %s: %s", (file, statement) => {
   expect(violations(file, statement)).toEqual([])
 })

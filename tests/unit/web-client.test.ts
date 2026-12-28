@@ -8,11 +8,15 @@ import { exampleApi } from "../identity"
 // The web project has its own compiler settings, so its modules are loaded by name here and their types are not checked.
 type Options = { signal?: AbortSignal; memberId?: string | null }
 type Call = (input?: object, options?: Options) => Promise<unknown>
-const { api, eventsOf } = (await import(`${import.meta.dir}/../../web/src/api/client.ts`)) as {
+// The address of the page, which the client reads while it is loaded.
+Object.assign(globalThis, { location: { origin: "http://local" } })
+const { api, eventsOf, signOut } = (await import(`${import.meta.dir}/../../web/src/api/client.ts`)) as {
   api: Record<keyof ApiOperations, Call>
   eventsOf(name: keyof ApiOperations, input: object, options?: Options): AsyncGenerator<AssistantEvent>
+  signOut(): Promise<void>
 }
 const { uniqueBy } = (await import(`${import.meta.dir}/../../web/src/api/hooks.ts`)) as { uniqueBy<T>(items: T[], idOf: (item: T) => string): T[] }
+Reflect.deleteProperty(globalThis, "location")
 
 const conflict = async () => {
   throw new ApiError(ApiErrorCode.Conflict, "It is resolved")
@@ -23,8 +27,7 @@ let answer: (request: Request) => Response | Promise<Response> = request => serv
 const fetching = spyOn(globalThis, "fetch")
 
 beforeAll(() => {
-  fetching.mockImplementation((async (url: string, init: ConstructorParameters<typeof Request>[1]) => {
-    const request = new Request(`http://local${url}`, init)
+  fetching.mockImplementation((async (request: Request) => {
     seen.push(request)
     return answer(request)
   }) as unknown as typeof fetch)
@@ -57,9 +60,22 @@ test("maps every kind of failure to one error", async () => {
   await expect(api.getSession()).rejects.toMatchObject({ code: "contract", retryable: false })
   answer = () => Promise.reject(new TypeError("refused"))
   await expect(api.getSession()).rejects.toMatchObject({ status: 0, code: "network", retryable: true })
+  answer = () => new Response("<html>")
+  await expect(api.getSession()).rejects.toMatchObject({ status: 200, code: "contract", retryable: false })
   const reason = new DOMException("left", "AbortError")
   answer = () => Promise.reject(reason)
   await expect(api.getSession({}, { signal: AbortSignal.abort(reason) })).rejects.toBe(reason)
+})
+
+test("signs out with a request that no other site can send, and says when that failed", async () => {
+  answer = () => new Response(null, { status: 204 })
+  await signOut()
+  const { method, url, headers } = seen.at(-1)!
+  expect([method, url, headers.get("Content-Type")]).toEqual(["POST", "http://local/api/auth/logout", "application/json"])
+  answer = () => new Response(null, { status: 403 })
+  await expect(signOut()).rejects.toMatchObject({ status: 403 })
+  answer = () => Promise.reject(new TypeError("refused"))
+  await expect(signOut()).rejects.toMatchObject({ status: 0, code: "network" })
 })
 
 describe("an answer that arrives in events", () => {
