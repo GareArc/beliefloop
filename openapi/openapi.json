@@ -2176,7 +2176,7 @@
                     "reason": "last_call_succeeded",
                     "action": null,
                     "isConfigured": true,
-                    "missingSettings": [],
+                    "providersWithoutKey": [],
                     "lastCall": {
                       "at": "2026-12-20T09:13:10.000Z",
                       "succeeded": true,
@@ -31664,7 +31664,7 @@
               "switch_on_investigation",
               "wait"
             ],
-            "description": "What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done."
+            "description": "What helps, as a code to translate. `set_model_key`: give the server the key of the model in its environment and restart. Its log names the variable. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done."
           },
           "by": {
             "type": "string",
@@ -31971,12 +31971,12 @@
                 "type": "boolean",
                 "description": "Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works"
               },
-              "missingSettings": {
+              "providersWithoutKey": {
                 "type": "array",
                 "items": {
                   "$ref": "#/components/schemas/Text"
                 },
-                "description": "The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect"
+                "description": "The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`"
               },
               "lastCall": {
                 "anyOf": [
@@ -32035,7 +32035,7 @@
               "reason",
               "action",
               "isConfigured",
-              "missingSettings",
+              "providersWithoutKey",
               "lastCall"
             ],
             "additionalProperties": false,

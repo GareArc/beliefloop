@@ -131,7 +131,7 @@ export const NextAction = z
       .describe(
         [
           "What helps, as a code to translate.",
-          "`set_model_key`: set the variables in `model.missingSettings` and restart.",
+          "`set_model_key`: give the server the key of the model in its environment and restart. Its log names the variable.",
           "`correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart.",
           "`store_model_key`: an Admin stores the key of the model. Nothing has to be restarted.",
           "`change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted.",
@@ -231,7 +231,7 @@ export const SystemStatus = z.strictObject({
     ].join(" "),
     {
       isConfigured: z.boolean().describe("Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works"),
-      missingSettings: z.array(Text).describe("The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect"),
+      providersWithoutKey: z.array(Text).describe("The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`"),
       lastCall: z
         .strictObject({
           at: Timestamp,

@@ -654,7 +654,7 @@ export type WorkspaceSetup = {
  */
 export type NextAction = {
     /**
-     * What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
+     * What helps, as a code to translate. `set_model_key`: give the server the key of the model in its environment and restart. Its log names the variable. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
      */
     code: 'set_model_key' | 'correct_model_configuration' | 'store_model_key' | 'change_model_settings' | 'turn_on_background_work' | 'restore_memory_database' | 'set_github_token' | 'add_document' | 'mark_guidance' | 'add_repository' | 'enable_repository' | 'check_repository' | 'collect_earlier_pull_requests' | 'retry_documents' | 'retry_pull_requests' | 'retry_conclusions' | 'resume_paid_calls' | 'switch_on_investigation' | 'wait';
     /**
@@ -785,9 +785,9 @@ export type SystemStatus = {
          */
         isConfigured: boolean;
         /**
-         * The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect
+         * The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`
          */
-        missingSettings: Array<Text>;
+        providersWithoutKey: Array<Text>;
         /**
          * The last recorded call that ended, whoever made it. Null if there never was one
          */
