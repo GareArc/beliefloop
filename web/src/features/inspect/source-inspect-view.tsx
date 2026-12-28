@@ -238,7 +238,7 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
                     type="button"
                     onClick={() => {
                       clearInspect()
-                      void navigate({ to: "/findings", search: { ticket: finding.id } })
+                      void navigate({ to: "/findings/$ticketId", params: { ticketId: finding.id } })
                     }}
                     className="flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-[7px] px-2.5 py-2 text-left text-sm text-secondary-text transition-colors hover:bg-hover hover:text-foreground"
                   >

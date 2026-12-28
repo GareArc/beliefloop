@@ -1,8 +1,9 @@
-import { DocumentAction, type DocumentPreviewView, type DocumentView, type IntakeCapabilities } from "@contracts/http"
+import { DocumentAction, type DocumentPreviewView, type DocumentView, type IntakeCapabilities, OperationalState } from "@contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowUpDown,
   Check,
   ChevronRight,
   ClipboardPaste,
@@ -10,13 +11,17 @@ import {
   Eye,
   FileCode2,
   FileText,
+  GitCompare,
   Info,
   Loader2,
+  MoreHorizontal,
   RotateCcw,
+  Search,
   Sparkles,
   Upload,
+  X,
 } from "lucide-react"
-import { type ChangeEvent, type DragEvent, useId, useRef, useState } from "react"
+import { type ChangeEvent, type DragEvent, useMemo, useRef, useState } from "react"
 import type { ApiInput } from "@/api/client"
 import { base64Of } from "@/api/document-file"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
@@ -27,6 +32,7 @@ import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
+import { Dropdown, DropdownItem, DropdownLabel, DropdownRadioGroup, DropdownRadioItem, DropdownSeparator } from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorText, Field, Input, Textarea } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -34,6 +40,16 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip } from "@/components/ui/tooltip"
+import { DocumentComparisonView } from "@/features/sources/document-comparison-view"
+import {
+  DOCUMENT_SORT_LABELS,
+  type DocumentFilter,
+  documentNeedsAttention,
+  type DocumentSort,
+  documentSummaryCounts,
+  filterAndSortDocuments,
+} from "@/features/sources/documents-utils"
 import { AdmittedPanel, formatBytes, PROCESSING_REASON_LABELS } from "@/features/sources/intake-helpers"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
@@ -41,16 +57,63 @@ import { useUiStore } from "@/store/ui"
 
 type DocumentContentInput = ApiInput<"previewDocument">["body"]["content"]
 type DocumentFormat = "markdown" | "text"
+type InspectTarget = { document: string; version: number; mode?: "version" | "compare" }
+
+function DocumentStatusCell({ version }: { version: DocumentView["versions"][number] }) {
+  const { state, reason } = version.status
+  const label = PROCESSING_REASON_LABELS[reason]
+  const failureMessage = version.processing.failure?.message ?? null
+
+  let toneClass = "text-secondary-text"
+  let indicator: React.ReactNode = (
+    <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", reason === "admitted" ? "bg-green" : "bg-muted-foreground/50")} />
+  )
+
+  if (state === OperationalState.Failed || state === OperationalState.Degraded || reason === "failed") {
+    toneClass = "font-medium text-destructive"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Running || reason === "processing") {
+    toneClass = "font-medium text-purple"
+    indicator = <Loader2 aria-hidden="true" className="size-3 flex-none animate-spin" />
+  } else if (state === OperationalState.Waiting || reason === "queued" || reason === "retry_scheduled") {
+    toneClass = "font-medium text-warning"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  }
+
+  return (
+    <span className={cn("flex w-full min-w-0 items-center gap-1.5 text-xs", toneClass)}>
+      {indicator}
+      <span className="truncate">{label}</span>
+      {failureMessage && (
+        <Tooltip
+          delayDuration={120}
+          content={failureMessage}
+          className="max-w-[280px] whitespace-normal border border-hairline bg-card px-3 py-2 leading-relaxed text-foreground"
+        >
+          <button
+            type="button"
+            aria-label={`Status details for ${version.document}`}
+            className="inline-flex flex-none cursor-help items-center justify-center rounded-full p-0.5 text-current opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            <Info aria-hidden="true" className="size-3.5" />
+          </button>
+        </Tooltip>
+      )}
+    </span>
+  )
+}
 
 function DocumentVersionDrawer({
   target,
   allDocuments,
   onSelectVersion,
+  onAddVersion,
   onClose,
 }: {
-  target: { document: string; version: number } | null
+  target: InspectTarget | null
   allDocuments: DocumentView[]
-  onSelectVersion: (next: { document: string; version: number }) => void
+  onSelectVersion: (next: InspectTarget) => void
+  onAddVersion: (docName: string) => void
   onClose: () => void
 }) {
   const navigate = useNavigate()
@@ -58,12 +121,17 @@ function DocumentVersionDrawer({
   const showToast = useUiStore(state => state.showToast)
   const [showHash, setShowHash] = useState(false)
   const [copied, setCopied] = useState(false)
-
-  const params = target ?? { document: "_", version: 1 }
-  const query = useApiQuery("getDocumentVersion", { params }, { enabled: Boolean(target) })
-  const retryMutation = useApiMutation("retryDocumentVersion")
+  const [drawerMode, setDrawerMode] = useState<"version" | "compare">(target?.mode ?? "version")
 
   const doc = target ? allDocuments.find(item => item.name === target.document) : undefined
+  const canCompare = Boolean(doc && doc.versions.length > 1)
+  const activeMode = canCompare ? drawerMode : "version"
+  const canAddVersion = Boolean(doc?.allowedActions.includes(DocumentAction.AddVersion))
+
+  const params = target ? { document: target.document, version: target.version } : { document: "_", version: 1 }
+  const query = useApiQuery("getDocumentVersion", { params }, { enabled: Boolean(target) && activeMode === "version" })
+  const retryMutation = useApiMutation("retryDocumentVersion")
+
   const versionData = query.data?.version
   const text = query.data?.text
   const admitted = query.data?.admitted
@@ -83,7 +151,7 @@ function DocumentVersionDrawer({
   const handleRetry = () => {
     if (!target) return
     retryMutation.mutate(
-      { params: target, body: {} },
+      { params: { document: target.document, version: target.version }, body: {} },
       {
         onSuccess: () => showToast(`Retrying ${target.document} v${target.version}`),
         onError: error => showToast(error.message),
@@ -100,165 +168,217 @@ function DocumentVersionDrawer({
           onClose()
         }
       }}
-      title={target ? `${target.document} · v${target.version}` : "Document version"}
-      description="Inspect captured document text, ingestion status, and admitted records."
+      title={target ? (activeMode === "compare" ? `${target.document} · Compare` : `${target.document} · v${target.version}`) : "Document version"}
+      description="Inspect captured document text, compare versions, and view admitted records."
       modalStyle="sheet-right"
       extra={
-        text ? (
-          <Button size="sm" variant="ghost" onClick={() => void handleCopy()}>
-            {copied ? <Check aria-hidden="true" className="size-3.5 text-green" /> : <Copy aria-hidden="true" className="size-3.5" />}
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </Button>
-        ) : undefined
+        <div className="flex items-center gap-1">
+          {canAddVersion && doc && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                onClose()
+                onAddVersion(doc.name)
+              }}
+            >
+              <Upload aria-hidden="true" className="size-3.5" />
+              <span>Add version</span>
+            </Button>
+          )}
+          {activeMode === "version" && text && (
+            <Button size="sm" variant="ghost" onClick={() => void handleCopy()}>
+              {copied ? <Check aria-hidden="true" className="size-3.5 text-green" /> : <Copy aria-hidden="true" className="size-3.5" />}
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </Button>
+          )}
+        </div>
       }
     >
       <ModalBody className="flex flex-col gap-5">
-        {/* Version switcher */}
-        {doc && doc.versions.length > 1 && target && (
-          <ToggleGroup
-            type="single"
-            aria-label="Document versions"
-            value={String(target.version)}
-            onValueChange={next => {
-              if (next) onSelectVersion({ document: doc.name, version: Number(next) })
-            }}
-            className="gap-1.5"
-          >
-            {doc.versions.map((ver, index) => (
-              <ToggleGroupItem key={ver.version} value={String(ver.version)} variant="pill-inset">
-                v{ver.version}
-                {index === 0 ? " · latest" : ""}
+        {/* Top bar: Version / Compare mode toggle & version pills */}
+        {doc && target && doc.versions.length > 1 && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <ToggleGroup
+              type="single"
+              aria-label="Document inspection mode"
+              value={activeMode}
+              onValueChange={next => {
+                if (next === "version" || next === "compare") setDrawerMode(next)
+              }}
+              className="inline-flex items-center gap-0.5 rounded-[7px] bg-inset p-0.5"
+            >
+              <ToggleGroupItem
+                value="version"
+                className="cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                Version
               </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+              <ToggleGroupItem
+                value="compare"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                <GitCompare aria-hidden="true" className="size-3" />
+                <span>Compare</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            {activeMode === "version" && (
+              <ToggleGroup
+                type="single"
+                aria-label="Document versions"
+                value={String(target.version)}
+                onValueChange={next => {
+                  if (next) onSelectVersion({ document: doc.name, version: Number(next), mode: "version" })
+                }}
+                className="gap-1.5"
+              >
+                {doc.versions.map((ver, index) => (
+                  <ToggleGroupItem key={ver.version} value={String(ver.version)} variant="pill-inset">
+                    v{ver.version}
+                    {index === 0 ? " · latest" : ""}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            )}
+          </div>
         )}
 
-        {query.error && <ApiErrorBanner error={query.error} onRetry={() => void query.refetch()} />}
-
-        {query.isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-            <span>Loading document version...</span>
-          </div>
-        ) : versionData && text !== undefined && admitted ? (
+        {activeMode === "compare" && doc ? (
+          <DocumentComparisonView key={doc.name} doc={doc} />
+        ) : (
           <>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <OperationalStateBadge state={versionData.status.state} />
-                <span className="text-xs font-medium text-secondary-text">{PROCESSING_REASON_LABELS[versionData.status.reason]}</span>
-                {doc?.guidance && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-purple">
-                    <Sparkles aria-hidden="true" className="size-3" />
-                    <span>Team guidance</span>
-                  </span>
-                )}
-              </div>
+            {query.error && <ApiErrorBanner error={query.error} onRetry={() => void query.refetch()} />}
 
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
-                <span>{versionData.format === "markdown" ? "Markdown" : "Plain text"}</span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span>
-                  {versionData.lines} {versionData.lines === 1 ? "line" : "lines"}
-                </span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span>{formatBytes(versionData.bytes)}</span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span>
-                  {versionData.beliefCount} {versionData.beliefCount === 1 ? "Belief" : "Beliefs"}
-                </span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span>
-                  Added <RelativeTime value={versionData.addedAt} compact />
-                </span>
-                {versionData.maintenance && (
-                  <>
+            {query.isLoading ? (
+              <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+                <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                <span>Loading document version...</span>
+              </div>
+            ) : versionData && text !== undefined && admitted ? (
+              <>
+                <div className="space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <OperationalStateBadge state={versionData.status.state} />
+                    <span className="text-xs font-medium text-secondary-text">{PROCESSING_REASON_LABELS[versionData.status.reason]}</span>
+                    {doc?.guidance && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-purple">
+                        <Sparkles aria-hidden="true" className="size-3" />
+                        <span>Team guidance</span>
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                    <span>{versionData.format === "markdown" ? "Markdown" : "Plain text"}</span>
                     <span aria-hidden="true" className="opacity-55">
                       ·
                     </span>
-                    <span className={versionData.maintenance === "done" ? "text-green" : "text-purple"}>
-                      {versionData.maintenance === "done" ? "Guidance check done" : "Guidance check pending"}
+                    <span>
+                      {versionData.lines} {versionData.lines === 1 ? "line" : "lines"}
                     </span>
-                  </>
+                    <span aria-hidden="true" className="opacity-55">
+                      ·
+                    </span>
+                    <span>{formatBytes(versionData.bytes)}</span>
+                    <span aria-hidden="true" className="opacity-55">
+                      ·
+                    </span>
+                    <span>
+                      {versionData.beliefCount} {versionData.beliefCount === 1 ? "Belief" : "Beliefs"}
+                    </span>
+                    <span aria-hidden="true" className="opacity-55">
+                      ·
+                    </span>
+                    <span>
+                      Added <RelativeTime value={versionData.addedAt} compact />
+                    </span>
+                    {versionData.maintenance && (
+                      <>
+                        <span aria-hidden="true" className="opacity-55">
+                          ·
+                        </span>
+                        <span className={versionData.maintenance === "done" ? "text-green" : "text-purple"}>
+                          {versionData.maintenance === "done" ? "Guidance check done" : "Guidance check pending"}
+                        </span>
+                      </>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-secondary-text">{versionData.coverage}</p>
+                </div>
+
+                {versionData.processing.failure && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2.5 rounded-[8px] border border-destructive/25 bg-red-bg px-3.5 py-3 text-xs text-destructive"
+                  >
+                    <AlertCircle aria-hidden="true" className="mt-0.5 size-4 flex-none" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className="font-semibold">Processing failed</p>
+                      <p className="leading-relaxed">{versionData.processing.failure.message}</p>
+                    </div>
+                  </div>
                 )}
-              </div>
 
-              <p className="text-xs text-secondary-text">{versionData.coverage}</p>
-            </div>
+                {versionData.allowedActions.includes("retry") && (
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" disabled={retryMutation.isPending} onClick={handleRetry}>
+                      <RotateCcw aria-hidden="true" className={cn("size-3.5", retryMutation.isPending && "animate-spin")} />
+                      <span>{retryMutation.isPending ? "Retrying..." : "Retry version"}</span>
+                    </Button>
+                  </div>
+                )}
+                {retryMutation.error && <ApiErrorBanner error={retryMutation.error} />}
 
-            {versionData.processing.failure && (
-              <div role="alert" className="flex items-start gap-2.5 rounded-[8px] border border-destructive/25 bg-red-bg px-3.5 py-3 text-xs text-destructive">
-                <AlertCircle aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-semibold">Processing failed</p>
-                  <p className="leading-relaxed">{versionData.processing.failure.message}</p>
-                </div>
-              </div>
-            )}
+                {/* Captured text */}
+                <section className="space-y-2">
+                  <DocumentTextViewer
+                    key={`${versionData.document}:${versionData.version}`}
+                    name={versionData.document}
+                    contents={text}
+                    format={versionData.format === "markdown" ? "markdown" : "text"}
+                    header={<h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Captured text</h4>}
+                    className="bl-scroll max-h-[380px] overflow-y-auto"
+                  />
+                </section>
 
-            {versionData.allowedActions.includes("retry") && (
-              <div className="flex items-center gap-2">
-                <Button size="sm" disabled={retryMutation.isPending} onClick={handleRetry}>
-                  <RotateCcw aria-hidden="true" className={cn("size-3.5", retryMutation.isPending && "animate-spin")} />
-                  <span>{retryMutation.isPending ? "Retrying..." : "Retry version"}</span>
-                </Button>
-              </div>
-            )}
-            {retryMutation.error && <ApiErrorBanner error={retryMutation.error} />}
+                {/* Verification details */}
+                <Collapsible open={showHash} onOpenChange={setShowHash} className="rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2">
+                  <CollapsibleTrigger asChild>
+                    <button
+                      type="button"
+                      className="flex w-full cursor-pointer items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+                    >
+                      <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
+                      <span>Verification details</span>
+                    </button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="mt-2 space-y-1 border-t border-hairline-subtle pt-2 text-xs text-muted-foreground">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span>Content hash</span>
+                      <code className="break-all font-mono text-[11px] text-secondary-text">{versionData.contentHash}</code>
+                    </div>
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span>Attempts</span>
+                      <span className="tabular-nums">{versionData.processing.attempts}</span>
+                    </div>
+                  </CollapsibleContent>
+                </Collapsible>
 
-            {/* Captured text */}
-            <section className="space-y-2">
-              <DocumentTextViewer
-                key={`${versionData.document}:${versionData.version}`}
-                name={versionData.document}
-                contents={text}
-                format={versionData.format === "markdown" ? "markdown" : "text"}
-                header={<h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Captured text</h4>}
-                className="bl-scroll max-h-[380px] overflow-y-auto"
-              />
-            </section>
-
-            {/* Verification details */}
-            <Collapsible open={showHash} onOpenChange={setShowHash} className="rounded-[8px] border border-hairline-subtle bg-inset px-3 py-2">
-              <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="flex w-full cursor-pointer items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
-                >
-                  <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
-                  <span>Verification details</span>
-                </button>
-              </CollapsibleTrigger>
-              <CollapsibleContent className="mt-2 space-y-1 border-t border-hairline-subtle pt-2 text-xs text-muted-foreground">
-                <div className="flex items-baseline justify-between gap-2">
-                  <span>Content hash</span>
-                  <code className="break-all font-mono text-[11px] text-secondary-text">{versionData.contentHash}</code>
-                </div>
-                <div className="flex items-baseline justify-between gap-2">
-                  <span>Attempts</span>
-                  <span className="tabular-nums">{versionData.processing.attempts}</span>
-                </div>
-              </CollapsibleContent>
-            </Collapsible>
-
-            <AdmittedPanel
-              admitted={admitted}
-              onInspectSource={ref => pushInspect({ type: "source", ref })}
-              onInspectBelief={ref => pushInspect({ type: "belief", ref })}
-              onOpenFinding={ticketId => {
-                onClose()
-                void navigate({ to: "/findings", search: { ticket: ticketId } })
-              }}
-            />
+                <AdmittedPanel
+                  admitted={admitted}
+                  onInspectSource={ref => pushInspect({ type: "source", ref })}
+                  onInspectBelief={ref => pushInspect({ type: "belief", ref })}
+                  onOpenFinding={ticketId => {
+                    onClose()
+                    void navigate({ to: "/findings/$ticketId", params: { ticketId } })
+                  }}
+                />
+              </>
+            ) : null}
           </>
-        ) : null}
+        )}
       </ModalBody>
     </Modal>
   )
@@ -653,165 +773,199 @@ function DocumentUploadDrawer({
   )
 }
 
-function DocumentCard({
+function DocumentRow({
   doc,
-  onInspectVersion,
+  onInspect,
   onAddVersion,
+  onToggleGuidance,
+  onRetryLatest,
+  isBusy,
 }: {
   doc: DocumentView
-  onInspectVersion: (target: { document: string; version: number }) => void
+  onInspect: (target: InspectTarget) => void
   onAddVersion: (docName: string) => void
+  onToggleGuidance: (doc: DocumentView) => void
+  onRetryLatest: (doc: DocumentView) => void
+  isBusy: boolean
 }) {
-  const showToast = useUiStore(state => state.showToast)
-  const setGuidanceMutation = useApiMutation("setDocument")
-  const guidanceSwitchId = useId()
-
   const latest = doc.versions[0]!
   const canSetGuidance = doc.allowedActions.includes(DocumentAction.SetGuidance)
   const canAddVersion = doc.allowedActions.includes(DocumentAction.AddVersion)
+  const canRetry = latest.allowedActions.includes("retry")
+  const hasMultipleVersions = doc.versions.length > 1
+  const attention = documentNeedsAttention(doc)
 
-  const handleToggleGuidance = (nextGuidance: boolean) => {
+  return (
+    <tr className={cn("group border-b border-hairline-subtle transition-colors last:border-b-0 hover:bg-hover/55", attention && "bg-red-bg/25")}>
+      {/* Document name */}
+      <td className="py-2.5 pr-3 pl-4 align-middle">
+        <button
+          type="button"
+          onClick={() => onInspect({ document: doc.name, version: latest.version, mode: "version" })}
+          className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+        >
+          {latest.format === "markdown" ? (
+            <FileCode2 aria-hidden="true" className="size-4 flex-none text-asserted" />
+          ) : (
+            <FileText aria-hidden="true" className="size-4 flex-none text-icon" />
+          )}
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <span title={doc.name} className="truncate text-sm font-medium text-foreground group-hover:text-purple">
+              {doc.name}
+            </span>
+            {doc.guidance && (
+              <span className="inline-flex flex-none items-center gap-1 text-[11px] font-medium text-purple">
+                <Sparkles aria-hidden="true" className="size-3" />
+                <span>Guidance</span>
+              </span>
+            )}
+          </span>
+        </button>
+      </td>
+
+      {/* Version */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 align-middle text-xs tabular-nums">
+        <button
+          type="button"
+          onClick={() => onInspect({ document: doc.name, version: latest.version, mode: hasMultipleVersions ? "compare" : "version" })}
+          title={hasMultipleVersions ? `Compare versions of ${doc.name}` : `Inspect ${doc.name} v${latest.version}`}
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-secondary-text transition-colors hover:bg-inset hover:text-foreground"
+        >
+          <span className="font-mono font-semibold text-foreground">v{latest.version}</span>
+          {hasMultipleVersions && <span className="text-muted-foreground">· {doc.versions.length} versions</span>}
+        </button>
+      </td>
+
+      {/* Status */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 align-middle">
+        <DocumentStatusCell version={latest} />
+      </td>
+
+      {/* Beliefs */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 text-right align-middle text-xs tabular-nums">
+        <span className={latest.beliefCount > 0 ? "font-medium text-foreground" : "text-muted-foreground"}>{latest.beliefCount}</span>
+      </td>
+
+      {/* Updated */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 text-right align-middle text-xs text-muted-foreground tabular-nums">
+        <RelativeTime value={latest.addedAt} compact />
+      </td>
+
+      {/* Row actions */}
+      <td className="whitespace-nowrap py-2.5 pr-3 pl-2 text-right align-middle">
+        <div className="inline-flex items-center justify-end gap-1">
+          {canRetry && (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => onRetryLatest(doc)}
+              className="h-7 px-2 text-xs text-destructive hover:text-destructive"
+            >
+              <RotateCcw aria-hidden="true" className={cn("size-3", isBusy && "animate-spin")} />
+              <span>Retry</span>
+            </Button>
+          )}
+          <Dropdown
+            align="end"
+            trigger={
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={`Actions for ${doc.name}`}
+                className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              >
+                <MoreHorizontal aria-hidden="true" className="size-4" />
+              </Button>
+            }
+          >
+            <DropdownItem icon={Eye} onSelect={() => onInspect({ document: doc.name, version: latest.version, mode: "version" })}>
+              Inspect v{latest.version}
+            </DropdownItem>
+            {hasMultipleVersions && (
+              <DropdownItem icon={GitCompare} onSelect={() => onInspect({ document: doc.name, version: latest.version, mode: "compare" })}>
+                Compare versions
+              </DropdownItem>
+            )}
+            {canAddVersion && (
+              <DropdownItem icon={Upload} onSelect={() => onAddVersion(doc.name)}>
+                Add version
+              </DropdownItem>
+            )}
+            {canSetGuidance && (
+              <>
+                <DropdownSeparator />
+                <DropdownItem icon={Sparkles} disabled={isBusy} onSelect={() => onToggleGuidance(doc)}>
+                  {doc.guidance ? "Remove team guidance" : "Mark as team guidance"}
+                </DropdownItem>
+              </>
+            )}
+            {canRetry && (
+              <>
+                <DropdownSeparator />
+                <DropdownItem icon={RotateCcw} disabled={isBusy} onSelect={() => onRetryLatest(doc)}>
+                  Retry v{latest.version}
+                </DropdownItem>
+              </>
+            )}
+          </Dropdown>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+export function DocumentsPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["documents"] }) {
+  const showToast = useUiStore(state => state.showToast)
+  const listQuery = useApiQuery("listDocuments")
+  const setGuidanceMutation = useApiMutation("setDocument")
+  const retryMutation = useApiMutation("retryDocumentVersion")
+
+  const [uploadState, setUploadState] = useState<{ open: boolean; targetDocument: string | null }>({ open: false, targetDocument: null })
+  const [inspectTarget, setInspectTarget] = useState<InspectTarget | null>(null)
+  const [query, setQuery] = useState("")
+  const [filter, setFilter] = useState<DocumentFilter>("all")
+  const [sort, setSort] = useState<DocumentSort>("updated")
+  const [busyDoc, setBusyDoc] = useState<string | null>(null)
+
+  const documents = useMemo(() => listQuery.data?.documents ?? [], [listQuery.data?.documents])
+  const existingNames = useMemo(() => new Set(documents.map(doc => doc.name)), [documents])
+  const counts = useMemo(() => documentSummaryCounts(documents), [documents])
+  const visibleDocuments = useMemo(() => filterAndSortDocuments(documents, { query, filter, sort }), [documents, filter, query, sort])
+  const isFiltered = query.trim().length > 0 || filter !== "all"
+
+  const handleToggleGuidance = (doc: DocumentView) => {
+    setBusyDoc(doc.name)
+    const nextGuidance = !doc.guidance
     setGuidanceMutation.mutate(
       { params: { document: doc.name }, body: { guidance: nextGuidance } },
       {
         onSuccess: () => showToast(nextGuidance ? `Marked ${doc.name} as team guidance` : `Removed team guidance from ${doc.name}`),
         onError: error => showToast(error.message),
+        onSettled: () => setBusyDoc(null),
       },
     )
   }
 
-  return (
-    <article className="flex flex-col gap-3 rounded-[10px] border border-hairline bg-card p-4 transition-colors hover:border-hairline-strong">
-      <div className="flex flex-wrap items-start gap-3">
-        <button
-          type="button"
-          onClick={() => onInspectVersion({ document: doc.name, version: latest.version })}
-          className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
-        >
-          {latest.format === "markdown" ? (
-            <FileCode2 aria-hidden="true" className="mt-0.5 size-4 flex-none text-asserted" />
-          ) : (
-            <FileText aria-hidden="true" className="mt-0.5 size-4 flex-none text-icon" />
-          )}
-          <span className="min-w-0 flex-1 space-y-1">
-            <span className="flex flex-wrap items-center gap-2">
-              <strong className="truncate text-sm font-semibold text-foreground">{doc.name}</strong>
-              <span className="font-mono text-xs text-muted-foreground">v{latest.version}</span>
-              {doc.guidance && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[11px] font-semibold text-purple">
-                  <Sparkles aria-hidden="true" className="size-3" />
-                  <span>Team guidance</span>
-                </span>
-              )}
-              <OperationalStateBadge state={latest.status.state} />
-              <span className="text-xs text-secondary-text">{PROCESSING_REASON_LABELS[latest.status.reason]}</span>
-            </span>
+  const handleRetryLatest = (doc: DocumentView) => {
+    const latest = doc.versions[0]
+    if (!latest) return
+    setBusyDoc(doc.name)
+    retryMutation.mutate(
+      { params: { document: doc.name, version: latest.version }, body: {} },
+      {
+        onSuccess: () => showToast(`Retrying ${doc.name} v${latest.version}`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyDoc(null),
+      },
+    )
+  }
 
-            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums">
-              <span>{latest.format === "markdown" ? "Markdown" : "Plain text"}</span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>
-                {latest.lines} {latest.lines === 1 ? "line" : "lines"}
-              </span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>{formatBytes(latest.bytes)}</span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>
-                {latest.beliefCount} {latest.beliefCount === 1 ? "Belief" : "Beliefs"}
-              </span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>
-                Updated <RelativeTime value={latest.addedAt} compact inButton />
-              </span>
-              {latest.maintenance && (
-                <>
-                  <span aria-hidden="true" className="opacity-55">
-                    ·
-                  </span>
-                  <span className={latest.maintenance === "done" ? "text-green" : "text-purple"}>
-                    {latest.maintenance === "done" ? "Guidance check done" : "Guidance check pending"}
-                  </span>
-                </>
-              )}
-            </span>
-          </span>
-        </button>
-
-        {/* Actions strictly driven by allowedActions (never delete) */}
-        <div className="flex flex-wrap items-center gap-3">
-          {canSetGuidance && (
-            <div className="inline-flex items-center gap-2">
-              <Label htmlFor={guidanceSwitchId} className="cursor-pointer text-xs font-medium text-secondary-text">
-                Guidance
-              </Label>
-              <Switch
-                id={guidanceSwitchId}
-                checked={doc.guidance}
-                disabled={setGuidanceMutation.isPending}
-                onCheckedChange={handleToggleGuidance}
-                label={`Toggle team guidance for ${doc.name}`}
-              />
-            </div>
-          )}
-          {canAddVersion && (
-            <Button size="sm" variant="outline" onClick={() => onAddVersion(doc.name)}>
-              <Upload aria-hidden="true" className="size-3.5" />
-              <span>Add version</span>
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {latest.processing.failure && (
-        <div role="alert" className="flex items-start gap-2 rounded-[8px] border border-destructive/25 bg-red-bg px-3 py-2 text-xs text-destructive">
-          <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 flex-none" />
-          <span className="flex-1">{latest.processing.failure.message}</span>
-          <button
-            type="button"
-            onClick={() => onInspectVersion({ document: doc.name, version: latest.version })}
-            className="cursor-pointer font-semibold underline"
-          >
-            Inspect
-          </button>
-        </div>
-      )}
-
-      {setGuidanceMutation.error && <ApiErrorBanner error={setGuidanceMutation.error} />}
-
-      {/* Version links */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline-subtle pt-2.5 text-xs">
-        <span className="text-muted-foreground">Versions</span>
-        {doc.versions.map(ver => (
-          <button
-            key={ver.version}
-            type="button"
-            onClick={() => onInspectVersion({ document: doc.name, version: ver.version })}
-            className="inline-flex cursor-pointer items-center gap-1 text-secondary-text underline-offset-2 hover:text-purple hover:underline"
-          >
-            <span className="font-mono font-semibold">v{ver.version}</span>
-            <span className="text-muted-foreground">({PROCESSING_REASON_LABELS[ver.status.reason]})</span>
-          </button>
-        ))}
-      </div>
-    </article>
-  )
-}
-
-export function DocumentsPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["documents"] }) {
-  const listQuery = useApiQuery("listDocuments")
-  const [uploadState, setUploadState] = useState<{ open: boolean; targetDocument: string | null }>({ open: false, targetDocument: null })
-  const [inspectTarget, setInspectTarget] = useState<{ document: string; version: number } | null>(null)
-
-  const documents = listQuery.data?.documents ?? []
-  const existingNames = new Set(documents.map(doc => doc.name))
+  const clearFilters = () => {
+    setQuery("")
+    setFilter("all")
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -837,6 +991,8 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
       </div>
 
       {listQuery.error && <ApiErrorBanner error={listQuery.error} onRetry={() => void listQuery.refetch()} />}
+      {setGuidanceMutation.error && <ApiErrorBanner error={setGuidanceMutation.error} />}
+      {retryMutation.error && <ApiErrorBanner error={retryMutation.error} />}
 
       {listQuery.isLoading ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -844,16 +1000,157 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
           <span>Loading team documents...</span>
         </div>
       ) : documents.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          {documents.map(doc => (
-            <DocumentCard
-              key={doc.name}
-              doc={doc}
-              onInspectVersion={setInspectTarget}
-              onAddVersion={docName => setUploadState({ open: true, targetDocument: docName })}
-            />
-          ))}
-        </div>
+        <>
+          {/* Search / Filter / Sort toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative flex min-h-8 min-w-[200px] flex-1 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
+              <Search aria-hidden="true" className="size-3.5 flex-none" />
+              <span className="sr-only">Filter documents by name</span>
+              <input
+                type="search"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder="Filter documents by name…"
+                className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X aria-hidden="true" className="size-3" />
+                </button>
+              )}
+            </label>
+
+            <ToggleGroup
+              type="single"
+              aria-label="Filter documents"
+              value={filter}
+              onValueChange={next => {
+                if (next === "all" || next === "guidance" || next === "attention") setFilter(next)
+              }}
+              className="inline-flex items-center gap-0.5 rounded-[7px] bg-inset p-0.5"
+            >
+              <ToggleGroupItem
+                value="all"
+                className="cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                All <span className="ml-1 text-[11px] text-muted-foreground tabular-nums">{counts.total}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="guidance"
+                className="cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                Team guidance <span className="ml-1 text-[11px] text-muted-foreground tabular-nums">{counts.guidance}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="attention"
+                className={cn(
+                  "cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors data-[state=on]:bg-card data-[state=on]:shadow-xs",
+                  counts.attention > 0
+                    ? "text-destructive data-[state=on]:text-destructive"
+                    : "text-secondary-text hover:text-foreground data-[state=on]:text-foreground",
+                )}
+              >
+                Needs attention <span className="ml-1 text-[11px] opacity-80 tabular-nums">{counts.attention}</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            <Dropdown
+              align="end"
+              trigger={
+                <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-medium text-secondary-text">
+                  <ArrowUpDown aria-hidden="true" className="size-3.5" />
+                  <span>{DOCUMENT_SORT_LABELS[sort]}</span>
+                </Button>
+              }
+            >
+              <DropdownLabel>Sort by</DropdownLabel>
+              <DropdownRadioGroup value={sort} onValueChange={next => setSort(next as DocumentSort)}>
+                {(Object.keys(DOCUMENT_SORT_LABELS) as DocumentSort[]).map(key => (
+                  <DropdownRadioItem key={key} value={key}>
+                    {DOCUMENT_SORT_LABELS[key]}
+                  </DropdownRadioItem>
+                ))}
+              </DropdownRadioGroup>
+            </Dropdown>
+          </div>
+
+          {isFiltered && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                Showing {visibleDocuments.length} of {documents.length} documents
+              </span>
+              <button type="button" onClick={clearFilters} className="cursor-pointer font-medium text-purple hover:underline">
+                Reset filters
+              </button>
+            </div>
+          )}
+
+          {/* High-density documents table */}
+          <div className="overflow-hidden rounded-[10px] border border-hairline bg-card">
+            {visibleDocuments.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] table-fixed border-collapse text-left">
+                  <colgroup>
+                    <col />
+                    <col className="w-[116px]" />
+                    <col className="w-[132px]" />
+                    <col className="w-[60px]" />
+                    <col className="w-[78px]" />
+                    <col className="w-[124px]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-hairline-subtle bg-inset/70 text-[11px] font-semibold tracking-[0.02em] text-muted-foreground uppercase">
+                      <th scope="col" className="py-2 pr-3 pl-4">
+                        Document
+                      </th>
+                      <th scope="col" className="px-2.5 py-2">
+                        Version
+                      </th>
+                      <th scope="col" className="px-2.5 py-2">
+                        Status
+                      </th>
+                      <th scope="col" className="px-2.5 py-2 text-right">
+                        Beliefs
+                      </th>
+                      <th scope="col" className="px-2.5 py-2 text-right">
+                        Updated
+                      </th>
+                      <th scope="col" className="py-2 pr-3 pl-2 text-right">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleDocuments.map(doc => (
+                      <DocumentRow
+                        key={doc.name}
+                        doc={doc}
+                        isBusy={busyDoc === doc.name && (setGuidanceMutation.isPending || retryMutation.isPending)}
+                        onInspect={setInspectTarget}
+                        onAddVersion={docName => setUploadState({ open: true, targetDocument: docName })}
+                        onToggleGuidance={handleToggleGuidance}
+                        onRetryLatest={handleRetryLatest}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+                <p className="text-sm font-medium text-foreground">No documents match your filter</p>
+                <p className="text-xs text-muted-foreground">Try a different keyword or reset the active filter.</p>
+                <Button size="sm" variant="outline" onClick={clearFilters} className="mt-1">
+                  Reset filters
+                </Button>
+              </div>
+            )}
+          </div>
+        </>
       ) : (
         <EmptyState
           icon={FileText}
@@ -882,7 +1179,14 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
         onClose={() => setUploadState({ open: false, targetDocument: null })}
       />
 
-      <DocumentVersionDrawer target={inspectTarget} allDocuments={documents} onSelectVersion={setInspectTarget} onClose={() => setInspectTarget(null)} />
+      <DocumentVersionDrawer
+        key={inspectTarget ? `${inspectTarget.document}:${inspectTarget.mode ?? "version"}` : "closed"}
+        target={inspectTarget}
+        allDocuments={documents}
+        onSelectVersion={setInspectTarget}
+        onAddVersion={docName => setUploadState({ open: true, targetDocument: docName })}
+        onClose={() => setInspectTarget(null)}
+      />
     </div>
   )
 }
