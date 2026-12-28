@@ -40,6 +40,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip } from "@/components/ui/tooltip"
 import { DocumentComparisonView } from "@/features/sources/document-comparison-view"
 import {
   DOCUMENT_SORT_LABELS,
@@ -61,35 +62,43 @@ type InspectTarget = { document: string; version: number; mode?: "version" | "co
 function DocumentStatusCell({ version }: { version: DocumentView["versions"][number] }) {
   const { state, reason } = version.status
   const label = PROCESSING_REASON_LABELS[reason]
+  const failureMessage = version.processing.failure?.message ?? null
+
+  let toneClass = "text-secondary-text"
+  let indicator: React.ReactNode = (
+    <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", reason === "admitted" ? "bg-green" : "bg-muted-foreground/50")} />
+  )
 
   if (state === OperationalState.Failed || state === OperationalState.Degraded || reason === "failed") {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-destructive">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        <span>{label}</span>
-      </span>
-    )
+    toneClass = "font-medium text-destructive"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Running || reason === "processing") {
+    toneClass = "font-medium text-purple"
+    indicator = <Loader2 aria-hidden="true" className="size-3 flex-none animate-spin" />
+  } else if (state === OperationalState.Waiting || reason === "queued" || reason === "retry_scheduled") {
+    toneClass = "font-medium text-warning"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
   }
-  if (state === OperationalState.Running || reason === "processing") {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-purple">
-        <Loader2 aria-hidden="true" className="size-3 animate-spin" />
-        <span>{label}</span>
-      </span>
-    )
-  }
-  if (state === OperationalState.Waiting || reason === "queued" || reason === "retry_scheduled") {
-    return (
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-warning">
-        <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-        <span>{label}</span>
-      </span>
-    )
-  }
+
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-secondary-text">
-      <span aria-hidden="true" className={cn("size-1.5 rounded-full", reason === "admitted" ? "bg-green" : "bg-muted-foreground/50")} />
-      <span>{label}</span>
+    <span className={cn("flex w-full min-w-0 items-center gap-1.5 text-xs", toneClass)}>
+      {indicator}
+      <span className="truncate">{label}</span>
+      {failureMessage && (
+        <Tooltip
+          delayDuration={120}
+          content={failureMessage}
+          className="max-w-[280px] whitespace-normal border border-hairline bg-card px-3 py-2 leading-relaxed text-foreground"
+        >
+          <button
+            type="button"
+            aria-label={`Status details for ${version.document}`}
+            className="inline-flex flex-none cursor-help items-center justify-center rounded-full p-0.5 text-current opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            <Info aria-hidden="true" className="size-3.5" />
+          </button>
+        </Tooltip>
+      )}
     </span>
   )
 }
@@ -788,33 +797,26 @@ function DocumentRow({
 
   return (
     <tr className={cn("group border-b border-hairline-subtle transition-colors last:border-b-0 hover:bg-hover/55", attention && "bg-red-bg/25")}>
-      {/* Document name & optional inline failure hint */}
+      {/* Document name */}
       <td className="py-2.5 pr-3 pl-4 align-middle">
         <button
           type="button"
           onClick={() => onInspect({ document: doc.name, version: latest.version, mode: "version" })}
-          className="flex w-full min-w-0 cursor-pointer items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
         >
           {latest.format === "markdown" ? (
-            <FileCode2 aria-hidden="true" className="mt-0.5 size-4 flex-none text-asserted" />
+            <FileCode2 aria-hidden="true" className="size-4 flex-none text-asserted" />
           ) : (
-            <FileText aria-hidden="true" className="mt-0.5 size-4 flex-none text-icon" />
+            <FileText aria-hidden="true" className="size-4 flex-none text-icon" />
           )}
-          <span className="min-w-0 flex-1 overflow-hidden">
-            <span className="flex min-w-0 items-center gap-2">
-              <span title={doc.name} className="truncate text-sm font-medium text-foreground group-hover:text-purple">
-                {doc.name}
-              </span>
-              {doc.guidance && (
-                <span className="inline-flex flex-none items-center gap-1 text-[11px] font-medium text-purple">
-                  <Sparkles aria-hidden="true" className="size-3" />
-                  <span>Guidance</span>
-                </span>
-              )}
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <span title={doc.name} className="truncate text-sm font-medium text-foreground group-hover:text-purple">
+              {doc.name}
             </span>
-            {latest.processing.failure && (
-              <span title={latest.processing.failure.message} className="mt-0.5 block truncate text-xs text-destructive">
-                {latest.processing.failure.message}
+            {doc.guidance && (
+              <span className="inline-flex flex-none items-center gap-1 text-[11px] font-medium text-purple">
+                <Sparkles aria-hidden="true" className="size-3" />
+                <span>Guidance</span>
               </span>
             )}
           </span>
@@ -1096,7 +1098,7 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
                   <colgroup>
                     <col />
                     <col className="w-[116px]" />
-                    <col className="w-[122px]" />
+                    <col className="w-[132px]" />
                     <col className="w-[60px]" />
                     <col className="w-[78px]" />
                     <col className="w-[124px]" />

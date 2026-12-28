@@ -6,6 +6,7 @@ import {
   ExternalLink,
   GitPullRequest,
   History,
+  Info,
   Loader2,
   MoreHorizontal,
   Pause,
@@ -27,6 +28,7 @@ import { Dropdown, DropdownItem, DropdownLabel, DropdownRadioGroup, DropdownRadi
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorText, Field, Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip } from "@/components/ui/tooltip"
 import { formatSyncInterval, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import {
   filterAndSortRepositories,
@@ -76,42 +78,67 @@ function RepositoryStatusCell({ repo }: { repo: RepositoryView }) {
   const label = COMPACT_REPO_STATUS_LABELS[reason]
   const fullLabel = REPOSITORY_REASON_LABELS[reason]
 
+  const details: Array<{ key: string; node: React.ReactNode }> = []
+  if (repo.failure) {
+    details.push({ key: "failure", node: repo.failure.message })
+  }
+  if (repo.backfill && !repo.backfill.finishedAt) {
+    details.push({
+      key: "backfill",
+      node: repo.backfill.since ? (
+        <span>
+          Backfill in progress since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
+        </span>
+      ) : (
+        "Backfill in progress"
+      ),
+    })
+  }
+
+  let toneClass = "text-secondary-text"
+  let indicator: React.ReactNode = (
+    <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", reason === "up_to_date" ? "bg-green" : "bg-muted-foreground/50")} />
+  )
+
   if (state === OperationalState.Failed || reason === "access_refused" || reason === "sync_failed") {
-    return (
-      <span title={fullLabel} className="flex w-full min-w-0 items-center gap-1.5 text-xs font-medium text-destructive">
-        <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
-        <span className="truncate">{label}</span>
-      </span>
-    )
+    toneClass = "font-medium text-destructive"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Degraded || reason === "rate_limited" || reason === "pull_requests_failed") {
+    toneClass = "font-medium text-warning"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Running || reason === "syncing" || reason === "processing") {
+    toneClass = "font-medium text-purple"
+    indicator = <Loader2 aria-hidden="true" className="size-3 flex-none animate-spin" />
+  } else if (state === OperationalState.Waiting || reason === "sync_due" || reason === "processing_queued") {
+    toneClass = "text-secondary-text"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-purple/70" />
   }
-  if (state === OperationalState.Degraded || reason === "rate_limited" || reason === "pull_requests_failed") {
-    return (
-      <span title={fullLabel} className="flex w-full min-w-0 items-center gap-1.5 text-xs font-medium text-warning">
-        <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
-        <span className="truncate">{label}</span>
-      </span>
-    )
-  }
-  if (state === OperationalState.Running || reason === "syncing" || reason === "processing") {
-    return (
-      <span title={fullLabel} className="flex w-full min-w-0 items-center gap-1.5 text-xs font-medium text-purple">
-        <Loader2 aria-hidden="true" className="size-3 flex-none animate-spin" />
-        <span className="truncate">{label}</span>
-      </span>
-    )
-  }
-  if (state === OperationalState.Waiting || reason === "sync_due" || reason === "processing_queued") {
-    return (
-      <span title={fullLabel} className="flex w-full min-w-0 items-center gap-1.5 text-xs text-secondary-text">
-        <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-purple/70" />
-        <span className="truncate">{label}</span>
-      </span>
-    )
-  }
+
   return (
-    <span title={fullLabel} className="flex w-full min-w-0 items-center gap-1.5 text-xs text-secondary-text">
-      <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", reason === "up_to_date" ? "bg-green" : "bg-muted-foreground/50")} />
+    <span title={details.length === 0 ? fullLabel : undefined} className={cn("flex w-full min-w-0 items-center gap-1.5 text-xs", toneClass)}>
+      {indicator}
       <span className="truncate">{label}</span>
+      {details.length > 0 && (
+        <Tooltip
+          delayDuration={120}
+          className="max-w-[280px] whitespace-normal border border-hairline bg-card px-3 py-2 leading-relaxed text-foreground"
+          content={
+            <div className="flex flex-col gap-1">
+              {details.map(item => (
+                <div key={item.key}>{item.node}</div>
+              ))}
+            </div>
+          }
+        >
+          <button
+            type="button"
+            aria-label={`Status details for ${repo.repository}`}
+            className="inline-flex flex-none cursor-help items-center justify-center rounded-full p-0.5 text-current opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            <Info aria-hidden="true" className="size-3.5" />
+          </button>
+        </Tooltip>
+      )}
     </span>
   )
 }
@@ -230,12 +257,6 @@ function RepositoryRow({
   const totalPrs = repositoryTotalPrs(repo)
   const attention = repositoryNeedsAttention(repo)
 
-  const subtitle = repo.failure
-    ? { text: repo.failure.message, className: "text-destructive" }
-    : repo.backfill && !repo.backfill.finishedAt
-      ? { text: "Backfill in progress", className: "text-purple" }
-      : null
-
   return (
     <tr className={cn("group border-b border-hairline-subtle transition-colors last:border-b-0 hover:bg-hover/55", attention && "bg-red-bg/25")}>
       {/* Repository */}
@@ -243,21 +264,14 @@ function RepositoryRow({
         <button
           type="button"
           onClick={() => onInspect({ repository: repo.repository, tab: "prs", prState: "all" })}
-          className="flex w-full min-w-0 cursor-pointer items-start gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
         >
-          <GitPullRequest aria-hidden="true" className="mt-0.5 size-4 flex-none text-observed" />
-          <span className="min-w-0 flex-1 overflow-hidden">
-            <span className="flex min-w-0 items-center gap-2">
-              <span title={repo.repository} className="truncate font-mono text-[13px] font-semibold text-foreground group-hover:text-purple">
-                {repo.repository}
-              </span>
-              <span className="flex-none font-mono text-[11px] text-muted-foreground">{repo.branch}</span>
+          <GitPullRequest aria-hidden="true" className="size-4 flex-none text-observed" />
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <span title={repo.repository} className="truncate font-mono text-[13px] font-semibold text-foreground group-hover:text-purple">
+              {repo.repository}
             </span>
-            {subtitle && (
-              <span title={subtitle.text} className={cn("mt-0.5 block truncate text-xs", subtitle.className)}>
-                {subtitle.text}
-              </span>
-            )}
+            <span className="flex-none font-mono text-[11px] text-muted-foreground">{repo.branch}</span>
           </span>
         </button>
       </td>
@@ -662,8 +676,8 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
                 <table className="w-full min-w-[680px] table-fixed border-collapse text-left">
                   <colgroup>
                     <col />
-                    <col className="w-[134px]" />
-                    <col className="w-[122px]" />
+                    <col className="w-[150px]" />
+                    <col className="w-[120px]" />
                     <col className="w-[100px]" />
                     <col className="w-[124px]" />
                   </colgroup>
