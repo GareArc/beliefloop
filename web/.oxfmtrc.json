@@ -1,0 +1,13 @@
+{
+  "$schema": "../node_modules/oxfmt/configuration_schema.json",
+  "semi": false,
+  "singleQuote": false,
+  "tabWidth": 2,
+  "printWidth": 160,
+  "trailingComma": "all",
+  "arrowParens": "avoid",
+  "sortImports": {
+    "newlinesBetween": false
+  },
+  "ignorePatterns": ["dist/**", "public/**", "src/api/**", "src/harness/**"]
+}

@@ -1,0 +1,106 @@
+import { Check, type LucideIcon } from "lucide-react"
+import { DropdownMenu as RadixDropdown } from "radix-ui"
+import type { ReactNode } from "react"
+import { cn } from "@/lib/utils"
+
+export type DropdownProps = {
+  trigger: ReactNode
+  children: ReactNode
+  align?: "start" | "center" | "end"
+  side?: "top" | "right" | "bottom" | "left"
+  className?: string
+}
+
+export function Dropdown({ trigger, children, align = "start", side = "bottom", className }: DropdownProps) {
+  return (
+    <RadixDropdown.Root modal={false}>
+      <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
+      <RadixDropdown.Portal>
+        <RadixDropdown.Content
+          data-slot="dropdown-menu-content"
+          sideOffset={5}
+          align={align}
+          side={side}
+          collisionPadding={8}
+          className={cn(
+            "bl-scroll z-120 max-h-[min(420px,var(--radix-dropdown-menu-content-available-height))] min-w-[200px] max-w-[min(360px,calc(100vw-16px))] overflow-y-auto rounded-[10px] border border-hairline-subtle bg-card p-1.5 text-[0.8125rem] text-foreground shadow-[var(--shadow-float)] animate-[bl-appear_var(--motion)_ease-out]",
+            className,
+          )}
+        >
+          {children}
+        </RadixDropdown.Content>
+      </RadixDropdown.Portal>
+    </RadixDropdown.Root>
+  )
+}
+
+export type DropdownItemProps = {
+  icon?: LucideIcon
+  iconClassName?: string
+  active?: boolean
+  danger?: boolean
+  disabled?: boolean
+  onSelect?: () => void
+  children: ReactNode
+}
+
+export function DropdownItem({ icon: Icon, iconClassName, active = false, danger = false, disabled = false, onSelect, children }: DropdownItemProps) {
+  return (
+    <RadixDropdown.Item
+      disabled={disabled}
+      onSelect={onSelect}
+      className={cn(
+        "flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 outline-none select-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[highlighted]:bg-hover",
+        danger && "text-destructive",
+      )}
+    >
+      {Icon && (
+        <Icon aria-hidden="true" className={cn("size-4 flex-none text-muted-foreground", danger && "text-destructive", iconClassName)} strokeWidth={1.8} />
+      )}
+      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      {active && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+    </RadixDropdown.Item>
+  )
+}
+
+export function DropdownLabel({ className, children }: { className?: string; children: ReactNode }) {
+  return <RadixDropdown.Label className={cn("px-2.5 py-1.5 text-xs text-muted-foreground", className)}>{children}</RadixDropdown.Label>
+}
+
+export function DropdownSeparator() {
+  return <RadixDropdown.Separator className="my-1.5 h-px bg-hairline-subtle" />
+}
+
+export function DropdownSwitchItem({
+  icon: Icon,
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  icon?: LucideIcon
+  label: string
+  checked: boolean
+  onCheckedChange: (checked: boolean) => void
+}) {
+  return (
+    <RadixDropdown.CheckboxItem
+      checked={checked}
+      onCheckedChange={value => onCheckedChange(Boolean(value))}
+      onSelect={event => event.preventDefault()}
+      className="flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 outline-none select-none data-[highlighted]:bg-hover"
+    >
+      {Icon && <Icon aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />}
+      <span className="flex-1">{label}</span>
+      <span
+        aria-hidden="true"
+        data-state={checked ? "checked" : "unchecked"}
+        className={cn(
+          "relative inline-flex h-[19px] w-8 flex-none items-center rounded-full p-0.5 transition-colors duration-150",
+          checked ? "bg-primary" : "bg-icon",
+        )}
+      >
+        <span className={cn("block size-[15px] rounded-full bg-white shadow-xs transition-transform duration-150", checked && "translate-x-[13px]")} />
+      </span>
+    </RadixDropdown.CheckboxItem>
+  )
+}
