@@ -2,7 +2,7 @@
 
 **Question.** Can a growing Belief Space find relevant records and paths of several steps by computation and cheap local judgments, so that a generative model is only needed where the whole situation has to be weighed?
 
-This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../evals/investigator/baseline/README.md), [granularity, budget and reasoning](../evals/investigator/reasoning/README.md) and [exploring, answering and one budget for both](../evals/investigator/separation/README.md).
+This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../evals/investigator/baseline/README.md), [granularity, budget and reasoning](../evals/investigator/reasoning/README.md) and [exploring, answering and one allowance for both](../evals/investigator/separation/README.md).
 
 The work is meant to disprove its own design where it can. A negative result is a result, and the simplest variant that keeps quality wins.
 
@@ -30,7 +30,8 @@ The work is meant to disprove its own design where it can. A negative result is 
 - Regression criteria are written down and committed before the runs that confirm a result.
 - Cost per model with version, provider, price source and date, cached and uncached input apart, retries and extra calls included, and embeddings listed even though they run locally. Standard and promotional prices stay apart. An invoice and a list price are different numbers.
 - Arms are compared only within one batch, and every batch has its own control. The model, the provider and the hour differ between batches. Before equal scores had a [stable order](architecture.md#hybrid-memory-projection), the same recorded searches could also return other records in another batch.
-- Say which resources of the arms were equal: observed cost, limit of money, tokens, calls or time. "Same budget" without one of these words says nothing. Report results also by scenario and without the scenario that gained most.
+- Say which resources of the arms were equal: observed cost, limit of money, tokens, calls or time. "Same budget" without one of these words says nothing. An allowance that only refuses the next call is no ceiling: report how many runs went beyond it and by how much. Report results also by scenario and without the scenario that gained most.
+- What a model call was for and how it ended are two facts. A failed call keeps its phase, and where the record does not show the phase, the report says so.
 - A run that the harness itself stopped, by a spending cap or a full database, says nothing about its arm. Set it aside for every arm, say so, and run the cell again.
 - Synthetic data may show time and scale. It never supports a claim about the quality of judgments.
 - Every experiment ends with an audit of the boundaries above, by test where a test can do it.

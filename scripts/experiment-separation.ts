@@ -1,6 +1,6 @@
 // The variants of phase 0.6: who answers when, how hard, in which form, from which allowance and on which clock. A name says it
 // all: `gather-each-low@money+scaled` explores without answering, then asks for one answer per Seed with low effort, has the
-// money of every other arm of this kind and keeps time for its answers by the number of Seeds.
+// economic allowance of every other arm of this kind and keeps time for its answers by the number of Seeds.
 //
 // Unlike the variants of phase 0.5, everything is charged to the allowance of the group, see experiment-allowance.ts.
 import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunActor, type RunAllowance } from "../contracts"

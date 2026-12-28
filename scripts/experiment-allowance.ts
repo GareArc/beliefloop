@@ -1,6 +1,9 @@
 // The allowance of one group of Seeds in phase 0.6. Whatever a variant does for the group is charged to it and can be refused:
 // exploration, every separate answer, retries and repairs. What several answers at once will probably take is held back when
 // they start, so that they cannot all start on the same last token.
+//
+// It is a soft admission budget: it refuses the next call once it is used up and never stops one that has started. So a group can
+// use more than its allowance, and equal allowances are no equal ceilings on what is spent.
 import type { ModelUsage, RunAllowance } from "../contracts"
 
 export const Counting = { Raw: "raw", Adjusted: "adjusted", Price: "price" } as const
@@ -17,8 +20,8 @@ export type Budget = { why: string; tokens: number; calls: number; counts: Count
 export const BUDGETS = {
   product: { why: "The limits of the product", tokens: 60_000, calls: 10, counts: Counting.Raw },
   adjusted: { why: "The limits of the product, with a cached token as a fiftieth", tokens: 60_000, calls: 10, counts: Counting.Adjusted },
-  // What 95 of 100 groups of `together@product` cost at most in the first batch: 1.73 cents.
-  money: { why: "The same money for every group. Calls stop only a run that got out of hand", tokens: 115_000, calls: 24, counts: Counting.Price },
+  // What 95 of 100 groups of `together@product` cost at most in the first batch: 1.725 cents.
+  money: { why: "The same economic allowance for every group, counted by price. Calls stop only a run that got out of hand", tokens: 115_000, calls: 24, counts: Counting.Price },
   calls: { why: "The same calls for every group. Tokens stop only a run that got out of hand", tokens: 400_000, calls: 10, counts: Counting.Raw },
   wide: { why: "Generous for everybody, and still bounded", tokens: 400_000, calls: 24, counts: Counting.Raw },
 } satisfies Record<string, Budget>

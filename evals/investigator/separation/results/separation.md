@@ -26,19 +26,19 @@ Written by scripts/experiment-separation-report.ts. Reference: `together@product
 | `gather@product` | 82 | 70 | 70 | 6 | 67 | 70 | 61 | 38/48 | 32/38 | 24/26 | 18/24 | 13/26 |
 | `shared-each-low` | 82 | 73 | 72 | 5 | 70 | 72 | 69 | 40/48 | 39/40 | 24/26 | 19/24 | 18/26 |
 
-## Allowed and used, per group
+## Allowance and use, per group
 
-Units of the token limit: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.
+An allowance refuses a call once it is used up. A call that has started is never stopped by it, so a run can go beyond it: it is a soft admission budget and no ceiling. Units: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.
 
-| Arm | Token limit | Call limit | Calls, mean | max | Raw, mean | max | Adjusted, mean | Price units, mean | max | Runs over the token limit | Calls refused |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `together@product` | 60,000 raw | 10 | 4.4 | 5 | 56,615 | 70,167 | 33,905 | 96,337 | 134,507 | 6 | 1 |
-| `gather-each-low@adjusted` | 60,000 adjusted | 10 | 8.9 | 10 | 105,251 | 120,783 | 35,188 | 87,922 | 114,998 | 0 | 0 |
-| `gather-each-low@product` | 60,000 raw | 10 | 6.6 | 7 | 60,629 | 71,109 | 24,037 | 62,523 | 97,275 | 14 | 4 |
-| `gather-each@product` | 60,000 raw | 10 | 6.5 | 7 | 63,042 | 70,625 | 26,936 | 74,838 | 101,831 | 16 | 6 |
-| `gather-low@product` | 60,000 raw | 10 | 4.8 | 6 | 54,637 | 65,492 | 28,571 | 72,525 | 108,523 | 6 | 1 |
-| `gather@product` | 60,000 raw | 10 | 4.7 | 5 | 59,672 | 76,946 | 33,068 | 92,950 | 123,842 | 12 | 2 |
-| `shared-each-low` | as named | as named | 10.2 | 13 | 137,994 | 186,156 | 40,035 | 103,154 | 145,142 | – | 0 |
+| Arm | Allowance | Call limit | Calls, mean | max | Used, mean | median | P95 | max | Runs beyond it | beyond, mean of these | max | all together | Calls refused | Runs with unknown usage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | 60,000 raw | 10 | 4.4 | 5 | 56,615 | 56,721 | 69,783 | 70,167 | 6/24 | 6,300 | 10,167 | 37,801 | 1 | 1 |
+| `gather-each-low@adjusted` | 60,000 adjusted | 10 | 8.9 | 10 | 35,188 | 35,155 | 43,136 | 47,051 | 0/24 | 0 | 0 | 0 | 0 | 0 |
+| `gather-each-low@product` | 60,000 raw | 10 | 6.6 | 7 | 60,629 | 61,523 | 68,148 | 71,109 | 14/24 | 4,341 | 11,109 | 60,772 | 4 | 0 |
+| `gather-each@product` | 60,000 raw | 10 | 6.5 | 7 | 63,042 | 63,243 | 70,380 | 70,625 | 16/24 | 6,263 | 10,625 | 100,213 | 6 | 0 |
+| `gather-low@product` | 60,000 raw | 10 | 4.8 | 6 | 54,637 | 56,984 | 65,289 | 65,492 | 6/24 | 2,307 | 5,492 | 13,841 | 1 | 0 |
+| `gather@product` | 60,000 raw | 10 | 4.7 | 5 | 59,672 | 60,244 | 73,528 | 76,946 | 12/24 | 7,245 | 16,946 | 86,941 | 2 | 1 |
+| `shared-each-low` | as named | as named | 10.2 | 13 | – | – | – | – | – | – | – | – | – |
 
 ## Money and time, per group
 
@@ -52,26 +52,63 @@ Units of the token limit: raw counts every token as one, adjusted a cached one a
 | `gather@product` | 1.39 | 1.42 | 0.45 | 1.86 | 0.34 | 1.86 | 1.79 | 68% | 0.71 | 0.33 | 60% | 104 | 131 | 180 |
 | `shared-each-low` | 1.55 | 1.51 | 1.11 | 2.18 | 0.24 | 2.05 | 3.02 | 85% | 0.68 | 0.34 | 91% | 87 | 118 | 136 |
 
-## Exploring and answering, per group
+## By phase, per group
 
-| Arm | Rounds | Reasoning, all | exploring | answering | Ratio exploring | Ratio answering | Visible output | ¢ exploring | ¢ answering |
+What a call was for, whether or not it succeeded. *Either* had tools and could have explored or answered, and failed before it showed which. The parts of every run add up to its whole.
+
+| Arm | Rounds | Reasoning, all | planning | exploration | final answer | repair | exploration or answer | unknown | Visible output |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `together@product` | 2.2 | 17,815 | 4,899 | 12,916 | – | – | 2,995 | 0.49 | 0.96 |
-| `gather-each-low@adjusted` | 3.2 | 14,199 | 5,494 | 8,705 | 1.12 (0.72–1.66) | 0.67 (0.59–0.77) | 3,379 | 0.57 | 0.75 |
-| `gather-each-low@product` | 1.0 | 10,456 | 2,309 | 8,147 | 0.47 (0.32–0.70) | 0.63 (0.54–0.71) | 2,373 | 0.26 | 0.68 |
-| `gather-each@product` | 1.0 | 13,532 | 2,169 | 11,362 | 0.44 (0.29–0.65) | 0.88 (0.75–1.04) | 2,436 | 0.25 | 0.87 |
-| `gather-low@product` | 2.6 | 11,649 | 3,982 | 7,666 | 0.81 (0.61–1.09) | 0.59 (0.48–0.73) | 3,003 | 0.43 | 0.66 |
-| `gather@product` | 2.5 | 17,021 | 5,170 | 11,851 | 1.06 (0.65–1.73) | 0.92 (0.76–1.10) | 2,939 | 0.51 | 0.89 |
-| `shared-each-low` | 4.3 | 17,136 | 7,520 | 9,616 | 1.53 (1.03–2.27) | 0.74 (0.66–0.85) | 3,903 | 0.72 | 0.82 |
+| `together@product` | 2.2 | 17,815 | 1,355 | 2,711 | 13,674 | 76 | 0 | 0 | 2,995 |
+| `gather-each-low@adjusted` | 3.2 | 14,199 | 1,330 | 4,164 | 8,433 | 272 | 0 | 0 | 3,379 |
+| `gather-each-low@product` | 1.0 | 10,456 | 1,426 | 883 | 7,736 | 411 | 0 | 0 | 2,373 |
+| `gather-each@product` | 1.0 | 13,532 | 1,182 | 987 | 11,025 | 338 | 0 | 0 | 2,436 |
+| `gather-low@product` | 2.6 | 11,649 | 1,356 | 2,626 | 7,292 | 374 | 0 | 0 | 3,003 |
+| `gather@product` | 2.5 | 17,021 | 1,347 | 2,906 | 12,587 | 181 | 0 | 0 | 2,939 |
+| `shared-each-low` | 4.3 | 17,136 | 1,232 | 7,194 | 8,510 | 200 | 0 | 0 | 3,903 |
+
+| Arm | ¢, all | planning | exploration | final answer | repair | exploration or answer | unknown | Ratio of reasoning, exploration | answer and repair |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | 1.45 | 0.12 | 0.32 | 1.00 | 0.01 | 0.00 | 0.00 | – | – |
+| `gather-each-low@adjusted` | 1.32 | 0.11 | 0.45 | 0.72 | 0.03 | 0.00 | 0.00 | 1.54 (1.13–2.15) | 0.63 (0.53–0.76) |
+| `gather-each-low@product` | 0.94 | 0.12 | 0.14 | 0.64 | 0.03 | 0.00 | 0.00 | 0.33 (0.20–0.54) | 0.59 (0.49–0.70) |
+| `gather-each@product` | 1.12 | 0.10 | 0.15 | 0.85 | 0.03 | 0.00 | 0.00 | 0.36 (0.23–0.56) | 0.83 (0.70–0.98) |
+| `gather-low@product` | 1.09 | 0.11 | 0.32 | 0.62 | 0.04 | 0.00 | 0.00 | 0.97 (0.72–1.30) | 0.56 (0.46–0.68) |
+| `gather@product` | 1.39 | 0.11 | 0.34 | 0.93 | 0.01 | 0.00 | 0.00 | 1.07 (0.77–1.59) | 0.93 (0.75–1.13) |
+| `shared-each-low` | 1.55 | 0.11 | 0.69 | 0.73 | 0.03 | 0.00 | 0.00 | 2.65 (1.91–3.88) | 0.63 (0.53–0.74) |
 
 ## How it ended
 
 | Arm | Exploration ended by | Separate answers | Lost Seeds | Runs with a loss | Left open by the model | Cut off | Repairs | Repairs skipped | Timeouts | Calls without usage |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `together@product` | tokens 22, failed: timeout 1, the model was done 1 | – | 8/110 | 2 | 15 | 1 | 1 | 0 | 1 | 1 |
+| `together@product` | tokens 22, failed: timeout 1, the model was done 1 | – | 8/110 | 2 | 15 | 1 | 2 | 0 | 1 | 1 |
 | `gather-each-low@adjusted` | calls 19, tokens 5 | answered 110 | 0/110 | 0 | 16 | 0 | 3 | 0 | 0 | 0 |
 | `gather-each-low@product` | tokens 24 | answered 107, refused 3 | 1/110 | 1 | 22 | 0 | 3 | 0 | 0 | 0 |
 | `gather-each@product` | tokens 24 | answered 107, refused 3 | 4/110 | 3 | 19 | 0 | 2 | 0 | 0 | 0 |
 | `gather-low@product` | tokens 24 | – | 1/110 | 1 | 20 | 0 | 3 | 0 | 0 | 0 |
 | `gather@product` | tokens 22, failed: timeout 1, the model was done 1 | – | 9/110 | 2 | 10 | 1 | 1 | 0 | 1 | 1 |
 | `shared-each-low` | tokens 19, the model was done 4, calls 1 | – | 0/110 | 0 | 13 | 0 | 4 | 0 | 0 | 0 |
+
+## Failed calls
+
+Where a call failed, not why. An answer to all Seeds is joint. A call that a budget refused never started and is not in here.
+
+| Arm | The call was for | It ended as | Calls | without usage | Longest, seconds | Runs | Runs that lost Seeds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | joint answer | truncated | 1 | 0 | 90 | 1 | 1 |
+| `together@product` | repair | timeout | 1 | 1 | 52 | 1 | 1 |
+| `gather@product` | joint answer | timeout | 1 | 1 | 145 | 1 | 1 |
+| `gather@product` | joint answer | truncated | 1 | 0 | 101 | 1 | 1 |
+
+## Lost Seeds by the failures of their run
+
+Each run with a loss once, with all its failures in the order in which the calls started. "a call was refused" stands last, because the record does not say when.
+
+| Arm | Failures of the run | Runs | Lost Seeds |
+|---|---:|---:|---:|
+| `together@product` | joint answer: truncated, then a call was refused | 1 | 4/4 |
+| `together@product` | repair: timeout | 1 | 4/4 |
+| `gather-each-low@product` | a call was refused | 1 | 1/5 |
+| `gather-each@product` | a call was refused | 3 | 4/15 |
+| `gather-low@product` | a call was refused | 1 | 1/4 |
+| `gather@product` | joint answer: truncated, then a call was refused | 1 | 5/5 |
+| `gather@product` | joint answer: timeout | 1 | 4/4 |

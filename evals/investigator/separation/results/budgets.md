@@ -24,18 +24,26 @@ Written by scripts/experiment-separation-report.ts. Reference: `together@product
 | `together@wide` | 82 | 75 | 73 | 5 | 71 | 73 | 59 | 40/48 | 31/40 | 25/26 | 18/25 | 13/26 |
 | `together@wide+scaled` | 82 | 78 | 77 | 7 | 77 | 77 | 58 | 44/48 | 33/44 | 25/26 | 22/25 | 15/26 |
 
-## Allowed and used, per group
+## Allowance and use, per group
 
-Units of the token limit: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.
+An allowance refuses a call once it is used up. A call that has started is never stopped by it, so a run can go beyond it: it is a soft admission budget and no ceiling. Units: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.
 
-| Arm | Token limit | Call limit | Calls, mean | max | Raw, mean | max | Adjusted, mean | Price units, mean | max | Runs over the token limit | Calls refused |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `together@product` | 60,000 raw | 10 | 4.5 | 6 | 60,174 | 77,061 | 35,462 | 102,194 | 157,468 | 13 | 1 |
-| `gather-each-low@money` | 115,000 price | 24 | 9.2 | 11 | 112,378 | 144,237 | 35,468 | 86,783 | 106,619 | 0 | 1 |
-| `gather-low@money` | 115,000 price | 24 | 7.0 | 11 | 108,587 | 158,317 | 42,971 | 108,819 | 172,442 | 7 | 2 |
-| `together@money` | 115,000 price | 24 | 6.0 | 8 | 89,253 | 131,235 | 40,332 | 112,880 | 158,391 | 12 | 3 |
-| `together@wide` | 400,000 raw | 24 | 6.6 | 9 | 112,857 | 190,162 | 36,683 | 107,558 | 179,180 | 0 | 0 |
-| `together@wide+scaled` | 400,000 raw | 24 | 6.8 | 9 | 112,064 | 154,865 | 39,967 | 118,611 | 173,246 | 0 | 0 |
+| Arm | Allowance | Call limit | Calls, mean | max | Used, mean | median | P95 | max | Runs beyond it | beyond, mean of these | max | all together | Calls refused | Runs with unknown usage |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | 60,000 raw | 10 | 4.5 | 6 | 60,174 | 60,683 | 71,071 | 77,061 | 13/24 | 5,997 | 17,061 | 77,957 | 1 | 0 |
+| `gather-each-low@money` | 115,000 price | 24 | 9.2 | 11 | 86,783 | 90,212 | 104,753 | 106,619 | 0/24 | 0 | 0 | 0 | 1 | 0 |
+| `gather-low@money` | 115,000 price | 24 | 7.0 | 11 | 108,819 | 107,790 | 151,812 | 172,442 | 7/24 | 20,831 | 57,442 | 145,815 | 2 | 0 |
+| `together@money` | 115,000 price | 24 | 6.0 | 8 | 112,880 | 114,714 | 141,308 | 158,391 | 12/24 | 17,348 | 43,391 | 208,170 | 3 | 2 |
+| `together@wide` | 400,000 raw | 24 | 6.6 | 9 | 112,857 | 115,585 | 179,450 | 190,162 | 0/24 | 0 | 0 | 0 | 0 | 5 |
+| `together@wide+scaled` | 400,000 raw | 24 | 6.8 | 9 | 112,064 | 118,660 | 141,492 | 154,865 | 0/24 | 0 | 0 | 0 | 0 | 6 |
+
+### The same in cents, where the allowance counts by price
+
+| Arm | Allowance | Spent, mean | median | P95 | max | Runs beyond it | beyond, mean of these | max | all together | share of all that was spent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `gather-each-low@money` | 1.725 | 1.302 | 1.353 | 1.571 | 1.599 | 0/24 (0%) | 0.000 | 0.000 | 0.00 | 0.0% |
+| `gather-low@money` | 1.725 | 1.632 | 1.617 | 2.277 | 2.587 | 7/24 (29%) | 0.312 | 0.862 | 2.19 | 5.6% |
+| `together@money` | 1.725 | 1.693 | 1.721 | 2.120 | 2.376 | 12/24 (50%) | 0.260 | 0.651 | 3.12 | 7.7% |
 
 ## Money and time, per group
 
@@ -48,16 +56,27 @@ Units of the token limit: raw counts every token as one, adjusted a cached one a
 | `together@wide` | 1.61 | 1.61 | 0.74 | 2.69 | 0.53 | 2.58 | 2.76 | 87% | 0.88 | 0.44 | 93% | 116 | 180 | 180 |
 | `together@wide+scaled` | 1.78 | 1.80 | 0.94 | 2.60 | 0.54 | 2.44 | 2.86 | 86% | 1.02 | 0.52 | – | 131 | 180 | 180 |
 
-## Exploring and answering, per group
+## By phase, per group
 
-| Arm | Rounds | Reasoning, all | exploring | answering | Ratio exploring | Ratio answering | Visible output | ¢ exploring | ¢ answering |
+What a call was for, whether or not it succeeded. *Either* had tools and could have explored or answered, and failed before it showed which. The parts of every run add up to its whole.
+
+| Arm | Rounds | Reasoning, all | planning | exploration | final answer | repair | exploration or answer | unknown | Visible output |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| `together@product` | 2.5 | 19,324 | 6,045 | 13,279 | – | – | 2,920 | 0.56 | 0.98 |
-| `gather-each-low@money` | 3.5 | 13,634 | 6,345 | 7,289 | 1.05 (0.74–1.50) | 0.55 (0.49–0.62) | 3,471 | 0.63 | 0.67 |
-| `gather-low@money` | 4.8 | 17,857 | 9,403 | 8,453 | 1.56 (1.06–2.34) | 0.64 (0.50–0.79) | 4,093 | 0.87 | 0.76 |
-| `together@money` | 3.7 | 20,580 | 10,395 | 10,185 | 1.72 (1.14–2.67) | 0.77 (0.57–0.98) | 3,603 | 0.92 | 0.78 |
-| `together@wide` | 3.5 | 19,887 | 13,817 | 6,070 | 2.29 (1.67–3.27) | 0.46 (0.39–0.53) | 3,738 | 1.13 | 0.49 |
-| `together@wide+scaled` | 3.3 | 22,678 | 15,374 | 7,305 | 2.54 (1.91–3.51) | 0.55 (0.38–0.74) | 3,536 | 1.21 | 0.57 |
+| `together@product` | 2.5 | 19,324 | 1,211 | 3,148 | 14,298 | 668 | 0 | 0 | 2,920 |
+| `gather-each-low@money` | 3.5 | 13,634 | 1,286 | 5,207 | 7,116 | 24 | 0 | 0 | 3,471 |
+| `gather-low@money` | 4.8 | 17,857 | 1,288 | 10,093 | 6,475 | 0 | 0 | 0 | 4,093 |
+| `together@money` | 3.7 | 20,580 | 1,333 | 7,355 | 10,849 | 1,042 | 0 | 0 | 3,603 |
+| `together@wide` | 3.5 | 19,887 | 1,250 | 10,817 | 5,788 | 281 | 1,750 | 0 | 3,738 |
+| `together@wide+scaled` | 3.3 | 22,678 | 1,360 | 10,430 | 7,032 | 273 | 3,583 | 0 | 3,536 |
+
+| Arm | ¢, all | planning | exploration | final answer | repair | exploration or answer | unknown | Ratio of reasoning, exploration | answer and repair |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | 1.53 | 0.11 | 0.34 | 1.04 | 0.05 | 0.00 | 0.00 | – | – |
+| `gather-each-low@money` | 1.30 | 0.11 | 0.54 | 0.65 | 0.00 | 0.00 | 0.00 | 1.65 (1.21–2.36) | 0.48 (0.43–0.53) |
+| `gather-low@money` | 1.63 | 0.11 | 0.91 | 0.62 | 0.00 | 0.00 | 0.00 | 3.21 (2.47–4.20) | 0.43 (0.36–0.51) |
+| `together@money` | 1.69 | 0.11 | 0.69 | 0.82 | 0.07 | 0.00 | 0.00 | 2.34 (1.66–3.45) | 0.79 (0.69–0.92) |
+| `together@wide` | 1.61 | 0.11 | 0.91 | 0.47 | 0.02 | 0.11 | 0.00 | 3.44 (2.40–4.88) | 0.41 (0.34–0.48) |
+| `together@wide+scaled` | 1.78 | 0.11 | 0.88 | 0.54 | 0.03 | 0.22 | 0.00 | 3.31 (2.19–5.26) | 0.49 (0.32–0.67) |
 
 ## How it ended
 
@@ -67,5 +86,42 @@ Units of the token limit: raw counts every token as one, adjusted a cached one a
 | `gather-each-low@money` | tokens 23, the model was done 1 | answered 109, refused 1 | 0/110 | 0 | 14 | 0 | 1 | 0 | 0 | 0 |
 | `gather-low@money` | tokens 18, the model was done 5, time 1 | – | 5/110 | 1 | 12 | 0 | 0 | 0 | 0 | 0 |
 | `together@money` | tokens 18, the model was done 5, failed: timeout 1 | – | 15/110 | 4 | 14 | 2 | 3 | 0 | 1 | 3 |
-| `together@wide` | the model was done 15, failed: timeout 5, time 4 | – | 22/110 | 5 | 11 | 2 | 1 | 0 | 5 | 6 |
-| `together@wide+scaled` | the model was done 11, failed: timeout 6, time 6, context 1 | – | 28/110 | 6 | 9 | 4 | 2 | 0 | 6 | 6 |
+| `together@wide` | the model was done 15, failed: timeout 5, time 4 | – | 22/110 | 5 | 11 | 2 | 3 | 0 | 5 | 6 |
+| `together@wide+scaled` | the model was done 11, failed: timeout 6, time 6, context 1 | – | 28/110 | 6 | 9 | 4 | 6 | 0 | 6 | 6 |
+
+## Failed calls
+
+Where a call failed, not why. An answer to all Seeds is joint. A call that a budget refused never started and is not in here.
+
+| Arm | The call was for | It ended as | Calls | without usage | Longest, seconds | Runs | Runs that lost Seeds |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `together@product` | joint answer | truncated | 2 | 0 | 103 | 2 | 1 |
+| `together@money` | joint answer | truncated | 2 | 0 | 103 | 2 | 2 |
+| `together@money` | joint answer | provider failure | 2 | 2 | 65 | 2 | 1 |
+| `together@money` | exploration | invalid output | 1 | 0 | 11 | 1 | 0 |
+| `together@money` | joint answer | timeout | 1 | 1 | 64 | 1 | 1 |
+| `together@wide` | exploration or answer | truncated | 2 | 0 | 91 | 2 | 2 |
+| `together@wide` | joint answer | timeout | 2 | 2 | 69 | 2 | 2 |
+| `together@wide` | repair | timeout | 2 | 2 | 64 | 2 | 2 |
+| `together@wide` | exploration or answer | provider failure | 1 | 1 | 37 | 1 | 1 |
+| `together@wide` | exploration or answer | timeout | 1 | 1 | 74 | 1 | 1 |
+| `together@wide+scaled` | exploration or answer | truncated | 4 | 0 | 96 | 4 | 4 |
+| `together@wide+scaled` | repair | timeout | 4 | 4 | 61 | 4 | 4 |
+| `together@wide+scaled` | joint answer | timeout | 2 | 2 | 114 | 2 | 2 |
+
+## Lost Seeds by the failures of their run
+
+Each run with a loss once, with all its failures in the order in which the calls started. "a call was refused" stands last, because the record does not say when.
+
+| Arm | Failures of the run | Runs | Lost Seeds |
+|---|---:|---:|---:|
+| `together@product` | joint answer: truncated, then a call was refused | 1 | 4/4 |
+| `gather-low@money` | a call was refused | 1 | 5/5 |
+| `together@money` | joint answer: truncated, then a call was refused | 2 | 9/9 |
+| `together@money` | joint answer: provider failure, then joint answer: timeout | 1 | 5/5 |
+| `together@money` | a call was refused | 1 | 1/4 |
+| `together@wide` | exploration or answer: truncated, then repair: timeout | 2 | 9/9 |
+| `together@wide` | joint answer: timeout | 2 | 9/9 |
+| `together@wide` | exploration or answer: provider failure, then exploration or answer: timeout | 1 | 4/4 |
+| `together@wide+scaled` | exploration or answer: truncated, then repair: timeout | 4 | 19/19 |
+| `together@wide+scaled` | joint answer: timeout | 2 | 9/9 |
