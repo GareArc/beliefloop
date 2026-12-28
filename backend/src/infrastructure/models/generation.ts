@@ -1,10 +1,7 @@
-import { createDeepSeek } from "@ai-sdk/deepseek"
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import {
   type FinishReason,
   generateText,
   jsonSchema,
-  type LanguageModel,
   type ModelMessage as SdkMessage,
   Output,
   streamText,
@@ -35,14 +32,15 @@ import {
   type ModelCall,
   paidFetch,
   type Reply,
+  type ReportedUsage,
   throwIfStopped,
 } from "./calls"
-import { Adapter, type GenerationProfile, type ModelSettings } from "../../modules/models"
-import { normalizeUsage } from "./usage"
+import type { GenerationProfile, ModelSettings } from "../../modules/models"
+import type { ProviderRegistry } from "./providers"
+import type { GenerationProvider, SdkModel } from "./providers/provider"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
 type Answer<T> = { type: "output"; output: T } | { type: "tool_calls"; message: AssistantMessage }
-type SdkModel = Exclude<LanguageModel, string>
 type SdkAnswer = Awaited<ReturnType<typeof generateText>>
 type SdkAssistantPart = Exclude<Extract<SdkMessage, { role: "assistant" }>["content"], string>[number]
 type SdkOptions = NonNullable<SdkMessage["providerOptions"]>
@@ -57,16 +55,19 @@ const ProviderState = z.strictObject({
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-export type BoundGeneration = Pick<Awaited<ReturnType<ModelSettings["generation"]>>, "profile" | "apiKey" | "priceOf">
+export type BoundGeneration = Pick<Awaited<ReturnType<ModelSettings["resolve"]>>, "profile" | "apiKey" | "priceOf">
+
+// What one physical call goes to.
+type Target = { model: SdkModel; profile: GenerationProfile; readUsage: (raw: unknown) => ReportedUsage }
 
 // `bound` says what to call and with which key, and is asked again for every physical call.
-export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate): ModelGateway & TextGateway {
+export function createGenerationGateway(bound: () => Promise<BoundGeneration>, providers: ProviderRegistry, slots: CallSlots, gate: PaidCallGate): ModelGateway & TextGateway {
   // The one way in which a request of either kind becomes physical calls.
   async function call<T, V>(
     operation: string,
     request: GenerationRequest<T>,
     { trace, signal, allowance }: ExecutionContext<RunActor>,
-    ask: (model: SdkModel, profile: GenerationProfile, prepared: Prepared) => Promise<Reply<V>>,
+    ask: (target: Target, prepared: Prepared) => Promise<Reply<V>>,
     isRead?: () => boolean,
   ) {
     throwIfStopped(signal)
@@ -75,18 +76,27 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
     const next = async (): Promise<ModelCall<V>> => {
       const { profile, apiKey, priceOf } = await bound()
       const prepared = prepare(request, profile)
-      const model = createModel(profile, apiKey, gate)
-      const send = () => ask(model, profile, prepared)
+      const provider = providerOf(profile)
+      const readUsage = (raw: unknown) => reportedBy(provider, raw)
+      const model = provider.connect({ provider: profile.provider, baseUrl: profile.baseUrl, apiKey, model: profile.model, fetch: paidFetch(gate) })
+      const send = () => ask({ model, profile, readUsage }, prepared)
       const call = { operation, provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
-      return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, isRead, trace, signal, allowance, gate, priceOf }
+      return { ...call, purpose: request.purpose ?? null, send, readUsage, isRead, trace, signal, allowance, gate, priceOf }
     }
     const { value, charge, trace: ended } = await callWithRetries(slots, signal, next)
     return { value, usage: charge.usage, trace: ended! }
   }
 
+  function providerOf({ adapter }: GenerationProfile): GenerationProvider {
+    const provider = providers.get(adapter)
+    // The catalog was read with the same registry, so this is a mistake of whoever wired them.
+    if (!provider) throw new Error(`No model provider is registered as "${adapter}"`)
+    return provider
+  }
+
   return {
     async generate<T>(request: GenerationRequest<T>, context: ExecutionContext<RunActor>): Promise<GenerationResult<T>> {
-      const { value, ...recorded } = await call("model.generate", request, context, (model, profile, prepared) => ask(model, profile, request, prepared, context.signal))
+      const { value, ...recorded } = await call("model.generate", request, context, (target, prepared) => ask(target, request, prepared, context.signal))
       return { ...value, ...recorded }
     },
 
@@ -98,19 +108,16 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
       }
       const { maxOutputTokens } = request
       const asked: GenerationRequest<string> = { ...request, tools: [], output: z.string() }
-      const { value: text, ...recorded } = await call("model.stream", asked, context, (model, profile, prepared) => write(model, profile, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell), () => isRead)
+      const { value: text, ...recorded } = await call("model.stream", asked, context, (target, prepared) => write(target, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell), () => isRead)
       return { text, ...recorded }
     },
   }
 }
 
-function createModel(profile: GenerationProfile, apiKey: string, gate: PaidCallGate): SdkModel {
-  const fetch = paidFetch(gate)
-  if (profile.adapter === Adapter.DeepSeek) {
-    return createDeepSeek({ apiKey, baseURL: profile.baseUrl, fetch })(profile.model)
-  }
-  const { provider: name, baseUrl: baseURL, model } = profile
-  return createOpenAICompatible({ name, apiKey, baseURL, fetch, supportsStructuredOutputs: true, includeUsage: true })(model)
+function reportedBy({ readUsage, readCost }: GenerationProvider, raw: unknown): ReportedUsage {
+  const cost = readCost?.(raw) ?? null
+  // A vendor can write anything there. What is no amount is unknown.
+  return { usage: readUsage(raw), ...(cost !== null && Number.isFinite(cost) && cost >= 0 && { reportedCost: cost }) }
 }
 
 type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: JsonValue }
@@ -187,8 +194,7 @@ function toSdkAssistant({ content, toolCalls, providerState }: AssistantMessage)
 }
 
 async function ask<T>(
-  model: SdkModel,
-  profile: GenerationProfile,
+  { model, profile, readUsage }: Target,
   { instructions, tools, output, maxOutputTokens }: GenerationRequest<T>,
   { messages, outputSchema }: Prepared,
   abortSignal: AbortSignal,
@@ -218,7 +224,7 @@ async function ask<T>(
     // Strict schemas would forbid the optional fields of our contracts.
     providerOptions: { openaiCompatible: { strictJsonSchema: false } },
     telemetry: { isEnabled: false },
-    // DeepSeek warns on every call that it receives the schema as a system message.
+    // An SDK can warn on every call, such as about a schema that it moves into the instructions.
     onWarning: () => {},
   })
   const toolCalls = answer.toolCalls.map(({ toolCallId, toolName, input }) => ({ id: toolCallId, name: toolName, input }))
@@ -226,7 +232,7 @@ async function ask<T>(
     output: toTraceJson({ finishReason: answer.rawFinishReason ?? null, content: answer.text, toolCalls }),
     charge: {
       model: chargedModel(profile, answer.response.modelId),
-      usage: normalizeUsage(answer.usage.raw),
+      ...readUsage(answer.usage.raw),
     },
     ...read(answer, output),
   }
@@ -235,7 +241,7 @@ async function ask<T>(
 type Writing = Pick<Prepared, "messages"> & Pick<GenerationRequest<string>, "instructions" | "maxOutputTokens">
 
 // Hands every piece on as it comes. An answer that breaks off keeps nothing here: what was read stays with the reader.
-async function write(model: SdkModel, profile: GenerationProfile, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
+async function write({ model, profile, readUsage }: Target, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
   const { stream } = streamText({
     model,
     instructions,
@@ -267,7 +273,7 @@ async function write(model: SdkModel, profile: GenerationProfile, { instructions
   throwIfStopped(abortSignal)
   return {
     output: toTraceJson({ finishReason: end.rawReason, content: text }),
-    charge: { model: chargedModel(profile, end.model), usage: normalizeUsage(end.usage) },
+    charge: { model: chargedModel(profile, end.model), ...readUsage(end.usage) },
     ...readText(text, end),
   }
 }

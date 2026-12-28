@@ -107,7 +107,7 @@ Implemented in [ingestion](../backend/src/modules/ingestion/index.ts), with simu
 
 ## M7 Platform
 
-**Own** Runtime, Runner, Composition Root, model infrastructure, resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
+**Own** Runtime, Runner, Composition Root, [model infrastructure](model-platform.md), resource lifetime and startup. Providers own signal acquisition. Domain modules own their prompts. **C11–C14.**
 
 - Start the POC with one command. Invoke each service separately via its normal entry. Verify pooled reuse, isolated attempt context and cleanup on success, cancellation and exception.
 - Exercise both count and time triggers. Partition 100 external seeds at the configured unit size and verify the common batch high watermark. Batch is execution-only: preserve each independent Seed result, no standalone Work Unit records. Bound concurrent runs independently of unit size.

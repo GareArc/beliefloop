@@ -1,4 +1,3 @@
-import { createOpenAICompatible } from "@ai-sdk/openai-compatible"
 import type { FeatureExtractionPipeline } from "@huggingface/transformers"
 import {
   type CallScope,
@@ -22,7 +21,8 @@ import {
 } from "./calls"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { LOCAL_MODELS, LOCAL_PROVIDER, type LocalEmbeddingProfile, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
-import { normalizeUsage } from "./usage"
+import { connectEmbedding } from "./providers/openai-compatible"
+import { normalizeUsage } from "./providers/usage"
 
 const OPERATION = "model.embed"
 
@@ -53,16 +53,16 @@ const reject = (code: OperationErrorCode, message: string): { failure: Failure }
 })
 
 // An embedding has no output tokens, and vendors leave that counter out.
-const readUsage = (usage: unknown) => normalizeUsage({ completion_tokens: 0, ...(usage as object | undefined) })
+const readUsage = (usage: unknown) => ({ usage: normalizeUsage({ completion_tokens: 0, ...(usage as object | undefined) }) })
 
 type ModelBinding = () => Promise<Pick<Awaited<ReturnType<ModelSettings["embedding"]>>, "apiKey" | "priceOf">>
 
 // One request per `embed`, so the caller chooses the batch size. `bindingNow` is asked again for every physical call. The rest of
 // the profile is fixed, because vectors of another model or endpoint are not comparable.
 export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, bindingNow: ModelBinding, slots: CallSlots, gate: PaidCallGate): EmbeddingModel {
-  const { provider: name, baseUrl: baseURL, model, maxRequestBytes } = profile
+  const { provider: name, baseUrl, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
-  const modelWith = (apiKey: string) => createOpenAICompatible({ name, apiKey, baseURL, fetch: paidFetch(gate) }).embeddingModel(model)
+  const modelWith = (apiKey: string) => connectEmbedding({ provider: name, baseUrl, apiKey, model, fetch: paidFetch(gate) })
 
   const send = async (sdkModel: ReturnType<typeof modelWith>, texts: string[], abortSignal?: AbortSignal): Promise<Reply<number[][]>> => {
     // The SDK's `embedMany` throws the usage away when the vendor returns the wrong number of vectors.
@@ -70,7 +70,7 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, bindingNo
     const body = response?.body as { usage?: unknown; model?: unknown; data: { index?: unknown }[] }
     const inOrder = body.data.every(({ index }, position) => (index ?? position) === position)
     return {
-      charge: { model: chargedModel(profile, body.model), usage: readUsage(body.usage) },
+      charge: { model: chargedModel(profile, body.model), ...readUsage(body.usage) },
       ...checkVectors(inOrder ? embeddings.map(normalize) : [], texts.length, space),
       ...checkModel(body.model, model),
     }
@@ -155,7 +155,7 @@ export function createLocalEmbedding({ name, model, maxRequestBytes }: LocalEmbe
       checkSize(texts, maxRequestBytes)
       // No allowance: this machine does the work, and nobody charges for it.
       const call = { operation: OPERATION, provider: LOCAL_PROVIDER, model, profile: name, purpose: null, input: { texts } }
-      const run = callOnce({ ...call, send: () => send(texts, signal), readUsage: () => null, signal, trace, gate: OPEN_GATE }, 1)
+      const run = callOnce({ ...call, send: () => send(texts, signal), readUsage: () => ({ usage: null }), signal, trace, gate: OPEN_GATE }, 1)
       running.add(run)
       try {
         const outcome = await run

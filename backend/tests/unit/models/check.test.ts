@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { createEndpointChecker } from "../../../src/infrastructure/models"
+import { createEndpointChecker, PROVIDERS } from "../../../src/infrastructure/models"
 
 // SIMULATED provider on localhost. What a path answers is what the test needs.
 const seen: string[] = []
@@ -25,12 +25,12 @@ const server = Bun.serve({
   },
 })
 afterAll(() => server.stop(true))
-const at = (path: string) => ({ baseUrl: `${server.url.origin}${path}`, apiKey: "sk-simulated" })
-const checker = createEndpointChecker(200)
+const at = (path: string) => ({ adapter: "openai-compatible", baseUrl: `${server.url.origin}${path}`, apiKey: "sk-simulated" })
+const checker = createEndpointChecker(PROVIDERS, 200)
 
 test("a list says which models it names", async () => {
-  const { outcome, httpStatus, lists } = await checker.check(at("/list/"))
-  expect([outcome, httpStatus, lists("small"), lists("medium")]).toEqual(["listed", 200, true, false])
+  const { outcome, httpStatus, models } = await checker.check(at("/list/"))
+  expect([outcome, httpStatus, models?.map(({ id }) => id)]).toEqual(["listed", 200, ["large", "small"]])
 })
 
 test("a redirect is told and never followed", async () => {
@@ -48,11 +48,11 @@ test.each([
   const started = performance.now()
   const checked = await checker.check(at(path))
   expect(checked).toMatchObject({ outcome, httpStatus })
-  expect(checked.lists("small")).toBeNull()
+  expect(checked.models).toBeNull()
   expect(performance.now() - started).toBeLessThan(1_500)
 })
 
 test("an endpoint that nobody serves and a key that no header can carry are told, not thrown", async () => {
-  expect(await checker.check({ baseUrl: "http://127.0.0.1:1", apiKey: "sk-simulated" })).toMatchObject({ outcome: "unavailable" })
+  expect(await checker.check({ ...at(""), baseUrl: "http://127.0.0.1:1", apiKey: "sk-simulated" })).toMatchObject({ outcome: "unavailable" })
   expect(await checker.check({ ...at("/list"), apiKey: "two\nlines" })).toMatchObject({ outcome: "unavailable" })
 })

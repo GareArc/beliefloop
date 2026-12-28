@@ -50,9 +50,11 @@ export const RunUsage = z
   .refine(pricedUsage.check, pricedUsage.params)
 export type RunUsage = z.infer<typeof RunUsage>
 
-// The accounting part of one physical model call. `model` is the provider-qualified name that actually ran.
+// The accounting part of one physical model call. `model` is the provider-qualified name that actually ran. `estimatedCost`
+// follows from the tokens and a price that this server knew. `reportedCost` is what the provider says it charged. Either is
+// left out if it is unknown, and an unknown cost is never zero.
 export const ModelCharge = z
-  .strictObject({ model: Text, usage: ModelUsage.nullable(), estimatedCost: EstimatedCost.optional() })
+  .strictObject({ model: Text, usage: ModelUsage.nullable(), estimatedCost: EstimatedCost.optional(), reportedCost: z.number().nonnegative().optional() })
   .refine(pricedUsage.check, pricedUsage.params)
 export type ModelCharge = z.infer<typeof ModelCharge>
 

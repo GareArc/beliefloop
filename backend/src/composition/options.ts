@@ -17,7 +17,7 @@ import type {
 import type { IdentityService } from "../application/identity"
 import type { WorkspacePorts } from "../application/workspace"
 import type { GoogleOptions } from "../infrastructure/google/identity-provider"
-import type { Models } from "../infrastructure/models"
+import type { Models, ProviderRegistry } from "../infrastructure/models"
 import { CALL_LIMIT_MS, type Database } from "../infrastructure/postgres/database"
 import type { MemoryReadiness, MemoryStorage } from "../infrastructure/postgres/memory-database"
 import type { PaidCallControl } from "../infrastructure/postgres/paid-call-gate"
@@ -155,6 +155,8 @@ export type CompositionOptions = {
   isReduced?: boolean
   // The text of another models.yaml.
   modelConfig?: string
+  // Replaces the providers of models that this version supports.
+  modelProviders?: ProviderRegistry
   // The text of another workspace.yaml.
   workspaceConfig?: string
   // Replaces the services of dispatch, all together.
