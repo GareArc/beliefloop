@@ -59,7 +59,7 @@ const ZONES: Zone[] = [
     files: /^web\/src\//,
     paths: WEB_PATHS,
     packages:
-      /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod|@pierre\/diffs|react-markdown|remark-gfm)(\/|$))/,
+      /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod|@pierre\/diffs|react-markdown|remark-gfm|three|@react-three\/fiber|@react-three\/drei|@react-three\/postprocessing|postprocessing)(\/|$))/,
   },
 ]
 

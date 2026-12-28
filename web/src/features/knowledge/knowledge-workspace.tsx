@@ -1,7 +1,7 @@
 import { BeliefKind, beliefKey, type BeliefRef, BeliefState } from "@contracts"
 import { BeliefKeyParam, type BeliefSummary } from "@contracts/http"
 import { useNavigate } from "@tanstack/react-router"
-import { BookOpen, Loader2, Search, X } from "lucide-react"
+import { BookOpen, Box, List, Loader2, Search, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { usePagedApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
@@ -10,7 +10,9 @@ import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { DetailLogoPlaceholder, EmptyState } from "@/components/ui/empty-state"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { formatSourceLocation } from "@/features/findings/evidence-tree"
+import { BeliefGraphExplorer } from "@/features/graph/belief-graph-explorer"
 import { BeliefDetailView } from "@/features/knowledge/belief-detail-view"
 import { useShell } from "@/features/shell/workbench-layout"
 import { cn } from "@/lib/utils"
@@ -91,6 +93,7 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
   const activeModal = useUiStore(state => state.activeModal)
 
   const [tab, setTab] = useState<KnowledgeTab>("all")
+  const [viewMode, setViewMode] = useState<"list" | "graph">("list")
   const [searchText, setSearchText] = useState("")
 
   const stateParam = tab === "retired" ? BeliefState.Retired : BeliefState.Active
@@ -133,7 +136,7 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
 
   // Keyboard J / K / ArrowUp / ArrowDown navigation in desktop split mode
   useEffect(() => {
-    if (isNarrow || items.length === 0) return
+    if (viewMode !== "list" || isNarrow || items.length === 0) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.isComposing || activeModal || document.querySelector("[role='menu'], [role='dialog']")) return
       const target = event.target instanceof HTMLElement ? event.target : null
@@ -152,135 +155,185 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
-  }, [activeModal, isNarrow, items, navigate, parsedSelected])
+  }, [activeModal, isNarrow, items, navigate, parsedSelected, viewMode])
+
+  const graphRoot: BeliefRef | null = parsedSelected ?? items.find(item => item.kind === BeliefKind.Inferred)?.ref ?? items[0]?.ref ?? null
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background">
       {/* Top header */}
-      <header className="flex min-h-[var(--bar)] flex-none items-center gap-3 px-6 py-2">
+      <header className="flex min-h-[var(--bar)] flex-none items-center gap-3 border-b border-hairline-subtle px-6 py-2">
         {menuButton}
         <h1 className="text-base font-semibold tracking-[-0.015em] text-foreground">Knowledge</h1>
-        <div className="ml-auto w-full max-w-[260px]">
-          <label className="relative flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
-            <Search aria-hidden="true" className="size-3.5 flex-none" />
-            <span className="sr-only">Filter Beliefs by keyword</span>
-            <input
-              type="search"
-              placeholder="Filter Beliefs…"
-              value={searchText}
-              onChange={event => setSearchText(event.target.value)}
-              className="min-w-0 flex-1 bg-transparent py-1 text-xs text-foreground placeholder:text-muted-foreground outline-none"
-            />
-            {searchText && (
-              <button
-                type="button"
-                aria-label="Clear filter"
-                onClick={() => setSearchText("")}
-                className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
-              >
-                <X aria-hidden="true" className="size-3" />
-              </button>
-            )}
-          </label>
+        <div className="ml-auto flex min-w-0 items-center gap-2.5">
+          {viewMode === "list" && (
+            <div className="w-[200px] min-w-[140px] sm:w-[240px]">
+              <label className="relative flex min-h-8 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
+                <Search aria-hidden="true" className="size-3.5 flex-none" />
+                <span className="sr-only">Filter Beliefs by keyword</span>
+                <input
+                  type="search"
+                  placeholder="Filter Beliefs…"
+                  value={searchText}
+                  onChange={event => setSearchText(event.target.value)}
+                  className="min-w-0 flex-1 bg-transparent py-1 text-xs text-foreground placeholder:text-muted-foreground outline-none"
+                />
+                {searchText && (
+                  <button
+                    type="button"
+                    aria-label="Clear filter"
+                    onClick={() => setSearchText("")}
+                    className="inline-flex size-4 cursor-pointer items-center justify-center rounded text-muted-foreground hover:text-foreground"
+                  >
+                    <X aria-hidden="true" className="size-3" />
+                  </button>
+                )}
+              </label>
+            </div>
+          )}
+
+          <ToggleGroup
+            type="single"
+            aria-label="Knowledge view mode"
+            value={viewMode}
+            onValueChange={next => {
+              if (next === "list" || next === "graph") setViewMode(next)
+            }}
+            className="inline-flex shrink-0 flex-nowrap items-center gap-0.5 rounded-[7px] bg-inset p-0.5"
+          >
+            <ToggleGroupItem value="list" variant="segmented">
+              <List aria-hidden="true" className="size-3.5" />
+              <span>List</span>
+            </ToggleGroupItem>
+            <ToggleGroupItem value="graph" variant="segmented">
+              <Box aria-hidden="true" className="size-3.5" />
+              <span>3D Graph</span>
+            </ToggleGroupItem>
+          </ToggleGroup>
         </div>
       </header>
 
-      {/* Kind / State tabs */}
-      <Tabs
-        value={tab}
-        onValueChange={next => {
-          setTab(next as KnowledgeTab)
-          selectBelief(undefined)
-        }}
-        className="flex flex-none items-center gap-3 border-b border-hairline-subtle px-6"
-      >
-        <TabsList aria-label="Filter Beliefs by kind and state" className="flex-1 gap-5">
-          {TABS.map(item => {
-            const selected = tab === item.id
-            const count = countForTab(item.id)
-            return (
-              <TabsTrigger key={item.id} value={item.id} className="px-0.5 py-2.5">
-                <span>{item.label}</span>
-                {count !== null && (
-                  <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
-                )}
-              </TabsTrigger>
-            )
-          })}
-        </TabsList>
-      </Tabs>
-
-      {/* Dual-pane library */}
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        {/* Left Belief list */}
-        <div
-          role="listbox"
-          aria-label="Belief records"
-          className={cn(
-            "bl-scroll flex-none overflow-y-auto px-2.5 pt-3 pb-6",
-            isNarrow ? "w-full bg-background" : "w-[clamp(312px,34%,424px)] border-r border-hairline-subtle bg-inset",
-          )}
-        >
-          <ApiErrorBanner error={listQuery.error} onRetry={() => void listQuery.refetch()} className="mb-2" />
-
-          {listQuery.isLoading && items.length === 0 && (
-            <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
-              <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-              <span>Loading Beliefs…</span>
-            </div>
-          )}
-
-          {items.length > 0 && (
-            <div className="flex flex-col gap-0.5">
-              {items.map(item => {
-                const key = beliefKey(item.ref)
-                const isSelected = Boolean(parsedSelected && beliefKey(parsedSelected) === key)
-                return <BeliefRowItem key={key} belief={item} selected={isSelected} onSelect={() => selectBelief(item.ref)} />
-              })}
-            </div>
-          )}
-
-          {listQuery.hasNextPage && (
-            <div className="mt-3 flex justify-center">
-              <Button variant="ghost" size="sm" disabled={listQuery.isFetchingNextPage} onClick={() => void listQuery.fetchNextPage()}>
-                {listQuery.isFetchingNextPage ? "Loading more…" : "Load more"}
-              </Button>
-            </div>
-          )}
-
-          {!listQuery.isLoading && items.length === 0 && (
+      {viewMode === "graph" ? (
+        graphRoot ? (
+          <BeliefGraphExplorer
+            rootBelief={graphRoot}
+            availableBeliefs={items}
+            onSelectRootBelief={ref => void navigate({ to: "/knowledge/$beliefId", params: { beliefId: beliefKey(ref) } })}
+          />
+        ) : listQuery.isLoading ? (
+          <div className="flex flex-1 items-center justify-center gap-2 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            <span>Loading Beliefs…</span>
+          </div>
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6">
             <EmptyState
-              icon={BookOpen}
-              title={searchText.trim() ? "No Beliefs match this query" : tab === "retired" ? "No retired Beliefs" : "No Beliefs in this category"}
-            >
-              {(searchText.trim() || tab !== "all") && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setSearchText("")
-                    setTab("all")
-                  }}
-                >
-                  Show all active Beliefs
-                </Button>
-              )}
-            </EmptyState>
-          )}
-        </div>
+              icon={Box}
+              title="No Beliefs to visualize yet"
+              description="Connect a repository or upload a team document to build the 3D Evidence Space."
+            />
+          </div>
+        )
+      ) : (
+        <>
+          {/* Kind / State tabs */}
+          <Tabs
+            value={tab}
+            onValueChange={next => {
+              setTab(next as KnowledgeTab)
+              selectBelief(undefined)
+            }}
+            className="flex flex-none items-center gap-3 border-b border-hairline-subtle px-6"
+          >
+            <TabsList aria-label="Filter Beliefs by kind and state" className="flex-1 gap-5">
+              {TABS.map(item => {
+                const selected = tab === item.id
+                const count = countForTab(item.id)
+                return (
+                  <TabsTrigger key={item.id} value={item.id} className="px-0.5 py-2.5">
+                    <span>{item.label}</span>
+                    {count !== null && (
+                      <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
+                    )}
+                  </TabsTrigger>
+                )
+              })}
+            </TabsList>
+          </Tabs>
 
-        {/* Right Belief detail pane */}
-        {!isNarrow &&
-          (parsedSelected ? (
-            <section className="bl-scroll min-w-0 flex-1 overflow-y-auto bg-background px-[clamp(24px,4vw,56px)] pt-6 pb-14">
-              <div className="mx-auto max-w-[680px]">
-                <BeliefDetailView key={beliefKey(parsedSelected)} beliefRef={parsedSelected} onSelectBelief={ref => selectBelief(ref)} />
-              </div>
-            </section>
-          ) : (
-            <DetailLogoPlaceholder />
-          ))}
-      </div>
+          {/* Dual-pane library */}
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            {/* Left Belief list */}
+            <div
+              role="listbox"
+              aria-label="Belief records"
+              className={cn(
+                "bl-scroll flex-none overflow-y-auto px-2.5 pt-3 pb-6",
+                isNarrow ? "w-full bg-background" : "w-[clamp(312px,34%,424px)] border-r border-hairline-subtle bg-inset",
+              )}
+            >
+              <ApiErrorBanner error={listQuery.error} onRetry={() => void listQuery.refetch()} className="mb-2" />
+
+              {listQuery.isLoading && items.length === 0 && (
+                <div className="flex items-center justify-center gap-2 py-12 text-xs text-muted-foreground">
+                  <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+                  <span>Loading Beliefs…</span>
+                </div>
+              )}
+
+              {items.length > 0 && (
+                <div className="flex flex-col gap-0.5">
+                  {items.map(item => {
+                    const key = beliefKey(item.ref)
+                    const isSelected = Boolean(parsedSelected && beliefKey(parsedSelected) === key)
+                    return <BeliefRowItem key={key} belief={item} selected={isSelected} onSelect={() => selectBelief(item.ref)} />
+                  })}
+                </div>
+              )}
+
+              {listQuery.hasNextPage && (
+                <div className="mt-3 flex justify-center">
+                  <Button variant="ghost" size="sm" disabled={listQuery.isFetchingNextPage} onClick={() => void listQuery.fetchNextPage()}>
+                    {listQuery.isFetchingNextPage ? "Loading more…" : "Load more"}
+                  </Button>
+                </div>
+              )}
+
+              {!listQuery.isLoading && items.length === 0 && (
+                <EmptyState
+                  icon={BookOpen}
+                  title={searchText.trim() ? "No Beliefs match this query" : tab === "retired" ? "No retired Beliefs" : "No Beliefs in this category"}
+                >
+                  {(searchText.trim() || tab !== "all") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setSearchText("")
+                        setTab("all")
+                      }}
+                    >
+                      Show all active Beliefs
+                    </Button>
+                  )}
+                </EmptyState>
+              )}
+            </div>
+
+            {/* Right Belief detail pane */}
+            {!isNarrow &&
+              (parsedSelected ? (
+                <section className="bl-scroll min-w-0 flex-1 overflow-y-auto bg-background px-[clamp(24px,4vw,56px)] pt-6 pb-14">
+                  <div className="mx-auto max-w-[680px]">
+                    <BeliefDetailView key={beliefKey(parsedSelected)} beliefRef={parsedSelected} onSelectBelief={ref => selectBelief(ref)} />
+                  </div>
+                </section>
+              ) : (
+                <DetailLogoPlaceholder />
+              ))}
+          </div>
+        </>
+      )}
     </div>
   )
 }
