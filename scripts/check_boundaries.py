@@ -157,7 +157,36 @@ def check_shared_versions(errors):
                 errors.append(f"{project}/package.json: {name} has to be a link to {folder}/ and not {value or 'missing'}, because a copy gets out of date")
 
 
-CHECKS = (check_itself, check_imports, check_manifests, check_shared_versions)
+def check_bun_version(errors):
+    """`packageManager` of the backend decides. Who changes it finds here what else names the version."""
+    version = MANIFESTS["backend"]["packageManager"].split("@")[1]
+    places = {
+        "Dockerfile": r"oven/bun:([\d.]+)",
+        "tests/acceptance/compose.yaml": r"oven/bun:([\d.]+)",
+        "backend/mise.toml": r'bun = "([\d.]+)"',
+        "docs/development.md": r"(?:pinned Bun\*\*, |bun-v)(\d+\.\d+\.\d+)",
+        "backend/package.json": r'"@types/bun": "([\d.]+)"',
+    }
+    for file, pattern in places.items():
+        found = set(re.findall(pattern, (ROOT / file).read_text(encoding="utf-8")))
+        if found != {version}:
+            errors.append(f"{file}: names Bun {sorted(found) or 'nowhere'} and backend/package.json names {version}")
+
+
+def check_paths(errors):
+    """`bun test --changed` finds the shared packages by these paths. One that is missing would skip tests without a word."""
+    text = (ROOT / "backend" / "tsconfig.json").read_text(encoding="utf-8")
+    paths = dict(re.findall(r'"(@beliefloop/[^"]+)": \["([^"]+)"\]', text))
+    expected = {
+        SHARED[folder] + entry[1:]: f"../{folder}/{file[2:]}"
+        for folder in SHARED
+        for entry, file in MANIFESTS[folder]["exports"].items()
+    }
+    if paths != expected:
+        errors.append(f"backend/tsconfig.json: `paths` has to name what the shared packages export: {expected}")
+
+
+CHECKS = (check_itself, check_imports, check_manifests, check_shared_versions, check_bun_version, check_paths)
 
 
 def main():

@@ -19,7 +19,7 @@ test("the real reader reads the GitHub double, which says that it is one", async
 
 test("a pull request exists only after it was merged there", async () => {
   const { number: later } = PULL_REQUESTS.mobileLimit
-  expect(github.readPullRequest(repository, later)).rejects.toThrow("does not know")
+  await expect(github.readPullRequest(repository, later)).rejects.toThrow("does not know")
   await fetch(`${double.url.origin}/merge/mobileLimit`, { method: "POST" })
   expect((await github.readPullRequest(repository, later)).headRevision).toBe(PULL_REQUESTS.mobileLimit.headRevision)
   expect((await github.listPullRequests(repository, 1)).pullRequests.map(each => each.number)).toEqual([later, number])

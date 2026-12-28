@@ -5,6 +5,8 @@ name: beliefloop-test
 
 services:
   db:
+    # The test files run in parallel, and each has servers and databases of its own.
+    command: ["postgres", "-c", "max_connections=500"]
     ports: !override ["127.0.0.1:${TEST_DB_PORT:-54321}:5432"]
     # Takes the place of the folder, because it has the same path in the container.
     volumes:

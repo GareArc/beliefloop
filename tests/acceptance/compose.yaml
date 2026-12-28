@@ -15,7 +15,7 @@ services:
       doubles:
         condition: service_healthy
   doubles:
-    image: oven/bun:1.3.11-slim
+    image: oven/bun:1.4.5-slim
     working_dir: /repository
     command: ["bun", "tests/acceptance/doubles.ts"]
     environment:

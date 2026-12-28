@@ -2,7 +2,7 @@
   "name": "@beliefloop/backend",
   "private": true,
   "type": "module",
-  "packageManager": "bun@1.3.11",
+  "packageManager": "bun@1.4.5",
   "workspaces": [
     "../contracts",
     "../openapi"
@@ -19,8 +19,9 @@
     "dev:fixtures": "bun scripts/serve-fixtures.ts",
     "build": "bun scripts/build.ts",
     "typecheck": "tsc --noEmit && tsc --project tests/sdk/tsconfig.json --noEmit",
-    "test": "bun test tests/unit tests/contract tests/sdk",
-    "test:integration": "docker compose --project-name beliefloop-test --file ../compose.yaml --file ../compose.test.yaml up --detach --wait db && bun --env-file=../.env test tests/integration",
+    "test": "bun test --parallel tests/unit tests/contract tests/sdk",
+    "test:sources": "bun test tests/contract/boundaries.test.ts tests/contract/investigation-generic.test.ts tests/contract/migrations.test.ts tests/contract/bun-version.test.ts tests/sdk",
+    "test:integration": "docker compose --project-name beliefloop-test --file ../compose.yaml --file ../compose.test.yaml up --detach --wait db && bun --env-file=../.env test --parallel tests/integration",
     "check": "bun run typecheck && bun run test && bun run build && bun run docs:api --check",
     "docs:api": "bun scripts/api-docs.ts",
     "db:generate": "drizzle-kit generate --config db/core/drizzle.config.ts",
@@ -64,7 +65,7 @@
   "devDependencies": {
     "@beliefloop/api": "workspace:*",
     "@beliefloop/contracts": "workspace:*",
-    "@types/bun": "1.3.11",
+    "@types/bun": "1.4.5",
     "drizzle-kit": "0.31.11",
     "typescript": "7.1.2",
     "zod-openapi": "6.0.3"
