@@ -10,7 +10,7 @@ export const deepSeek: GenerationProvider = {
   defaultName: "deepseek",
   defaultBaseUrl: "https://api.deepseek.com",
   // The SDK writes the schema into the instructions.
-  capabilities: { structuredOutput: false },
+  capabilities: { structuredOutput: "json" },
   connect: ({ baseUrl: baseURL, apiKey, model, fetch }) => createDeepSeek({ apiKey, baseURL, fetch })(model),
   readUsage: normalizeUsage,
   models: NAMED_MODELS,

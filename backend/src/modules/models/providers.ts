@@ -11,8 +11,8 @@ export type ModelCapabilities = {
   inputModalities: string[] | null
   outputModalities: string[] | null
   tools: boolean | null
-  // Whether it can be held to a JSON schema, or only asked for JSON.
-  structuredOutput: boolean | null
+  // `schema`: it can be held to a JSON schema. `json`: it only promises JSON, so the schema has to stand in the instructions.
+  structuredOutput: "schema" | "json" | "none" | null
 }
 export const UNKNOWN_CAPABILITIES: ModelCapabilities = { contextLength: null, maxOutputTokens: null, inputModalities: null, outputModalities: null, tools: null, structuredOutput: null }
 
