@@ -236,7 +236,7 @@ async function openState({ plan, inputs, settings, forwarder, encoder, prefix, s
       {
         settings,
         encoder,
-        modelConfig: forwarder.modelConfigFor(name),
+        modelDefaults: forwarder.modelDefaultsFor(name),
         log(event, fields = {}) {
           if (PROBLEM.test(event) || fields.state === "failed" || (event === "attempt_settled" && fields.code)) record.problems.push({ event, detail: json(fields) })
         },

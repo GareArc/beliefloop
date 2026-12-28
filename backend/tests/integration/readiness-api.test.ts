@@ -48,7 +48,7 @@ describe("with accounts and Google", () => {
   })
   afterEach(() => installation.drop())
   const start = (key: string = SIMULATED_KEY, more: Start = {}) =>
-    installation.start({ ...more, more: { github: new FakeGitHub([]), encoder: encoderA(), modelConfig: simulatedModels(vendor.url).replace(SIMULATED_KEY, key), backgroundWork: "full" } })
+    installation.start({ ...more, more: { github: new FakeGitHub([]), encoder: encoderA(), modelDefaults: simulatedModels(vendor.url, key), backgroundWork: "full" } })
   const callOf = (visitor: Visitor): Call => (method, path, body) => visitor.call(method, path, body)
 
   test("a fresh installation tells a stranger where the sign-in stands and nothing about the rest", async () => {

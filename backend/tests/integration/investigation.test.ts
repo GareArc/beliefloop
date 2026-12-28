@@ -68,7 +68,7 @@ async function start({ encoder = encoderA(), limits = {}, bind = () => ({}), clo
       log: (event, fields = {}) => void logged.push({ event, fields }),
       clock,
       settings: clock ? DEFAULT_SETTINGS : fast,
-      modelConfig: simulatedModels(vendor.url),
+      modelDefaults: simulatedModels(vendor.url),
       encoder,
       bindServices: platform => ({ reviewer: simulatedReviewer(platform.memory.read), publisher: tickets, tickets, ...bind(platform) }),
     },

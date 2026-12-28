@@ -151,7 +151,7 @@ describe.each([302, 307, 308])("a provider that redirects with HTTP %i", code =>
     ["openai-compatible", context => bound.generation(ActorKind.Investigator).generate(request, context)],
     ["remote embedding", context => bound.embedding.embed(["private text"], context)],
   ]
-  const bound = models(vendor.url, { roles: "{ investigator: expert }" })
+  const bound = models(vendor.url, { roles: { investigator: "expert" } })
 
   test.each(clients)("%s does not follow it", async (_, send) => {
     const { context, trace, ended } = execution()

@@ -18,15 +18,14 @@ import { traceReads } from "../src/modules/trace"
 import { as, draft, prepared } from "./contract/examples"
 import { SimulatedRead } from "./doubles/cognitive-read"
 import { type RecordingTickets, type ReviewerOptions, simulatedReviewer } from "./doubles/tickets"
+import { LOCAL_EMBEDDING, type ModelDefaults } from "../src/infrastructure/models"
 
 export const SIMULATED_KEY = "SIMULATED_MODEL_KEY"
-export const simulatedModels = (vendorUrl: string) => `
-profiles:
-  simulated: { adapter: deepseek, model: deepseek-flash, baseUrl: "${vendorUrl}", keyEnv: ${SIMULATED_KEY} }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: simulated
-embedding: local
-`
+export const simulatedModels = (vendorUrl: string, keyEnv: string = SIMULATED_KEY): ModelDefaults => ({
+  profiles: { simulated: { adapter: "deepseek", model: "deepseek-flash", baseUrl: vendorUrl, keyEnv } },
+  generation: "simulated",
+  embedding: LOCAL_EMBEDDING,
+})
 
 // SIMULATED. One Belief and one question per seed, written by this code. The model is asked once, and its answer is not
 // used. It shows dispatch and recovery, not cognition.

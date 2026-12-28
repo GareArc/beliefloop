@@ -63,7 +63,7 @@ async function open({ ahead = 0, github = new FakeGitHub([]), ...options }: { ah
       settings: { ...DEFAULT_SETTINGS, attempts: 1, databaseCloseMs: 1_000 },
       sourcesPolicy: { attempts: 1 },
       github,
-      modelConfig: simulatedModels(vendor.url),
+      modelDefaults: simulatedModels(vendor.url),
       encoder: encoderA(),
       ...options,
     },

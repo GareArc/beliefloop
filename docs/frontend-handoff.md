@@ -160,6 +160,8 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 - A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
 - A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
 - Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.
+- `embedding` of `getModelSettings` is the model behind the search. `isIndexed` is false while its index is built or cannot be built, and the earlier index answers. Say before a change that the index is built anew, and that a provider can charge for it.
+- One of the `providers` is the server itself: its `baseUrl` is null, and it has no key, no test and no list. Offer a provider only for the `modelTypes` that it has, and leave out a type that you do not know.
 - `getModelSettings` has five roles: `provider`, `investigator`, `skeptic`, `dream` and `assistant`. The assistant only reads. In `getModelUsage` the `estimatedCostUsd` of a local model is 0, and null means unknown.
 
 **Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
@@ -186,7 +188,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 | Personal welcome | `getOnboarding`, `acknowledgeOnboarding`, `updateProfile` | `isFirstVisit`, `missingProfileFields`. |
 | Members, groups | `searchMembers`, `getMember`, `updateMember`, `listGroups`, `createGroup`, `updateGroup`, `deleteGroup`, `addGroupMember`, `removeGroupMember` | Everybody reads, Admins change. A group labels people and changes no access. |
 | Workspace settings | `getWorkspace`, `updateWorkspace`, `listSettings`, `listSettingsChanges` | Who changed what and when, without the values. |
-| Models and usage | `getModelSettings`, `updateModelSettings`, `setModelCredential`, `testModelProvider`, `getModelPrices`, `updateModelPrices`, `getModelUsage` | `problems` names what is missing. Usage leaves out the private reviews and says so, so the bill can be higher. |
+| Models and usage | `getModelSettings`, `updateModelSettings`, `setModelCredential`, `testModelProvider`, `listProviderModels`, `getModelPrices`, `updateModelPrices`, `getModelUsage` | `roles[].problem` names what is missing, and `notices` what nobody knows. The first usable model leaves paid calls paused with `waiting_for_start`: offer `resumePaidCalls` as a step of its own. See [below](#models). Usage leaves out the private reviews and says so, so the bill can be higher. |
 | Runtime | `getRuntime`, `listTasks`, `pausePaidCalls`, `resumePaidCalls`, `triggerWork`, `getRuntimeSettings`, `updateRuntimeSettings` | `waitsFor` says why a task does not run. `retry` names the operation that tries it again. |
 | Status, empty Inbox | `getStatus` | Each part has `state`, `reason` and `action`. Translate the codes, and poll after its own `pollSeconds`. Neither an empty Inbox nor an idle investigation means that everything agrees. `review` is `withheld`: whether a question waits for its review is private. |
 | Inbox (提醒) | `listFindings` with `delivery: "notify"` | `question` is the title. `isRead`, `topics[]` (can be empty), `commentCount`, `publishedAt`. |
@@ -205,6 +207,21 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 | Search (⌘K) | `search` | Four lists with totals. The jumps to pages belong to the client. |
 | Data sources, GitHub PR | `listRepositories`, `getRepository`, `addRepository`, `setRepository`, `checkRepository`, `syncRepository`, `backfillRepository`, `archiveRepository`, `restoreRepository`, `listPullRequests`, `getPullRequest`, `retryPullRequest` | Show `status`: one `state`, its `reason` and `until`. Do not derive it from the other fields. `allowedActions` names the buttons for this person now, and is empty for a Member. Archived ones only come with `archived: true`. There is no rename: another repository is another subscription. |
 | Data sources, documents | `getIntakeCapabilities`, `listDocuments`, `previewDocument`, `addDocument`, `addDocumentVersion`, `getDocumentVersion`, `setDocument`, `retryDocumentVersion` | `status` and `allowedActions` as above, and the state of a document is that of `versions[0]`. Compare the file size with `documents.maxBytes` before an upload. `base64Of(file)` from `@/api/document-file` gives the body. |
+
+### Models
+
+`ModelProvidersPanel` in `web/src/features/model-providers/` holds the whole way: add a provider, test, choose a model, activate, start paid work, and choose the model for the search. It needs no props and fits any page for Admins. `ModelsPage` is only its frame at `/settings/models`, until a page with all settings has it as its section. Then that section renders the panel, and `models-page.tsx` with its route and its menu entry goes. Prices, addresses, profiles and the number of concurrent calls are not part of it.
+
+To check it, with `bun run dev:fixtures` and `pnpm dev`:
+
+- [ ] Add a provider: a key with the word `refuse` is refused, another one is listed. The key is gone from the field and in no answer.
+- [ ] Choose a model: search by name and by ID, sort by price, refresh, type an ID that is not listed.
+- [ ] A model without tools can be chosen for Provider and Dream and not for the other tasks. An unknown price is never shown as free.
+- [ ] *All tasks* changes the default and leaves a task with a model of its own alone. *Only some tasks* leaves the default alone.
+- [ ] A provider in use can lose its key and cannot be removed.
+- [ ] Pause, and start again with the confirmation. Opening the page, testing and choosing send nothing to a model.
+- [ ] A Member sees no menu entry and no settings. Two Admins: the second save of an old version is a conflict.
+- [ ] Keyboard alone, a narrow screen, dark mode.
 
 ### Analysis drawer
 

@@ -1,11 +1,10 @@
-// Runs the embedding profile of models.yaml, by default the local model on CPU. The first run downloads the weights from Hugging Face.
-import { createModels, parseModelConfig } from "../src/infrastructure/models"
+// Runs the built-in embedding model, which works on the CPU. The first run downloads the weights from Hugging Face.
+import { createModels, DEFAULT_MODELS } from "../src/infrastructure/models"
 
 const TEXTS = ["Published items are public by default", "发布后默认公开"]
 const TOLERANCE = 1e-5
 
-const config = parseModelConfig(await Bun.file(new URL("../models.yaml", import.meta.url)).text())
-const { embedding, close } = createModels(config, process.env)
+const { embedding, close } = createModels(DEFAULT_MODELS, process.env)
 const startedAt = performance.now()
 const [alone] = (await embedding.embed([TEXTS[0]!], { outsideRun: true })).vectors
 const firstAt = performance.now()

@@ -13,7 +13,7 @@ import { memoryUrlOf } from "./support"
 export async function fillQueue(databaseUrl: string, vendorUrl: string, githubUrl: string) {
   const app = await compose(
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, clock: new ControlledClock(Date.now()), github: createGitHubReader({ apiUrl: githubUrl }), encoder: encoderA(), modelConfig: simulatedModels(vendorUrl) },
+    { identity: SIMULATED_IDENTITY, log: () => {}, clock: new ControlledClock(Date.now()), github: createGitHubReader({ apiUrl: githubUrl }), encoder: encoderA(), modelDefaults: simulatedModels(vendorUrl) },
   )
   const { repository, mergedAt } = PULL_REQUESTS.webLimit
   await app.sources.addDocument({ name: DOCUMENTS.exception.name, content: DOCUMENTS.exception.text })

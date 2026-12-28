@@ -58,7 +58,7 @@ jobs:
               - 'openapi/**'
               - 'web/{package.json,pnpm-lock.yaml,vite.config.ts,tsconfig.json}'
               - 'web/src/api/**'
-              - 'backend/{package.json,bun.lock,bunfig.toml,tsconfig.json,models.yaml,workspace.yaml}'
+              - 'backend/{package.json,bun.lock,bunfig.toml,tsconfig.json,workspace.yaml}'
               - 'backend/db/**'
               - 'backend/scripts/{build,serve-fixtures}.ts'
               - 'backend/src/{main,cli,composition}.ts'

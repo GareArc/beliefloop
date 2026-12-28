@@ -10,9 +10,11 @@ export const ACCEPTANCE = {
   // Another secret than that of the sessions.
   settingsKey: "acceptance-settings-key-of-32-characters",
   // The simulated services accept these and no other ones.
-  modelKeys: ["simulated-key", "simulated-second-key"],
-  // The provider lists both. The first one stands in models.yaml.
+  modelKeys: ["simulated-key", "simulated-second-key", "simulated-router-key"],
+  // The provider lists both. The first one is built in.
   models: ["deepseek-flash", "deepseek-other"],
+  // At another vendor, which takes the last key only.
+  routedModel: "example/small-1.5",
   githubToken: "simulated-github-token",
 } as const
 

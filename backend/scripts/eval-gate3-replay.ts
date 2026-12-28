@@ -5,6 +5,7 @@ import { type Belief, beliefKey, type EmbeddingModel, JudgmentRecord, OperationE
 import type { ScenarioInputs } from "../evals/scenario"
 import { compose, type Settings } from "../src/composition"
 import { evidenceBehind, fingerprintOf, type StateRecord, urlsOf } from "./eval-gate3-run"
+import type { ModelDefaults } from "../src/infrastructure/models"
 import type { ReplayResult } from "./eval-gate3-score"
 
 const hashOf = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
@@ -19,11 +20,11 @@ const linesOf = (text: string, locator: string | undefined) => {
 const canonical = (value: unknown): string =>
   JSON.stringify(value, (_, item) => (item && typeof item === "object" && !Array.isArray(item) ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => (a < b ? -1 : 1))) : item))
 
-export async function replayState(record: StateRecord, origin: StateRecord | null, { captures }: ScenarioInputs, settings: Settings, modelConfig: string, space: EmbeddingModel["space"]): Promise<ReplayResult> {
+export async function replayState(record: StateRecord, origin: StateRecord | null, { captures }: ScenarioInputs, settings: Settings, modelDefaults: ModelDefaults, space: EmbeddingModel["space"]): Promise<ReplayResult> {
   const { databaseUrl, memoryDatabaseUrl } = urlsOf(record.databases.core)
   const wrong: string[] = []
   const before = await fingerprintOf(databaseUrl)
-  const app = await compose({ databaseUrl, memoryDatabaseUrl, host: "127.0.0.1", port: 0 }, { log: () => {}, settings, modelConfig, encoder: { space, embed: refuse } })
+  const app = await compose({ databaseUrl, memoryDatabaseUrl, host: "127.0.0.1", port: 0 }, { log: () => {}, settings, modelDefaults, encoder: { space, embed: refuse } })
   let counts = { judgments: 0, beliefs: 0, fragments: 0, captures: 0, tickets: 0 }
   try {
     if (app.models.missingSecrets.length === 0) throw new Error("A model still has its key. Run the replay without it.")

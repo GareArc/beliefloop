@@ -57,7 +57,7 @@ github.fail = call => {
 const open = (url: string) =>
   compose(
     { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
+    { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelDefaults: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
   )
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>

@@ -21,6 +21,7 @@ import { logToConsole } from "../src/shared/log"
 import { checkSnapshot, readTables, restoreTables, type Snapshot } from "./demo-snapshot"
 import { type DemoPullRequest, serveGitHubDouble } from "./github-double"
 import { configOf, createOwn, dropOwn, existsOwn, urlOf } from "./own-database"
+import { DEFAULT_MODELS } from "../src/infrastructure/models"
 
 const PENDING = 2
 const DEMO = "beliefloop_demo"
@@ -31,7 +32,6 @@ const REPLAY_FILE = fileURLToPath(new URL("../evals/demo/replay.json.gz", import
 const WALK_FILE = fileURLToPath(new URL("../dist/demo-walk.json", import.meta.url))
 const CAPTURED_WALK_FILE = fileURLToPath(new URL("../evals/demo/walk.json", import.meta.url))
 const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
-const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 
 // Short enough to watch. Everything else is what a normal start uses.
 const QUIET_SECONDS = 45
@@ -97,8 +97,7 @@ async function replay() {
   if (!(await file.exists())) throw new Error("There is no captured run. Run demo:capture first.")
   const snapshot = JSON.parse(gunzipSync(await file.bytes()).toString()) as Snapshot
   // No key, so that a call would fail even if something asked for one.
-  const { profiles } = Bun.YAML.parse(await Bun.file(MODELS_FILE).text()) as { profiles: Record<string, { keyEnv?: string }> }
-  for (const { keyEnv } of Object.values(profiles)) if (keyEnv) delete process.env[keyEnv]
+  for (const { keyEnv } of Object.values(DEFAULT_MODELS.profiles)) if (keyEnv) delete process.env[keyEnv]
   await dropOwn(REPLAY)
   await createOwn(REPLAY)
   await restoreTables(urlOf(REPLAY), presentTables(snapshot.tables))

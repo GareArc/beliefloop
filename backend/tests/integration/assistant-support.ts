@@ -9,6 +9,7 @@ import { SIMULATED_KEY } from "../simulated-services"
 import { type Piece, type StreamEnd, streamed } from "../streaming-vendor"
 import { encoderA } from "./memory-support"
 import { memoryUrlOf } from "./support"
+import { LOCAL_EMBEDDING, type ModelDefaults } from "../../src/infrastructure/models"
 
 export const ASSISTANT_KEY = "SIMULATED_ASSISTANT_KEY"
 export const USAGE = { prompt_tokens: 200, completion_tokens: 40, total_tokens: 240 }
@@ -38,6 +39,8 @@ export function startAssistantVendor() {
     port: 0,
     idleTimeout: 0,
     async fetch(request) {
+      // The list of its models.
+      if (request.method === "GET") return Response.json({ data: [{ id: "deepseek-flash" }] })
       const body = (await request.json()) as Body
       vendor.received.push(body)
       if (vendor.status !== 200) return new Response("kestrel says no", { status: vendor.status })
@@ -51,15 +54,15 @@ export function startAssistantVendor() {
 }
 
 // The assistant has a provider and a key of its own, beside those of the other roles.
-const modelsOf = (vendorUrl: string) => `
-profiles:
-  simulated: { adapter: deepseek, model: deepseek-flash, baseUrl: "${vendorUrl}", keyEnv: ${SIMULATED_KEY} }
-  helper: { adapter: openai-compatible, provider: helper, model: helper-1, baseUrl: "${vendorUrl}", keyEnv: ${ASSISTANT_KEY} }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: simulated
-roles: { assistant: helper }
-embedding: local
-`
+const modelsOf = (vendorUrl: string): ModelDefaults => ({
+  profiles: {
+    simulated: { adapter: "deepseek", model: "deepseek-flash", baseUrl: vendorUrl, keyEnv: SIMULATED_KEY },
+    helper: { adapter: "openai-compatible", provider: "helper", model: "helper-1", baseUrl: vendorUrl, keyEnv: ASSISTANT_KEY },
+  },
+  generation: "simulated",
+  roles: { assistant: "helper" },
+  embedding: LOCAL_EMBEDDING,
+})
 
 // One process as `serve` composes it, in real time and with nothing running in the background. The members of
 // workspace.yaml are SIMULATED sign-ins: alex is an Admin, robin and sam are not.
@@ -67,7 +70,7 @@ export async function startAssistant(databaseUrl: string, vendorUrl: string, { c
   const log: [string, object?][] = []
   const app = await compose(
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0, settingsKey: Buffer.alloc(32, 7).toString("base64") },
-    { identity: SIMULATED_IDENTITY, log: (event, data) => void log.push([event, data]), clock, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: modelsOf(vendorUrl), backgroundWork: "full" },
+    { identity: SIMULATED_IDENTITY, log: (event, data) => void log.push([event, data]), clock, github: new FakeGitHub([]), encoder: encoderA(), modelDefaults: modelsOf(vendorUrl), backgroundWork: "full" },
   )
   const request = (method: string, path: string, member: string, content: object = {}) =>
     app.api.request(path, { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(content) }) })

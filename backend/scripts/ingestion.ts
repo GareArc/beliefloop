@@ -1,5 +1,5 @@
 // Admits one authorized signal through its Provider: background text, a sanitized pull request diff, or a Teach.
-// Uses the real Lifecycle, the generation profile bound to Providers in models.yaml, the Runner and Trace.
+// Uses the real Lifecycle, the model that Providers have by default, the Runner and Trace.
 //
 //   bun run ingest text --file <path> --location <where> --coverage <what was captured> [--version <v>] [--media-type text/markdown]
 //   bun run ingest pull-request --file <diff> --repository <name> --number <n> --head-revision <rev> --coverage <what>

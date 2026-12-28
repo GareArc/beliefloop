@@ -38,7 +38,6 @@ export {
 const ASSETS: Assets = {
   migrations: new URL("../db/core/migrations", import.meta.url),
   memoryMigrations: new URL("../db/memory/migrations", import.meta.url),
-  models: new URL("../models.yaml", import.meta.url),
   workspace: new URL("../workspace.yaml", import.meta.url),
 }
 

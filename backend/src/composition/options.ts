@@ -17,7 +17,7 @@ import type {
 import type { IdentityService } from "../application/identity"
 import type { WorkspacePorts } from "../application/workspace"
 import type { GoogleOptions } from "../infrastructure/google/identity-provider"
-import type { Models, ProviderRegistry } from "../infrastructure/models"
+import type { ModelDefaults, Models, ProviderRegistry } from "../infrastructure/models"
 import { CALL_LIMIT_MS, type Database } from "../infrastructure/postgres/database"
 import type { MemoryReadiness, MemoryStorage } from "../infrastructure/postgres/memory-database"
 import type { PaidCallControl } from "../infrastructure/postgres/paid-call-gate"
@@ -153,15 +153,15 @@ export type CompositionOptions = {
   settings?: Settings
   // Whether the deployment allows less paid work than that. See `reduce`.
   isReduced?: boolean
-  // The text of another models.yaml.
-  modelConfig?: string
+  // What the model settings start with instead of DEFAULT_MODELS.
+  modelDefaults?: ModelDefaults
   // Replaces the providers of models that this version supports.
   modelProviders?: ProviderRegistry
   // The text of another workspace.yaml.
   workspaceConfig?: string
   // Replaces the services of dispatch, all together.
   bindServices?: (platform: Platform) => CognitiveServices
-  // Replaces the embedding profile for M3 only, so that a test can index without loading a model.
+  // Replaces the chosen embedding for M3 only, so that a test can index without loading a model.
   encoder?: EmbeddingModel
   // Replaces the REST API of GitHub.
   github?: GitHubReader

@@ -25,7 +25,7 @@ export const PaidCalls = z
     isPaused: z.boolean(),
     changedAt: Timestamp.nullable().describe("When it was last paused or resumed. Null if it never was"),
     changedBy: Id.nullable().describe("The member who did it"),
-    reason: Text.nullable().describe("What the member gave as the reason of the pause"),
+    reason: Text.nullable().describe("What the member gave as the reason of the pause. `waiting_for_start` if nobody asked for a pause, but the first usable model was set up: then an Admin starts the work with `resumePaidCalls`"),
   })
   .describe("Whether paid model calls are paused. It holds for every process of this deployment")
 export type PaidCalls = z.infer<typeof PaidCalls>
@@ -290,6 +290,9 @@ export type RuntimeSettings = z.infer<typeof RuntimeSettings>
 const PATH = "/api/runtime"
 const SETTINGS_PATH = "/api/settings/runtime"
 
+// The reason of a pause that the first usable model brings. Nobody confirmed yet that its work may be paid.
+export const WAITING_FOR_START = "waiting_for_start"
+
 export const RUNTIME_OPERATIONS = {
   getRuntime: operation({ method: HttpMethod.Get, path: PATH, access: Access.Admin, summary: "Every component of the server with its state, its counts and its last failure, and whether paid model calls are paused. It reads records only and calls no model and no other service", response: RuntimeOverview }),
   listTasks: operation({
@@ -313,7 +316,7 @@ export const RUNTIME_OPERATIONS = {
     method: HttpMethod.Post,
     path: `${PATH}/paid-calls/pause`,
     access: Access.Admin,
-    summary: "Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason",
+    summary: "Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. The first usable model begins one too, so that a key alone spends nothing. Asking again changes nothing and keeps the first reason",
     body: z.strictObject({ reason: z.string().trim().min(1).max(500).optional().describe("Every Admin can read it") }),
     response: PaidCalls,
   }),

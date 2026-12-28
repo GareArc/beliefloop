@@ -6,7 +6,6 @@
 !backend/bun.lock
 !backend/bunfig.toml
 !backend/tsconfig.json
-!backend/models.yaml
 !backend/workspace.yaml
 !backend/scripts/build.ts
 !backend/db

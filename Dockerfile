@@ -37,7 +37,7 @@ RUN install --directory --owner=bun node_modules/@huggingface/transformers/.cach
 FROM oven/bun:1.4.5-slim
 WORKDIR /app
 COPY --from=dependencies /build/backend/node_modules ./node_modules
-COPY backend/package.json backend/models.yaml backend/workspace.yaml ./
+COPY backend/package.json backend/workspace.yaml ./
 COPY backend/db/core/migrations ./db/core/migrations
 COPY backend/db/memory/migrations ./db/memory/migrations
 COPY --from=server /build/backend/dist ./dist

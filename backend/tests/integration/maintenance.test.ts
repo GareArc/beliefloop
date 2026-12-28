@@ -50,7 +50,7 @@ async function createSpace() {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
       // No sample, so that a test sees every call that guidance costs.
-      { log: () => {}, settings: { ...DEFAULT_SETTINGS, maintenance: { ...DEFAULT_SETTINGS.maintenance, sample: 0 } }, modelConfig: simulatedModels(vendor.url), encoder: encoderA() },
+      { log: () => {}, settings: { ...DEFAULT_SETTINGS, maintenance: { ...DEFAULT_SETTINGS.maintenance, sample: 0 } }, modelDefaults: simulatedModels(vendor.url), encoder: encoderA() },
     )
     ends.push(() => app.close())
     return app

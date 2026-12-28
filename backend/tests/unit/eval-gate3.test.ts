@@ -5,6 +5,7 @@ import { invalidIn, withoutInvalid } from "../../scripts/eval-gate3-aborted"
 import { type Forwarder, startForwarder } from "../../scripts/eval-gate3-forwarder"
 import { changedSettings, chooseAmong, settingsFor, type StateRecord } from "../../scripts/eval-gate3-run"
 import { scoreRepetition } from "../../scripts/eval-gate3-score"
+import { LOCAL_EMBEDDING } from "../../src/infrastructure/models"
 
 describe("the settings of the evaluation", () => {
   test("differ from the defaults in the quiet window only", () => {
@@ -47,13 +48,12 @@ describe("the forwarder", () => {
   function start(...statuses: number[]) {
     let answers = 0
     const vendor = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json({ answer: ++answers, model: "m", usage: { total_tokens: 7 } }, { status: statuses[answers - 1] ?? 200 }) })
-    const yaml = JSON.stringify({ profiles: { main: { adapter: "deepseek", baseUrl: vendor.url.href } }, generation: "main" })
-    const forwarder = startForwarder(yaml)
+    const forwarder = startForwarder({ profiles: { main: { adapter: "deepseek", model: "m", baseUrl: vendor.url.href } }, generation: "main", embedding: LOCAL_EMBEDDING })
     stops.push(() => vendor.stop(true), () => forwarder.stop())
     return forwarder
   }
   async function call(forwarder: Forwarder, state: string, isProvider: boolean, body = "{}") {
-    const { profiles } = Bun.YAML.parse(forwarder.modelConfigFor(state)) as { profiles: Record<string, { baseUrl: string }> }
+    const { profiles } = forwarder.modelDefaultsFor(state)
     const profile = Object.keys(profiles).find(name => name.endsWith("-of-providers") === isProvider)!
     const response = await fetch(`${profiles[profile]!.baseUrl}/chat/completions`, { method: "POST", body })
     return ((await response.json()) as { answer: number }).answer

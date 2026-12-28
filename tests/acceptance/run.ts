@@ -61,7 +61,7 @@ const compose = (...command: string[]) => run(["docker", "compose", ...command])
 const query = async (text: string) => (await compose("exec", "-T", "db", "psql", "--username", "beliefloop", "--dbname", "beliefloop", "--tuples-only", "--no-align", "--command", text)).trim()
 
 async function makeCertificates(): Promise<void> {
-  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com", "huggingface.co"].map(name => `DNS:${name}`).join(",")
+  const names = ["accounts.google.com", "api.github.com", "api.deepseek.com", "openrouter.ai", "huggingface.co"].map(name => `DNS:${name}`).join(",")
   const at = (file: string) => join(tls, file)
   await run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=Acceptance test CA", "-keyout", at("ca.key"), "-out", at("ca.pem")])
   await run(["openssl", "req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=doubles", "-keyout", at("server.key"), "-out", at("server.csr")])
@@ -222,6 +222,12 @@ async function settings(): Promise<void> {
     holds("no key in the answer", !JSON.stringify(stored).includes(ACCEPTANCE.modelKeys[0]))
     equal("model calls", (await calls()).model, 0)
   })
+  await check("A4b", "a key alone starts no paid work. An Admin starts it", async () => {
+    const { paidCalls } = await ana.call("getRuntime")
+    equal("the pause", [paidCalls.isPaused, paidCalls.reason, (await ben.call("getStatus")).model.reason], [true, "waiting_for_start", "paused"])
+    equal("a Member", (await ben.refused("resumePaidCalls", { body: {} })).code, "forbidden")
+    equal("after the start", (await ana.call("resumePaidCalls", { body: {} })).isPaused, false)
+  })
   await check("A5", "an Admin tests and stores the token of GitHub", async () => {
     equal("without one", (await ana.call("testGitHubSettings", { body: {} })).outcome, "not_set")
     equal("a wrong one", (await ana.call("testGitHubSettings", { body: { token: "a-wrong-token" } })).outcome, "refused")
@@ -266,6 +272,23 @@ async function dynamicSettings(): Promise<void> {
     equal("after a reset, which keeps the key", await readOne("fifth.md"), { key: 1, model: ACCEPTANCE.models[0] })
     const { items } = await ana.call("listSettingsChanges", { query: { area: "models" } })
     holds("the names of the changes", items.length >= 4 && !JSON.stringify(items).includes(ACCEPTANCE.modelKeys[1]))
+  })
+  await check("B3", "an Admin adds another provider, finds a model in its list and uses it, and removes it again", async () => {
+    const router = { provider: "openrouter" }
+    const { version } = await ana.call("getModelSettings")
+    const added = await ana.call("updateModelSettings", { body: { expectedVersion: version, providers: { openrouter: { adapter: "openrouter" } }, credentials: { openrouter: replaceBy(ACCEPTANCE.modelKeys[2]) } } })
+    const tested = await ana.call("testModelProvider", { params: router, body: {} })
+    equal("the test", [tested.outcome, tested.isKeyValid], ["listed", true])
+    const { models, isForAccount } = await ana.call("listProviderModels", { params: router })
+    equal("the list", [isForAccount, models.map(({ id, price }) => [id, price?.inputUsdPerMillion, price?.outputUsdPerMillion])], [true, [[ACCEPTANCE.routedModel, 0.1, 0.4]]])
+    equal("still the earlier provider", await readOne("sixth.md"), { key: 1, model: ACCEPTANCE.models[0] })
+    const active = await ana.call("updateModelSettings", { body: { expectedVersion: added.version, profiles: { routed: { provider: "openrouter", model: ACCEPTANCE.routedModel } }, roles: { provider: "routed" } } })
+    equal("the next call", await readOne("seventh.md"), { key: 2, model: ACCEPTANCE.routedModel })
+    equal("a removal while it is used", (await ana.refused("updateModelSettings", { body: { expectedVersion: active.version, providers: { openrouter: null } } })).code, "invalid_input")
+    await ana.call("updateModelSettings", { body: { expectedVersion: active.version, roles: { provider: null }, profiles: { routed: null }, providers: { openrouter: null } } })
+    equal("after the removal", await readOne("eighth.md"), { key: 1, model: ACCEPTANCE.models[0] })
+    const line = (await ana.call("getModelUsage")).lines.find(({ model }) => model.startsWith("openrouter/"))
+    holds("the usage and its estimate stay", line && line.calls >= 1 && line.estimatedCostUsd!.known! > 0)
   })
 }
 
@@ -631,6 +654,9 @@ async function configuration(): Promise<void> {
     const [earlier, before] = [await captures(), await calls()]
     await restartWith({}, "--wait")
     await storeKey(replaceBy(ACCEPTANCE.modelKeys[0]))
+    // It is the only key again, so the work waits until somebody starts it.
+    equal("the reason", (await ana.call("getRuntime")).paidCalls.reason, "waiting_for_start")
+    await ana.call("resumePaidCalls", { body: {} })
     await until("the inputs are read", async () => {
       const [document, repository, ticket] = await Promise.all([ana.call("getDocumentVersion", { params: { document: name, version: 1 } }), ana.call("getRepository", { params: REPOSITORY }), ana.call("getTicket", { params: { ticketId: laterId } })])
       return document.version.processing.settledAt && repository.pullRequests.pending === 0 && ticket.resolution!.processing.state === "empty"

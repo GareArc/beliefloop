@@ -33,7 +33,7 @@ const LOST_AFTER_MS = 3_600_000
 const NO_TICKETS: TicketCounts = { openBefore: 0, buckets: [], published: { difference: 0, open_question: 0, notify: 0, board: 0 } }
 
 const NOTHING = { known: 0, unknownCalls: 0 }
-const NO_CALLS: MeasuredCalls = { calls: 0, failed: 0, unfinished: 0, inputTokens: NOTHING, cachedInputTokens: NOTHING, outputTokens: NOTHING, reasoningTokens: NOTHING, totalTokens: NOTHING, estimatedCostUsd: NOTHING }
+const NO_CALLS: MeasuredCalls = { calls: 0, failed: 0, unfinished: 0, inputTokens: NOTHING, cachedInputTokens: NOTHING, outputTokens: NOTHING, reasoningTokens: NOTHING, totalTokens: NOTHING, estimatedCostUsd: NOTHING, reportedCostUsd: NOTHING }
 
 type Period = Bounds & { timeZone: string }
 type Gap = AnalyticsCoverage["incomplete"][number]
@@ -233,7 +233,7 @@ const total = <T>(items: T[], count: (item: T) => number) => items.reduce((sum, 
 const sumOf = (counts: Record<string, number>) => total(Object.values(counts), count => count)
 
 const runTotals = ({ runs, completed, failed, cancelled, duration }: RunCounts): RunTotals => ({ runs, completed, failed, cancelled, unfinished: runs - completed - failed - cancelled, duration })
-const usageTotals = ({ calls, failed, inputTokens, cachedInputTokens, outputTokens, totalTokens, estimatedCostUsd }: MeasuredCalls): UsageTotals => ({
+const usageTotals = ({ calls, failed, inputTokens, cachedInputTokens, outputTokens, totalTokens, estimatedCostUsd, reportedCostUsd }: MeasuredCalls): UsageTotals => ({
   calls,
   failed,
   inputTokens,
@@ -241,4 +241,5 @@ const usageTotals = ({ calls, failed, inputTokens, cachedInputTokens, outputToke
   outputTokens,
   totalTokens,
   estimatedCostUsd,
+  reportedCostUsd,
 })

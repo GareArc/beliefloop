@@ -15,6 +15,7 @@ import { historian } from "./evidence-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 import { SIMULATED_IDENTITY } from "../identity"
+import type { ModelDefaults } from "../../src/infrastructure/models"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -73,8 +74,8 @@ let old: Ticket
 let seed: BeliefRef
 let rule: BeliefRef
 
-const open = (modelConfig: string, encoder: Pick<EmbeddingModel, "space" | "embed"> = encoderA()) =>
-  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelConfig, encoder, github: new FakeGitHub([]) })
+const open = (modelDefaults: ModelDefaults, encoder: Pick<EmbeddingModel, "space" | "embed"> = encoderA()) =>
+  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelDefaults, encoder, github: new FakeGitHub([]) })
 
 async function get<T>(from: Application, path: string): Promise<T> {
   const response = await from.api.request(path)
@@ -155,7 +156,7 @@ test("both Tickets read the same after a restart without a model, and the old on
   const refuse = async (): Promise<never> => {
     throw new Error("Every model is disabled")
   }
-  const replay = await open(simulatedModels("http://127.0.0.1:9/v1").replace(SIMULATED_KEY, "NO_SUCH_KEY"), { space: encoderA().space, embed: refuse })
+  const replay = await open(simulatedModels("http://127.0.0.1:9/v1", "NO_SUCH_KEY"), { space: encoderA().space, embed: refuse })
   try {
     expect(await read(replay)).toBe(before)
   } finally {

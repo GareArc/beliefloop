@@ -34,32 +34,46 @@ export function pollSources(sources: Pick<Sources, "poll" | "stop">, clock: Cloc
 // Catches the projection up on every tick and recomputes clusters at most every `clusterMs` once they are published. A
 // failure is logged with its code only, once per run of failures, and retried on the next tick. The checkpoint never
 // passes a commit that failed.
+//
+// Some failures stay until somebody changes the settings of the models, such as vectors of another length, and each useless
+// answer can cost money. Those are tried again after a while only, or as soon as that version changes.
+const LASTING: ReadonlySet<unknown> = new Set([OperationErrorCode.MalformedOutput, OperationErrorCode.Misconfigured, OperationErrorCode.InvalidInput])
+const LASTING_MS = 5 * 60_000
 export function maintainProjections(
   memory: Memory,
   storage: Pick<MemoryStorage, "prepare">,
   clock: Clock,
   log: Log,
+  settingsVersion: () => Promise<number>,
   { projectionSyncMs, clusterMs }: Settings,
 ) {
   let stopping = new AbortController()
   let running: Promise<void> | null = null
   let clusteredAt = -Infinity
   let failing: OperationErrorCode | "defect" | null = null
+  let held: { until: number; version: number } | null = null
   const health: Omit<Health, "isFailing"> = { lastSuccessAt: null, lastFailure: null }
   let clusterFailing: string | null = null
   const tick = async () => {
+    let version: number | null = null
     try {
       // Once it has succeeded, this returns at once. Until then, every tick tries to prepare the Memory database again.
       await storage.prepare()
-      const report = await memory.sync.catchUp({ signal: stopping.signal })
-      if (report.applied > 0 || report.activated) log("projection_synced", report)
-      failing = null
-      health.lastSuccessAt = clock.now().toISOString()
+      if (held && (clock.now().getTime() >= held.until || held.version !== (await settingsVersion()))) held = null
+      if (held) await memory.sync.follow({ signal: stopping.signal })
+      else {
+        version = await settingsVersion()
+        const report = await memory.sync.catchUp({ signal: stopping.signal })
+        if (report.applied > 0 || report.activated) log("projection_synced", report)
+        failing = null
+        health.lastSuccessAt = clock.now().toISOString()
+      }
     } catch (error) {
       const { code } = toFailure(error)
       // Once per run of failures, so that a lasting outage does not flood the log.
       if (failing !== code && !stopping.signal.aborted) log("projection_sync_failed", { code })
       failing = code
+      if (LASTING.has(code) && version !== null) held = { until: clock.now().getTime() + LASTING_MS, version }
       health.lastFailure = { at: clock.now().toISOString(), code: code === "defect" ? OperationErrorCode.Unavailable : code }
     }
     if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return

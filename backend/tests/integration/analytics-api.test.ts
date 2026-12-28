@@ -74,6 +74,7 @@ function usageOf(calls: CallFact[]) {
     outputTokens: measured(calls.map(({ tokens }) => tokens && tokens.output)),
     totalTokens: measured(calls.map(({ tokens }) => tokens && tokens.input + tokens.output)),
     estimatedCostUsd: measured(calls.map(({ cost }) => cost)),
+    reportedCostUsd: measured(calls.map(({ model }) => (model.startsWith("transformers.js/") ? 0 : null))),
   }
 }
 const rounded = <T extends UsageTotals>(usage: T): T => ({ ...usage, estimatedCostUsd: { ...usage.estimatedCostUsd, known: near(usage.estimatedCostUsd.known) } })
@@ -465,7 +466,7 @@ test("a new workspace: without a record everything is 0 and known, and a real qu
   try {
     const query = { from: new Date(Date.now() - 86_400_000).toISOString(), to: new Date(Date.now() + 86_400_000).toISOString(), timeZone: "America/New_York" }
     const none = { known: 0, unknownCalls: 0 }
-    const noUsage = { calls: 0, failed: 0, inputTokens: none, cachedInputTokens: none, outputTokens: none, totalTokens: none, estimatedCostUsd: none }
+    const noUsage = { calls: 0, failed: 0, inputTokens: none, cachedInputTokens: none, outputTokens: none, totalTokens: none, estimatedCostUsd: none, reportedCostUsd: none }
     const noRuns = { runs: 0, completed: 0, failed: 0, cancelled: 0, unfinished: 0, duration: null }
     const nothing = await get(fresh, "getAnalyticsOverview", query, "robin")
     expect(nothing.coverage).toEqual({ recordedSince: null, incomplete: [] })

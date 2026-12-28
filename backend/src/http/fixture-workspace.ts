@@ -693,7 +693,7 @@ export function withSettingsOverview(handlers: Handlers<ApiOperations>): Handler
       return {
         areas: [
           summary("github", github, { token: github.token }),
-          summary("models", models, Object.fromEntries(models.providers.map(({ name, credential }) => [name, credential]))),
+          summary("models", models, Object.fromEntries(models.providers.filter(({ baseUrl }) => baseUrl !== null).map(({ name, credential }) => [name, credential]))),
           summary("runtime", await handlers.getRuntimeSettings(input)),
           summary("sign_in", signIn, { clientSecret: signIn.clientSecret }),
           summary("workspace", await handlers.getWorkspace(input)),

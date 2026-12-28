@@ -1,5 +1,5 @@
-import { type Belief, type BeliefRef, beliefKey, refOf, type VectorSpace } from "@beliefloop/contracts"
-import type { IndexedBelief } from "./ports"
+import { type Belief, type BeliefRef, beliefKey, type EmbeddingModel, refOf, type VectorSpace } from "@beliefloop/contracts"
+import type { Encoders, IndexedBelief } from "./ports"
 
 // The text that lexical and semantic search compare. The four dimensions, nothing else: neither kind, state nor
 // confidence is something a query should match on.
@@ -38,6 +38,10 @@ const fieldsOf = (space: VectorSpace) =>
   ])
 
 export const sameSpace = (a: VectorSpace, b: VectorSpace) => fieldsOf(a) === fieldsOf(b)
+
+// One model for good is the simplest choice.
+export const toEncoders = (encoder: EmbeddingModel | Encoders, prior: EmbeddingModel[] = []): Encoders =>
+  "embed" in encoder ? { now: async () => encoder, forSpace: async space => [encoder, ...prior].find(candidate => sameSpace(candidate.space, space)) ?? null } : encoder
 
 // Names a generation of the index after its space, in storage and in Trace.
 export async function spaceId(space: VectorSpace): Promise<string> {

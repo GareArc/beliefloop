@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test"
-import { createEndpointChecker, PROVIDERS } from "../../../src/infrastructure/models"
+import { createModelDirectory, PROVIDERS } from "../../../src/infrastructure/models"
 
 // SIMULATED provider on localhost. What a path answers is what the test needs.
 const seen: string[] = []
@@ -26,7 +26,7 @@ const server = Bun.serve({
 })
 afterAll(() => server.stop(true))
 const at = (path: string) => ({ adapter: "openai-compatible", baseUrl: `${server.url.origin}${path}`, apiKey: "sk-simulated" })
-const checker = createEndpointChecker(PROVIDERS, 200)
+const checker = createModelDirectory(PROVIDERS, { timeLimitMs: 200 })
 
 test("a list says which models it names", async () => {
   const { outcome, httpStatus, models } = await checker.check(at("/list/"))

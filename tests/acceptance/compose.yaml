@@ -1,4 +1,4 @@
-# Laid over compose.yaml and compose.test.yaml by tests/acceptance/run.ts. It adds the doubles and sends the names of three real services to
+# Laid over compose.yaml and compose.test.yaml by tests/acceptance/run.ts. It adds the doubles and sends the names of real services to
 # them. The certificates are made for one run.
 services:
   app:
@@ -31,4 +31,4 @@ services:
       retries: 30
     networks:
       default:
-        aliases: [accounts.google.com, api.github.com, api.deepseek.com, huggingface.co]
+        aliases: [accounts.google.com, api.github.com, api.deepseek.com, openrouter.ai, huggingface.co]

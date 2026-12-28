@@ -8,7 +8,7 @@ const query = { from: "2026-12-19T00:00:00.000Z", to: "2026-12-21T00:00:00.000Z"
 const [first, lost] = ["2026-12-19T08:00:00.000Z", "2026-12-20T09:00:00.000Z"]
 const unknown = { known: null, unknownCalls: 1 }
 const found = { found: 0, admitted: 0, empty: 0, failed: 0, pending: 0 }
-const call = { calls: 1, failed: 0, unfinished: 1, inputTokens: unknown, cachedInputTokens: unknown, outputTokens: unknown, reasoningTokens: unknown, totalTokens: unknown, estimatedCostUsd: unknown }
+const call = { calls: 1, failed: 0, unfinished: 1, inputTokens: unknown, cachedInputTokens: unknown, outputTokens: unknown, reasoningTokens: unknown, totalTokens: unknown, estimatedCostUsd: unknown, reportedCostUsd: unknown }
 const run = { runs: 1, completed: 0, failed: 0, cancelled: 0, duration: null }
 
 // SIMULATED records: one run and one call, neither with an end. Each part can fail as a database does.

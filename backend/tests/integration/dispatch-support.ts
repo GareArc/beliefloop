@@ -54,7 +54,7 @@ export async function arrange(options: ArrangeOptions) {
       log,
       clock,
       settings,
-      modelConfig: simulatedModels(vendorUrl),
+      modelDefaults: simulatedModels(vendorUrl),
       bindServices: platform => {
         tickets.beliefs = platform.core
         return simulatedServices(platform, tickets, simulation)

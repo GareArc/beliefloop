@@ -86,10 +86,10 @@ test.each([["as the recorder writes them", (value: unknown) => value], ["the oth
 
   const [large, flash, skeptic, ...more] = await linesOf()
   expect(more).toEqual([])
-  expect(large).toEqual({ day: DAY, role: "investigator", profile: "expert", model: "acme/large", purpose: "judgment", calls: 2, failed: 0, unfinished: 0, inputTokens: known(110), cachedInputTokens: { known: 40, unknownCalls: 1 }, outputTokens: known(22), reasoningTokens: { known: 5, unknownCalls: 1 }, totalTokens: known(132), estimatedCostUsd: known(0.75) })
+  expect(large).toEqual({ day: DAY, role: "investigator", profile: "expert", model: "acme/large", purpose: "judgment", calls: 2, failed: 0, unfinished: 0, inputTokens: known(110), cachedInputTokens: { known: 40, unknownCalls: 1 }, outputTokens: known(22), reasoningTokens: { known: 5, unknownCalls: 1 }, totalTokens: known(132), estimatedCostUsd: known(0.75), reportedCostUsd: unknown(2) })
   // A failed call that reported tokens counts them. What it did not report is unknown, and a reported 0 is 0.
-  expect(flash).toEqual({ day: DAY, role: "investigator", profile: "standard", model: "deepseek/flash", purpose: null, calls: 1, failed: 1, unfinished: 0, inputTokens: known(7), cachedInputTokens: known(0), outputTokens: known(0), reasoningTokens: unknown(), totalTokens: known(7), estimatedCostUsd: unknown() })
-  expect(skeptic).toEqual({ day: DAY, role: "skeptic", profile: "standard", model: "acme/large", purpose: null, calls: 2, failed: 1, unfinished: 1, inputTokens: unknown(2), cachedInputTokens: unknown(2), outputTokens: unknown(2), reasoningTokens: unknown(2), totalTokens: unknown(2), estimatedCostUsd: unknown(2) })
+  expect(flash).toEqual({ day: DAY, role: "investigator", profile: "standard", model: "deepseek/flash", purpose: null, calls: 1, failed: 1, unfinished: 0, inputTokens: known(7), cachedInputTokens: known(0), outputTokens: known(0), reasoningTokens: unknown(), totalTokens: known(7), estimatedCostUsd: unknown(), reportedCostUsd: unknown() })
+  expect(skeptic).toEqual({ day: DAY, role: "skeptic", profile: "standard", model: "acme/large", purpose: null, calls: 2, failed: 1, unfinished: 1, inputTokens: unknown(2), cachedInputTokens: unknown(2), outputTokens: unknown(2), reasoningTokens: unknown(2), totalTokens: unknown(2), estimatedCostUsd: unknown(2), reportedCostUsd: unknown(2) })
 
   const split = await analytics().usageSplit(SPAN, SPAN.until, 10)
   expect(split.byModel.map(({ model, calls, totalTokens }) => [model, calls, totalTokens])).toEqual([["acme/large", 4, { known: 132, unknownCalls: 2 }], ["deepseek/flash", 1, known(7)]])

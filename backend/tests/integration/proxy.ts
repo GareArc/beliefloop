@@ -12,10 +12,15 @@ export const Cut = {
 } as const
 export type Cut = (typeof Cut)[keyof typeof Cut]
 
+// PostgreSQL ends every answer with this message, and one byte about the transaction.
+const READY = Buffer.from([0x5a, 0, 0, 0, 5])
+const isWholeAnswer = (data: Buffer) => data.length > READY.length && data.subarray(-READY.length - 1, -1).equals(READY)
+
 // Sits between the client and PostgreSQL and breaks a real connection at a chosen message.
 export async function startProxy(databaseUrl: string) {
   const target = new URL(databaseUrl)
   let fault: { cut: Cut; message: RegExp } = { cut: Cut.Never, message: /$^/ }
+  const unanswered = new Set<Socket>()
 
   const server = createServer(client => {
     const upstream = connect(Number(target.port), target.hostname)
@@ -23,6 +28,7 @@ export async function startProxy(databaseUrl: string) {
     let answerLost = false
     let silent = false
     client.on("data", data => {
+      unanswered.add(client)
       const matches = fault.cut !== Cut.Never && fault.message.test(data.toString("latin1"))
       if (matches && fault.cut === Cut.Request) return breakConnection()
       silent ||= matches && fault.cut === Cut.Silence
@@ -30,12 +36,18 @@ export async function startProxy(databaseUrl: string) {
       answerLost ||= matches
       upstream.write(data)
     })
-    upstream.on("data", data => {
+    upstream.on("data", (data: Buffer) => {
       if (silent) return
       if (answerLost) breakConnection()
-      else client.write(data)
+      else {
+        if (isWholeAnswer(data)) unanswered.delete(client)
+        client.write(data)
+      }
     })
-    const onClose = () => silent || breakConnection()
+    const onClose = () => {
+      unanswered.delete(client)
+      return silent || breakConnection()
+    }
     for (const socket of [client, upstream]) socket.on("error", onClose).on("close", onClose)
   })
   server.listen(0, "127.0.0.1")
@@ -51,6 +63,8 @@ export async function startProxy(databaseUrl: string) {
     repair() {
       fault = { cut: Cut.Never, message: /$^/ }
     },
+    // Whether somebody waits for an answer of the database right now.
+    isBusy: () => unanswered.size > 0,
     stop: () => server.close(),
   }
 }

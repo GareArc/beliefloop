@@ -48,7 +48,7 @@ beforeAll(async () => {
       log: () => {},
       clock,
       settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, maintenance: { ...DEFAULT_SETTINGS.maintenance, sample: 0 } },
-      modelConfig: simulatedModels(loops.url.href.replace(/\/$/, "/v1")),
+      modelDefaults: simulatedModels(loops.url.href.replace(/\/$/, "/v1")),
       encoder: encoderA(),
       github,
     },
@@ -166,6 +166,7 @@ test("no GET of the API writes a row, not even the graph, Impact, provenance and
     memberId: "robin",
     groupId: "product",
     topicId: "none",
+    provider: "deepseek",
     conversationId: await shown.create("alex"),
   }
   const now = clock.now().getTime()

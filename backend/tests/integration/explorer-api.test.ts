@@ -38,7 +38,7 @@ const vendor = Bun.serve({
 const open = (url: string) =>
   compose(
     { databaseUrl: url, memoryDatabaseUrl: memoryUrlOf(url), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github: new FakeGitHub([]) },
+    { identity: SIMULATED_IDENTITY, log: () => {}, modelDefaults: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github: new FakeGitHub([]) },
   )
 
 async function answered(app: Pick<Application, "api">, path: string, member = "alex") {

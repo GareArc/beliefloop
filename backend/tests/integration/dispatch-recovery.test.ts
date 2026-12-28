@@ -169,10 +169,11 @@ describe("an outage", () => {
     proxy.repair()
 
     // The same process goes on. One poll after another, until the lease of a lost claim has run out too. A run takes
-    // real time, so the clock stands still while one waits for its deadline. Otherwise a busy machine would miss it.
+    // real time, and so does the database. So the clock stands still for both, or on a busy machine the lease of an attempt
+    // that is well would run out.
     const isSettled = async () => ((await direct.tasks())[0]?.state ?? DispatchState.Pending) !== DispatchState.Pending
     while (!(await isSettled())) {
-      if (!clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
+      if (!proxy.isBusy() && !clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
     }
     const tasks = await direct.tasks()
     expect(tasks).toMatchObject([{ state: DispatchState.Completed, failure: null }])
@@ -231,7 +232,7 @@ describe("a commit whose answer was lost", () => {
     expect(await direct.tasks()).toMatchObject([{ state: "pending", attempts: 1, failure: { code: "unavailable" } }])
     const sentFirst = requests() - before
     while ((await direct.tasks())[0]?.state !== "completed") {
-      if (!clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
+      if (!proxy.isBusy() && !clock.isWaitingFor(settings.limits.timeoutMs)) clock.advance(settings.pollMs)
     }
     const [task] = await direct.tasks()
     expect(task).toMatchObject({ attempts: 2 })

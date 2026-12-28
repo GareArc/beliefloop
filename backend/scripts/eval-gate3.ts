@@ -22,7 +22,7 @@ import { parseArgs } from "node:util"
 import { $ } from "bun"
 import { loadExpectations } from "../evals/expectations"
 import { loadInputs } from "../evals/scenario"
-import { createModels, parseModelConfig } from "../src/infrastructure/models"
+import { createModels, DEFAULT_MODELS } from "../src/infrastructure/models"
 import { startForwarder } from "./eval-gate3-forwarder"
 import { EVIDENCE, type Group, hashOfFolder, problemsOf, requireUnchanged, scenarioOf } from "./eval-gate3-group"
 import { invalidIn, withoutInvalid } from "./eval-gate3-aborted"
@@ -40,7 +40,6 @@ const PINNED = {
   "evals/scenario.ts": "7971083fbb291387a0682c38a75477388ce1eec9",
   "scripts/eval-gate3-score.ts": "ef987f4cdf1d4e725711a12f4eb13436a1890ccf",
 }
-const MODELS_FILE = new URL("../models.yaml", import.meta.url)
 const ROOT = new URL("..", import.meta.url).pathname
 const PENDING = 2
 const STOPPED = 130
@@ -132,7 +131,7 @@ async function prepare() {
     isLocked,
     ...(await stateOfCode()),
     inputs: Object.fromEntries([...captures.map(({ source }) => [source.id, source.content_hash]), ["replies", `sha256:${new Bun.CryptoHasher("sha256").update(JSON.stringify(replies)).digest("hex")}`]]),
-    modelsHash: `sha256:${new Bun.CryptoHasher("sha256").update(await Bun.file(MODELS_FILE).text()).digest("hex")}`,
+    modelsHash: `sha256:${new Bun.CryptoHasher("sha256").update(JSON.stringify(DEFAULT_MODELS)).digest("hex")}`,
     quietMs: Number(values["quiet-ms"]),
     changedSettings: changedSettings(settingsFor(Number(values["quiet-ms"]))),
     branches: branches.filter(({ name }) => wanted.includes(name)),
@@ -147,8 +146,7 @@ async function run() {
   if (plan.isLocked) await requireLocked(plan.sha)
   else if ((await stateOfCode()).sha !== plan.sha) say("WARNING: the code has another commit than the plan")
   const { inputs } = await loadGroup(plan)
-  const modelsYaml = await Bun.file(MODELS_FILE).text()
-  const models = createModels(parseModelConfig(modelsYaml), process.env)
+  const models = createModels(DEFAULT_MODELS, process.env)
   if (models.missingSecrets.length > 0) {
     console.error(`PENDING: no live call was made. Set ${models.missingSecrets.join(", ")}.`)
     process.exit(PENDING)
@@ -159,7 +157,7 @@ async function run() {
   await mkdir(`${out}/${directory}`, { recursive: true })
   const startedAt = new Date().toISOString()
   save(`${directory}/started.json`, { startedAt, ...(await stateOfCode()) })
-  const forwarder = startForwarder(modelsYaml)
+  const forwarder = startForwarder(DEFAULT_MODELS)
   const started = performance.now()
   const saveCalls = (stopped: string | null) => save(`${directory}/calls.json`, { ms: Math.round(performance.now() - started), stopped, underWay: forwarder.underWay(), calls: forwarder.calls } satisfies ForwardedCalls)
   // Whoever stops the run may kill it soon after, so nothing is waited for. The databases keep what was under way. The
@@ -206,16 +204,15 @@ async function recordsOf(directory: string): Promise<StateRecord[]> {
 
 async function replay() {
   const plan = await load<Plan>("plan.json")
-  const modelsYaml = await Bun.file(MODELS_FILE).text()
-  const { embedding, close } = createModels(parseModelConfig(modelsYaml), {})
-  for (const { keyEnv } of Object.values((Bun.YAML.parse(modelsYaml) as { profiles: Record<string, { keyEnv?: string }> }).profiles)) if (keyEnv) delete process.env[keyEnv]
+  const { embedding, close } = createModels(DEFAULT_MODELS, {})
+  for (const { keyEnv } of Object.values(DEFAULT_MODELS.profiles)) if (keyEnv) delete process.env[keyEnv]
   const { inputs } = await loadGroup(plan)
   for (const directory of await repetitions()) {
     const records = await recordsOf(directory)
     const results: ReplayResult[] = []
     for (const record of records) {
       const origin = records.find(({ name }) => name === record.origin?.name) ?? null
-      const result = await replayState(record, origin, inputs, settingsFor(plan.quietMs), modelsYaml, embedding.space).catch(error => ({ state: record.name, judgments: 0, beliefs: 0, fragments: 0, captures: 0, tickets: 0, wrong: [String(error)] }))
+      const result = await replayState(record, origin, inputs, settingsFor(plan.quietMs), DEFAULT_MODELS, embedding.space).catch(error => ({ state: record.name, judgments: 0, beliefs: 0, fragments: 0, captures: 0, tickets: 0, wrong: [String(error)] }))
       results.push(result)
       say(`${directory} ${record.name}: ${result.judgments} judgments, ${result.fragments} fragments, ${result.wrong.length === 0 ? "identical" : result.wrong.join("; ")}`)
     }
