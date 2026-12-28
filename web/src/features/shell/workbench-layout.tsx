@@ -1,17 +1,19 @@
 import { Outlet } from "@tanstack/react-router"
-import { Hash, PanelLeftOpen, Search } from "lucide-react"
+import { PanelLeftOpen } from "lucide-react"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { ModeBanner } from "@/components/mode-banner"
-import { Modal, ModalBody } from "@/components/ui/dialog"
+import { Modal } from "@/components/ui/dialog"
 import { ToastViewport } from "@/components/ui/toast"
 import { ToolButton, TooltipProvider } from "@/components/ui/tooltip"
 import { AuthGate } from "@/features/auth/auth-gate"
 import { InspectDrawer } from "@/features/inspect/inspect-drawer"
 import { WelcomeModal } from "@/features/onboarding/welcome-modal"
+import { CommandSearchModal } from "@/features/search/command-search-modal"
 import { HelpDialog } from "@/features/shell/help-dialog"
 import { ProfileModal } from "@/features/shell/profile-modal"
 import { Sidebar } from "@/features/shell/sidebar"
 import { SystemStatusBar } from "@/features/shell/system-status-bar"
+import { TopicsModal } from "@/features/topics/topics-modal"
 import { useUiStore } from "@/store/ui"
 
 type ShellContextValue = {
@@ -27,39 +29,6 @@ const ShellContext = createContext<ShellContextValue>({
 })
 
 export const useShell = () => useContext(ShellContext)
-
-function Phase1StubModals() {
-  const activeModal = useUiStore(state => state.activeModal)
-  const setActiveModal = useUiStore(state => state.setActiveModal)
-
-  if (activeModal === "search") {
-    return (
-      <Modal open onOpenChange={open => !open && setActiveModal(null)} title="Global search" modalStyle="command">
-        <ModalBody className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
-          <Search aria-hidden="true" className="size-7 text-icon" />
-          <p className="text-sm font-medium text-secondary-text">Search command palette</p>
-          <p className="max-w-sm text-xs">Full cross-entity search across findings, Beliefs, judgments, and topics is scheduled for Phase 4.</p>
-        </ModalBody>
-      </Modal>
-    )
-  }
-
-  if (activeModal === "topics") {
-    return (
-      <Modal open onOpenChange={open => !open && setActiveModal(null)} title="All topics">
-        <ModalBody className="flex flex-col items-center gap-2 py-10 text-center text-muted-foreground">
-          <Hash aria-hidden="true" className="size-7 text-icon" />
-          <p className="text-sm font-medium text-secondary-text">Topics directory</p>
-          <p className="max-w-sm text-xs">
-            Full Topic directory and pin management modal is scheduled for Phase 4. Currently pinned topics already appear in the sidebar.
-          </p>
-        </ModalBody>
-      </Modal>
-    )
-  }
-
-  return null
-}
 
 export function WorkbenchLayout() {
   const sidebarCollapsed = useUiStore(state => state.sidebarCollapsed)
@@ -170,7 +139,8 @@ export function WorkbenchLayout() {
             <WelcomeModal />
             <HelpDialog />
             <ProfileModal />
-            <Phase1StubModals />
+            <CommandSearchModal />
+            <TopicsModal />
             <ToastViewport />
           </ShellContext.Provider>
         </AuthGate>
