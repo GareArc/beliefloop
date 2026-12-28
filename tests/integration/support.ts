@@ -2,15 +2,15 @@ import { SQL } from "bun"
 import { type Database, migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 
 const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.TEST_DB_PORT ?? 54321}/beliefloop`
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
+export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
 const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
 const START_TIMEOUT_MS = 15_000
 
 export const MIGRATIONS_FOLDER = new URL("../../drizzle", import.meta.url).pathname
 export const MEMORY_MIGRATIONS_FOLDER = new URL("../../drizzle-memory", import.meta.url).pathname
 
-export async function administer(statement: string): Promise<void> {
-  const client = new SQL(ADMIN_URL, { max: 1 })
+export async function administer(statement: string, url = ADMIN_URL): Promise<void> {
+  const client = new SQL(url, { max: 1 })
   await client.unsafe(statement)
   await client.close()
 }
