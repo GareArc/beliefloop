@@ -9,7 +9,7 @@ import { parseArgs } from "node:util"
 import { z } from "zod"
 import { SeedStatus } from "../contracts"
 import { checkIdentities, Expected, judgmentIn, loadCorpus, loadLabels, Outcome, type RunRecord, scoreRun, Trial } from "../evals/investigator/evaluation"
-import { auditUnit, costOf, Operation, PriceList } from "./audit-investigation-units"
+import { auditUnit, costOf, Phase, PriceList } from "./audit-investigation-units"
 import { add, describe, intervalOf } from "./experiment-statistics"
 
 const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string" }, reference: { type: "string" }, experiment: { type: "string" }, cases: { type: "string" }, aggregates: { type: "boolean", default: false } } })
@@ -31,7 +31,7 @@ const LOST = /^(The budget ran out|The model refused|The model gave no usable|No
 
 function measure(record: RunRecord) {
   const units = record.units.map(auditUnit)
-  const calls = units.flatMap(({ calls }) => calls).filter(({ operation }) => operation !== Operation.Embedding)
+  const calls = units.flatMap(({ calls }) => calls).filter(({ phase }) => phase !== Phase.Embedding)
   const usage = calls.flatMap(({ usage }) => usage ?? [])
   const sum = (field: "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens") => add(usage.map(entry => entry[field] ?? 0))
   const results = record.units.flatMap(({ events, seeds }) => {
@@ -43,7 +43,7 @@ function measure(record: RunRecord) {
   const centsOf = (isCold: boolean) => 100 * add(usage.map(entry => add(Object.values(costOf(isCold ? { ...entry, cachedInputTokens: 0 } : entry, price) ?? {}))))
   return {
     scenario: record.scenario, repeat: record.repeat, seeds: results.length, units: record.units.length,
-    calls: calls.length, retries: calls.filter(({ isRetry }) => isRetry).length, cutOff: calls.filter(({ cutOff }) => cutOff).length, repairs: calls.filter(({ operation }) => operation === Operation.Repair).length,
+    calls: calls.length, retries: calls.filter(({ isRetry }) => isRetry).length, cutOff: calls.filter(({ cutOff }) => cutOff).length, repairs: calls.filter(({ phase }) => phase === Phase.Repair).length,
     withoutUsage: calls.length - usage.length, rounds: add(units.map(({ ending }) => ending?.rounds ?? 0)),
     input: sum("inputTokens"), cached: sum("cachedInputTokens"), uncached: sum("inputTokens") - sum("cachedInputTokens"), output: sum("outputTokens"), reasoning: sum("reasoningTokens"), visible: sum("outputTokens") - sum("reasoningTokens"), cents: centsOf(false),
     // As if the vendor had cached nothing, because arms of one experiment fill the cache for each other.
@@ -53,7 +53,7 @@ function measure(record: RunRecord) {
     limit: units.filter(({ ending }) => ending?.limit === "tokens").length,
     lostSeeds: lost, isComplete: lost === 0, questions: outputs.filter(({ type }) => type === "review").length, inferences: outputs.filter(({ type }) => type === "inferred").length,
     // What code can see without a label: the answer needed a repair, was cut off, lost a Seed or left one open.
-    isDoubtful: calls.some(({ operation, cutOff }) => operation === Operation.Repair || cutOff) || results.some(result => result === null || result.status === SeedStatus.Unresolved),
+    isDoubtful: calls.some(({ phase, cutOff }) => phase === Phase.Repair || cutOff) || results.some(result => result === null || result.status === SeedStatus.Unresolved),
     evidence: (record as { evidence?: string[] }).evidence ?? [],
   }
 }
@@ -141,7 +141,7 @@ const recorded: RunRecord[] = (
 ).flat().filter(({ comparison }: RunRecord) => comparison && (!values.experiment || values.experiment.split(",").includes(comparison.experiment)))
 checkIdentities(recorded)
 // The database or the machine failed before the model was asked. That says nothing about an arm. Anything later counts.
-const isBroken = ({ units }: RunRecord) => units.some(({ error, events }) => error?.startsWith("unavailable") && auditUnit({ seeds: [], ms: 0, events }).calls.every(({ operation }) => operation === Operation.Embedding))
+const isBroken = ({ units }: RunRecord) => units.some(({ error, events }) => error?.startsWith("unavailable") && auditUnit({ seeds: [], ms: 0, events }).calls.every(({ phase }) => phase === Phase.Embedding))
 const records = recorded.filter(record => !isBroken(record))
 
 const arms = new Map([...Map.groupBy(records, ({ comparison }) => comparison!.arm)].map(([arm, own]) => [arm, { measured: own.map(measure), judged: own.flatMap(judge), errors: own.flatMap(({ units }) => units.flatMap(({ error }) => error ?? [])) }]))

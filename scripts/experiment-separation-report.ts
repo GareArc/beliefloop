@@ -1,5 +1,5 @@
-// What the arms of phase 0.6 were allowed, what they used, what exploring and answering each took, how investigations ended and
-// which required evidence got how far. scripts/experiment-report.ts compares the same runs in pairs.
+// What the arms of phase 0.6 were allowed, what they used, what each phase took, which calls failed and which required evidence
+// got how far. scripts/experiment-report.ts compares the same runs in pairs.
 //
 //   bun scripts/experiment-separation-report.ts --in <dir>[,<dir>] --out <file without extension> --reference <arm> [--experiment <name>] [--cases <folder>] [--aggregates]
 //
@@ -10,7 +10,9 @@ import { parseArgs } from "node:util"
 import { z } from "zod"
 import { SeedStatus } from "../contracts"
 import { checkIdentities, Expected, judgmentIn, loadCorpus, loadLabels, Outcome, type RunRecord, scoreRun } from "../evals/investigator/evaluation"
-import { auditUnit, costOf, Operation, PriceList } from "./audit-investigation-units"
+import { auditUnit, type CallOutcome, costOf, type ModelCall, Phase, PriceList } from "./audit-investigation-units"
+import { byPhase, failuresIn, overspend, pathOf, PHASES, REFUSED } from "./experiment-accounting"
+import { USD_PER_UNIT } from "./experiment-allowance"
 import type { Separated } from "./experiment-separation"
 import { add, type CaseCount, describe, intervalOf, leaveOneOut, weigh } from "./experiment-statistics"
 
@@ -28,28 +30,11 @@ const count = <T>(items: T[], is: (item: T) => boolean) => items.filter(is).leng
 // ---- One run
 
 const LOST = /^(The budget ran out|The model refused|The model gave no usable|No valid result)/
-type Call = ReturnType<typeof auditUnit>["calls"][number]
-const isResult = ({ operation }: Call) => operation === Operation.AnswerFresh || operation === Operation.AnswerInConversation || operation === Operation.Repair
-
-// "Nothing more is worth reading" ends an exploration that only gathers. It looks like an answer in the conversation and is none.
-const NOTHING = /^\s*\{\s*"results"\s*:\s*\[\s*\]\s*\}\s*$/
-const Started = z.object({ callId: z.string(), operation: z.string() })
-const Ended = z.object({ callId: z.string(), output: z.object({ content: z.string() }) })
-function endingsIn(events: RunRecord["units"][number]["events"]): boolean[] {
-  const empty = new Set(events.flatMap(({ name, data }) => (name === "call.ended" ? (Ended.safeParse(data).data ?? []) : [])).filter(({ output }) => NOTHING.test(output.content)).map(({ callId }) => callId))
-  return events.flatMap(({ name, data }) => (name === "call.started" ? (Started.safeParse(data).data ?? []) : [])).filter(({ operation }) => operation.startsWith("model.")).map(({ callId }) => empty.has(callId))
-}
 function measure(record: RunRecord) {
   const units = record.units.map(auditUnit)
-  const known = units.flatMap(({ calls }, unit) => {
-    const endings = endingsIn(record.units[unit]!.events)
-    return calls.map((call, position) => ({ call, isEnding: endings[position]! }))
-  }).filter(({ call }) => call.operation !== Operation.Embedding)
-  const calls = known.map(({ call }) => call)
-  const answers = known.filter(({ call, isEnding }) => isResult(call) && !isEnding).map(({ call }) => call)
-  const exploring = calls.filter(call => !answers.includes(call))
-  const total = (own: Call[], field: "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens") => add(own.map(({ usage }) => usage?.[field] ?? 0))
-  const cents = (own: Call[], isCold = false) => 100 * add(own.flatMap(({ usage }) => (usage ? [add(Object.values(costOf(isCold ? { ...usage, cachedInputTokens: 0 } : usage, price) ?? {}))] : [])))
+  const calls = units.flatMap(({ calls }) => calls).filter(({ phase }) => phase !== Phase.Embedding)
+  const total = (own: ModelCall[], field: "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens") => add(own.map(({ usage }) => usage?.[field] ?? 0))
+  const cents = (own: ModelCall[], isCold = false) => 100 * add(own.flatMap(({ usage }) => (usage ? [add(Object.values(costOf(isCold ? { ...usage, cachedInputTokens: 0 } : usage, price) ?? {}))] : [])))
   const results = record.units.flatMap(({ events, seeds }) => {
     const judgment = judgmentIn(events)
     return seeds.map((_, position) => judgment?.results[position] ?? null)
@@ -58,12 +43,16 @@ function measure(record: RunRecord) {
   const [input, cached, output] = [total(calls, "inputTokens"), total(calls, "cachedInputTokens"), total(calls, "outputTokens")]
   const separated = (record as { separated?: Separated[] }).separated?.[0] ?? null
   const error = record.units.find(({ error }) => error)?.error ?? null
+  const phases = byPhase(calls, price)
+  const failures = failuresIn(calls)
   return {
     scenario: record.scenario, repeat: record.repeat, seeds: results.length, calls: calls.length, rounds: add(units.map(({ ending }) => ending?.rounds ?? 0)),
     input, cached, uncached: input - cached, output, reasoning: total(calls, "reasoningTokens"), visible: output - total(calls, "reasoningTokens"), raw: input + output, adjusted: input - cached + cached / 50 + output, priced: input - cached + cached / 50 + 4 * output,
-    exploringReasoning: total(exploring, "reasoningTokens"), exploringOutput: total(exploring, "outputTokens"), exploringCents: cents(exploring), exploringCalls: exploring.length, answerReasoning: total(answers, "reasoningTokens"), answerOutput: total(answers, "outputTokens"), answerInput: total(answers, "inputTokens"), answerCents: cents(answers), answerCalls: answers.length,
+    // The answers and their repairs. Calls that could have explored or answered are in neither.
+    phases, exploringReasoning: phases[Phase.Exploration].reasoning, answerReasoning: phases[Phase.Answer].reasoning + phases[Phase.Repair].reasoning,
+    failures, failedAt: pathOf(failures, separated?.used.refused ?? 0),
     cents: cents(calls), coldCents: cents(calls, true), seconds: Math.max(...record.units.map(({ ms }) => ms)) / 1000,
-    withoutUsage: count(calls, ({ usage }) => usage === null), repairs: count(calls, ({ operation }) => operation === Operation.Repair), cutOff: count(calls, ({ cutOff }) => cutOff), retries: count(calls, ({ isRetry }) => isRetry),
+    withoutUsage: count(calls, ({ usage }) => usage === null), repairs: phases[Phase.Repair].calls, cutOff: count(calls, ({ cutOff }) => cutOff), retries: count(calls, ({ isRetry }) => isRetry),
     lost, completed: results.length - lost, unresolved: count(results, result => result?.status === SeedStatus.Unresolved) - count(results, result => result?.status === SeedStatus.Unresolved && LOST.test(result.reason ?? "")),
     questions: results.flatMap(result => result?.outputs ?? []).filter(({ type }) => type === "review").length,
     // Why the exploration ended, and what became of the whole.
@@ -126,7 +115,21 @@ if (!reference) throw new Error(`There is no arm ${values.reference}`)
 type Arm = typeof reference
 
 const caseCounts = ({ items }: Arm): CaseCount[] => [...Map.groupBy(items, ({ scenario }) => scenario)].map(([scenario, own]) => ({ scenario, family: familyOf.get(scenario) ?? scenario, expectations: own.length, pass: count(own, ({ outcome }) => outcome === Outcome.Pass) }))
-const NUMBERS = ["calls", "raw", "adjusted", "priced", "input", "cached", "uncached", "output", "reasoning", "visible", "exploringReasoning", "answerReasoning", "exploringCents", "answerCents", "cents", "coldCents", "seconds", "rounds", "questions"] as const
+const NUMBERS = ["calls", "raw", "adjusted", "priced", "input", "cached", "uncached", "output", "reasoning", "visible", "exploringReasoning", "answerReasoning", "cents", "coldCents", "seconds", "rounds", "questions"] as const
+
+// Failed calls by what they were for and how they ended.
+function failuresOf(measured: Measured[]) {
+  const all = measured.flatMap(run => run.failures.map(failure => ({ ...failure, run })))
+  return [...Map.groupBy(all, ({ role, outcome }) => `${role}|${outcome}`)].map(([key, own]) => {
+    const runs = [...new Set(own.map(({ run }) => run))]
+    const [role, outcome] = key.split("|") as [string, CallOutcome]
+    return { role, outcome, calls: own.length, withoutUsage: count(own, ({ hasUsage }) => !hasUsage), longestSeconds: Math.max(...own.map(({ seconds }) => seconds ?? 0)), runs: runs.length, runsWithLoss: count(runs, ({ lost }) => lost > 0) }
+  }).toSorted((a, b) => b.calls - a.calls || a.role.localeCompare(b.role))
+}
+
+// Every run with a lost Seed once, by all that failed in it.
+const lossesOf = (measured: Measured[]) =>
+  [...Map.groupBy(measured.filter(({ lost }) => lost > 0), ({ failedAt }) => failedAt)].map(([failedAt, own]) => ({ failedAt, runs: own.length, lost: add(own.map(({ lost }) => lost)), seeds: add(own.map(({ seeds }) => seeds)) })).toSorted((a, b) => b.lost - a.lost || a.failedAt.localeCompare(b.failedAt))
 
 const summary = Object.fromEntries([...arms].toSorted(([a], [b]) => Number(b === values.reference) - Number(a === values.reference) || a.localeCompare(b)).map(([name, arm]) => {
   const { measured, items } = arm
@@ -143,10 +146,14 @@ const summary = Object.fromEntries([...arms].toSorted(([a], [b]) => Number(b ===
   const ratio = (field: "answerReasoning" | "exploringReasoning") => (name === values.reference || add(pairs.map(({ other }) => other[field])) === 0 ? null : intervalOf(pairs.map(({ run, other }) => ({ scenario: run.scenario, own: run[field], other: other[field] }))))
   return [name, {
     runs: measured.length, cases: own.length, configured, quality,
-    used: { overTheTokenLimit: configured ? count(measured, run => limitOf(run) > configured.tokens) : null, refused: add(measured.map(({ separated }) => separated?.used.refused ?? 0)) },
+    // What the arm took of its own allowance, in the units that this allowance counts. Calls without usage are missing in it, so
+    // for a run with one it is a lower bound.
+    allowance: configured && { ...overspend(measured.map(limitOf), configured.tokens), refused: add(measured.map(({ separated }) => separated?.used.refused ?? 0)), runsWithRefusal: count(measured, ({ separated }) => (separated?.used.refused ?? 0) > 0), runsWithoutUsage: count(measured, ({ withoutUsage }) => withoutUsage > 0), cents: configured.counts === "price" ? overspend(measured.map(({ cents }) => cents), 100 * configured.tokens * USD_PER_UNIT) : null },
+    phases: Object.fromEntries(PHASES.map(phase => [phase, Object.fromEntries((["calls", "withoutUsage", "input", "cached", "output", "reasoning", "cents"] as const).map(field => [field, add(measured.map(run => run.phases[phase][field]))]))])),
+    failures: failuresOf(measured), losses: lossesOf(measured),
     ends: Object.fromEntries([...Map.groupBy(measured, ({ stopped }) => stopped)].map(([why, runs]) => [why, runs.length])),
     answersEnded: Object.fromEntries([...Map.groupBy(measured.flatMap(({ separated }) => separated?.answers ?? []), ({ ending }) => ending)].map(([why, all]) => [why, all.length])), repairsSkipped: count(measured, ({ separated }) => separated?.repairSkipped ?? false),
-    completion: { seeds: total("seeds"), lost: total("lost"), runsWithLoss: count(measured, ({ lost }) => lost > 0), unresolved: total("unresolved"), cutOff: total("cutOff"), repairs: total("repairs"), retries: total("retries"), timeouts: count(measured, ({ error }) => error?.startsWith("timeout") ?? false), withoutUsage: total("withoutUsage"), answerCalls: total("answerCalls") },
+    completion: { seeds: total("seeds"), lost: total("lost"), runsWithLoss: count(measured, ({ lost }) => lost > 0), unresolved: total("unresolved"), cutOff: total("cutOff"), repairs: total("repairs"), retries: total("retries"), timeouts: count(measured, ({ error }) => error?.startsWith("timeout") ?? false), withoutUsage: total("withoutUsage") },
     cost: { cacheShare: total("cached") / total("input"), centsPerPass: total("cents") / Math.max(1, quality.pass), centsPerSeed: total("cents") / Math.max(1, total("completed")), shareToMatchReference: name === values.reference ? null : sharesFor(measured, reference.measured) },
     perRun: Object.fromEntries(NUMBERS.map(field => [field, describe(measured.map(run => run[field]))])),
     weighed: weigh(own), answerReasoning: ratio("answerReasoning"), exploringReasoning: ratio("exploringReasoning"),
@@ -178,14 +185,22 @@ const markdown = [
     rows(({ runs, quality: q, weighed, ...rest }) => { const c = (rest as { concentration?: { gain: number; withoutBestFamily: number; familiesBetter: number; familiesWorse: number } }).concentration; return [runs, `${q.pass}/${q.expectations}`, q.partial, q.fail, q.reader, q.askPassed, q.nonePassed, q.uncertainPassed, q.missedQuestions, q.needlessQuestions, percent(weighed.byScenario), percent(weighed.byFamily), c?.gain ?? "–", c?.withoutBestFamily ?? "–", c ? `${c.familiesBetter}, ${c.familiesWorse}` : "–"] })),
   "## How far the required evidence got", table(["Arm", "Required", "Returned", "Opened", "by the model", "For its Seed", "Presented", "Cited", "All of it opened", "Pass of these", "Middle record opened", "End opened after it", "Paths found"],
     rows(({ quality: q }) => [q.required, q.returned, q.opened, q.openedByModel, q.forItsSeed, q.presented, q.cited, q.complete, q.passOfComplete, q.middleOpened, q.endOpenedAfterMiddle, q.paths])),
-  "## Allowed and used, per group", "Units of the token limit: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.", table(["Arm", "Token limit", "Call limit", "Calls, mean", "max", "Raw, mean", "max", "Adjusted, mean", "Price units, mean", "max", "Runs over the token limit", "Calls refused"],
-    rows(arm => [arm.configured ? `${whole(arm.configured.tokens)} ${arm.configured.counts}` : "as named", arm.configured?.calls ?? "as named", at(arm, "calls").mean.toFixed(1), at(arm, "calls").max, whole(at(arm, "raw").mean), whole(at(arm, "raw").max), whole(at(arm, "adjusted").mean), whole(at(arm, "priced").mean), whole(at(arm, "priced").max), arm.used.overTheTokenLimit ?? "–", arm.used.refused])),
+  "## Allowance and use, per group", "An allowance refuses a call once it is used up. A call that has started is never stopped by it, so a run can go beyond it: it is a soft admission budget and no ceiling. Units: raw counts every token as one, adjusted a cached one as a fiftieth, price also an output token as four.",
+  table(["Arm", "Allowance", "Call limit", "Calls, mean", "max", "Used, mean", "median", "P95", "max", "Runs beyond it", "beyond, mean of these", "max", "all together", "Calls refused", "Runs with unknown usage"],
+    rows(arm => { const a = arm.allowance; return a && arm.configured ? [`${whole(arm.configured.tokens)} ${arm.configured.counts}`, arm.configured.calls, at(arm, "calls").mean.toFixed(1), at(arm, "calls").max, whole(a.mean), whole(a.median), whole(a.p95), whole(a.max), `${a.over}/${a.runs}`, whole(a.meanOver), whole(a.maxOver), whole(a.totalOver), a.refused, a.runsWithoutUsage] : ["as named", "as named", at(arm, "calls").mean.toFixed(1), at(arm, "calls").max, ...Array(9).fill("–")] })),
+  ...(entries.some(([, { allowance }]) => allowance?.cents) ? ["### The same in cents, where the allowance counts by price", table(["Arm", "Allowance", "Spent, mean", "median", "P95", "max", "Runs beyond it", "beyond, mean of these", "max", "all together", "share of all that was spent"],
+    entries.flatMap(([name, { allowance, configured }]) => { const c = allowance?.cents; return c ? [[`\`${name}\``, (100 * configured!.tokens * USD_PER_UNIT).toFixed(3), c.mean.toFixed(3), c.median.toFixed(3), c.p95.toFixed(3), c.max.toFixed(3), `${c.over}/${c.runs} (${percent(c.over / c.runs)})`, c.meanOver.toFixed(3), c.maxOver.toFixed(3), c.totalOver.toFixed(2), `${(100 * c.totalOver / c.total).toFixed(1)}%`]] : [] }))] : []),
   "## Money and time, per group", table(["Arm", "¢, mean", "median", "min", "max", "SD", "P95", "¢ without cache", "Cached share of input", "¢ per pass", "¢ per completed Seed", "Cached share to match", "Seconds, mean", "P95", "max"],
     rows(arm => { const c = at(arm, "cents"); return [c.mean.toFixed(2), c.median.toFixed(2), c.min.toFixed(2), c.max.toFixed(2), (c.sd ?? 0).toFixed(2), c.p95.toFixed(2), at(arm, "coldCents").mean.toFixed(2), percent(arm.cost.cacheShare), arm.cost.centsPerPass.toFixed(2), arm.cost.centsPerSeed.toFixed(2), arm.cost.shareToMatchReference === null ? "–" : percent(arm.cost.shareToMatchReference), at(arm, "seconds").mean.toFixed(0), at(arm, "seconds").p95.toFixed(0), at(arm, "seconds").max.toFixed(0)] })),
-  "## Exploring and answering, per group", table(["Arm", "Rounds", "Reasoning, all", "exploring", "answering", "Ratio exploring", "Ratio answering", "Visible output", "¢ exploring", "¢ answering"],
-    rows(arm => [at(arm, "rounds").mean.toFixed(1), whole(at(arm, "reasoning").mean), whole(at(arm, "exploringReasoning").mean), whole(at(arm, "answerReasoning").mean), spread(arm.exploringReasoning), spread(arm.answerReasoning), whole(at(arm, "visible").mean), at(arm, "exploringCents").mean.toFixed(2), at(arm, "answerCents").mean.toFixed(2)])),
+  "## By phase, per group", "What a call was for, whether or not it succeeded. *Either* had tools and could have explored or answered, and failed before it showed which. The parts of every run add up to its whole.",
+  table(["Arm", "Rounds", "Reasoning, all", ...PHASES, "Visible output"], rows(arm => [at(arm, "rounds").mean.toFixed(1), whole(at(arm, "reasoning").mean), ...PHASES.map(phase => whole(arm.phases[phase]!.reasoning! / arm.runs)), whole(at(arm, "visible").mean)])),
+  table(["Arm", "¢, all", ...PHASES, "Ratio of reasoning, exploration", "answer and repair"], rows(arm => [at(arm, "cents").mean.toFixed(2), ...PHASES.map(phase => (arm.phases[phase]!.cents! / arm.runs).toFixed(2)), spread(arm.exploringReasoning), spread(arm.answerReasoning)])),
   "## How it ended", table(["Arm", "Exploration ended by", "Separate answers", "Lost Seeds", "Runs with a loss", "Left open by the model", "Cut off", "Repairs", "Repairs skipped", "Timeouts", "Calls without usage"],
     rows(({ ends, answersEnded, completion: c, repairsSkipped }) => [list(ends), list(answersEnded), `${c.lost}/${c.seeds}`, c.runsWithLoss, c.unresolved, c.cutOff, c.repairs, repairsSkipped, c.timeouts, c.withoutUsage])),
+  "## Failed calls", "Where a call failed, not why. An answer to all Seeds is joint. A call that a budget refused never started and is not in here.",
+  table(["Arm", "The call was for", "It ended as", "Calls", "without usage", "Longest, seconds", "Runs", "Runs that lost Seeds"], entries.flatMap(([name, { failures }]) => failures.map(f => [`\`${name}\``, f.role, f.outcome, f.calls, f.withoutUsage, f.longestSeconds.toFixed(0), f.runs, f.runsWithLoss]))),
+  "## Lost Seeds by the failures of their run", `Each run with a loss once, with all its failures in the order in which the calls started. "${REFUSED}" stands last, because the record does not say when.`,
+  table(["Arm", "Failures of the run", "Runs", "Lost Seeds"], entries.flatMap(([name, { losses }]) => losses.map(l => [`\`${name}\``, l.failedAt, l.runs, `${l.lost}/${l.seeds}`]))),
 ].join("\n\n") + "\n"
 const report = { note: "Written by scripts/experiment-separation-report.ts from recorded runs. Tokens are reported by the vendor, cost is the off-peak list price.", reference: values.reference, arms: summary }
 await Bun.write(`${values.out}.json`, `${JSON.stringify(report, (_, value) => (typeof value === "number" && !Number.isInteger(value) ? Number(value.toPrecision(4)) : value))}\n`)

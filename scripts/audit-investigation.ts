@@ -9,7 +9,7 @@ import { readdir } from "node:fs/promises"
 import { resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { z } from "zod"
-import { auditUnit, costOf, lossesOf, Observed, Operation, type ModelCall, type Part, PART_NAMES, PriceList, ReviewFile, total, type UnitAudit } from "./audit-investigation-units"
+import { auditUnit, costOf, lossesOf, CallOutcome, Observed, type ModelCall, type Part, PART_NAMES, Phase, PriceList, ReviewFile, total, type UnitAudit } from "./audit-investigation-units"
 import { checkIdentities, CorpusIndex, DEFAULT_VERSION, loadCorpus, loadLabels, Outcome, pairKeyOf, parseVersion, runIdOf, type RunRecord, scoreRun } from "../evals/investigator/evaluation"
 
 const { values } = parseArgs({ options: { in: { type: "string" }, out: { type: "string" }, version: { type: "string", default: String(DEFAULT_VERSION) }, reviews: { type: "string" }, cases: { type: "string" } } })
@@ -48,7 +48,9 @@ const tally = (names: string[]) => Object.fromEntries([...Map.groupBy(names, nam
 
 const ORIGINS = ["initial", "plan", "agent", "answer", "repair"]
 type Entry = { record: RunRecord; units: UnitAudit[] }
-const isGenerated = ({ operation }: ModelCall) => operation !== Operation.Embedding
+const isGenerated = ({ phase }: ModelCall) => phase !== Phase.Embedding
+// What the call was for, from where, and how it ended if it failed.
+const callName = ({ phase, hasTools, outcome }: ModelCall) => `${phase}${phase === Phase.Answer ? (hasTools ? ", same conversation" : ", fresh context") : ""}${outcome === CallOutcome.Success ? "" : `: ${outcome}`}`
 
 function costsOf(calls: ModelCall[]) {
   const rates = [...new Set(Object.values(prices.models).flatMap(Object.keys))]
@@ -98,13 +100,13 @@ function groupOf(entries: Entry[]) {
   const perUnit = (value: (unit: UnitAudit) => number) => describe(units.map(value))
   const usage = (unit: UnitAudit, field: "inputTokens" | "cachedInputTokens" | "outputTokens" | "reasoningTokens") => add(unit.calls.map(call => call.usage?.[field] ?? 0))
   const counters = Object.keys(units[0]!.retrieval).filter(name => name !== "stepsByOrigin") as Exclude<keyof UnitAudit["retrieval"], "stepsByOrigin">[]
-  const rounds = units.flatMap(({ calls }) => calls.filter(({ operation }) => operation === Operation.Exploration || operation === Operation.AnswerInConversation).map((call, round) => ({ round: round + 1, call })))
+  const rounds = units.flatMap(({ calls }) => calls.filter(({ hasTools, outcome }) => hasTools && outcome === CallOutcome.Success).map((call, round) => ({ round: round + 1, call })))
   const sumOf = (field: keyof UnitAudit["evidence"]) => add(units.map(({ evidence }) => evidence[field]))
   const perSeed = (value: (unit: UnitAudit) => number) => describe(units.map(unit => value(unit) / unit.seeds))
   return {
     runs: entries.length, units: units.length, seeds: add(units.map(({ seeds }) => seeds)),
     unitsWithoutOutcome: units.filter(({ ending }) => ending === null).length,
-    operations: Object.fromEntries([...Map.groupBy(calls, ({ operation, model }) => `${operation} | ${model}`)].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, own]) => [name, usageOf(own)])),
+    operations: Object.fromEntries([...Map.groupBy(calls, call => `${callName(call)} | ${call.model}`)].toSorted(([a], [b]) => a.localeCompare(b)).map(([name, own]) => [name, usageOf(own)])),
     total: usageOf(generated),
     perUnit: {
       calls: perUnit(unit => unit.calls.filter(isGenerated).length),
@@ -113,7 +115,7 @@ function groupOf(entries: Entry[]) {
       costOffPeak: perUnit(unit => costsOf(unit.calls.filter(isGenerated))["off-peak"]?.total ?? 0),
       wallMs: perUnit(({ wallMs }) => wallMs), modelMs: perUnit(unit => add(unit.calls.filter(isGenerated).map(({ latencyMs }) => latencyMs ?? 0))), searchMs: perUnit(({ retrieval }) => retrieval.searchMs),
     },
-    composition: { all: compositionOf(generated), byOperation: Object.fromEntries([...Map.groupBy(generated, ({ operation }) => operation)].map(([operation, own]) => [operation, compositionOf(own)])) },
+    composition: { all: compositionOf(generated), byOperation: Object.fromEntries([...Map.groupBy(generated, callName)].map(([operation, own]) => [operation, compositionOf(own)])) },
     growth: [...Map.groupBy(rounds, ({ round }) => round)].map(([round, own]) => ({ round, inputTokens: describe(own.flatMap(({ call }) => call.usage?.inputTokens ?? [])), cachedShare: share(add(own.map(({ call }) => call.usage?.cachedInputTokens ?? 0)), add(own.map(({ call }) => call.usage?.inputTokens ?? 0))) })),
     retrieval: {
       totals: Object.fromEntries(counters.map(name => [name, add(units.map(({ retrieval }) => retrieval[name]))])),

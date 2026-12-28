@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TraceEvent } from "../../contracts"
-import { auditUnit, composeRequest, costOf, lossesOf, Observed, Operation, PriceList, similarity, total, Traversal, type UnitAudit } from "../../scripts/audit-investigation-units"
+import { auditUnit, CallOutcome, composeRequest, costOf, lossesOf, Observed, Phase, PriceList, similarity, total, Traversal, type UnitAudit } from "../../scripts/audit-investigation-units"
 import { checkIdentities, DEFAULT_VERSION, type ExpectationScore, Expected, Finding, loadCorpus, loadLabels, loadScenarios, Outcome, pairKeyOf, Rigor, runIdOf, type RunRecord, Trial } from "../../evals/investigator/evaluation"
 
 const record = (key: string, claim = "Amber opens the corridor.") => ({ key, subject: "Amber", aspect: "doors", claim, scope: "doors.md", for: ["S1"] })
@@ -53,10 +53,10 @@ function recorded(): TraceEvent[] {
   return events
 }
 
-test("a run is split into its operations, with retries, unknown usage and what a request sends again", () => {
+test("a run is split into its phases, with retries, unknown usage and what a request sends again", () => {
   const { calls, ending } = auditUnit({ seeds: ["a", "b"], ms: 5, events: recorded() })
-  expect(calls.map(({ operation, isRetry, failed }) => [operation, isRetry, failed])).toEqual([
-    [Operation.Unfinished, false, true], [Operation.Planning, true, false], [Operation.Exploration, false, false], [Operation.AnswerInConversation, false, false], [Operation.Repair, false, false],
+  expect(calls.map(({ phase, outcome, hasTools, isRetry }) => [phase, outcome, hasTools, isRetry])).toEqual([
+    [Phase.Planning, CallOutcome.Provider, false, false], [Phase.Planning, CallOutcome.Success, false, true], [Phase.Exploration, CallOutcome.Success, true, false], [Phase.Answer, CallOutcome.Success, true, false], [Phase.Repair, CallOutcome.Success, false, false],
   ])
   expect(calls.at(-1)!.usage).toBeNull()
   // The second round resends the whole first one. A request with other tools starts anew.
@@ -112,7 +112,7 @@ const lossesFor = (reached: Record<string, Reach | [Reach, "helpful"]>, { path, 
   } as unknown as Parameters<typeof lossesOf>[2]
   return lossesOf(score, units, expectation)
 }
-const unit = (limit: string | null, unanswered = 0, failed = false) => ({ calls: [{ operation: Operation.Unfinished, failed }], ending: { termination: "answered", limit, rounds: 1 }, retrieval: { searches: 2, unansweredSearches: unanswered } }) as unknown as UnitAudit
+const unit = (limit: string | null, unanswered = 0, failed = false) => ({ calls: [{ phase: Phase.Answer, failed }], ending: { termination: "answered", limit, rounds: 1 }, retrieval: { searches: 2, unansweredSearches: unanswered } }) as unknown as UnitAudit
 
 test("a miss is described by the last stage that the evidence reached, several observations can hold and a met expectation has none", () => {
   const observed = (...args: Parameters<typeof lossesFor>) => lossesFor(...args).observed
