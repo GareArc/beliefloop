@@ -1,11 +1,12 @@
 #!/bin/sh
 # Regenerates docs/api.md, openapi/openapi.json and openapi/sdk and adds them to a commit that changes the HTTP
-# contract, its generator or the files themselves. `bun install` turns this on. CI checks the same, so a commit without it is caught.
+# contract, its generator or the files themselves. `bun install` in backend/ turns this on. CI checks the same, so a commit
+# without it is caught. Any other commit needs no tool here.
 set -e
-git diff --cached --name-only | grep -qE '^(contracts/|scripts/(openapi|api-docs)\.ts$|openapi/|docs/api\.md$|package\.json$|bun\.lock$)' || exit 0
-if ! command -v bun >/dev/null; then
-  echo "pre-commit: bun is not on the PATH. Run \`bun run docs:api\` and commit the result, or CI refuses it." >&2
+git diff --cached --name-only | grep -qE '^(contracts/|backend/scripts/(openapi|api-docs)\.ts$|backend/(package\.json|bun\.lock)$|openapi/|docs/api\.md$)' || exit 0
+if ! command -v bun >/dev/null || [ ! -d backend/node_modules ]; then
+  echo "pre-commit: the API documents need Bun and \`bun install\` in backend/. CI regenerates them on the pull request." >&2
   exit 0
 fi
-bun scripts/api-docs.ts
+(cd backend && bun scripts/api-docs.ts)
 git add --all docs/api.md openapi/openapi.json openapi/sdk
