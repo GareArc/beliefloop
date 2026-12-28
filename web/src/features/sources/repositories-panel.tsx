@@ -1,54 +1,71 @@
-import { type IntakeCapabilities, IntakeState, type PullRequestView, RepositoryAction, type RepositoryView } from "@contracts/http"
-import { useNavigate } from "@tanstack/react-router"
+import { type IntakeCapabilities, IntakeState, OperationalState, RepositoryAction, type RepositoryView } from "@contracts/http"
 import {
-  AlertCircle,
-  AlertTriangle,
   Archive,
   ArchiveRestore,
-  ChevronRight,
+  ArrowUpDown,
   ExternalLink,
-  GitMerge,
   GitPullRequest,
   History,
   Info,
   Loader2,
+  MoreHorizontal,
   Pause,
   Play,
   Plus,
   RefreshCw,
-  RotateCcw,
+  Search,
   ShieldCheck,
+  X,
 } from "lucide-react"
-import { type FormEvent, useState } from "react"
-import { useApiMutation, useApiQuery, usePagedApiQuery } from "@/api/hooks"
+import { type FormEvent, useMemo, useState } from "react"
+import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
-import { OperationalStateBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
+import { Dropdown, DropdownItem, DropdownLabel, DropdownRadioGroup, DropdownRadioItem, DropdownSeparator } from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ErrorText, Field, Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { AdmittedPanel, formatSyncInterval, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
+import { Tooltip } from "@/components/ui/tooltip"
+import { formatSyncInterval, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
+import {
+  filterAndSortRepositories,
+  REPOSITORY_SORT_LABELS,
+  type RepositoryFilter,
+  repositoryNeedsAttention,
+  type RepositorySort,
+  repositorySummaryCounts,
+  repositoryTotalPrs,
+} from "@/features/sources/repositories-utils"
+import { RepositoryDetailDrawer, type RepositoryDrawerTarget } from "@/features/sources/repository-detail-drawer"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
 const REPO_NAME_PATTERN = /^[\w.-]+\/[\w.-]+$/
-const PR_STATE_FILTERS: Array<{ id: IntakeState | "all"; label: string }> = [
-  { id: "all", label: "All" },
-  { id: IntakeState.Admitted, label: "Recorded" },
-  { id: IntakeState.Pending, label: "Pending" },
-  { id: IntakeState.Empty, label: "No beliefs" },
-  { id: IntakeState.Failed, label: "Failed" },
-]
 
-const ACCESS_LABELS: Record<RepositoryView["access"]["status"], { label: string; className: string }> = {
-  authorized: { label: "Access authorized", className: "text-green" },
-  denied: { label: "Access denied", className: "text-destructive" },
-  not_found: { label: "Not found / no token access", className: "text-warning" },
-  unknown: { label: "Access unchecked", className: "text-muted-foreground" },
+const ACCESS_SHORT_LABELS: Record<RepositoryView["access"]["status"], string> = {
+  authorized: "Access authorized",
+  denied: "Access denied",
+  not_found: "Not found / no token access",
+  unknown: "Access unchecked",
+}
+
+const COMPACT_REPO_STATUS_LABELS: Record<RepositoryView["status"]["reason"], string> = {
+  archived: "Archived",
+  disabled: "Disabled",
+  syncing: "Syncing",
+  access_refused: "Access refused",
+  rate_limited: "Rate limited",
+  sync_due: "Sync due",
+  sync_failed: "Sync failed",
+  processing: "Processing",
+  model_unconfigured: "Model needed",
+  processing_queued: "Queued",
+  pull_requests_failed: "PRs failed",
+  nothing_collected: "No PRs yet",
+  up_to_date: "Up to date",
 }
 
 function defaultSinceDate(): string {
@@ -56,645 +73,100 @@ function defaultSinceDate(): string {
   return d.toISOString().slice(0, 10)
 }
 
-function PullRequestDetailDrawer({ target, onClose }: { target: { repository: string; number: number } | null; onClose: () => void }) {
-  const navigate = useNavigate()
-  const pushInspect = useUiStore(state => state.pushInspect)
-  const showToast = useUiStore(state => state.showToast)
+function RepositoryStatusCell({ repo }: { repo: RepositoryView }) {
+  const { state, reason } = repo.status
+  const label = COMPACT_REPO_STATUS_LABELS[reason]
+  const fullLabel = REPOSITORY_REASON_LABELS[reason]
 
-  const params = target ? { ...splitRepository(target.repository), number: target.number } : { owner: "_", name: "_", number: 1 }
-  const detailQuery = useApiQuery("getPullRequest", { params }, { enabled: Boolean(target) })
-  const retryMutation = useApiMutation("retryPullRequest")
+  const details: Array<{ key: string; node: React.ReactNode }> = []
+  if (repo.failure) {
+    details.push({ key: "failure", node: repo.failure.message })
+  }
+  if (repo.backfill && !repo.backfill.finishedAt) {
+    details.push({
+      key: "backfill",
+      node: repo.backfill.since ? (
+        <span>
+          Backfill in progress since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
+        </span>
+      ) : (
+        "Backfill in progress"
+      ),
+    })
+  }
 
-  const pr = detailQuery.data?.pullRequest
-  const admitted = detailQuery.data?.admitted
+  let toneClass = "text-secondary-text"
+  let indicator: React.ReactNode = (
+    <span aria-hidden="true" className={cn("size-1.5 flex-none rounded-full", reason === "up_to_date" ? "bg-green" : "bg-muted-foreground/50")} />
+  )
 
-  const handleRetry = () => {
-    if (!target) return
-    retryMutation.mutate(
-      { params },
-      {
-        onSuccess: () => showToast(`Retrying ${target.repository}#${target.number}`),
-        onError: error => showToast(error.message),
-      },
-    )
+  if (state === OperationalState.Failed || reason === "access_refused" || reason === "sync_failed") {
+    toneClass = "font-medium text-destructive"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Degraded || reason === "rate_limited" || reason === "pull_requests_failed") {
+    toneClass = "font-medium text-warning"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-current" />
+  } else if (state === OperationalState.Running || reason === "syncing" || reason === "processing") {
+    toneClass = "font-medium text-purple"
+    indicator = <Loader2 aria-hidden="true" className="size-3 flex-none animate-spin" />
+  } else if (state === OperationalState.Waiting || reason === "sync_due" || reason === "processing_queued") {
+    toneClass = "text-secondary-text"
+    indicator = <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-purple/70" />
   }
 
   return (
-    <Modal
-      open={Boolean(target)}
-      onOpenChange={open => !open && onClose()}
-      title={target ? `${target.repository}#${target.number}` : "Pull request"}
-      description="Inspect merged pull request ingestion status and admitted records."
-      modalStyle="sheet-right"
-      extra={
-        pr ? (
-          <a
-            href={pr.url}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-[var(--radius)] px-2 py-1 text-xs font-medium text-secondary-text hover:bg-hover hover:text-foreground"
-          >
-            <span>GitHub</span>
-            <ExternalLink aria-hidden="true" className="size-3" />
-          </a>
-        ) : undefined
-      }
-    >
-      <ModalBody className="flex flex-col gap-5">
-        {detailQuery.error && <ApiErrorBanner error={detailQuery.error} onRetry={() => void detailQuery.refetch()} />}
-
-        {detailQuery.isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
-            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-            <span>Loading pull request details...</span>
-          </div>
-        ) : pr && admitted ? (
-          <>
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <OperationalStateBadge state={pr.status.state} />
-                <span className="text-xs font-medium text-secondary-text">{PROCESSING_REASON_LABELS[pr.status.reason]}</span>
-                {pr.status.until && (
-                  <span className="text-xs text-muted-foreground">
-                    · next <RelativeTime value={pr.status.until} compact />
-                  </span>
-                )}
-              </div>
-              <h3 className="text-base leading-snug font-semibold text-foreground">{pr.title}</h3>
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1">
-                  <GitMerge aria-hidden="true" className="size-3.5 text-purple" />
-                  <span>
-                    Merged <RelativeTime value={pr.mergedAt} />
-                  </span>
-                </span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span className="font-mono text-[11px]">{pr.headRevision.slice(0, 12)}</span>
-                <span aria-hidden="true" className="opacity-55">
-                  ·
-                </span>
-                <span className="tabular-nums">
-                  {pr.processing.attempts} {pr.processing.attempts === 1 ? "attempt" : "attempts"} · {pr.beliefCount}{" "}
-                  {pr.beliefCount === 1 ? "Belief" : "Beliefs"}
-                </span>
-              </p>
-              <p className="text-[11px] text-muted-foreground">Merge time reflects when the PR merged into the tracked branch, not deployment status.</p>
+    <span title={details.length === 0 ? fullLabel : undefined} className={cn("flex w-full min-w-0 items-center gap-1.5 text-xs", toneClass)}>
+      {indicator}
+      <span className="truncate">{label}</span>
+      {details.length > 0 && (
+        <Tooltip
+          delayDuration={120}
+          className="max-w-[280px] whitespace-normal border border-hairline bg-card px-3 py-2 leading-relaxed text-foreground"
+          content={
+            <div className="flex flex-col gap-1">
+              {details.map(item => (
+                <div key={item.key}>{item.node}</div>
+              ))}
             </div>
-
-            {pr.processing.failure && (
-              <div role="alert" className="flex items-start gap-2.5 rounded-[8px] border border-destructive/25 bg-red-bg px-3.5 py-3 text-xs text-destructive">
-                <AlertCircle aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-                <div className="min-w-0 flex-1 space-y-1">
-                  <p className="font-semibold">Processing failed</p>
-                  <p className="leading-relaxed">{pr.processing.failure.message}</p>
-                </div>
-              </div>
-            )}
-
-            {pr.allowedActions.includes("retry") && (
-              <div className="flex items-center gap-2">
-                <Button size="sm" disabled={retryMutation.isPending} onClick={handleRetry}>
-                  <RotateCcw aria-hidden="true" className={cn("size-3.5", retryMutation.isPending && "animate-spin")} />
-                  <span>{retryMutation.isPending ? "Retrying..." : "Retry pull request"}</span>
-                </Button>
-              </div>
-            )}
-
-            {retryMutation.error && <ApiErrorBanner error={retryMutation.error} />}
-
-            <AdmittedPanel
-              admitted={admitted}
-              onInspectSource={ref => pushInspect({ type: "source", ref })}
-              onInspectBelief={ref => pushInspect({ type: "belief", ref })}
-              onOpenFinding={ticketId => {
-                onClose()
-                void navigate({ to: "/findings/$ticketId", params: { ticketId } })
-              }}
-            />
-          </>
-        ) : null}
-      </ModalBody>
-    </Modal>
+          }
+        >
+          <button
+            type="button"
+            aria-label={`Status details for ${repo.repository}`}
+            className="inline-flex flex-none cursor-help items-center justify-center rounded-full p-0.5 text-current opacity-75 transition-opacity hover:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            <Info aria-hidden="true" className="size-3.5" />
+          </button>
+        </Tooltip>
+      )}
+    </span>
   )
 }
 
-function RepositoryCard({
-  repo,
-  onSelectPullRequest,
+function AddRepositoryModal({
+  open,
+  branch,
+  onAdded,
+  onClose,
 }: {
-  repo: RepositoryView
-  onSelectPullRequest: (target: { repository: string; number: number }) => void
+  open: boolean
+  branch?: string
+  onAdded: (repo: RepositoryView) => void
+  onClose: () => void
 }) {
   const showToast = useUiStore(state => state.showToast)
-  const params = splitRepository(repo.repository)
-
-  const [historyOpen, setHistoryOpen] = useState(false)
-  const [stateFilter, setStateFilter] = useState<IntakeState | "all">("all")
-  const [backfillOpen, setBackfillOpen] = useState(false)
-  const [sinceDate, setSinceDate] = useState(defaultSinceDate)
-  const [todayDate] = useState(() => new Date().toISOString().slice(0, 10))
-  const [archiveConfirmOpen, setArchiveConfirmOpen] = useState(false)
-  const [retryingNumber, setRetryingNumber] = useState<number | null>(null)
-
-  const setMutation = useApiMutation("setRepository")
-  const checkMutation = useApiMutation("checkRepository")
-  const syncMutation = useApiMutation("syncRepository")
-  const backfillMutation = useApiMutation("backfillRepository")
-  const archiveMutation = useApiMutation("archiveRepository")
-  const restoreMutation = useApiMutation("restoreRepository")
-  const retryPrMutation = useApiMutation("retryPullRequest")
-
-  const prListQuery = usePagedApiQuery(
-    "listPullRequests",
-    { params, query: { state: stateFilter === "all" ? undefined : stateFilter, limit: 20 } },
-    { enabled: historyOpen, keepPrevious: true },
-  )
-
-  const can = (action: RepositoryAction) => repo.allowedActions.includes(action)
-  const anyPending =
-    setMutation.isPending ||
-    checkMutation.isPending ||
-    syncMutation.isPending ||
-    backfillMutation.isPending ||
-    archiveMutation.isPending ||
-    restoreMutation.isPending
-  const actionError = setMutation.error ?? checkMutation.error ?? syncMutation.error ?? backfillMutation.error ?? archiveMutation.error ?? restoreMutation.error
-
-  const accessMeta = ACCESS_LABELS[repo.access.status]
-  const totalPrs = repo.pullRequests.admitted + repo.pullRequests.pending + repo.pullRequests.empty + repo.pullRequests.failed
-
-  const openFailedPrs = () => {
-    setStateFilter(IntakeState.Failed)
-    setHistoryOpen(true)
-  }
-
-  const handleBackfillSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!sinceDate) return
-    const iso = new Date(`${sinceDate}T00:00:00.000Z`).toISOString()
-    backfillMutation.mutate(
-      { params, body: { since: iso } },
-      {
-        onSuccess: () => {
-          setBackfillOpen(false)
-          showToast(`Backfill queued for ${repo.repository} since ${sinceDate}`)
-        },
-        onError: error => showToast(error.message),
-      },
-    )
-  }
-
-  const handleArchiveConfirm = () => {
-    archiveMutation.mutate(
-      { params, body: {} },
-      {
-        onSuccess: () => {
-          setArchiveConfirmOpen(false)
-          showToast(`Archived ${repo.repository}`)
-        },
-        onError: error => showToast(error.message),
-      },
-    )
-  }
-
-  const handleRetryPr = (pr: PullRequestView) => {
-    setRetryingNumber(pr.number)
-    retryPrMutation.mutate(
-      { params: { ...params, number: pr.number }, body: {} },
-      {
-        onSuccess: () => showToast(`Retrying ${repo.repository}#${pr.number}`),
-        onError: error => showToast(error.message),
-        onSettled: () => setRetryingNumber(null),
-      },
-    )
-  }
-
-  const prItems = prListQuery.items ?? []
-
-  return (
-    <article
-      className={cn(
-        "flex flex-col rounded-[10px] border bg-card transition-colors",
-        repo.status.state === "degraded"
-          ? "border-[color-mix(in_srgb,var(--warning)_35%,var(--hairline))]"
-          : repo.status.state === "failed"
-            ? "border-[color-mix(in_srgb,var(--destructive)_32%,var(--hairline))]"
-            : "border-hairline",
-      )}
-    >
-      <div className="flex flex-col gap-3 p-4">
-        {/* Header row */}
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1 space-y-1">
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="inline-flex items-center gap-1.5">
-                <GitPullRequest aria-hidden="true" className="size-4 flex-none text-observed" />
-                <h3 className="font-mono text-sm font-semibold text-foreground">{repo.repository}</h3>
-                <a
-                  href={repo.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Open ${repo.repository} on GitHub`}
-                  className="inline-flex items-center text-icon hover:text-foreground"
-                >
-                  <ExternalLink aria-hidden="true" className="size-3.5" />
-                </a>
-                <span className="font-mono text-xs text-muted-foreground">({repo.branch})</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <OperationalStateBadge state={repo.status.state} />
-                <span className="text-xs text-secondary-text">{REPOSITORY_REASON_LABELS[repo.status.reason]}</span>
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span className={cn("font-medium", accessMeta.className)}>{accessMeta.label}</span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>
-                Collecting since <RelativeTime value={repo.collectFrom} mode="calendar" compact />
-              </span>
-              <span aria-hidden="true" className="opacity-55">
-                ·
-              </span>
-              <span>
-                {repo.lastSyncedAt ? (
-                  <>
-                    Last sync <RelativeTime value={repo.lastSyncedAt} compact />
-                  </>
-                ) : (
-                  "Never synced"
-                )}
-              </span>
-              {repo.status.until && (
-                <>
-                  <span aria-hidden="true" className="opacity-55">
-                    ·
-                  </span>
-                  <span>
-                    {repo.status.reason === "rate_limited" || repo.status.reason === "access_refused" ? "Paused until " : "Next "}
-                    <RelativeTime value={repo.status.until} compact />
-                  </span>
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Actions strictly driven by allowedActions */}
-          {repo.allowedActions.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {can(RepositoryAction.Sync) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={anyPending}
-                  onClick={() =>
-                    syncMutation.mutate(
-                      { params, body: {} },
-                      {
-                        onSuccess: () => showToast(`Sync requested for ${repo.repository}`),
-                        onError: error => showToast(error.message),
-                      },
-                    )
-                  }
-                >
-                  <RefreshCw aria-hidden="true" className={cn("size-3.5", syncMutation.isPending && "animate-spin")} />
-                  <span>Sync now</span>
-                </Button>
-              )}
-              {can(RepositoryAction.CheckAccess) && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={anyPending}
-                  onClick={() =>
-                    checkMutation.mutate(
-                      { params, body: {} },
-                      {
-                        onSuccess: updated => showToast(`${repo.repository}: ${ACCESS_LABELS[updated.access.status].label}`),
-                        onError: error => showToast(error.message),
-                      },
-                    )
-                  }
-                >
-                  <ShieldCheck aria-hidden="true" className="size-3.5" />
-                  <span>Check access</span>
-                </Button>
-              )}
-              {can(RepositoryAction.Backfill) && (
-                <Button size="sm" variant="outline" disabled={anyPending} onClick={() => setBackfillOpen(true)}>
-                  <History aria-hidden="true" className="size-3.5" />
-                  <span>Backfill</span>
-                </Button>
-              )}
-              {can(RepositoryAction.Enable) && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={anyPending}
-                  onClick={() =>
-                    setMutation.mutate(
-                      { params, body: { enabled: true } },
-                      {
-                        onSuccess: () => showToast(`Enabled ${repo.repository}`),
-                        onError: error => showToast(error.message),
-                      },
-                    )
-                  }
-                >
-                  <Play aria-hidden="true" className="size-3.5" />
-                  <span>Enable</span>
-                </Button>
-              )}
-              {can(RepositoryAction.Disable) && (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  disabled={anyPending}
-                  onClick={() =>
-                    setMutation.mutate(
-                      { params, body: { enabled: false } },
-                      {
-                        onSuccess: () => showToast(`Disabled ${repo.repository}`),
-                        onError: error => showToast(error.message),
-                      },
-                    )
-                  }
-                >
-                  <Pause aria-hidden="true" className="size-3.5" />
-                  <span>Disable</span>
-                </Button>
-              )}
-              {can(RepositoryAction.Archive) && (
-                <Button size="sm" variant="ghost" disabled={anyPending} onClick={() => setArchiveConfirmOpen(true)}>
-                  <Archive aria-hidden="true" className="size-3.5" />
-                  <span>Archive</span>
-                </Button>
-              )}
-              {can(RepositoryAction.Restore) && (
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={anyPending}
-                  onClick={() =>
-                    restoreMutation.mutate(
-                      { params, body: {} },
-                      {
-                        onSuccess: () => showToast(`Restored ${repo.repository} (disabled until enabled)`),
-                        onError: error => showToast(error.message),
-                      },
-                    )
-                  }
-                >
-                  <ArchiveRestore aria-hidden="true" className="size-3.5" />
-                  <span>Restore</span>
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Repository-level failure alert */}
-        {repo.failure && (
-          <div role="alert" className="flex items-start gap-2 rounded-[8px] border border-destructive/25 bg-red-bg px-3 py-2 text-xs text-destructive">
-            <AlertCircle aria-hidden="true" className="mt-0.5 size-3.5 flex-none" />
-            <span>{repo.failure.message}</span>
-          </div>
-        )}
-
-        {/* Degraded / failed PRs notice (shown even if another status reason takes precedence) */}
-        {repo.pullRequests.failed > 0 && (
-          <div className="flex flex-wrap items-center gap-2 rounded-[8px] border border-[color-mix(in_srgb,var(--warning)_30%,transparent)] bg-difference-soft px-3 py-2 text-xs text-warning">
-            <AlertTriangle aria-hidden="true" className="size-3.5 flex-none" />
-            <span className="font-medium">
-              {repo.pullRequests.failed} {repo.pullRequests.failed === 1 ? "pull request failed" : "pull requests failed"} processing.
-            </span>
-            <button type="button" onClick={openFailedPrs} className="ml-auto cursor-pointer font-semibold underline hover:opacity-80">
-              View failed PRs
-            </button>
-          </div>
-        )}
-
-        {/* Backfill progress */}
-        {repo.backfill && (
-          <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-inset px-3 py-2 text-xs text-secondary-text">
-            <History aria-hidden="true" className="size-3.5 text-purple" />
-            <span>
-              Backfill {repo.backfill.finishedAt ? "listing finished" : "in progress"}
-              {repo.backfill.since ? (
-                <>
-                  {" "}
-                  since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
-                </>
-              ) : null}
-              {repo.backfill.reachedBackTo ? (
-                <>
-                  {" "}
-                  · reached <RelativeTime value={repo.backfill.reachedBackTo} mode="calendar" compact />
-                </>
-              ) : null}
-            </span>
-          </div>
-        )}
-
-        {actionError && <ApiErrorBanner error={actionError} />}
-
-        {/* PR counts strip & expandable Pull Request history */}
-        <Collapsible open={historyOpen} onOpenChange={setHistoryOpen}>
-          <div className="flex flex-wrap items-center gap-3 border-t border-hairline-subtle pt-2.5 text-xs">
-            <CollapsibleTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-secondary-text transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
-              >
-                <ChevronRight aria-hidden="true" className="size-3.5 transition-transform duration-150" />
-                <span>Pull request history ({totalPrs})</span>
-              </button>
-            </CollapsibleTrigger>
-
-            <div className="ml-auto flex flex-wrap items-center gap-2.5 text-muted-foreground tabular-nums">
-              <span className="text-green">{repo.pullRequests.admitted} recorded</span>
-              {repo.pullRequests.pending > 0 && (
-                <span className="text-purple">
-                  {repo.pullRequests.pending} pending
-                  {repo.runningPullRequests > 0 ? ` (${repo.runningPullRequests} running)` : ""}
-                </span>
-              )}
-              {repo.pullRequests.empty > 0 && <span>{repo.pullRequests.empty} no beliefs</span>}
-              {repo.pullRequests.failed > 0 && <span className="font-medium text-destructive">{repo.pullRequests.failed} failed</span>}
-            </div>
-          </div>
-
-          <CollapsibleContent className="-mx-4 mt-3 -mb-4 rounded-b-[10px] border-t border-hairline-subtle bg-inset px-4 py-3">
-            <ToggleGroup
-              type="single"
-              aria-label={`Filter pull requests for ${repo.repository}`}
-              value={stateFilter}
-              onValueChange={next => {
-                if (next) setStateFilter(next as IntakeState | "all")
-              }}
-              className="mb-2.5"
-            >
-              {PR_STATE_FILTERS.map(filter => (
-                <ToggleGroupItem key={filter.id} value={filter.id} variant="pill" className="py-0.5">
-                  {filter.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-
-            {prListQuery.error && <ApiErrorBanner error={prListQuery.error} onRetry={() => void prListQuery.refetch()} />}
-
-            {prListQuery.isLoading ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-xs text-muted-foreground">
-                <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-                <span>Loading pull requests...</span>
-              </div>
-            ) : prItems.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                {prItems.map(pr => (
-                  <div
-                    key={pr.number}
-                    className="flex flex-wrap items-center gap-2 rounded-[8px] border border-hairline-subtle bg-card px-3 py-2 text-xs transition-colors hover:border-hairline"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectPullRequest({ repository: pr.repository, number: pr.number })}
-                      className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 text-left"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span className="flex-none font-mono font-semibold text-purple">#{pr.number}</span>
-                        <span className="truncate font-medium text-foreground">{pr.title}</span>
-                      </span>
-                      <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <OperationalStateBadge state={pr.status.state} />
-                        <span>{PROCESSING_REASON_LABELS[pr.status.reason]}</span>
-                        <span aria-hidden="true" className="opacity-55">
-                          ·
-                        </span>
-                        <span>
-                          Merged <RelativeTime value={pr.mergedAt} compact inButton />
-                        </span>
-                        <span aria-hidden="true" className="opacity-55">
-                          ·
-                        </span>
-                        <span className="tabular-nums">
-                          {pr.beliefCount} {pr.beliefCount === 1 ? "Belief" : "Beliefs"}
-                        </span>
-                      </span>
-                      {pr.processing.failure && <span className="text-[11px] text-destructive">{pr.processing.failure.message}</span>}
-                    </button>
-
-                    {pr.allowedActions.includes("retry") && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={retryPrMutation.isPending && retryingNumber === pr.number}
-                        onClick={() => handleRetryPr(pr)}
-                      >
-                        <RotateCcw aria-hidden="true" className={cn("size-3", retryPrMutation.isPending && retryingNumber === pr.number && "animate-spin")} />
-                        <span>Retry</span>
-                      </Button>
-                    )}
-                  </div>
-                ))}
-
-                {prListQuery.hasNextPage && (
-                  <div className="flex justify-center pt-1">
-                    <Button variant="ghost" size="sm" disabled={prListQuery.isFetchingNextPage} onClick={() => void prListQuery.fetchNextPage()}>
-                      {prListQuery.isFetchingNextPage ? "Loading more..." : "Load more pull requests"}
-                    </Button>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <p className="py-4 text-center text-xs text-muted-foreground">
-                {stateFilter === "all" ? "No merged pull requests collected for this repository yet." : `No pull requests in "${stateFilter}" state.`}
-              </p>
-            )}
-          </CollapsibleContent>
-        </Collapsible>
-      </div>
-
-      {/* Backfill modal */}
-      <Modal
-        open={backfillOpen}
-        onOpenChange={open => !open && setBackfillOpen(false)}
-        title={`Backfill · ${repo.repository}`}
-        description="Collect merged pull requests from an earlier date."
-        modalStyle="compact"
-      >
-        <form onSubmit={handleBackfillSubmit}>
-          <ModalBody className="flex flex-col gap-3">
-            <p className="text-xs leading-relaxed text-secondary-text">
-              Collects pull requests merged into <span className="font-mono">{repo.branch}</span> since the chosen date. Already-known pull requests are never
-              re-read.
-            </p>
-            <Field label="Collect merged PRs since" htmlFor={`backfill-${repo.repository}`} required>
-              <Input
-                id={`backfill-${repo.repository}`}
-                data-initial=""
-                type="date"
-                value={sinceDate}
-                max={todayDate}
-                onChange={event => setSinceDate(event.target.value)}
-                required
-              />
-            </Field>
-            {backfillMutation.error && <ApiErrorBanner error={backfillMutation.error} />}
-          </ModalBody>
-          <ModalFooter>
-            <Button type="button" variant="outline" onClick={() => setBackfillOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!sinceDate || backfillMutation.isPending}>
-              {backfillMutation.isPending ? "Starting backfill..." : "Start backfill"}
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
-
-      {/* Archive confirmation dialog */}
-      <ConfirmDialog
-        open={archiveConfirmOpen}
-        onOpenChange={open => !open && setArchiveConfirmOpen(false)}
-        title={`Archive ${repo.repository}?`}
-        description={
-          <>
-            Archiving hides <strong>{repo.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and findings
-            remain readable, and you can restore the repository later.
-          </>
-        }
-        confirmLabel={archiveMutation.isPending ? "Archiving..." : "Archive repository"}
-        destructive
-        pending={archiveMutation.isPending}
-        onConfirm={handleArchiveConfirm}
-      >
-        {archiveMutation.error && <ApiErrorBanner error={archiveMutation.error} />}
-      </ConfirmDialog>
-    </article>
-  )
-}
-
-export function RepositoriesPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["github"] }) {
-  const showToast = useUiStore(state => state.showToast)
-  const [showArchived, setShowArchived] = useState(false)
   const [repoInput, setRepoInput] = useState("")
   const [inputError, setInputError] = useState<string | null>(null)
-  const [selectedPr, setSelectedPr] = useState<{ repository: string; number: number } | null>(null)
-
-  const activeReposQuery = useApiQuery("listRepositories", { query: { archived: false } })
-  const archivedReposQuery = useApiQuery("listRepositories", { query: { archived: true } })
   const addMutation = useApiMutation("addRepository")
 
-  const activeRepos = activeReposQuery.data?.repositories ?? []
-  const archivedRepos = archivedReposQuery.data?.repositories ?? []
-  const currentQuery = showArchived ? archivedReposQuery : activeReposQuery
-  const visibleRepos = showArchived ? archivedRepos : activeRepos
+  const handleClose = () => {
+    setRepoInput("")
+    setInputError(null)
+    addMutation.reset()
+    onClose()
+  }
 
-  const handleAdd = (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
     const trimmed = repoInput.trim()
     if (!REPO_NAME_PATTERN.test(trimmed)) {
@@ -706,9 +178,9 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
       { body: { repository: trimmed } },
       {
         onSuccess: added => {
-          setRepoInput("")
-          setShowArchived(false)
           showToast(`Added repository ${added.repository}`)
+          onAdded(added)
+          handleClose()
         },
         onError: error => showToast(error.message),
       },
@@ -716,91 +188,657 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      {/* Capabilities banner */}
-      {capabilities && (
-        <div className="flex flex-wrap items-center gap-2 rounded-[10px] border border-hairline-subtle bg-inset px-4 py-3 text-xs text-secondary-text">
-          <Info aria-hidden="true" className="size-4 flex-none text-purple" />
-          <span>
-            Collects merged pull requests into <span className="font-mono font-semibold text-foreground">{capabilities.branch}</span> every{" "}
-            <strong>{formatSyncInterval(capabilities.syncEverySeconds)}</strong>.{" "}
-            {capabilities.hasToken ? "Server token configured (private & public repos)." : "Public repositories only (no server GitHub token configured)."}
-          </span>
-        </div>
-      )}
+    <Modal
+      open={open}
+      onOpenChange={next => !next && handleClose()}
+      title="Add GitHub repository"
+      description="Connect a repository to collect merged pull requests."
+      modalStyle="compact"
+      locked={addMutation.isPending}
+    >
+      <form onSubmit={handleSubmit}>
+        <ModalBody className="flex flex-col gap-3">
+          <p className="text-xs leading-relaxed text-secondary-text">
+            Collects pull requests merged into <span className="font-mono font-medium text-foreground">{branch ?? "main"}</span> from the moment the repository
+            is added. Earlier PRs can be brought in with Backfill.
+          </p>
+          <Field label="Repository" htmlFor="add-github-repo-input" required hint="Enter GitHub owner/name (for example, acme/gateway).">
+            <Input
+              id="add-github-repo-input"
+              data-initial=""
+              value={repoInput}
+              disabled={addMutation.isPending}
+              onChange={event => {
+                setRepoInput(event.target.value)
+                if (inputError) setInputError(null)
+              }}
+              placeholder="owner/name"
+              className="font-mono text-xs"
+            />
+          </Field>
+          <ErrorText>{inputError ?? addMutation.error?.message}</ErrorText>
+        </ModalBody>
+        <ModalFooter>
+          <Button type="button" variant="outline" disabled={addMutation.isPending} onClick={handleClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={addMutation.isPending || !repoInput.trim()}>
+            <Plus aria-hidden="true" className="size-3.5" />
+            <span>{addMutation.isPending ? "Adding..." : "Add repository"}</span>
+          </Button>
+        </ModalFooter>
+      </form>
+    </Modal>
+  )
+}
 
-      {/* Toolbar: Add repository (Admin) + Active/Archived switch */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        {canManageSources ? (
-          <form onSubmit={handleAdd} className="flex min-w-[260px] flex-1 flex-col gap-1 sm:max-w-md">
-            <div className="flex items-center gap-2">
-              <Input
-                value={repoInput}
-                onChange={event => {
-                  setRepoInput(event.target.value)
-                  if (inputError) setInputError(null)
-                }}
-                placeholder="owner/name (e.g. acme/gateway)"
-                aria-label="GitHub repository owner and name"
-                className="py-2 font-mono text-xs"
-              />
-              <Button type="submit" size="sm" disabled={addMutation.isPending || !repoInput.trim()}>
-                <Plus aria-hidden="true" className="size-3.5" />
-                <span>{addMutation.isPending ? "Adding..." : "Add repo"}</span>
-              </Button>
-            </div>
-            <ErrorText>{inputError ?? addMutation.error?.message}</ErrorText>
-          </form>
-        ) : (
-          <p className="text-xs text-muted-foreground">Read-only view. Only workspace Admins can add or manage repositories.</p>
-        )}
+function RepositoryRow({
+  repo,
+  isBusy,
+  onInspect,
+  onSync,
+  onCheckAccess,
+  onOpenBackfill,
+  onSetEnabled,
+  onRestore,
+  onRequestArchive,
+}: {
+  repo: RepositoryView
+  isBusy: boolean
+  onInspect: (target: RepositoryDrawerTarget) => void
+  onSync: (repo: RepositoryView) => void
+  onCheckAccess: (repo: RepositoryView) => void
+  onOpenBackfill: (repo: RepositoryView) => void
+  onSetEnabled: (repo: RepositoryView, enabled: boolean) => void
+  onRestore: (repo: RepositoryView) => void
+  onRequestArchive: (repo: RepositoryView) => void
+}) {
+  const can = (action: RepositoryAction) => repo.allowedActions.includes(action)
+  const totalPrs = repositoryTotalPrs(repo)
+  const attention = repositoryNeedsAttention(repo)
 
-        <ToggleGroup
-          type="single"
-          aria-label="Repository visibility filter"
-          value={showArchived ? "archived" : "active"}
-          onValueChange={next => {
-            if (next) setShowArchived(next === "archived")
-          }}
-          className="rounded-[var(--radius)] bg-inset p-1"
+  return (
+    <tr className={cn("group border-b border-hairline-subtle transition-colors last:border-b-0 hover:bg-hover/55", attention && "bg-red-bg/25")}>
+      {/* Repository */}
+      <td className="py-2.5 pr-3 pl-4 align-middle">
+        <button
+          type="button"
+          onClick={() => onInspect({ repository: repo.repository, tab: "prs", prState: "all" })}
+          className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
         >
-          <ToggleGroupItem value="active" variant="segmented">
-            Active ({activeRepos.length})
-          </ToggleGroupItem>
-          <ToggleGroupItem value="archived" variant="segmented">
-            Archived ({archivedRepos.length})
-          </ToggleGroupItem>
-        </ToggleGroup>
+          <GitPullRequest aria-hidden="true" className="size-4 flex-none text-observed" />
+          <span className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
+            <span title={repo.repository} className="truncate font-mono text-[13px] font-semibold text-foreground group-hover:text-purple">
+              {repo.repository}
+            </span>
+            <span className="flex-none font-mono text-[11px] text-muted-foreground">{repo.branch}</span>
+          </span>
+        </button>
+      </td>
+
+      {/* Status */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 align-middle">
+        <RepositoryStatusCell repo={repo} />
+      </td>
+
+      {/* Pull requests */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 align-middle text-xs tabular-nums">
+        <button
+          type="button"
+          onClick={() =>
+            onInspect({
+              repository: repo.repository,
+              tab: "prs",
+              prState: repo.pullRequests.failed > 0 ? IntakeState.Failed : "all",
+            })
+          }
+          className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] px-1.5 py-0.5 text-secondary-text transition-colors hover:bg-inset hover:text-foreground"
+        >
+          <span className={totalPrs > 0 ? "font-medium text-foreground" : "text-muted-foreground"}>{totalPrs}</span>
+          {repo.pullRequests.failed > 0 ? (
+            <span className="font-medium text-destructive">· {repo.pullRequests.failed} failed</span>
+          ) : repo.pullRequests.pending > 0 ? (
+            <span className="text-purple">· {repo.pullRequests.pending} pending</span>
+          ) : null}
+        </button>
+      </td>
+
+      {/* Last synced */}
+      <td className="whitespace-nowrap px-2.5 py-2.5 text-right align-middle text-xs text-muted-foreground tabular-nums">
+        {repo.lastSyncedAt ? <RelativeTime value={repo.lastSyncedAt} compact /> : "Never"}
+      </td>
+
+      {/* Actions */}
+      <td className="whitespace-nowrap py-2.5 pr-3 pl-2 text-right align-middle">
+        <div className="inline-flex items-center justify-end gap-1">
+          {can(RepositoryAction.Restore) ? (
+            <Button size="sm" variant="ghost" disabled={isBusy} onClick={() => onRestore(repo)} className="h-7 px-2 text-xs text-purple hover:text-purple">
+              <ArchiveRestore aria-hidden="true" className="size-3" />
+              <span>Restore</span>
+            </Button>
+          ) : can(RepositoryAction.Sync) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => onSync(repo)}
+              className="h-7 px-2 text-xs text-secondary-text hover:text-foreground"
+            >
+              <RefreshCw aria-hidden="true" className={cn("size-3", isBusy && "animate-spin")} />
+              <span>Sync</span>
+            </Button>
+          ) : can(RepositoryAction.CheckAccess) ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={isBusy}
+              onClick={() => onCheckAccess(repo)}
+              className="h-7 px-2 text-xs text-secondary-text hover:text-foreground"
+            >
+              <ShieldCheck aria-hidden="true" className="size-3" />
+              <span>Check</span>
+            </Button>
+          ) : null}
+
+          <Dropdown
+            align="end"
+            trigger={
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                aria-label={`Actions for ${repo.repository}`}
+                className="size-7 p-0 text-muted-foreground hover:text-foreground"
+              >
+                <MoreHorizontal aria-hidden="true" className="size-4" />
+              </Button>
+            }
+          >
+            <DropdownItem icon={GitPullRequest} onSelect={() => onInspect({ repository: repo.repository, tab: "prs", prState: "all" })}>
+              Pull requests ({totalPrs})
+            </DropdownItem>
+            <DropdownItem icon={History} onSelect={() => onInspect({ repository: repo.repository, tab: "syncs" })}>
+              Sync history
+            </DropdownItem>
+            <DropdownItem asChild>
+              <a href={repo.url} target="_blank" rel="noreferrer">
+                <ExternalLink aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+                <span className="flex min-w-0 flex-1 items-center gap-2">Open on GitHub</span>
+              </a>
+            </DropdownItem>
+
+            {(can(RepositoryAction.Sync) || can(RepositoryAction.CheckAccess) || can(RepositoryAction.Backfill)) && (
+              <>
+                <DropdownSeparator />
+                {can(RepositoryAction.Sync) && (
+                  <DropdownItem icon={RefreshCw} disabled={isBusy} onSelect={() => onSync(repo)}>
+                    Sync now
+                  </DropdownItem>
+                )}
+                {can(RepositoryAction.CheckAccess) && (
+                  <DropdownItem icon={ShieldCheck} disabled={isBusy} onSelect={() => onCheckAccess(repo)}>
+                    Check access
+                  </DropdownItem>
+                )}
+                {can(RepositoryAction.Backfill) && (
+                  <DropdownItem icon={History} disabled={isBusy} onSelect={() => onOpenBackfill(repo)}>
+                    Backfill pull requests…
+                  </DropdownItem>
+                )}
+              </>
+            )}
+
+            {(can(RepositoryAction.Enable) || can(RepositoryAction.Disable) || can(RepositoryAction.Restore) || can(RepositoryAction.Archive)) && (
+              <>
+                <DropdownSeparator />
+                {can(RepositoryAction.Enable) && (
+                  <DropdownItem icon={Play} disabled={isBusy} onSelect={() => onSetEnabled(repo, true)}>
+                    Enable collection
+                  </DropdownItem>
+                )}
+                {can(RepositoryAction.Disable) && (
+                  <DropdownItem icon={Pause} disabled={isBusy} onSelect={() => onSetEnabled(repo, false)}>
+                    Disable collection
+                  </DropdownItem>
+                )}
+                {can(RepositoryAction.Restore) && (
+                  <DropdownItem icon={ArchiveRestore} disabled={isBusy} onSelect={() => onRestore(repo)}>
+                    Restore repository
+                  </DropdownItem>
+                )}
+                {can(RepositoryAction.Archive) && (
+                  <DropdownItem icon={Archive} danger disabled={isBusy} onSelect={() => onRequestArchive(repo)}>
+                    Archive repository…
+                  </DropdownItem>
+                )}
+              </>
+            )}
+          </Dropdown>
+        </div>
+      </td>
+    </tr>
+  )
+}
+
+export function RepositoriesPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["github"] }) {
+  const showToast = useUiStore(state => state.showToast)
+
+  const [filter, setFilter] = useState<RepositoryFilter>("active")
+  const [sort, setSort] = useState<RepositorySort>("attention")
+  const [query, setQuery] = useState("")
+  const [addOpen, setAddOpen] = useState(false)
+  const [drawerTarget, setDrawerTarget] = useState<RepositoryDrawerTarget | null>(null)
+  const [backfillRepo, setBackfillRepo] = useState<RepositoryView | null>(null)
+  const [sinceDate, setSinceDate] = useState(defaultSinceDate)
+  const [todayDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [archiveRepo, setArchiveRepo] = useState<RepositoryView | null>(null)
+  const [busyRepo, setBusyRepo] = useState<string | null>(null)
+
+  const activeReposQuery = useApiQuery("listRepositories", { query: { archived: false } })
+  const archivedReposQuery = useApiQuery("listRepositories", { query: { archived: true } })
+
+  const setMutation = useApiMutation("setRepository")
+  const checkMutation = useApiMutation("checkRepository")
+  const syncMutation = useApiMutation("syncRepository")
+  const backfillMutation = useApiMutation("backfillRepository")
+  const archiveMutation = useApiMutation("archiveRepository")
+  const restoreMutation = useApiMutation("restoreRepository")
+
+  const activeRepos = useMemo(() => activeReposQuery.data?.repositories ?? [], [activeReposQuery.data?.repositories])
+  const archivedRepos = useMemo(() => archivedReposQuery.data?.repositories ?? [], [archivedReposQuery.data?.repositories])
+  const allRepos = useMemo(() => [...activeRepos, ...archivedRepos], [activeRepos, archivedRepos])
+
+  const counts = useMemo(() => repositorySummaryCounts(activeRepos, archivedRepos), [activeRepos, archivedRepos])
+  const baseList = filter === "archived" ? archivedRepos : activeRepos
+  const visibleRepos = useMemo(
+    () => filterAndSortRepositories(baseList, { query, onlyAttention: filter === "attention", sort }),
+    [baseList, filter, query, sort],
+  )
+
+  const currentQuery = filter === "archived" ? archivedReposQuery : activeReposQuery
+  const hasAnyRepo = activeRepos.length > 0 || archivedRepos.length > 0
+  const isFiltered = query.trim().length > 0 || filter === "attention"
+  const drawerRepo = drawerTarget ? allRepos.find(item => item.repository === drawerTarget.repository) : undefined
+
+  const actionError = setMutation.error ?? checkMutation.error ?? syncMutation.error ?? restoreMutation.error
+  const anyRowMutationPending = setMutation.isPending || checkMutation.isPending || syncMutation.isPending || restoreMutation.isPending
+
+  const handleSync = (repo: RepositoryView) => {
+    setBusyRepo(repo.repository)
+    syncMutation.mutate(
+      { params: splitRepository(repo.repository), body: {} },
+      {
+        onSuccess: () => showToast(`Sync requested for ${repo.repository}`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyRepo(null),
+      },
+    )
+  }
+
+  const handleCheckAccess = (repo: RepositoryView) => {
+    setBusyRepo(repo.repository)
+    checkMutation.mutate(
+      { params: splitRepository(repo.repository), body: {} },
+      {
+        onSuccess: updated => showToast(`${repo.repository}: ${ACCESS_SHORT_LABELS[updated.access.status]}`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyRepo(null),
+      },
+    )
+  }
+
+  const handleSetEnabled = (repo: RepositoryView, enabled: boolean) => {
+    setBusyRepo(repo.repository)
+    setMutation.mutate(
+      { params: splitRepository(repo.repository), body: { enabled } },
+      {
+        onSuccess: () => showToast(`${enabled ? "Enabled" : "Disabled"} ${repo.repository}`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyRepo(null),
+      },
+    )
+  }
+
+  const handleRestore = (repo: RepositoryView) => {
+    setBusyRepo(repo.repository)
+    restoreMutation.mutate(
+      { params: splitRepository(repo.repository), body: {} },
+      {
+        onSuccess: () => showToast(`Restored ${repo.repository} (disabled until enabled)`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyRepo(null),
+      },
+    )
+  }
+
+  const handleBackfillSubmit = (event: FormEvent) => {
+    event.preventDefault()
+    if (!backfillRepo || !sinceDate) return
+    const iso = new Date(`${sinceDate}T00:00:00.000Z`).toISOString()
+    backfillMutation.mutate(
+      { params: splitRepository(backfillRepo.repository), body: { since: iso } },
+      {
+        onSuccess: () => {
+          showToast(`Backfill queued for ${backfillRepo.repository} since ${sinceDate}`)
+          setBackfillRepo(null)
+        },
+        onError: error => showToast(error.message),
+      },
+    )
+  }
+
+  const handleArchiveConfirm = () => {
+    if (!archiveRepo) return
+    archiveMutation.mutate(
+      { params: splitRepository(archiveRepo.repository), body: {} },
+      {
+        onSuccess: () => {
+          showToast(`Archived ${archiveRepo.repository}`)
+          setArchiveRepo(null)
+        },
+        onError: error => showToast(error.message),
+      },
+    )
+  }
+
+  const clearFilters = () => {
+    setQuery("")
+    if (filter === "attention") setFilter("active")
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Capabilities & Add action */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs text-muted-foreground">
+          {capabilities ? (
+            <span>
+              Collects merged PRs into <span className="font-mono font-medium text-foreground">{capabilities.branch}</span> every{" "}
+              <strong>{formatSyncInterval(capabilities.syncEverySeconds)}</strong> ·{" "}
+              {capabilities.hasToken ? "Public & private repositories." : "Public repositories only (no server token)."}
+            </span>
+          ) : (
+            <span>Connect GitHub repositories to collect merged pull requests as workspace evidence.</span>
+          )}
+        </div>
+
+        {canManageSources && (
+          <Button size="sm" onClick={() => setAddOpen(true)}>
+            <Plus aria-hidden="true" className="size-3.5" />
+            <span>Add repository</span>
+          </Button>
+        )}
       </div>
 
       {currentQuery.error && <ApiErrorBanner error={currentQuery.error} onRetry={() => void currentQuery.refetch()} />}
+      {actionError && <ApiErrorBanner error={actionError} />}
 
-      {currentQuery.isLoading ? (
+      {currentQuery.isLoading && !hasAnyRepo ? (
         <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
           <Loader2 aria-hidden="true" className="size-4 animate-spin" />
           <span>Loading repositories...</span>
         </div>
-      ) : visibleRepos.length > 0 ? (
-        <div className="flex flex-col gap-3">
-          {visibleRepos.map(repo => (
-            <RepositoryCard key={repo.repository} repo={repo} onSelectPullRequest={setSelectedPr} />
-          ))}
-        </div>
+      ) : hasAnyRepo ? (
+        <>
+          {/* Search / Filter / Sort toolbar */}
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative flex min-h-8 min-w-[200px] flex-1 items-center gap-2 rounded-[var(--radius)] bg-input px-2.5 text-muted-foreground focus-within:outline-2 focus-within:outline-[var(--focus)]">
+              <Search aria-hidden="true" className="size-3.5 flex-none" />
+              <span className="sr-only">Filter repositories by name</span>
+              <input
+                type="search"
+                value={query}
+                onChange={event => setQuery(event.target.value)}
+                placeholder="Filter repositories by name…"
+                className="w-full min-w-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+              />
+              {query && (
+                <button
+                  type="button"
+                  aria-label="Clear search"
+                  onClick={() => setQuery("")}
+                  className="cursor-pointer rounded p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X aria-hidden="true" className="size-3" />
+                </button>
+              )}
+            </label>
+
+            <ToggleGroup
+              type="single"
+              aria-label="Filter repositories"
+              value={filter}
+              onValueChange={next => {
+                if (next === "active" || next === "attention" || next === "archived") setFilter(next)
+              }}
+              className="inline-flex items-center gap-0.5 rounded-[7px] bg-inset p-0.5"
+            >
+              <ToggleGroupItem
+                value="active"
+                className="cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                Active <span className="ml-1 text-[11px] text-muted-foreground tabular-nums">{counts.active}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="attention"
+                className={cn(
+                  "cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors data-[state=on]:bg-card data-[state=on]:shadow-xs",
+                  counts.attention > 0
+                    ? "text-destructive data-[state=on]:text-destructive"
+                    : "text-secondary-text hover:text-foreground data-[state=on]:text-foreground",
+                )}
+              >
+                Needs attention <span className="ml-1 text-[11px] opacity-80 tabular-nums">{counts.attention}</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem
+                value="archived"
+                className="cursor-pointer rounded-[5px] px-2.5 py-1 text-xs font-medium text-secondary-text transition-colors hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-foreground data-[state=on]:shadow-xs"
+              >
+                Archived <span className="ml-1 text-[11px] text-muted-foreground tabular-nums">{counts.archived}</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+
+            <Dropdown
+              align="end"
+              trigger={
+                <Button type="button" size="sm" variant="outline" className="h-8 gap-1.5 text-xs font-medium text-secondary-text">
+                  <ArrowUpDown aria-hidden="true" className="size-3.5" />
+                  <span>{REPOSITORY_SORT_LABELS[sort]}</span>
+                </Button>
+              }
+            >
+              <DropdownLabel>Sort by</DropdownLabel>
+              <DropdownRadioGroup value={sort} onValueChange={next => setSort(next as RepositorySort)}>
+                {(Object.keys(REPOSITORY_SORT_LABELS) as RepositorySort[]).map(key => (
+                  <DropdownRadioItem key={key} value={key}>
+                    {REPOSITORY_SORT_LABELS[key]}
+                  </DropdownRadioItem>
+                ))}
+              </DropdownRadioGroup>
+            </Dropdown>
+          </div>
+
+          {isFiltered && (
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="tabular-nums">
+                Showing {visibleRepos.length} of {baseList.length} repositories
+              </span>
+              <button type="button" onClick={clearFilters} className="cursor-pointer font-medium text-purple hover:underline">
+                Reset filters
+              </button>
+            </div>
+          )}
+
+          {/* High-density repositories table */}
+          <div className="overflow-hidden rounded-[10px] border border-hairline bg-card">
+            {visibleRepos.length > 0 ? (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[680px] table-fixed border-collapse text-left">
+                  <colgroup>
+                    <col />
+                    <col className="w-[150px]" />
+                    <col className="w-[120px]" />
+                    <col className="w-[100px]" />
+                    <col className="w-[124px]" />
+                  </colgroup>
+                  <thead>
+                    <tr className="border-b border-hairline-subtle bg-inset/70 text-[11px] font-semibold tracking-[0.02em] text-muted-foreground uppercase">
+                      <th scope="col" className="py-2 pr-3 pl-4 whitespace-nowrap">
+                        Repository
+                      </th>
+                      <th scope="col" className="px-2.5 py-2 whitespace-nowrap">
+                        Status
+                      </th>
+                      <th scope="col" className="px-2.5 py-2 whitespace-nowrap">
+                        Pull requests
+                      </th>
+                      <th scope="col" className="px-2.5 py-2 text-right whitespace-nowrap">
+                        Last synced
+                      </th>
+                      <th scope="col" className="py-2 pr-3 pl-2 text-right">
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRepos.map(repo => (
+                      <RepositoryRow
+                        key={repo.repository}
+                        repo={repo}
+                        isBusy={busyRepo === repo.repository && anyRowMutationPending}
+                        onInspect={setDrawerTarget}
+                        onSync={handleSync}
+                        onCheckAccess={handleCheckAccess}
+                        onOpenBackfill={next => {
+                          setSinceDate(defaultSinceDate())
+                          backfillMutation.reset()
+                          setBackfillRepo(next)
+                        }}
+                        onSetEnabled={handleSetEnabled}
+                        onRestore={handleRestore}
+                        onRequestArchive={next => {
+                          archiveMutation.reset()
+                          setArchiveRepo(next)
+                        }}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
+                <p className="text-sm font-medium text-foreground">
+                  {filter === "archived" && !query.trim() ? "No archived repositories" : "No repositories match your filter"}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {filter === "archived" && !query.trim()
+                    ? "Archived repositories stop collecting while preserving admitted Beliefs and sources."
+                    : "Try a different keyword or reset the active filter."}
+                </p>
+                {isFiltered && (
+                  <Button size="sm" variant="outline" onClick={clearFilters} className="mt-1">
+                    Reset filters
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </>
       ) : (
         <EmptyState
-          icon={showArchived ? Archive : GitPullRequest}
-          title={showArchived ? "No archived repositories" : "No GitHub repositories connected"}
+          icon={GitPullRequest}
+          title="No GitHub repositories connected"
           description={
-            showArchived
-              ? "Archived repositories stop collecting while preserving admitted Beliefs and sources."
-              : canManageSources
-                ? "Add a GitHub repository in owner/name format above to start collecting merged pull requests."
-                : "Ask a workspace Admin to connect a GitHub repository."
+            canManageSources
+              ? "Add a GitHub repository in owner/name format to start collecting merged pull requests."
+              : "Ask a workspace Admin to connect a GitHub repository."
           }
-        />
+        >
+          {canManageSources && (
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus aria-hidden="true" className="size-3.5" />
+              <span>Add repository</span>
+            </Button>
+          )}
+        </EmptyState>
       )}
 
-      <PullRequestDetailDrawer target={selectedPr} onClose={() => setSelectedPr(null)} />
+      <AddRepositoryModal open={addOpen} branch={capabilities?.branch} onAdded={() => setFilter("active")} onClose={() => setAddOpen(false)} />
+
+      <RepositoryDetailDrawer
+        key={
+          drawerTarget ? `${drawerTarget.repository}:${drawerTarget.tab ?? "prs"}:${drawerTarget.prState ?? "all"}:${drawerTarget.prNumber ?? ""}` : "closed"
+        }
+        target={drawerTarget}
+        repo={drawerRepo}
+        isBusy={Boolean(drawerRepo && busyRepo === drawerRepo.repository && anyRowMutationPending)}
+        onSync={handleSync}
+        onCheckAccess={handleCheckAccess}
+        onOpenBackfill={next => {
+          setSinceDate(defaultSinceDate())
+          backfillMutation.reset()
+          setBackfillRepo(next)
+        }}
+        onClose={() => setDrawerTarget(null)}
+      />
+
+      {/* Backfill modal */}
+      <Modal
+        open={Boolean(backfillRepo)}
+        onOpenChange={open => !open && setBackfillRepo(null)}
+        title={backfillRepo ? `Backfill · ${backfillRepo.repository}` : "Backfill repository"}
+        description="Collect merged pull requests from an earlier date."
+        modalStyle="compact"
+        locked={backfillMutation.isPending}
+      >
+        <form onSubmit={handleBackfillSubmit}>
+          <ModalBody className="flex flex-col gap-3">
+            <p className="text-xs leading-relaxed text-secondary-text">
+              Collects pull requests merged into <span className="font-mono">{backfillRepo?.branch ?? "main"}</span> since the chosen date. Already-known pull
+              requests are never re-read.
+            </p>
+            <Field label="Collect merged PRs since" htmlFor="backfill-since-date" required>
+              <Input
+                id="backfill-since-date"
+                data-initial=""
+                type="date"
+                value={sinceDate}
+                max={todayDate}
+                onChange={event => setSinceDate(event.target.value)}
+                required
+              />
+            </Field>
+            {backfillMutation.error && <ApiErrorBanner error={backfillMutation.error} />}
+          </ModalBody>
+          <ModalFooter>
+            <Button type="button" variant="outline" disabled={backfillMutation.isPending} onClick={() => setBackfillRepo(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={!sinceDate || backfillMutation.isPending}>
+              {backfillMutation.isPending ? "Starting backfill..." : "Start backfill"}
+            </Button>
+          </ModalFooter>
+        </form>
+      </Modal>
+
+      {/* Archive confirmation dialog */}
+      <ConfirmDialog
+        open={Boolean(archiveRepo)}
+        onOpenChange={open => !open && setArchiveRepo(null)}
+        title={archiveRepo ? `Archive ${archiveRepo.repository}?` : "Archive repository?"}
+        description={
+          <>
+            Archiving hides <strong>{archiveRepo?.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and
+            findings remain readable, and you can restore the repository later.
+          </>
+        }
+        confirmLabel={archiveMutation.isPending ? "Archiving..." : "Archive repository"}
+        destructive
+        pending={archiveMutation.isPending}
+        onConfirm={handleArchiveConfirm}
+      >
+        {archiveMutation.error && <ApiErrorBanner error={archiveMutation.error} />}
+      </ConfirmDialog>
     </div>
   )
 }
