@@ -22,7 +22,7 @@ import { base64Of } from "@/api/document-file"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { OperationalStateBadge } from "@/components/domain/badges"
-import { CodeFilePreview } from "@/components/domain/code-preview"
+import { DocumentTextViewer } from "@/components/domain/code-preview"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -215,11 +215,12 @@ function DocumentVersionDrawer({
 
             {/* Captured text */}
             <section className="space-y-2">
-              <h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Captured text</h4>
-              <CodeFilePreview
+              <DocumentTextViewer
+                key={`${versionData.document}:${versionData.version}`}
                 name={versionData.document}
                 contents={text}
-                lang={versionData.format === "markdown" ? "markdown" : "text"}
+                format={versionData.format === "markdown" ? "markdown" : "text"}
+                header={<h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Captured text</h4>}
                 className="bl-scroll max-h-[380px] overflow-y-auto"
               />
             </section>
@@ -625,10 +626,11 @@ function DocumentUploadDrawer({
               </div>
             )}
 
-            <CodeFilePreview
+            <DocumentTextViewer
+              key={`${previewData.name}:${previewData.lines}:${previewData.bytes}`}
               name={previewData.name}
               contents={previewData.text}
-              lang={previewData.format === "markdown" ? "markdown" : "text"}
+              format={previewData.format === "markdown" ? "markdown" : "text"}
               className="bl-scroll max-h-[360px] overflow-y-auto"
             />
           </section>

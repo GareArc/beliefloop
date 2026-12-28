@@ -6,12 +6,27 @@ export type FragmentLine = {
   isCited: boolean
 }
 
+export function isMarkdownMediaType(mediaType: string, name?: string): boolean {
+  if (mediaType === "text/markdown") return true
+  if (!name) return false
+  const clean = name.split(/[?#]/, 1)[0] ?? name
+  return /\.(md|markdown)$/i.test(clean)
+}
+
+const FENCE_LANG_RE = /\blang(?:uage)?-([a-z0-9_+-]+)\b/i
+
+export function extractFenceLanguage(className: string | undefined): SupportedLanguages | undefined {
+  if (!className) return undefined
+  const match = FENCE_LANG_RE.exec(className)
+  if (!match?.[1]) return undefined
+  return match[1].toLowerCase() as SupportedLanguages
+}
+
 export function inferPreviewLanguage(mediaType: string, name?: string): SupportedLanguages | undefined {
   if (mediaType === "text/x-diff") return "diff"
-  if (mediaType === "text/markdown") return "markdown"
+  if (isMarkdownMediaType(mediaType, name)) return "markdown"
   if (name) {
     const clean = name.split(/[?#]/, 1)[0] ?? name
-    if (/\.(md|markdown)$/i.test(clean)) return "markdown"
     if (/\.conf$/i.test(clean)) return "nginx"
     if (/\.(ts|tsx|js|jsx|json|yaml|yml|py|go|rs|sh|bash|sql|html|css|toml|xml)$/i.test(clean)) {
       // Let @pierre/diffs infer from the filename extension.

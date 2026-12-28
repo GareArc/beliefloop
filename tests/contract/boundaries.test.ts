@@ -55,7 +55,7 @@ const ZONES: Zone[] = [
     files: /^web\/src\//,
     paths: [/^contracts(\/http(\/examples)?)?$/, /^web\/src\//],
     packages:
-      /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod|@pierre\/diffs)(\/|$))/,
+      /^(@\/.+|@contracts(\/http(\/examples)?)?$|(react|react-dom|@tanstack\/react-router|@tanstack\/react-query|zustand|lucide-react|clsx|tailwind-merge|class-variance-authority|radix-ui|zod|@pierre\/diffs|react-markdown|remark-gfm)(\/|$))/,
   },
 ]
 

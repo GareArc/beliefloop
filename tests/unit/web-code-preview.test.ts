@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test"
 import {
   citedRangeForFileLines,
+  extractFenceLanguage,
   type FragmentLine,
   inferDisplayFileName,
   inferPreviewLanguage,
+  isMarkdownMediaType,
   mapRawDiffCitedRanges,
 } from "../../web/src/components/domain/code-preview-utils"
 
@@ -61,5 +63,15 @@ describe("code-preview-utils", () => {
     expect(inferPreviewLanguage("text/markdown", "upload-rules.md")).toBe("markdown")
     expect(inferPreviewLanguage("text/plain", "mobile.conf")).toBe("nginx")
     expect(inferPreviewLanguage("text/plain", "notes.txt")).toBe("text")
+  })
+
+  test("detects Markdown sources and extracts fenced code block languages", () => {
+    expect(isMarkdownMediaType("text/markdown", "notes.txt")).toBe(true)
+    expect(isMarkdownMediaType("text/plain", "guide.md")).toBe(true)
+    expect(isMarkdownMediaType("text/plain", "policy.MARKDOWN?v=1")).toBe(true)
+    expect(isMarkdownMediaType("text/plain", "notes.txt")).toBe(false)
+    expect(extractFenceLanguage("language-typescript")).toBe("typescript")
+    expect(extractFenceLanguage("hljs lang-nginx")).toBe("nginx")
+    expect(extractFenceLanguage(undefined)).toBeUndefined()
   })
 })
