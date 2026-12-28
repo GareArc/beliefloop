@@ -15,7 +15,7 @@ export const STATUS_EXAMPLES: Pick<Examples, keyof typeof STATUS_OPERATIONS> = {
         reason: "last_call_succeeded",
         action: null,
         isConfigured: true,
-        missingSettings: [],
+        providersWithoutKey: [],
         lastCall: { at: "2026-12-20T09:13:10.000Z", succeeded: true, failureCode: null },
       },
       backgroundWork: { state: "running", reason: "switched_on", action: null, mode: "full" },

@@ -280,7 +280,8 @@ export type RuntimeSettingsValues = z.infer<typeof RuntimeSettingsValues>
 
 export const RuntimeSettings = z.strictObject({
   ...settingsMeta,
-  values: RuntimeSettingsValues.describe("What was set, or the defaults of the product"),
+  values: RuntimeSettingsValues.describe("What was set, or the defaults"),
+  defaults: RuntimeSettingsValues.describe("What a reset brings back"),
   backgroundWork: Mode,
   effective: RuntimeSettingsValues.describe("What applies now. It differs from `values` where BACKGROUND_WORK allows less. A pause of paid calls does not show here"),
 })

@@ -34,6 +34,7 @@ const settings: ModelSettings = {
     { name: "deepseek", adapter: "deepseek", baseUrl: DEEPSEEK, builtInBaseUrl: DEEPSEEK, canChangeBaseUrl: true, credential: isSet },
     { name: "acme", adapter: "openai-compatible", baseUrl: ACME, builtInBaseUrl: ACME, canChangeBaseUrl: true, credential: isSet },
   ],
+  approvedBaseUrls: [DEEPSEEK, ACME],
   embedding: { profile: "local", provider: null, model: "Xenova/multilingual-e5-small", problem: null },
   concurrentCalls: { value: 4, builtIn: 4 },
 }

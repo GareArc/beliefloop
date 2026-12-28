@@ -66,6 +66,7 @@ export function createModelHandlers({ models, checker, records, isCharged, now }
         canChangeBaseUrl: !("provider" in embedding && embedding.provider === name),
         credential: secretOf(current, name),
       })),
+      approvedBaseUrls: models.policy.addresses,
       embedding: {
         profile: embedding.name,
         provider: "provider" in embedding ? embedding.provider : null,

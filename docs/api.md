@@ -814,7 +814,7 @@ Response:
     "reason": "last_call_succeeded",
     "action": null,
     "isConfigured": true,
-    "missingSettings": [],
+    "providersWithoutKey": [],
     "lastCall": {
       "at": "2026-12-20T09:13:10.000Z",
       "succeeded": true,
@@ -4061,7 +4061,7 @@ Response:
     "isReadable": true
   },
   "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-  "canBeChanged": true,
+  "canChange": true,
   "prepared": null
 }
 ```
@@ -4103,7 +4103,7 @@ Response:
     "isReadable": true
   },
   "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-  "canBeChanged": true,
+  "canChange": true,
   "prepared": {
     "clientId": "123456789012-next.apps.googleusercontent.com",
     "allowedDomain": "example.com",
@@ -4180,7 +4180,7 @@ Response:
     "isReadable": true
   },
   "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-  "canBeChanged": true,
+  "canChange": true,
   "prepared": null
 }
 ```
@@ -4331,6 +4331,10 @@ Response:
         "isReadable": true
       }
     }
+  ],
+  "approvedBaseUrls": [
+    "https://api.deepseek.com",
+    "https://models.example.com/v1"
   ],
   "embedding": {
     "profile": "local",
@@ -4502,6 +4506,10 @@ Response:
       }
     }
   ],
+  "approvedBaseUrls": [
+    "https://api.deepseek.com",
+    "https://models.example.com/v1"
+  ],
   "embedding": {
     "profile": "local",
     "provider": null,
@@ -4668,6 +4676,10 @@ Response:
         "isReadable": true
       }
     }
+  ],
+  "approvedBaseUrls": [
+    "https://api.deepseek.com",
+    "https://models.example.com/v1"
   ],
   "embedding": {
     "profile": "local",
@@ -4861,6 +4873,10 @@ Response:
         "isReadable": true
       }
     }
+  ],
+  "approvedBaseUrls": [
+    "https://api.deepseek.com",
+    "https://models.example.com/v1"
   ],
   "embedding": {
     "profile": "local",
@@ -5753,6 +5769,36 @@ Response:
       "modelCalls": 4
     }
   },
+  "defaults": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
   "backgroundWork": "full",
   "effective": {
     "collection": {
@@ -5873,6 +5919,36 @@ Response:
       "modelCalls": 4
     }
   },
+  "defaults": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
   "backgroundWork": "full",
   "effective": {
     "collection": {
@@ -5934,6 +6010,36 @@ Response:
   "updatedAt": "2026-12-20T09:20:00.000Z",
   "updatedBy": "alex",
   "values": {
+    "collection": {
+      "everyMinutes": 5
+    },
+    "investigation": {
+      "isEnabled": true,
+      "beliefsPerHour": 200,
+      "inferredBeliefsPerHour": 80,
+      "modelCalls": 10
+    },
+    "challenge": {
+      "isEnabled": true,
+      "modelCalls": 8
+    },
+    "exploration": {
+      "isEnabled": true,
+      "everyHours": 6,
+      "beliefs": 5
+    },
+    "review": {
+      "modelCalls": 6
+    },
+    "maintenance": {
+      "checksGuidance": true,
+      "takesSamples": true,
+      "everyHours": 6,
+      "beliefs": 5,
+      "modelCalls": 4
+    }
+  },
+  "defaults": {
     "collection": {
       "everyMinutes": 5
     },
@@ -10978,7 +11084,7 @@ Response:
 
 Whether a token is stored, and its version. Never the token. Operation `getGitHubSettings`. Only for an Admin. Errors: `forbidden`.
 
-More examples in the OpenAPI document: `neverSet`, `unreadable`.
+More examples in the OpenAPI document: `neverSet`, `environment_only`, `unreadable`.
 
 <details><summary>Example</summary>
 
@@ -10990,6 +11096,7 @@ Response:
   "origin": "environment",
   "updatedAt": "2026-12-20T09:00:00.000Z",
   "updatedBy": null,
+  "canChange": true,
   "token": {
     "isSet": true,
     "isReadable": true
@@ -11027,6 +11134,7 @@ Response:
   "origin": "stored",
   "updatedAt": "2026-12-20T09:40:00.000Z",
   "updatedBy": "alex",
+  "canChange": true,
   "token": {
     "isSet": true,
     "isReadable": true
@@ -11091,6 +11199,7 @@ Response:
   "origin": "stored",
   "updatedAt": "2026-12-20T09:40:00.000Z",
   "updatedBy": "alex",
+  "canChange": true,
   "token": {
     "isSet": true,
     "isReadable": true

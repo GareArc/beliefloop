@@ -59,8 +59,8 @@ function collectStatusItems(status: SystemStatus, canManageSources: boolean): St
   if (status.database.core.state !== OperationalState.Idle) push("db-core", "Core database", status.database.core)
   if (status.database.memory.state !== OperationalState.Idle) push("db-memory", "Memory index", status.database.memory)
   if (isAttentionState(status.model.state)) {
-    const missing = status.model.missingSettings.length > 0 ? `Missing: ${status.model.missingSettings.join(", ")}` : undefined
-    push("model", "Model", status.model, { detail: missing })
+    const detail = status.model.providersWithoutKey.length > 0 ? `No API key for ${status.model.providersWithoutKey.join(", ")}` : undefined
+    push("model", "Model", status.model, { detail })
   }
   if (isAttentionState(status.github.state)) {
     push("github", "GitHub sync", status.github, { until: status.github.until })
