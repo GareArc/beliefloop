@@ -55,7 +55,7 @@ export function createMemory({ canonical, store, encoder: chosen, priorEncoders,
     const [{ space }, indexes] = await Promise.all([encoder.now(), store.indexes()])
     return indexes.some(index => index.active && sameSpace(index.space, space))
   }
-  return { read, isIndexed, sync: createProjectionSync({ feed: canonical, store, encoder, pageSize }), clusters, hybrid }
+  return { read, isIndexed, sync: createProjectionSync({ feed: canonical, store, encoder, pageSize, clock }), clusters, hybrid }
 }
 
 export type Memory = ReturnType<typeof createMemory>

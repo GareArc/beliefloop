@@ -4,6 +4,7 @@ import { describe, expect, test } from "vitest"
 import {
   changeFor,
   findModels,
+  isPaidSearch,
   keptRoles,
   priceText,
   providerNameFor,
@@ -137,6 +138,11 @@ describe("the model for the search", () => {
     expect(searchProviders(settings).map(({ name }) => name)).toEqual([acme.name, local.provider])
     const withoutKey = { ...settings, providers: settings.providers.map(each => ({ ...each, credential: { isSet: false, isReadable: true } })) }
     expect(searchProviders(withoutKey).map(({ name }) => name)).toEqual([local.provider])
+  })
+
+  test("is enough to start paid work only if it is a paid one that can be used", () => {
+    const withSearchAt = (provider: string, problem: "key_missing" | null = null) => ({ ...settings, embedding: { ...settings.embedding, provider, problem } })
+    expect([isPaidSearch(withSearchAt(acme.name)), isPaidSearch(withSearchAt(acme.name, "key_missing")), isPaidSearch(settings)]).toEqual([true, false, false])
   })
 
   test("needs its dimensions only if nobody knows them, and the built-in one is no choice", () => {

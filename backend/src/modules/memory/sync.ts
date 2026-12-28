@@ -10,16 +10,19 @@ import {
   type VectorSpace,
   type Watermark,
 } from "@beliefloop/contracts"
+import { type Clock, systemClock } from "../../shared/clock"
 import { sameSpace, spaceId, toEncoders, toIndexed } from "./documents"
-import type { Encoders, IndexChanges, IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
+import type { Encoder, Encoders, IndexChanges, IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
 
 export const DEFAULT_PAGE_SIZE = 50
+const USELESS_MS = 5 * 60_000
 
 export type SyncPorts = {
   feed: CommitFeed
   store: ProjectionStore
   encoder: EmbeddingModel | Encoders
   pageSize?: number
+  clock?: Clock
 }
 
 export type SyncReport = {
@@ -35,49 +38,54 @@ export type CatchUpOptions = { through?: Watermark; signal?: AbortSignal }
 
 // Keeps the generation of the chosen space in step with the Commit Log. Embedding happens before any transaction.
 // The checkpoint moves only over a contiguous prefix that was applied in full, so a failure never skips a commit.
-export function createProjectionSync({ feed, store, encoder: chosen, pageSize = DEFAULT_PAGE_SIZE }: SyncPorts) {
+export function createProjectionSync({ feed, store, encoder: chosen, pageSize = DEFAULT_PAGE_SIZE, clock = systemClock }: SyncPorts) {
   const encoders = toEncoders(chosen)
   const outsideRun = (signal?: AbortSignal) => ({ outsideRun: true as const, signal })
-  // What a build got before it failed. The next one goes on from there, so nobody pays for it twice.
-  let kept: { space: VectorSpace; vectors: Map<string, number[]> } | null = null
-  // An earlier model whose answers are of no use. Each one can cost money, and its index is about to go, so it is not asked again.
-  let useless: VectorSpace | null = null
+  // What a build or a commit got before it failed, by space. The next try goes on from there, so nobody pays for it twice.
+  const kept = new Map<string, Map<string, number[]>>()
+  // An earlier model whose answers are of no use. Each one can cost money, so it is asked again after a while only.
+  let useless: { space: VectorSpace; until: number } | null = null
 
-  async function embed(encoder: EmbeddingModel, beliefs: Belief[], signal?: AbortSignal): Promise<IndexedDocument[]> {
-    return embedKnowing(new Map(), encoder, beliefs, signal)
-  }
-  async function embedKnowing(known: Map<string, number[]>, encoder: EmbeddingModel, beliefs: Belief[], signal?: AbortSignal, beforePage = async () => {}): Promise<IndexedDocument[]> {
+  const isChosen = async (space: VectorSpace) => sameSpace((await encoders.now()).space, space)
+
+  async function embed(encoder: Encoder, beliefs: Belief[], signal?: AbortSignal, beforePage = async () => {}): Promise<IndexedDocument[]> {
+    const id = await spaceId(encoder.space)
+    const known = kept.get(id) ?? new Map<string, number[]>()
+    kept.set(id, known)
+    const size = Math.min(pageSize, encoder.maxTexts ?? pageSize)
     const indexed = beliefs.map(toIndexed)
     const missing = [...new Set(indexed.map(({ text }) => text))].filter(text => !known.has(text))
-    for (let start = 0; start < missing.length; start += pageSize) {
+    for (let start = 0; start < missing.length; start += size) {
       await beforePage()
-      const page = missing.slice(start, start + pageSize)
+      const page = missing.slice(start, start + size)
       const { vectors } = await encoder.embed(page, outsideRun(signal))
       for (const [index, text] of page.entries()) known.set(text, vectors[index]!)
     }
+    kept.delete(id)
     return indexed.map(belief => ({ ...belief, vector: known.get(belief.text)! }))
   }
 
   // A new generation of the space from one consistent snapshot. Loading is one transaction.
-  async function build(encoder: EmbeddingModel, signal?: AbortSignal): Promise<StoredIndex> {
-    const id = `${await spaceId(encoder.space)}-${crypto.randomUUID().slice(0, 8)}`
+  async function build(encoder: Encoder, signal?: AbortSignal): Promise<StoredIndex> {
+    const space = await spaceId(encoder.space)
+    const id = `${space}-${crypto.randomUUID().slice(0, 8)}`
+    // Nobody finishes a build of another choice.
+    for (const other of kept.keys()) if (other !== space) kept.delete(other)
     const { watermark, beliefs } = await feed.snapshot()
-    if (!kept || !sameSpace(kept.space, encoder.space)) kept = { space: encoder.space, vectors: new Map() }
     // A large index takes a while and can cost money. The earlier one goes on meanwhile, and a build that nobody wants any more
     // stops.
-    const documents = await embedKnowing(kept.vectors, encoder, beliefs, signal, async () => {
-      if (!sameSpace((await encoders.now()).space, encoder.space)) throw new OperationError(OperationErrorCode.Cancelled, "Another embedding was chosen meanwhile")
+    const documents = await embed(encoder, beliefs, signal, async () => {
+      if (!(await isChosen(encoder.space))) throw new OperationError(OperationErrorCode.Cancelled, "Another embedding was chosen meanwhile")
       await followEarlier(encoder, signal)
     })
     await store.load({ id, space: encoder.space }, watermark, documents)
-    kept = null
     return { id, space: encoder.space, checkpoint: watermark, active: false }
   }
 
   // The generation to keep current: the active one of this space, else the furthest one being built, else a new one.
   // A generation whose checkpoint the Commit Log does not hold was built from another Core state, such as a reset or
   // restored Core database, and is never resumed. A new one replaces it once it has caught up.
-  async function target(encoder: EmbeddingModel, signal?: AbortSignal): Promise<{ index: StoredIndex; rebuilt: boolean }> {
+  async function target(encoder: Encoder, signal?: AbortSignal): Promise<{ index: StoredIndex; rebuilt: boolean }> {
     const own = (await store.indexes()).filter(index => index.checkpoint !== null && sameSpace(index.space, encoder.space))
     const ordered = [...own.filter(index => index.active), ...own.filter(index => !index.active).sort((a, b) => b.checkpoint! - a.checkpoint!)]
     for (const index of ordered) if (await holds(feed, index.checkpoint!)) return { index, rebuilt: false }
@@ -88,18 +96,19 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   // that model refuses keeps nobody from building the new one, and a search says how far the earlier one is.
   async function followEarlier(chosen: EmbeddingModel, signal?: AbortSignal): Promise<void> {
     const active = (await store.indexes()).find(index => index.active)
-    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || (useless && sameSpace(active.space, useless)) || !(await holds(feed, active.checkpoint))) return
+    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || !(await holds(feed, active.checkpoint))) return
+    if (useless && sameSpace(active.space, useless.space) && clock.now().getTime() < useless.until) return
     const encoder = await encoders.forSpace(active.space)
     if (!encoder) return
     // If another process has replaced it meanwhile, there is nothing left to follow.
     await replay(encoder, active, { signal }, async () => null).catch(error => {
       if (!(error instanceof OperationError) || signal?.aborted) throw error
-      if (error.code === OperationErrorCode.MalformedOutput) useless = active.space
+      if (error.code === OperationErrorCode.MalformedOutput) useless = { space: active.space, until: clock.now().getTime() + USELESS_MS }
     })
   }
 
   type Replacement = () => Promise<StoredIndex | null>
-  async function replay(encoder: EmbeddingModel, start: StoredIndex, options: CatchUpOptions, replacement: Replacement = async () => (await target(encoder, options.signal)).index) {
+  async function replay(encoder: Encoder, start: StoredIndex, options: CatchUpOptions, replacement: Replacement = async () => (await target(encoder, options.signal)).index) {
     const { through, signal } = options
     let index = start
     let applied = 0
@@ -131,7 +140,7 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   }
 
   // Embeds what each commit created and stops at the first that fails. What came before it can still be applied.
-  async function embedPrefix(encoder: EmbeddingModel, entries: CommitFeedEntry[], signal?: AbortSignal) {
+  async function embedPrefix(encoder: Encoder, entries: CommitFeedEntry[], signal?: AbortSignal) {
     const changes: IndexChanges = { created: [], retired: [] }
     let to = entries[0]!.commit.watermark - 1
     for (const { commit, beliefs } of entries) {
@@ -148,9 +157,10 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   }
 
   async function finish(index: StoredIndex, applied: number, rebuilt: boolean, through?: Watermark): Promise<SyncReport> {
-    // A generation serves once it has replayed what the log held when it looked. A bounded catch-up never switches.
+    // A generation serves once it has replayed what the log held when it looked. A bounded catch-up never switches, and neither
+    // does a build that was overtaken by another choice, because it would delete the index that serves that one.
     const caughtUp = through === undefined && (await feed.read({ after: index.checkpoint!, limit: 1 })).length === 0
-    const activated = !index.active && caughtUp
+    const activated = !index.active && caughtUp && (await isChosen(index.space))
     if (activated) await store.activate(index.id)
     return { index: index.id, checkpoint: index.checkpoint!, applied, rebuilt, activated }
   }

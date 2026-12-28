@@ -75,9 +75,9 @@ afterEach(async () => {
   await database.drop()
 })
 
-async function start(modelDefaults = MODELS) {
+async function start(modelDefaults = MODELS, modelEndpoints = [ROUTER_URL, LOCAL_URL]) {
   const app = await compose(
-    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey: "simulated-settings-key-of-32-characters", modelEndpoints: [ROUTER_URL, LOCAL_URL], host: "127.0.0.1", port: 0 },
+    { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey: "simulated-settings-key-of-32-characters", modelEndpoints, host: "127.0.0.1", port: 0 },
     { identity: SIMULATED_IDENTITY, log: (...entry) => void told.push(JSON.stringify(entry)), clock, github: new FakeGitHub([]), encoder: encoderA(), modelDefaults, backgroundWork: "full" },
   )
   open.push(app)
@@ -259,6 +259,20 @@ test("a server of our own works without a key, and no key of another provider re
   expect(local.seen.every(({ key }) => key === null)).toBe(true)
   expect(local.paid()).toHaveLength(1)
   // OpenRouter is there and was never needed.
+  expect(openRouter.seen).toEqual([])
+})
+
+test("no key goes to an address that the operator has withdrawn, also not to ask about another model", async () => {
+  const before = await start()
+  const { version } = await before.update(0, { ...ADDED, profiles: profile("qwen/qwen3.5-flash"), generation: "main" })
+  await before.app.close()
+  open.pop()
+  openRouter.seen.length = 0
+  const after = await start(MODELS, [])
+  const patch = { profiles: { main: { model: "qwen/another" } } }
+  const trial = await after.update(version, { ...patch, validateOnly: true })
+  expect(trial.roles.find(({ role }) => role === "dream")).toMatchObject({ model: "qwen/another", problem: "address_not_approved" })
+  await after.update(version, patch)
   expect(openRouter.seen).toEqual([])
 })
 

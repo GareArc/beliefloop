@@ -49,6 +49,7 @@ A search compares the meaning of texts as vectors, which an embedding model make
 - At a provider that charges, the index sends the text of every Belief once, and later each new Belief and each search. The number of texts is not limited by a call budget outside of runs. The pause of paid calls holds for it.
 - **If the first paid model is one for the search**, paid calls are paused as [below](#a-model-that-is-ready-is-no-permission-to-pay). If a task has a working model already, the index starts at once.
 - Another address of its provider counts as another model, because nobody knows what answers there. Until the new index is ready, a search then compares words only.
+- If an Admin goes back to the earlier model while the new index is built, the earlier index stays in use.
 - A refused key or vectors of another length are tried again every five minutes, or as soon as somebody changes the settings of the models.
 
 ### What a model has to be able to do

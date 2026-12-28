@@ -24,10 +24,13 @@ export type IndexedBelief = {
 // Which model encodes, as it is chosen at the moment of a read or a sync. Vectors of another space cannot be compared, so a new
 // choice gets a generation of its own, and the earlier one serves with its own model until that has caught up.
 export type Encoders = {
-  now(): Promise<EmbeddingModel>
+  now(): Promise<Encoder>
   // The model that made the vectors of this space. Null if it cannot be asked any more.
-  forSpace(space: VectorSpace): Promise<EmbeddingModel | null>
+  forSpace(space: VectorSpace): Promise<Encoder | null>
 }
+// `maxTexts` is how many texts one physical call takes, if there is a limit. With no more at a time, a failed call loses nothing
+// that was paid before it.
+export type Encoder = EmbeddingModel & { readonly maxTexts?: number }
 
 export type IndexedDocument = IndexedBelief & { vector: number[] }
 

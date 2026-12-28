@@ -171,4 +171,9 @@ export function tokensText(tokens: number | null): string | null {
   return tokens >= 1_000_000 ? `${text(tokens / 1_000_000)}M` : tokens >= 1_000 ? `${text(tokens / 1_000)}K` : String(tokens)
 }
 
+// Whether paid work has something to run on. A paid model for the search is enough, because it fills the index.
+export const isPaidSearch = ({ embedding, providers }: ModelSettings) =>
+  embedding.problem === null && providers.some(({ name, baseUrl }) => name === embedding.provider && baseUrl !== null)
+export const hasTaskModel = ({ roles }: ModelSettings) => roles.some(({ problem }) => problem === null)
+
 export const isWaitingForStart = ({ isPaused, reason }: PaidCalls, waiting: string) => isPaused && reason === waiting

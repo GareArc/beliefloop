@@ -12,7 +12,9 @@ import { AddProviderDialog } from "@/features/model-providers/add-provider-dialo
 import { ChooseModelDialog, ModelFacts } from "@/features/model-providers/choose-model-dialog"
 import { ChooseSearchModelDialog } from "@/features/model-providers/choose-search-model-dialog"
 import {
+  hasTaskModel,
   isDefaultAt,
+  isPaidSearch,
   isSearchAt,
   isWaitingForStart,
   NOTICE_LABELS,
@@ -128,7 +130,8 @@ function PaidWork({ settings }: { settings: ModelSettings }) {
     )
   }
   const isWaiting = isWaitingForStart(data.paidCalls, WAITING_FOR_START)
-  const isReady = settings.roles.some(({ problem }) => problem === null)
+  const hasTasks = hasTaskModel(settings)
+  const isReady = hasTasks || isPaidSearch(settings)
   return (
     <>
       <Note tone="unsure" title={isWaiting ? "Paid work has not started yet" : "Paid calls are paused"}>
@@ -147,7 +150,11 @@ function PaidWork({ settings }: { settings: ModelSettings }) {
         open={isAsking}
         onOpenChange={setAsking}
         title={isWaiting ? "Start paid work?" : "Resume paid calls?"}
-        description="The server then sends waiting documents, pull requests, conclusions and questions to the models below, and goes on by itself. The providers charge for that. You can pause it here at any time."
+        description={`${
+          hasTasks
+            ? "The server then sends waiting documents, pull requests, conclusions and questions to the models below, and goes on by itself."
+            : "The server then sends the text of every Belief to the model for the search, and later every new Belief and every search."
+        } The providers charge for that. You can pause it here at any time.`}
         confirmLabel={resume.isPending ? "Starting…" : "Start"}
         pending={resume.isPending}
         onConfirm={() =>

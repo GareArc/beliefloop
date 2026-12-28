@@ -65,7 +65,7 @@ export class ControlledEncoder implements EmbeddingModel {
   }
 }
 
-type MemoryOptions = Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize" | "capabilities">>
+type MemoryOptions = Partial<Pick<MemoryPorts, "encoder" | "priorEncoders" | "pageSize" | "capabilities" | "clock">>
 
 // A Core database and a Memory database of their own, as the application has them: canonical stores on the first, the
 // projection store on the second. `database` and `url` are the Core database's.

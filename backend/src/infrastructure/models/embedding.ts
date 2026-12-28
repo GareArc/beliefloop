@@ -59,9 +59,12 @@ const readUsage = (usage: unknown) => ({ usage: normalizeUsage({ completion_toke
 
 type Binding = () => Promise<Pick<Awaited<ReturnType<ModelSettings["embeddingBinding"]>>, "apiKey" | "priceOf">>
 
+// A caller who sends no more than `maxTexts` at a time makes one physical call, and keeps what earlier ones brought.
+export type RemoteEmbedding = EmbeddingModel & { maxTexts: number }
+
 // `bindingNow` is asked again for every physical call. The rest of the profile is fixed, because vectors of another model or
 // endpoint are not comparable.
-export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect, maxTexts }: RemoteEmbeddingPart, bindingNow: Binding, slots: CallSlots, gate: PaidCallGate): EmbeddingModel {
+export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect, maxTexts }: RemoteEmbeddingPart, bindingNow: Binding, slots: CallSlots, gate: PaidCallGate): RemoteEmbedding {
   const { provider: name, baseUrl, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
 
@@ -88,6 +91,7 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect
 
   return {
     space,
+    maxTexts,
     async embed(texts, scope) {
       const run = runOf(scope)
       throwIfStopped(run.signal)

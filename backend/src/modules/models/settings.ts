@@ -289,7 +289,8 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
         const { provider, adapter, baseUrl, model } = selected.profile
         const proposed = credentials[provider]
         const apiKey = proposed ? (proposed.action === "replace" ? proposed.value : null) : state.keyOf(selected.profile)
-        const found = await describe({ adapter, baseUrl, apiKey }, model)
+        // The operator may have withdrawn an address since it was stored. Then no key goes there, and the role tells why.
+        const found = policy.isApproved(baseUrl, adapter) ? await describe({ adapter, baseUrl, apiKey }, model) : null
         if (found && !isTextModel(found)) throw invalid(`The model "${model}" does not read and write text`)
         // A provider that is down, or does not list it any more, takes back nothing that was known about the same model.
         profiles[name] = { ...stored, listed: found ? listedFrom(found) : stored.listed }

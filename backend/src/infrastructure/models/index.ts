@@ -2,7 +2,7 @@ import type { EmbeddingModel, ModelGateway, RunKind, TextGateway, VectorSpace } 
 import { createModelCatalog as catalogOf, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelCatalog, type ModelDefaults, type ModelSettings } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
-import { createRemoteEmbedding } from "./embedding"
+import { createRemoteEmbedding, type RemoteEmbedding } from "./embedding"
 import { createGenerationGateway } from "./generation"
 import { createLocalEmbedding, type LocalEmbedding } from "./local-embedding"
 import { type ProviderRegistry, PROVIDERS } from "./providers"
@@ -19,9 +19,9 @@ export type Models = {
   generation(role: RunKind): ModelGateway & TextGateway
   embeddings: {
     // The one that is chosen now.
-    now(): Promise<EmbeddingModel>
+    now(): Promise<Embedding>
     // The one that made the vectors of this space, as long as its provider can still be asked. Null if there is none.
-    forSpace(space: VectorSpace): Promise<EmbeddingModel | null>
+    forSpace(space: VectorSpace): Promise<Embedding | null>
   }
   // Names of the variables without a key at the start, for a command that ends if one is missing. A server asks
   // `ModelSettings.readiness` instead. What needs a key rejects every call with `misconfigured`, and the rest still works.
@@ -30,6 +30,7 @@ export type Models = {
 }
 
 // Says what to call and with which key, at the moment of a call. Rejects with ModelConfigurationError if something is missing.
+type Embedding = EmbeddingModel & Partial<Pick<RemoteEmbedding, "maxTexts">>
 export type ModelSource = Pick<ModelSettings, "resolve" | "embedding" | "embeddingsLike" | "embeddingBinding">
 
 // The models of `defaults` as they are, with the keys that the environment holds now. It has no prices, so its calls record
@@ -63,7 +64,7 @@ export function createModelsFrom(source: ModelSource, options: { concurrentCalls
   return models
 }
 
-function platformOf(source: ModelSource, { concurrentCalls, missingSecrets }: { concurrentCalls: number; missingSecrets: string[] }, gate: PaidCallGate, providers: ProviderRegistry): Models & { open(profile: EmbeddingProfile): EmbeddingModel } {
+function platformOf(source: ModelSource, { concurrentCalls, missingSecrets }: { concurrentCalls: number; missingSecrets: string[] }, gate: PaidCallGate, providers: ProviderRegistry): Models & { open(profile: EmbeddingProfile): Embedding } {
   const slots = new CallSlots(concurrentCalls)
   const sized = <T extends { concurrentCalls: number }>(bound: T): T => {
     slots.resize(bound.concurrentCalls)
@@ -71,7 +72,7 @@ function platformOf(source: ModelSource, { concurrentCalls, missingSecrets }: { 
   }
   // Loading one takes seconds and much memory, so it stays until the process ends.
   const local = new Map<string, LocalEmbedding>()
-  function open(profile: EmbeddingProfile): EmbeddingModel {
+  function open(profile: EmbeddingProfile): Embedding {
     const { adapter, model, baseUrl } = profile
     if (baseUrl !== null) {
       const part = providers.get(adapter)?.embedding

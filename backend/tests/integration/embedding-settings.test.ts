@@ -5,7 +5,6 @@ import { type ModelSettings, SIMULATED_MEMBER_HEADER } from "@beliefloop/contrac
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { LOCAL_EMBEDDING, type ModelDefaults } from "../../src/infrastructure/models"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
-import { DEFAULT_PAGE_SIZE } from "../../src/modules/memory/sync"
 import { ControlledClock } from "../clock"
 import { SimulatedEmbedding } from "../doubles/model"
 import { FakeGitHub } from "../github"
@@ -214,19 +213,19 @@ test("vectors of another length build no index, and are not paid for on every ti
   await projections.stop()
 })
 
-test("a build that stopped half way goes on without asking for the same texts again", async () => {
+test("a build that stopped half way goes on after the last call that succeeded", async () => {
   const { process, version } = await indexed()
   for (let index = 0; index < 70; index++) await observe(process.app.core, `more-${index}`, { subject: `Topic ${index}`, claim: `Claim number ${index}` })
   await process.update(version, OTHERS)
-  // The third call begins the second page.
-  second.refuses = 3
+  // One call takes 32 texts, and a page of the index has more.
+  second.refuses = 2
   await expect(process.app.memory.sync.catchUp()).rejects.toBeDefined()
-  const kept = second.seen.slice(0, 2).flatMap(({ texts }) => texts)
-  expect(kept).toHaveLength(DEFAULT_PAGE_SIZE)
+  const kept = second.seen[0]!.texts
+  expect(second.seen.map(({ texts }) => texts.length)).toEqual([32, 32])
   second.seen = []
   second.refuses = 0
   expect(await process.app.memory.sync.catchUp()).toMatchObject({ activated: true })
   const asked = second.seen.flatMap(({ texts }) => texts)
-  expect(asked).toHaveLength(71 - DEFAULT_PAGE_SIZE)
+  expect(asked).toHaveLength(71 - 32)
   expect(asked.filter(text => kept.includes(text))).toEqual([])
 })
