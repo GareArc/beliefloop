@@ -673,7 +673,7 @@ An HTTP adapter authenticates, checks origin and permission, validates, calls on
 Product capabilities depend on the cognitive modules, never the other way round. Without the assistant, Impact, graph, provenance, search, analytics, notifications, audit and personal state, the loops still judge, publish, admit and recover with the same canonical records. Only composition wiring and the adapters of these capabilities would go.
 
 - A product need adds no field to a canonical entity, no transition to Lifecycle, no metric that a cognitive write keeps up to date and no model call for what a query can answer.
-- Take the first that suffices: a read port that exists, a read that is neutral to its purpose and bounded, a query in `src/application`, a read-only adapter in PostgreSQL. A stored projection needs a measurement that shows why. It is derived and can be rebuilt.
+- Take the first that suffices: a read port that exists, a read that is neutral to its purpose and bounded, a query in `backend/src/application`, a read-only adapter in PostgreSQL. A stored projection needs a measurement that shows why. It is derived and can be rebuilt.
 - What a member or an Admin decides about the product itself, such as preferences, notifications, conversations and audit, is stored by its own module. No cognitive decision reads it.
 - Durability, recovery, budgets, usage and the integrity of evidence are duties of the system and belong with the work. An example is the record of a terminal failure in the transaction that ends it, in [failures.ts](../backend/db/core/schema/failures.ts). Notifications only read it.
 

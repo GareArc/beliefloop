@@ -37,7 +37,7 @@ test("it depends on nothing, and nothing in it names this machine", async () => 
 
 test.each([["bundler", "ESNext"], ["nodenext", "NodeNext"]])("its types compile there and refuse a wrong call (%s)", (moduleResolution, module) => {
   const options = ["--strict", "--noUncheckedIndexedAccess", "--noEmit", "--target", "esnext", "--lib", "esnext,dom,dom.iterable", "--types", "", "--moduleResolution", moduleResolution, "--module", module]
-  expect(run([`${root}/backend/node_modules/.bin/tsc`, ...options, "index.ts"])).toEqual({ exitCode: 0, output: "" })
+  expect(run([process.execPath, `${root}/backend/node_modules/.bin/tsc`, ...options, "index.ts"])).toEqual({ exitCode: 0, output: "" })
 })
 
 test("its functions run there, with the address, the headers and the `fetch` of the caller", () => {
