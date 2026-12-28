@@ -16,24 +16,31 @@ export function rateAt(at: Date): "peak" | "off-peak" {
   const isWorkday = at.getUTCDay() >= 1 && at.getUTCDay() <= 5
   return isWorkday && PEAK_HOURS.includes(at.getUTCHours()) ? "peak" : "off-peak"
 }
-// What a call can cost at most that is still on its way, and what one counts whose usage nobody knows.
+// What a call counts whose usage nobody knows. No call can cost more.
 const MOST_PER_CALL = 0.03
 
-export type Ledger = { note(call: SentCall): void; admit(): void }
+// More than any group of the experiments cost off-peak, 2.7 cents. A run that starts sets this much aside, so that the cap stops
+// a batch between two runs. A cap that refuses calls inside a run would look like a failure of its arm.
+const MOST_PER_RUN = 0.04
+
+export type Ledger = { note(call: SentCall): void; admit(): void; whileRunning<T>(run: () => Promise<T>): Promise<T> }
 export async function createLedger(path: string, cap: number): Promise<Ledger> {
   const { models } = PriceList.parse(await Bun.file(new URL("../evals/investigator/prices.json", import.meta.url)).json())
   const price = models["deepseek/deepseek-flash"]!
   const before = (await Bun.file(path).exists()) ? (await Bun.file(path).text()).split("\n").filter(Boolean) : []
   let spent = before.reduce((sum, line) => sum + (JSON.parse(line) as { usd: number }).usd, 0)
-  let open = 0
+  let running = 0
   let writing = Promise.resolve()
   return {
     admit() {
-      if (spent + (open + 1) * MOST_PER_CALL > cap) throw new Error(`The cap of ${cap} USD is reached: ${spent.toFixed(3)} USD are spent and ${open} calls are open`)
-      open += 1
+      if (spent >= cap) throw new Error(`The cap of ${cap} USD is reached: ${spent.toFixed(3)} USD are spent`)
+    },
+    async whileRunning(run) {
+      if (spent + (running + 1) * MOST_PER_RUN > cap) throw new Error(`Not started, there is no room under the cap of ${cap} USD: ${spent.toFixed(3)} USD are spent and ${running} runs are open`)
+      running += 1
+      return run().finally(() => void (running -= 1))
     },
     note(call) {
-      open -= 1
       // An answer of the vendor that is no success is not billed.
       const cost = call.usage && costOf({ ...call.usage, totalTokens: call.usage.inputTokens + call.usage.outputTokens }, price[rateAt(new Date(call.at))]!)
       const usd = cost ? cost.cachedInput + cost.uncachedInput + cost.output : call.status === 200 ? MOST_PER_CALL : 0

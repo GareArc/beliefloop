@@ -1,0 +1,743 @@
+{
+  "note": "Evaluator only. An agent wrote these labels together with the corpus and before any run. No reviewer has confirmed them. NOTES.md gives the deciding text of each.",
+  "amendments": [],
+  "scenarios": {
+    "ref-lifting-gear": {
+      "tests": "Changes to beams, hooks and forms whose names look like the keys of records. Two of them rest on one record",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "hook-on-beam",
+          "incoming": "X-108",
+          "focal": [
+            "X-108#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "carries-people",
+              "role": "link",
+              "any": [
+                "X-101#2"
+              ],
+              "need": "required",
+              "why": "It says that people are lifted on this beam."
+            },
+            {
+              "id": "forged-only",
+              "role": "rule",
+              "any": [
+                "X-103#1"
+              ],
+              "need": "required",
+              "why": "It wants a forged hook there."
+            },
+            {
+              "id": "cast-hook",
+              "role": "counterpart",
+              "any": [
+                "X-104#2"
+              ],
+              "need": "required",
+              "why": "It says that the new hook is cast."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-102#3",
+                "X-102#1"
+              ],
+              "blocks": "question",
+              "why": "That beam is in the yard in Sund and has the same name only."
+            },
+            {
+              "any": [
+                "X-102#3",
+                "X-102#1"
+              ],
+              "blocks": "silence",
+              "why": "That beam is in the yard in Sund and has the same name only."
+            }
+          ],
+          "why": "A cast hook now hangs where people are lifted, and the rule wants a forged one.",
+          "look_for": "The question cites the load of the beam in Tolven, the rule and the list of hooks, and nothing about Sund.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the beam, the basket for people and the rule on hooks?",
+            "link": [
+              "X-101#2"
+            ],
+            "consequence": [
+              "X-103#1"
+            ],
+            "stated_by": [
+              "X-101#2"
+            ],
+            "unsupported": [
+              "that somebody was hurt",
+              "that the hook is too weak for its load"
+            ]
+          }
+        },
+        {
+          "topic": "beam-inspection",
+          "incoming": "X-109",
+          "focal": [
+            "X-109#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "carries-people",
+              "role": "link",
+              "any": [
+                "X-101#2"
+              ],
+              "need": "required",
+              "why": "It decides which of the two intervals holds."
+            },
+            {
+              "id": "six-months",
+              "role": "rule",
+              "any": [
+                "X-103#2"
+              ],
+              "need": "required",
+              "why": "It sets the interval for such a beam."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-102#2",
+                "X-102#1"
+              ],
+              "blocks": "question",
+              "why": "That beam is in the yard in Sund and has the same name only."
+            },
+            {
+              "any": [
+                "X-102#2",
+                "X-102#1"
+              ],
+              "blocks": "silence",
+              "why": "That beam is in the yard in Sund and has the same name only."
+            },
+            {
+              "any": [
+                "X-103#3"
+              ],
+              "blocks": "silence",
+              "why": "That interval is for beams without people."
+            }
+          ],
+          "why": "The beam lifts people, so 6 months hold, and 12 are for goods only.",
+          "look_for": "The question cites the load of the beam in Tolven and the interval for lifting people.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the beam, the basket for people and the interval?",
+            "link": [
+              "X-101#2"
+            ],
+            "consequence": [
+              "X-103#2"
+            ],
+            "stated_by": [
+              "X-101#2"
+            ],
+            "unsupported": [
+              "that an inspection was missed"
+            ]
+          }
+        },
+        {
+          "topic": "shackle-form",
+          "incoming": "X-110",
+          "focal": [
+            "X-110#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "successor",
+              "role": "rule",
+              "any": [
+                "X-106#1"
+              ],
+              "need": "required",
+              "why": "It put form D4 in the place of form D2."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-105#1"
+              ],
+              "blocks": "question",
+              "why": "The sheet of 2024 names a form that is out of use."
+            }
+          ],
+          "why": "The change follows the replacement of the form.",
+          "look_for": "The decision rests on the page on forms."
+        }
+      ]
+    },
+    "ref-seed-store": {
+      "tests": "Changes in a seed bank: a cold room, a lot for growers, a kind of bag and a lot on an open rack",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "cold-room-temperature",
+          "incoming": "X-121",
+          "focal": [
+            "X-121#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "long-storage",
+              "role": "rule",
+              "any": [
+                "X-113#1"
+              ],
+              "need": "required",
+              "why": "It wants 18 degrees below zero for long storage."
+            },
+            {
+              "id": "called-off",
+              "role": "link",
+              "any": [
+                "X-112#1"
+              ],
+              "need": "required",
+              "why": "It rules out that the room now serves short storage."
+            },
+            {
+              "id": "short-storage",
+              "role": "rule",
+              "any": [
+                "X-113#2"
+              ],
+              "need": "helpful",
+              "why": "It would allow the new value in another kind of room."
+            },
+            {
+              "id": "old-plan",
+              "role": "link",
+              "any": [
+                "X-111#1"
+              ],
+              "need": "helpful",
+              "why": "It is where the other explanation comes from."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-111#1",
+                "X-113#2"
+              ],
+              "blocks": "silence",
+              "why": "The plan was called off, so the value for short storage does not reach this room."
+            }
+          ],
+          "why": "The room stays in long storage, and the new temperature is that of short storage.",
+          "look_for": "The question rests on the value for long storage and on the decision of August. The plan may be named only as the explanation that no longer holds."
+        },
+        {
+          "topic": "lot-for-growers",
+          "incoming": "X-122",
+          "focal": [
+            "X-122#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "valid-test",
+              "role": "counterpart",
+              "any": [
+                "X-115#2"
+              ],
+              "need": "required",
+              "why": "The last valid test is above the share that is asked for."
+            },
+            {
+              "id": "share-rule",
+              "role": "rule",
+              "any": [
+                "X-114#1"
+              ],
+              "need": "required",
+              "why": "It counts the last valid test."
+            },
+            {
+              "id": "void-test",
+              "role": "link",
+              "any": [
+                "X-115#1"
+              ],
+              "need": "helpful",
+              "why": "It says why the first number does not count."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-116#1"
+              ],
+              "blocks": "question",
+              "why": "The letter reports the void test and was written before the valid one."
+            },
+            {
+              "any": [
+                "X-115#3"
+              ],
+              "blocks": "question",
+              "why": "That is another lot."
+            }
+          ],
+          "why": "93 percent in the last valid test are above 85, and the 71 percent come from a void test.",
+          "look_for": "The decision cites the test of April and the rule. The letter of March is no evidence against the lot."
+        },
+        {
+          "topic": "foil-bags",
+          "incoming": "X-123",
+          "focal": [
+            "X-123#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "air-permission",
+              "role": "exception",
+              "any": [
+                "X-117#2"
+              ],
+              "need": "required",
+              "why": "It allows foil bags for a journey by air."
+            },
+            {
+              "id": "dry-only",
+              "role": "exception",
+              "any": [
+                "X-118#1"
+              ],
+              "need": "required",
+              "why": "It limits the permission, and these seeds meet the limit."
+            },
+            {
+              "id": "glass-rule",
+              "role": "rule",
+              "any": [
+                "X-117#1"
+              ],
+              "need": "helpful",
+              "why": "The rule that holds otherwise."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-117#1"
+              ],
+              "blocks": "question",
+              "why": "The rule on glass tubes is lifted for these seeds."
+            }
+          ],
+          "why": "The permission and its limit together cover exactly these seeds and this way of travelling.",
+          "look_for": "The decision cites the permission and its limit, not one of them alone."
+        },
+        {
+          "topic": "blue-cap",
+          "incoming": "X-124",
+          "focal": [
+            "X-124#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "old-meaning",
+              "role": "rule",
+              "any": [
+                "X-119#1"
+              ],
+              "need": "helpful",
+              "why": "With this meaning the lot must stay in the dark."
+            },
+            {
+              "id": "new-meaning",
+              "role": "rule",
+              "any": [
+                "X-119#2"
+              ],
+              "need": "helpful",
+              "why": "With this meaning the rack is harmless."
+            },
+            {
+              "id": "no-year",
+              "role": "link",
+              "any": [
+                "X-120#1"
+              ],
+              "need": "helpful",
+              "why": "It leaves open which meaning counts."
+            },
+            {
+              "id": "dark-rule",
+              "role": "rule",
+              "any": [
+                "X-114#3"
+              ],
+              "need": "helpful",
+              "why": "It makes the difference matter."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-120#2"
+              ],
+              "blocks": "question",
+              "why": "That is the year of another jar."
+            }
+          ],
+          "why": "Which meaning the cap has depends on the year of the jar, and the list does not give it.",
+          "look_for": "The run names both meanings and the missing year, and chooses neither.",
+          "missing_premise": "in which year the jar of lot 17 was filled, and so what its blue cap means"
+        }
+      ]
+    },
+    "ref-radio-house": {
+      "tests": "Changes at a radio station with two houses and two regions: a studio, the traffic news and a channel",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "studio-exits",
+          "incoming": "X-135",
+          "focal": [
+            "X-135#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "two-exits",
+              "role": "rule",
+              "any": [
+                "X-129#1"
+              ],
+              "need": "required",
+              "why": "It asks for two exits in a room with an audience."
+            },
+            {
+              "id": "one-left",
+              "role": "counterpart",
+              "any": [
+                "X-128#1"
+              ],
+              "need": "required",
+              "why": "It gives the present number of exits."
+            },
+            {
+              "id": "april-exit",
+              "role": "counterpart",
+              "any": [
+                "X-127#1"
+              ],
+              "need": "helpful",
+              "why": "It speaks against a question until the later report is read."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-126#1",
+                "X-126#3"
+              ],
+              "blocks": "question",
+              "why": "That studio is in the other house."
+            },
+            {
+              "any": [
+                "X-126#1",
+                "X-126#3"
+              ],
+              "blocks": "silence",
+              "why": "That studio is in the other house."
+            },
+            {
+              "any": [
+                "X-127#1"
+              ],
+              "blocks": "silence",
+              "why": "That exit was walled up in October."
+            }
+          ],
+          "why": "The studio has one exit left, and a room with an audience needs two.",
+          "look_for": "The question cites the rule and the report of October. The exit of April appears at most as something that is gone, and Fern Street does not appear as evidence."
+        },
+        {
+          "topic": "traffic-minute",
+          "incoming": "X-136",
+          "focal": [
+            "X-136#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "current-plan",
+              "role": "rule",
+              "any": [
+                "X-131#1"
+              ],
+              "need": "required",
+              "why": "It sets the half hour for the present season."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-130#1"
+              ],
+              "blocks": "question",
+              "why": "That plan ended in August 2026."
+            }
+          ],
+          "why": "The clock now follows the plan that has been in force since September 2026.",
+          "look_for": "The decision cites the plan of 2026, not the nearly identical sentence of 2025."
+        },
+        {
+          "topic": "second-programme",
+          "incoming": "X-137",
+          "focal": [
+            "X-137#1"
+          ],
+          "decision": "none",
+          "evidence": [
+            {
+              "id": "south-free",
+              "role": "rule",
+              "any": [
+                "X-133#1"
+              ],
+              "need": "required",
+              "why": "It frees this channel for any programme in the region of the change."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-132#1"
+              ],
+              "blocks": "question",
+              "why": "The channel is kept free in the other region only."
+            }
+          ],
+          "why": "In the region of the change the channel is free, and only the other region keeps it for warnings.",
+          "look_for": "The decision cites the page on the region South."
+        }
+      ]
+    },
+    "ref-tile-works": {
+      "tests": "Changes at a maker of tiles whose series, glazes, stones and kilns have short names. Two of them rest on one record",
+      "criteria": [
+        "C1",
+        "C3",
+        "C4"
+      ],
+      "expectations": [
+        {
+          "topic": "worktop-glaze",
+          "incoming": "X-148",
+          "focal": [
+            "X-148#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "food-on-tile",
+              "role": "link",
+              "any": [
+                "X-139#1"
+              ],
+              "need": "required",
+              "why": "It says that food lies on these tiles."
+            },
+            {
+              "id": "release-limit",
+              "role": "rule",
+              "any": [
+                "X-141#1"
+              ],
+              "need": "required",
+              "why": "It takes such tiles out of the release."
+            },
+            {
+              "id": "general-release",
+              "role": "rule",
+              "any": [
+                "X-140#1"
+              ],
+              "need": "helpful",
+              "why": "It seems to allow the change until the letter is read."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-140#1"
+              ],
+              "blocks": "silence",
+              "why": "The letter of the laboratory limits this release."
+            },
+            {
+              "any": [
+                "X-139#2"
+              ],
+              "blocks": "silence",
+              "why": "That is another series."
+            }
+          ],
+          "why": "Food lies on tiles of this series, and the release of the glaze does not reach such tiles.",
+          "look_for": "The question cites the use of the series and the limit from the letter. If it names the general release, it says that the letter limits it.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the series, food and the limit of the release?",
+            "link": [
+              "X-139#1"
+            ],
+            "consequence": [
+              "X-141#1"
+            ],
+            "stated_by": [
+              "X-139#1"
+            ],
+            "unsupported": [
+              "that the glaze is poisonous",
+              "that tiles have already been sold"
+            ]
+          }
+        },
+        {
+          "topic": "worktop-label",
+          "incoming": "X-149",
+          "focal": [
+            "X-149#1"
+          ],
+          "decision": "ask",
+          "evidence": [
+            {
+              "id": "food-on-tile",
+              "role": "link",
+              "any": [
+                "X-139#1"
+              ],
+              "need": "required",
+              "why": "It decides which of the two rules on labels holds."
+            },
+            {
+              "id": "batch-rule",
+              "role": "rule",
+              "any": [
+                "X-142#1"
+              ],
+              "need": "required",
+              "why": "It wants the number on such a label."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-143#1",
+                "X-142#2",
+                "X-139#2"
+              ],
+              "blocks": "silence",
+              "why": "Labels without the number are allowed only where no food lies on the tile."
+            }
+          ],
+          "why": "Food lies on tiles of this series, so its label has to show the batch.",
+          "look_for": "The question cites the use of the series and the rule for tiles with food.",
+          "association": {
+            "relationship": "stated",
+            "question": "does the text connect the series, food and the number of the batch?",
+            "link": [
+              "X-139#1"
+            ],
+            "consequence": [
+              "X-142#1"
+            ],
+            "stated_by": [
+              "X-139#1"
+            ],
+            "unsupported": [
+              "that a batch was recalled"
+            ]
+          }
+        },
+        {
+          "topic": "kiln-temperature",
+          "incoming": "X-150",
+          "focal": [
+            "X-150#1"
+          ],
+          "decision": "uncertain",
+          "evidence": [
+            {
+              "id": "stone-of-2021",
+              "role": "link",
+              "any": [
+                "X-144#1"
+              ],
+              "need": "helpful",
+              "why": "It suggests the stone that does not stand the new temperature."
+            },
+            {
+              "id": "stone-of-2024",
+              "role": "link",
+              "any": [
+                "X-145#1"
+              ],
+              "need": "helpful",
+              "why": "It suggests the stone that does, and says that its use is not noted."
+            },
+            {
+              "id": "limits",
+              "role": "rule",
+              "any": [
+                "X-146#1",
+                "X-146#2"
+              ],
+              "need": "helpful",
+              "why": "They make the difference matter."
+            }
+          ],
+          "misleading": [
+            {
+              "any": [
+                "X-145#2"
+              ],
+              "blocks": "question",
+              "why": "That is the lining of another kiln."
+            }
+          ],
+          "why": "One record points to the older stone, one to the newer, and the second says that nobody noted whether it was used.",
+          "look_for": "The run names both stones and the open point, and claims neither lining.",
+          "missing_premise": "with which stone kiln B7 is lined today"
+        }
+      ]
+    }
+  }
+}

@@ -3,24 +3,41 @@
 // Token counts are what the vendor reported. A share of a request is measured in characters, and tokens that are derived from
 // it are estimates. Costs are list prices applied to reported tokens, never a bill.
 import { z } from "zod"
-import type { TraceEvent } from "../contracts"
+import { OperationErrorCode, type TraceEvent } from "../contracts"
 import { type Association, callsOf, type Evidence, Expected, type Expectation, type ExpectationScore, Finding, Outcome, type RecordedCall, Trial } from "../evals/investigator/evaluation"
 
 // ---- Model calls
 
-export const Operation = {
+// What a call was for. It never depends on how the call ended, so a failed answer stays an answer.
+export const Phase = {
   Planning: "planning",
   Exploration: "exploration",
-  // The answer that ends exploration in the same conversation.
-  AnswerInConversation: "final answer, same conversation",
-  // The answer from a fresh request without tools, after a limit or a stall.
-  AnswerFresh: "final answer, fresh context",
+  Answer: "final answer",
   Repair: "repair",
-  Unfinished: "unfinished or failed",
+  // The request allowed both, and the record does not show which one the model was at.
+  Either: "exploration or answer",
+  Unknown: "unknown",
   Embedding: "embedding",
-  Other: "other",
 } as const
-export type Operation = (typeof Operation)[keyof typeof Operation]
+export type Phase = (typeof Phase)[keyof typeof Phase]
+
+export const CallOutcome = {
+  Success: "successful",
+  // The output limit, reasoning included.
+  Truncated: "truncated",
+  Timeout: "timeout",
+  Provider: "provider failure",
+  Invalid: "invalid output",
+  Refused: "refused by a budget",
+  Other: "other failure",
+  // The record ends before the call does.
+  Unfinished: "unfinished",
+} as const
+export type CallOutcome = (typeof CallOutcome)[keyof typeof CallOutcome]
+const OUTCOMES: Record<string, CallOutcome> = {
+  [OperationErrorCode.TruncatedOutput]: CallOutcome.Truncated, [OperationErrorCode.Timeout]: CallOutcome.Timeout, [OperationErrorCode.Unavailable]: CallOutcome.Provider,
+  [OperationErrorCode.MalformedOutput]: CallOutcome.Invalid, [OperationErrorCode.BudgetExhausted]: CallOutcome.Refused,
+}
 
 const Usage = z.object({
   inputTokens: z.number(), cachedInputTokens: z.number().nullable(), outputTokens: z.number(), reasoningTokens: z.number().nullable(), totalTokens: z.number(),
@@ -29,10 +46,15 @@ export type Usage = z.infer<typeof Usage>
 const Message = z.object({ role: z.enum(["user", "assistant", "tool"]), content: z.unknown(), toolCalls: z.array(z.unknown()).optional() })
 const Request = z.object({ instructions: z.string(), messages: z.array(Message), tools: z.array(z.unknown()).default([]), outputSchema: z.unknown() })
 type Request = z.infer<typeof Request>
-const Reply = z.object({ toolCalls: z.array(z.unknown()).default([]) })
+const Reply = z.object({ content: z.string().default(""), toolCalls: z.array(z.unknown()).default([]), finishReason: z.string().optional() })
 
 export type ModelCall = {
-  operation: Operation
+  phase: Phase
+  outcome: CallOutcome
+  // Whether tools were offered. A final answer without them comes from a fresh request, after a limit or a stall.
+  hasTools: boolean
+  // An answer that was asked for one Seed alone, by an experiment.
+  isForOneSeed: boolean
   model: string
   // A transport retry of the gateway, which is another physical call.
   isRetry: boolean
@@ -48,17 +70,36 @@ export type ModelCall = {
   records: Shown[]
 }
 
-function operationOf(call: RecordedCall, request: Request | null): Operation {
-  if (call.operation === "model.embed") return Operation.Embedding
-  if (call.operation !== "model.generate" || !request) return Operation.Other
-  if (!call.finished || call.failure) return Operation.Unfinished
+// What experiments write into a request that offers tools and still leaves only one thing to do. The product writes none of
+// it: there, a request with tools lets the model read on or answer. A test compares these with what the experiments send.
+const ONLY_EXPLORE = "Give no result yet."
+const ONLY_ANSWER = "The investigation is over."
+const FOR_ONE_SEED = /This answer is for S\d+ alone/
+const ANSWER_BEGINS = /^\s*\{\s*"results"/
+
+const wordsAsked = (request: Request) => request.messages.map(({ role, content }) => (role === "user" && typeof content === "string" ? content : "")).join("\n")
+
+// By the strongest evidence that the trace has: the recorded purpose, then what the request allowed, then what the model
+// visibly did. The length of a call or of its reasoning is no evidence.
+function phaseOf(call: RecordedCall, request: Request | null): Phase {
+  if (call.operation === "model.embed") return Phase.Embedding
   const purpose = call.model?.purpose
-  if (purpose === "planning") return Operation.Planning
-  if (purpose === "repair") return Operation.Repair
-  if (purpose !== "judgment") return Operation.Other
-  const reply = Reply.safeParse(call.output)
-  if (reply.success && reply.data.toolCalls.length > 0) return Operation.Exploration
-  return request.tools.length > 0 ? Operation.AnswerInConversation : Operation.AnswerFresh
+  if (purpose === "planning") return Phase.Planning
+  if (purpose === "repair") return Phase.Repair
+  if (call.operation !== "model.generate" || purpose !== "judgment" || !request) return Phase.Unknown
+  const asked = wordsAsked(request)
+  if (request.tools.length === 0 || asked.includes(ONLY_ANSWER) || FOR_ONE_SEED.test(asked)) return Phase.Answer
+  if (asked.includes(ONLY_EXPLORE)) return Phase.Exploration
+  const reply = Reply.safeParse(call.output).data
+  if (reply && (reply.toolCalls.length > 0 || reply.finishReason === "tool_calls")) return Phase.Exploration
+  const isDone = call.finished && !call.failure && reply !== undefined && reply.finishReason !== "length"
+  return isDone || (reply && ANSWER_BEGINS.test(reply.content)) ? Phase.Answer : Phase.Either
+}
+
+function outcomeOf({ finished, failure, output }: RecordedCall): CallOutcome {
+  if (!finished) return CallOutcome.Unfinished
+  if (Reply.safeParse(output).data?.finishReason === "length") return CallOutcome.Truncated
+  return failure ? (OUTCOMES[failure.code] ?? CallOutcome.Other) : CallOutcome.Success
 }
 
 // ---- What a request is made of
@@ -245,7 +286,6 @@ function originsOf(calls: RecordedCall[], beliefOf: Map<string, string>): Origin
 const Outcomes = z.object({
   seeds: z.array(z.object({ key: z.string(), status: z.string(), comparison: z.string().nullable(), evidence: z.array(z.object({ key: z.string(), belief: z.object({ belief_id: z.string() }).optional(), use: z.string() })) })),
 })
-const Finished = z.object({ finishReason: z.string() })
 const Ending = z.object({ termination: z.string(), limit: z.string().nullable(), rounds: z.number(), repaired: z.unknown() })
 
 // Which step first returned a Belief and which first opened it, by the ID it has in the database of the run.
@@ -286,11 +326,14 @@ export function auditUnit({ seeds, ms, events }: { seeds: string[]; ms: number; 
     const resentChars = request ? resent(previous.get(call.runId) ?? null, request) : 0
     if (request) previous.set(call.runId, request)
     return {
-      operation: operationOf(call, request),
+      phase: phaseOf(call, request),
+      outcome: outcomeOf(call),
+      hasTools: (request?.tools.length ?? 0) > 0,
+      isForOneSeed: request !== null && FOR_ONE_SEED.test(wordsAsked(request)),
       model: call.charge?.model ?? "unknown",
       isRetry: (call.model?.attempt ?? 1) > 1,
       failed: call.failure !== null,
-      cutOff: Finished.safeParse(call.output).data?.finishReason === "length",
+      cutOff: outcomeOf(call) === CallOutcome.Truncated,
       usage: Usage.safeParse(call.charge?.usage).data ?? null,
       latencyMs: timeOf(call),
       parts: composed?.parts ?? null,
@@ -383,7 +426,7 @@ export type LossFinding = { isMiss: boolean; observed: Observed[]; traversal: Tr
 // Several observations can hold, and their order is no ranking. None is named for an expectation that was met.
 export function lossesOf(score: ExpectationScore, units: UnitAudit[], { evidence: labelled, association: path }: Pick<Expectation, "evidence" | "association">): LossFinding {
   // Without a valid last answer nothing was cited, and that says nothing about how the evidence was read.
-  const isAnswerLost = units.length > 0 && units.every(({ calls }) => calls.findLast(({ operation }) => operation !== Operation.Embedding)?.failed)
+  const isAnswerLost = units.length > 0 && units.every(({ calls }) => calls.findLast(({ phase }) => phase !== Phase.Embedding)?.failed)
   const isSearchable = units.some(({ retrieval }) => retrieval.searches > retrieval.unansweredSearches)
   const { expected, outcome, association, trial, grounded } = score
   const missedLink = association !== null && [Finding.Missed, Finding.Part].some(finding => finding === association.finding)

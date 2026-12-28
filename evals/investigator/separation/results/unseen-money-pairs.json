@@ -1,0 +1,644 @@
+{
+  "note": "Written by scripts/experiment-report.ts from recorded runs. Tokens are reported by the vendor, cost is the off-peak list price. Intervals are 95% bootstrap intervals over whole cases.",
+  "brokenBeforeTheFirstModelCall": 0,
+  "experiment": [
+    "confirmation"
+  ],
+  "reference": "together@money",
+  "code": [
+    "e0d2faa0bfa9a598e2867abdee1a0889ca33a877"
+  ],
+  "arms": {
+    "together@money": {
+      "runs": 48,
+      "cases": 24,
+      "failedUnits": 0,
+      "completion": {
+        "runs": 45,
+        "seeds": 210,
+        "lostSeeds": 13,
+        "cutOffAnswers": 3,
+        "repairs": 2,
+        "retries": 0,
+        "units": 48,
+        "unitsAtTheTokenLimit": 7,
+        "callsWithoutUsage": 0
+      },
+      "quality": {
+        "expectations": 116,
+        "pass": 109,
+        "partial": 3,
+        "fail": 4,
+        "needsAReader": 0,
+        "rightDecision": 110,
+        "noJudgment": 0,
+        "missedQuestions": "4/52",
+        "needlessQuestions": "0/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "38/40",
+        "pathsInPart": 0,
+        "requiredOpened": "177/178",
+        "allOpened": "87/88",
+        "passWithAllOpened": "81/87",
+        "requiredCited": "169/178",
+        "unnecessaryReviews": 2,
+        "interference": 5
+      },
+      "withoutOpenLabels": {
+        "expectations": 116,
+        "pass": 109,
+        "partial": 3,
+        "fail": 4,
+        "needsAReader": 0,
+        "rightDecision": 110,
+        "noJudgment": 0,
+        "missedQuestions": "4/52",
+        "needlessQuestions": "0/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "38/40",
+        "pathsInPart": 0,
+        "requiredOpened": "177/178",
+        "allOpened": "87/88",
+        "passWithAllOpened": "81/87",
+        "requiredCited": "169/178",
+        "unnecessaryReviews": 2,
+        "interference": 5
+      },
+      "centsPerPass": 0.4864,
+      "perRun": {
+        "calls": {
+          "n": 48,
+          "mean": 5.604,
+          "median": 5,
+          "min": 3,
+          "max": 11,
+          "sd": 1.673,
+          "p95": 9
+        },
+        "input": {
+          "n": 48,
+          "mean": 63950,
+          "median": 58170,
+          "min": 23073,
+          "max": 156481,
+          "sd": 28240,
+          "p95": 120814
+        },
+        "cached": {
+          "n": 48,
+          "mean": 53070,
+          "median": 47936,
+          "min": 17408,
+          "max": 131200,
+          "sd": 25020,
+          "p95": 104832
+        },
+        "uncached": {
+          "n": 48,
+          "mean": 10880,
+          "median": 9238,
+          "min": 5108,
+          "max": 25281,
+          "sd": 4452,
+          "p95": 18743
+        },
+        "output": {
+          "n": 48,
+          "mean": 15420,
+          "median": 13000,
+          "min": 5968,
+          "max": 30312,
+          "sd": 6872,
+          "p95": 27355
+        },
+        "reasoning": {
+          "n": 48,
+          "mean": 12300,
+          "median": 9749,
+          "min": 3837,
+          "max": 28124,
+          "sd": 6699,
+          "p95": 25634
+        },
+        "visible": {
+          "n": 48,
+          "mean": 3126,
+          "median": 3209,
+          "min": 1469,
+          "max": 4791,
+          "sd": 639.2,
+          "p95": 4103
+        },
+        "cents": {
+          "n": 48,
+          "mean": 1.105,
+          "median": 0.9773,
+          "min": 0.4574,
+          "max": 1.941,
+          "sd": 0.4482,
+          "p95": 1.896
+        },
+        "coldCents": {
+          "n": 48,
+          "mean": 1.885,
+          "median": 1.804,
+          "min": 0.8619,
+          "max": 3.437,
+          "sd": 0.6552,
+          "p95": 2.989
+        },
+        "sequentialMs": {
+          "n": 48,
+          "mean": 64270,
+          "median": 55750,
+          "min": 27979,
+          "max": 118873,
+          "sd": 26150,
+          "p95": 110592
+        },
+        "concurrentMs": {
+          "n": 48,
+          "mean": 64270,
+          "median": 55750,
+          "min": 27979,
+          "max": 118873,
+          "sd": 26150,
+          "p95": 110592
+        },
+        "questions": {
+          "n": 48,
+          "mean": 1.083,
+          "median": 1,
+          "min": 0,
+          "max": 2,
+          "sd": 0.5774,
+          "p95": 2
+        },
+        "rounds": {
+          "n": 48,
+          "mean": 3.563,
+          "median": 3,
+          "min": 1,
+          "max": 9,
+          "sd": 1.675,
+          "p95": 7
+        }
+      },
+      "againstReference": null
+    },
+    "gather-each-low@money": {
+      "runs": 48,
+      "cases": 24,
+      "failedUnits": 0,
+      "completion": {
+        "runs": 48,
+        "seeds": 210,
+        "lostSeeds": 0,
+        "cutOffAnswers": 0,
+        "repairs": 6,
+        "retries": 0,
+        "units": 48,
+        "unitsAtTheTokenLimit": 27,
+        "callsWithoutUsage": 0
+      },
+      "quality": {
+        "expectations": 116,
+        "pass": 113,
+        "partial": 1,
+        "fail": 2,
+        "needsAReader": 0,
+        "rightDecision": 113,
+        "noJudgment": 0,
+        "missedQuestions": "1/52",
+        "needlessQuestions": "1/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "39/40",
+        "pathsInPart": 0,
+        "requiredOpened": "177/178",
+        "allOpened": "87/88",
+        "passWithAllOpened": "85/87",
+        "requiredCited": "175/178",
+        "unnecessaryReviews": 2,
+        "interference": 4
+      },
+      "withoutOpenLabels": {
+        "expectations": 116,
+        "pass": 113,
+        "partial": 1,
+        "fail": 2,
+        "needsAReader": 0,
+        "rightDecision": 113,
+        "noJudgment": 0,
+        "missedQuestions": "1/52",
+        "needlessQuestions": "1/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "39/40",
+        "pathsInPart": 0,
+        "requiredOpened": "177/178",
+        "allOpened": "87/88",
+        "passWithAllOpened": "85/87",
+        "requiredCited": "175/178",
+        "unnecessaryReviews": 2,
+        "interference": 4
+      },
+      "centsPerPass": 0.5448,
+      "perRun": {
+        "calls": {
+          "n": 48,
+          "mean": 9.563,
+          "median": 10,
+          "min": 4,
+          "max": 12,
+          "sd": 1.236,
+          "p95": 11
+        },
+        "input": {
+          "n": 48,
+          "mean": 113500,
+          "median": 111724,
+          "min": 29189,
+          "max": 153477,
+          "sd": 25350,
+          "p95": 151196
+        },
+        "cached": {
+          "n": 48,
+          "mean": 93100,
+          "median": 91264,
+          "min": 20352,
+          "max": 127872,
+          "sd": 21810,
+          "p95": 126720
+        },
+        "uncached": {
+          "n": 48,
+          "mean": 20400,
+          "median": 19780,
+          "min": 8837,
+          "max": 32312,
+          "sd": 4798,
+          "p95": 30463
+        },
+        "output": {
+          "n": 48,
+          "mean": 15810,
+          "median": 15323,
+          "min": 8824,
+          "max": 24818,
+          "sd": 3691,
+          "p95": 22428
+        },
+        "reasoning": {
+          "n": 48,
+          "mean": 12200,
+          "median": 11600,
+          "min": 6090,
+          "max": 20510,
+          "sd": 3393,
+          "p95": 18036
+        },
+        "visible": {
+          "n": 48,
+          "mean": 3611,
+          "median": 3375,
+          "min": 2584,
+          "max": 5599,
+          "sd": 729.5,
+          "p95": 5159
+        },
+        "cents": {
+          "n": 48,
+          "mean": 1.282,
+          "median": 1.241,
+          "min": 0.8553,
+          "max": 1.873,
+          "sd": 0.2342,
+          "p95": 1.726
+        },
+        "coldCents": {
+          "n": 48,
+          "mean": 2.651,
+          "median": 2.585,
+          "min": 1.375,
+          "max": 3.629,
+          "sd": 0.4278,
+          "p95": 3.309
+        },
+        "sequentialMs": {
+          "n": 48,
+          "mean": 59930,
+          "median": 56820,
+          "min": 41638,
+          "max": 87482,
+          "sd": 11940,
+          "p95": 83411
+        },
+        "concurrentMs": {
+          "n": 48,
+          "mean": 59930,
+          "median": 56820,
+          "min": 41638,
+          "max": 87482,
+          "sd": 11940,
+          "p95": 83411
+        },
+        "questions": {
+          "n": 48,
+          "mean": 1.188,
+          "median": 1,
+          "min": 0,
+          "max": 2,
+          "sd": 0.5322,
+          "p95": 2
+        },
+        "rounds": {
+          "n": 48,
+          "mean": 3.813,
+          "median": 4,
+          "min": 1,
+          "max": 7,
+          "sd": 1.266,
+          "p95": 6
+        }
+      },
+      "againstReference": {
+        "pairs": 48,
+        "cases": 24,
+        "leftOut": 0,
+        "reasoning": {
+          "ratio": 0.9918,
+          "low": 0.8471,
+          "high": 1.174
+        },
+        "output": {
+          "ratio": 1.025,
+          "low": 0.8946,
+          "high": 1.183
+        },
+        "cost": {
+          "ratio": 1.161,
+          "low": 1.022,
+          "high": 1.333
+        },
+        "coldCost": {
+          "ratio": 1.407,
+          "low": 1.252,
+          "high": 1.592
+        },
+        "time": {
+          "ratio": 0.9326,
+          "low": 0.8164,
+          "high": 1.073
+        },
+        "better": 5,
+        "worse": 2,
+        "betterWithoutOpenLabels": 5,
+        "worseWithoutOpenLabels": 2,
+        "escalation": {
+          "doubtful": 29,
+          "expectations": 116,
+          "pass": 110,
+          "passAlone": 113,
+          "passOfTheReference": 109,
+          "reasoning": {
+            "ratio": 1.573,
+            "low": 1.316,
+            "high": 1.861
+          },
+          "coldCost": {
+            "ratio": 1.962,
+            "low": 1.694,
+            "high": 2.262
+          }
+        }
+      }
+    },
+    "together@product": {
+      "runs": 48,
+      "cases": 24,
+      "failedUnits": 0,
+      "completion": {
+        "runs": 46,
+        "seeds": 210,
+        "lostSeeds": 8,
+        "cutOffAnswers": 4,
+        "repairs": 5,
+        "retries": 0,
+        "units": 48,
+        "unitsAtTheTokenLimit": 41,
+        "callsWithoutUsage": 0
+      },
+      "quality": {
+        "expectations": 116,
+        "pass": 106,
+        "partial": 6,
+        "fail": 4,
+        "needsAReader": 0,
+        "rightDecision": 110,
+        "noJudgment": 0,
+        "missedQuestions": "3/52",
+        "needlessQuestions": "0/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "34/40",
+        "pathsInPart": 3,
+        "requiredOpened": "173/178",
+        "allOpened": "84/88",
+        "passWithAllOpened": "78/84",
+        "requiredCited": "164/178",
+        "unnecessaryReviews": 5,
+        "interference": 4
+      },
+      "withoutOpenLabels": {
+        "expectations": 116,
+        "pass": 106,
+        "partial": 6,
+        "fail": 4,
+        "needsAReader": 0,
+        "rightDecision": 110,
+        "noJudgment": 0,
+        "missedQuestions": "3/52",
+        "needlessQuestions": "0/40",
+        "uncertainPassed": "24/24",
+        "pathsFound": "34/40",
+        "pathsInPart": 3,
+        "requiredOpened": "173/178",
+        "allOpened": "84/88",
+        "passWithAllOpened": "78/84",
+        "requiredCited": "164/178",
+        "unnecessaryReviews": 5,
+        "interference": 4
+      },
+      "centsPerPass": 0.524,
+      "perRun": {
+        "calls": {
+          "n": 48,
+          "mean": 4.542,
+          "median": 5,
+          "min": 3,
+          "max": 6,
+          "sd": 0.6174,
+          "p95": 5
+        },
+        "input": {
+          "n": 48,
+          "mean": 38110,
+          "median": 39860,
+          "min": 21924,
+          "max": 48985,
+          "sd": 6936,
+          "p95": 46732
+        },
+        "cached": {
+          "n": 48,
+          "mean": 25350,
+          "median": 27968,
+          "min": 16384,
+          "max": 37376,
+          "sd": 5770,
+          "p95": 31360
+        },
+        "uncached": {
+          "n": 48,
+          "mean": 12760,
+          "median": 13344,
+          "min": 5201,
+          "max": 18146,
+          "sd": 2990,
+          "p95": 16524
+        },
+        "output": {
+          "n": 48,
+          "mean": 15970,
+          "median": 15470,
+          "min": 7226,
+          "max": 35367,
+          "sd": 6175,
+          "p95": 27329
+        },
+        "reasoning": {
+          "n": 48,
+          "mean": 13290,
+          "median": 12770,
+          "min": 5035,
+          "max": 33071,
+          "sd": 6027,
+          "p95": 25214
+        },
+        "visible": {
+          "n": 48,
+          "mean": 2682,
+          "median": 2602,
+          "min": 1724,
+          "max": 4495,
+          "sd": 510.7,
+          "p95": 3652
+        },
+        "cents": {
+          "n": 48,
+          "mean": 1.157,
+          "median": 1.136,
+          "min": 0.5422,
+          "max": 2.324,
+          "sd": 0.3823,
+          "p95": 1.869
+        },
+        "coldCents": {
+          "n": 48,
+          "mean": 1.53,
+          "median": 1.503,
+          "min": 0.9,
+          "max": 2.732,
+          "sd": 0.3965,
+          "p95": 2.33
+        },
+        "sequentialMs": {
+          "n": 48,
+          "mean": 69490,
+          "median": 67700,
+          "min": 33482,
+          "max": 151215,
+          "sd": 25170,
+          "p95": 114163
+        },
+        "concurrentMs": {
+          "n": 48,
+          "mean": 69490,
+          "median": 67700,
+          "min": 33482,
+          "max": 151215,
+          "sd": 25170,
+          "p95": 114163
+        },
+        "questions": {
+          "n": 48,
+          "mean": 1.104,
+          "median": 1,
+          "min": 0,
+          "max": 2,
+          "sd": 0.5153,
+          "p95": 2
+        },
+        "rounds": {
+          "n": 48,
+          "mean": 2.438,
+          "median": 2,
+          "min": 1,
+          "max": 4,
+          "sd": 0.6493,
+          "p95": 3
+        }
+      },
+      "againstReference": {
+        "pairs": 48,
+        "cases": 24,
+        "leftOut": 0,
+        "reasoning": {
+          "ratio": 1.08,
+          "low": 0.9569,
+          "high": 1.217
+        },
+        "output": {
+          "ratio": 1.035,
+          "low": 0.938,
+          "high": 1.14
+        },
+        "cost": {
+          "ratio": 1.048,
+          "low": 0.9571,
+          "high": 1.144
+        },
+        "coldCost": {
+          "ratio": 0.8117,
+          "low": 0.7503,
+          "high": 0.8772
+        },
+        "time": {
+          "ratio": 1.081,
+          "low": 0.9824,
+          "high": 1.187
+        },
+        "better": 5,
+        "worse": 8,
+        "betterWithoutOpenLabels": 5,
+        "worseWithoutOpenLabels": 8,
+        "escalation": {
+          "doubtful": 29,
+          "expectations": 116,
+          "pass": 106,
+          "passAlone": 106,
+          "passOfTheReference": 109,
+          "reasoning": {
+            "ratio": 1.716,
+            "low": 1.485,
+            "high": 1.935
+          },
+          "coldCost": {
+            "ratio": 1.407,
+            "low": 1.206,
+            "high": 1.606
+          }
+        }
+      }
+    }
+  }
+}

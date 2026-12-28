@@ -59,7 +59,8 @@ import { type Plan, report, type Verdicts } from "./eval-investigator-report"
 import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
 import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
 import { createLedger, type Ledger, preparedFor, snapshotsOf } from "./experiment-runs"
-import { installEffort, Snapshot, type Variant, VARIANTS, vary } from "./experiment-variants"
+import { installEffort, Snapshot, type Setting, type Variant, vary } from "./experiment-variants"
+import { separate, separationOf, type Separated, variantOf } from "./experiment-separation"
 import { wireIngestion } from "./ingestion"
 import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, RESERVED_CAPTURES } from "./joint-corpus"
 
@@ -355,7 +356,7 @@ async function run(out: string) {
   for (const name of configurations) if (!(name in CONFIGURATIONS)) throw new Error(`Unknown configuration ${name}. Use ${Object.keys(CONFIGURATIONS).join(", ")}`)
   const { experiment, arm } = values
   const variants = values.variants?.split(",") ?? null
-  for (const name of variants ?? []) if (!(name in VARIANTS)) throw new Error(`Unknown variant ${name}. Use ${Object.keys(VARIANTS).join(", ")}`)
+  variants?.forEach(variantOf)
   if (variants && (!experiment || !values.ledger || !values.cap)) throw new Error("--variants needs --experiment, --ledger and --cap")
   if ((experiment === undefined) !== (arm === undefined && variants === null)) throw new Error("--experiment belongs with --arm or --variants")
   const own = limitsOf()
@@ -409,15 +410,18 @@ async function run(out: string) {
   const provenance = { version, ...(await checkout()), embedding: JSON.stringify(encoder.space) }
   const common = { investigator: kind, seeds: choice, mode, limits, batch, provenance, isolation, ...(experiment && arm && { comparison: { experiment, arm } }) }
   // Each arm is a batch of its own, because a batch counts a repetition once.
-  const armOf = (variant: string | null) => (variant && experiment ? { batch: `${batch}-${variant}`, comparison: { experiment, arm: variant }, ...(VARIANTS[variant]!.seedsPerUnit === 1 && { mode: "solo" as const, isolation: "unit" as const }) } : {})
+  const armOf = (variant: string | null) => (variant && experiment ? { batch: `${batch}-${variant}`, comparison: { experiment, arm: variant }, ...(variantOf(variant).seedsPerUnit === 1 && { mode: "solo" as const, isolation: "unit" as const }) } : {})
   // Written first, so that `score` can count the runs that were lost.
   const plan: Plan = cells.map(({ scenario, configuration, repeat, variant }) => ({ ...common, ...armOf(variant), scenario: scenario.id, configuration, repeat }))
   await save(`${out}/plans/${batch}.json`, plan)
   let failed = 0
   let lost = 0
   // One run that breaks must not take the others with it: they cost money.
+  // Loaded before the first run. While the local model fails to load, the searches of a run fail without stopping it.
+  // The library asks the hub for a file on each start, and the hub sometimes refuses.
+  if (cells.length > 0) await untilLoaded(() => encoder.embed(["warm"], { outsideRun: true }))
   await inParallel(cells, Number(values.parallel), cell =>
-    perform(cell).catch(error => {
+    (ledger ? ledger.whileRunning(() => perform(cell)) : perform(cell)).catch(error => {
       lost += 1
       console.error(`NOT RECORDED ${cell.scenario.id} ${cell.configuration} #${cell.repeat + 1}: ${String(error)}`)
     }),
@@ -426,7 +430,10 @@ async function run(out: string) {
   return { cells: cells.length - lost, failed, lost }
 
   async function perform({ scenario, configuration, repeat, variant: name }: Cell) {
-    const variant: Variant | null = name === null ? null : VARIANTS[name]!
+    const variant: Variant | null = name === null ? null : variantOf(name)
+    const separation = name === null ? null : separationOf(name)
+    if (separation && snapshots) throw new Error(`${name} explores, so it cannot answer from a snapshot`)
+    const separated: Separated[] = []
     // Repetitions go through the snapshots of a case in turn, so all arms of one repetition get the same.
     const recorded = snapshots?.filter(snapshot => snapshot.scenario === scenario.id)
     const snapshot = recorded && (recorded[repeat % recorded.length] ?? null)
@@ -456,10 +463,11 @@ async function run(out: string) {
         const ports = { read, gateway: app.models.generation(ActorKind.Investigator) }
         if (!variant || !ledger) return create(ports)
         const prepared = preparedFor(scenario.id, variant, judgments, own.heads, index, expectations, seeds.map(({ name }) => name))
-        return vary(create, ports, {
+        const how: Setting = {
           name: name!, variant, scenario: scenario.id, seedsInGroup: seeds.length, limits: { tokens: limitsOf().tokensForManySeeds, calls: limitsOf().modelCalls },
           snapshot: snapshot ?? null, ...prepared, note: ledger.note, admit: ledger.admit, sawEvidence: digest => evidence.add(digest),
-        })
+        }
+        return separation ? separate(create, ports, how, separation, done => separated.push(done)) : vary(create, ports, how)
       },
     })
     const record: RunRecord = {
@@ -467,8 +475,19 @@ async function run(out: string) {
       captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, withdrawn: withdrawn.map(ref => index.nameOf(ref)),
     }
     failed += units.filter(({ error }) => error !== null).length
-    await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, record.batch, repeat].join("_")}.json`, snapshot ? { ...record, snapshot: snapshot.run, evidence: [...evidence] } : record)
+    await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, record.batch, repeat].join("_")}.json`, snapshot ? { ...record, snapshot: snapshot.run, evidence: [...evidence] } : separation ? { ...record, separated } : record)
     console.error(`${scenario.id} ${name ?? configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
+  }
+}
+
+async function untilLoaded(load: () => Promise<unknown>, tries = 15) {
+  for (let left = tries; ; left -= 1) {
+    try {
+      return await load()
+    } catch (error) {
+      if (left === 1) throw error
+      await Bun.sleep(20_000)
+    }
   }
 }
 

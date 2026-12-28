@@ -22,6 +22,7 @@ import {
   type ToolCall,
 } from "../contracts"
 import { aroundSeeds, type LocalNote, linksByCode, pathsOf, renderAssistance, wordingOf } from "./experiment-assistance"
+import { createCompact } from "./experiment-compact"
 import { PLAIN_WRITE, plainAnswer, SHORT_INSTRUCTIONS } from "./experiment-prompts"
 
 // The values of the vendor. `high` is what it does if nothing is said.
@@ -36,6 +37,8 @@ export type Variant = {
   isShort?: true
   // The answer without the fields that code can fill in.
   isPlain?: true
+  // Every decision as today, each record once with its role.
+  isCompact?: true
   // Hints beside the records. They are marked as hints, and the records stay complete.
   assistance?: Assistance[]
   // Which set of prepared local judgments is used. The others are damaged on purpose.
@@ -93,6 +96,8 @@ export const VARIANTS: Record<string, Variant> = {
   "local-low": { why: "Prepared judgments with low effort", assistance: ["local"], notes: "prepared", effort: "low" },
   "local-wrong": { why: "ROBUSTNESS: a third of the prepared judgments is wrong", assistance: ["local"], notes: "wrong" },
   "local-incomplete": { why: "ROBUSTNESS: no judgment about the records of the label", assistance: ["local"], notes: "incomplete" },
+  "compact": { why: "Every decision as today, each record once with its role", isCompact: true },
+  "compact-low": { why: "The same with low effort", isCompact: true, effort: "low" },
   "local-misleading": { why: "ROBUSTNESS: false exceptions and false conflicts at the Seeds", assistance: ["local"], notes: "misleading" },
 }
 
@@ -100,8 +105,9 @@ export const VARIANTS: Record<string, Variant> = {
 // out and keeps what the vendor says about each call.
 
 export type SentUsage = { inputTokens: number; cachedInputTokens: number; outputTokens: number; reasoningTokens: number }
-export type SentCall = { at: string; variant: string; scenario: string; effort: Effort | null; sent: { reasoning_effort: unknown; thinking: unknown; max_tokens: unknown; tools: number }; status: number; finish: string | null; model: string | null; usage: SentUsage | null; hasReasoning: boolean }
-type Asking = { effort: Effort | null; variant: string; scenario: string; note(call: SentCall): void; admit(): void }
+export type Phase = "plan" | "explore" | "answer" | "repair"
+export type SentCall = { at: string; phase?: Phase; variant: string; scenario: string; effort: Effort | null; sent: { reasoning_effort: unknown; thinking: unknown; max_tokens: unknown; tools: number }; status: number; finish: string | null; model: string | null; usage: SentUsage | null; hasReasoning: boolean }
+type Asking = { effort: Effort | null; phase?: Phase; variant: string; scenario: string; note(call: SentCall): void; admit(): void }
 const asking = new AsyncLocalStorage<Asking>()
 const Body = z.looseObject({ max_tokens: z.unknown(), tools: z.array(z.unknown()).optional() })
 const Reply = z.object({ model: z.string().nullish(), choices: z.array(z.object({ finish_reason: z.string().nullish(), message: z.object({ reasoning_content: z.string().nullish() }) })).default([]), usage: z.object({ prompt_tokens: z.number(), prompt_cache_hit_tokens: z.number().default(0), completion_tokens: z.number(), completion_tokens_details: z.object({ reasoning_tokens: z.number().nullish() }).nullish() }).nullish() })
@@ -121,7 +127,7 @@ export function installEffort(host = "api.deepseek.com") {
     const choice = reply?.choices[0]
     const usage = reply?.usage
     now.note({
-      at: new Date().toISOString(), variant: now.variant, scenario: now.scenario, effort: now.effort,
+      at: new Date().toISOString(), ...(now.phase && { phase: now.phase }), variant: now.variant, scenario: now.scenario, effort: now.effort,
       sent: { reasoning_effort: asked.reasoning_effort ?? null, thinking: asked.thinking ?? null, max_tokens: asked.max_tokens ?? null, tools: body.tools?.length ?? 0 },
       status: response.status, finish: choice?.finish_reason ?? null, model: reply?.model ?? null,
       usage: usage ? { inputTokens: usage.prompt_tokens, cachedInputTokens: usage.prompt_cache_hit_tokens, outputTokens: usage.completion_tokens, reasoningTokens: usage.completion_tokens_details?.reasoning_tokens ?? 0 } : null, hasReasoning: Boolean(choice?.message.reasoning_content),
@@ -130,6 +136,9 @@ export function installEffort(host = "api.deepseek.com") {
   }
   globalThis.fetch = Object.assign(withEffort, { preconnect: send.preconnect })
 }
+
+export const sendAs = <T>({ setting, effort, phase }: { setting: Setting; effort: Effort | null; phase: Phase }, send: () => Promise<T>) =>
+  asking.run({ effort, phase, variant: setting.name, scenario: setting.scenario, note: setting.note, admit: setting.admit }, send)
 
 // ---- Recorded exploration
 
@@ -191,6 +200,7 @@ const MANY = 1_000_000
 
 export function vary(create: (ports: Ports) => Investigator, { read, gateway }: Ports, setting: Setting): Investigator {
   const { variant, snapshot } = setting
+  const compact = variant.isCompact ? createCompact() : null
   return {
     async investigate(unit, context) {
       const own = { tokens: variant.tokens?.(setting.seedsInGroup, unit.seeds.length) ?? setting.limits.tokens, calls: variant.calls?.(setting.seedsInGroup, unit.seeds.length) ?? setting.limits.calls }
@@ -221,7 +231,8 @@ export function vary(create: (ports: Ports) => Investigator, { read, gateway }: 
             return answerEach({ ...exploring, maxOutputTokens: ANSWER_TOKENS }, shared, asked => ask(asked, effort, { ...inside, allowance: spare }))
           }
           setting.sawEvidence(new Bun.CryptoHasher("sha256").update(textOf(request)).digest("hex").slice(0, 16))
-          const changed = change(request, setting) as GenerationRequest<T>
+          const shaped = change(request, setting) as GenerationRequest<T>
+          const changed = compact ? compact(shaped) : shaped
           const answer = async (asked: GenerationRequest<T>): Promise<GenerationResult<T>> => {
             try {
               return await ask(asked)
