@@ -6,8 +6,10 @@ import { useApiQuery, useViewer } from "@/api/hooks"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { GitHubSettingsSection } from "@/features/settings/github-settings-section"
 import { ModelsSettingsSection } from "@/features/settings/models-settings-section"
+import { RuntimeSettingsSection } from "@/features/settings/runtime-settings-section"
 import { computeSectionAttention, SETTINGS_SECTIONS, type SettingsSection } from "@/features/settings/settings-helpers"
 import { AdminAccessRequired } from "@/features/settings/settings-shared"
+import { WorkspaceSettingsSection } from "@/features/settings/workspace-settings-section"
 import { useShell } from "@/features/shell/workbench-layout"
 
 const SECTION_META: Record<SettingsSection, { label: string; icon: ComponentType<{ className?: string }> }> = {
@@ -66,9 +68,11 @@ export function SettingsWorkspace({ activeSection }: { activeSection: SettingsSe
         <div className="mx-auto w-full max-w-3xl px-6 py-6 pb-16">
           {activeSection === "models" && <ModelsSettingsSection />}
           {activeSection === "github" && <GitHubSettingsSection />}
-          {activeSection !== "models" && activeSection !== "github" && (
+          {activeSection === "runtime" && <RuntimeSettingsSection />}
+          {activeSection === "workspace" && <WorkspaceSettingsSection />}
+          {activeSection === "sign-in" && (
             <div className="rounded-[10px] border border-hairline bg-card p-6 text-sm text-secondary-text">
-              {SECTION_META[activeSection].label} settings will be enabled in the next stacked PR.
+              Sign-in settings will be enabled in the next stacked PR.
             </div>
           )}
         </div>

@@ -3,9 +3,12 @@ import {
   type ModelRole,
   type ModelSettings,
   OperationalState,
+  type RuntimeSettings,
+  type RuntimeSettingsValues,
   type SecretState,
   type SystemStatus,
   type VisibleRepositoryView,
+  type WorkspaceView,
 } from "@beliefloop/contracts/http"
 
 export const SETTINGS_SECTIONS = ["models", "github", "sign-in", "runtime", "workspace"] as const
@@ -93,4 +96,67 @@ export function computeSectionAttention(status: SystemStatus | undefined): Recor
       status.model.state === OperationalState.Paused,
     workspace: false,
   }
+}
+
+export function effectiveLimitText(configured: number | boolean, effective: number | boolean, unit?: string): string | null {
+  if (configured === effective) return null
+  if (typeof effective === "boolean") {
+    return `Deployment allows: ${effective ? "On" : "Off"}`
+  }
+  return unit ? `Deployment allows: ${effective} ${unit}` : `Deployment allows: ${effective}`
+}
+
+export function withBeliefsPerHour(values: RuntimeSettingsValues, nextBeliefsPerHour: number): RuntimeSettingsValues {
+  const clamped = Math.max(1, Math.min(1000, Math.round(nextBeliefsPerHour)))
+  return {
+    ...values,
+    investigation: {
+      ...values.investigation,
+      beliefsPerHour: clamped,
+      inferredBeliefsPerHour: Math.min(values.investigation.inferredBeliefsPerHour, clamped),
+    },
+  }
+}
+
+export function isRuntimeValuesDirty(server: RuntimeSettingsValues, draft: RuntimeSettingsValues): boolean {
+  return JSON.stringify(server) !== JSON.stringify(draft)
+}
+
+export function describeRuntimeServerChanges(previous: RuntimeSettings, latest: RuntimeSettings): string[] {
+  const changes: string[] = []
+  const a = previous.values
+  const b = latest.values
+  if (a.collection.everyMinutes !== b.collection.everyMinutes) {
+    changes.push(`GitHub sync interval changed from ${a.collection.everyMinutes}m to ${b.collection.everyMinutes}m`)
+  }
+  if (a.investigation.isEnabled !== b.investigation.isEnabled) {
+    changes.push(`Automatic investigation is now ${b.investigation.isEnabled ? "enabled" : "disabled"}`)
+  }
+  if (a.challenge.isEnabled !== b.challenge.isEnabled) {
+    changes.push(`Skeptic second investigation is now ${b.challenge.isEnabled ? "enabled" : "disabled"}`)
+  }
+  if (a.investigation.beliefsPerHour !== b.investigation.beliefsPerHour) {
+    changes.push(`Beliefs per hour changed from ${a.investigation.beliefsPerHour} to ${b.investigation.beliefsPerHour}`)
+  }
+  if (a.investigation.inferredBeliefsPerHour !== b.investigation.inferredBeliefsPerHour) {
+    changes.push(`Inferred Beliefs per hour changed to ${b.investigation.inferredBeliefsPerHour}`)
+  }
+  if (changes.length === 0 && previous.version !== latest.version) {
+    changes.push("Another Admin updated runtime settings. Latest values loaded.")
+  }
+  return changes
+}
+
+export function describeWorkspaceServerChanges(previous: WorkspaceView, latest: WorkspaceView): string[] {
+  const changes: string[] = []
+  if (previous.name !== latest.name) {
+    changes.push(`Workspace name changed: ${previous.name} → ${latest.name}`)
+  }
+  if ((previous.description ?? "") !== (latest.description ?? "")) {
+    changes.push("Workspace description was updated")
+  }
+  if (changes.length === 0 && previous.version !== latest.version) {
+    changes.push("Another Admin updated workspace settings. Latest values loaded.")
+  }
+  return changes
 }
