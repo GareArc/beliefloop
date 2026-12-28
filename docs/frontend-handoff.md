@@ -1,6 +1,6 @@
 # Binding the screens to the API
 
-For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript types](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
+For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript SDK](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
 ## Operation readiness
 
@@ -50,7 +50,7 @@ Every server listens on port 3000, so switching the mode means switching the ser
 
 The server says which mode it is in, and nothing in the client chooses one. Put `<ModeBanner />` from `@/components/mode-banner` above everything else. It shows a fixture, a replay and any note of the server, and nothing in an ordinary live run.
 
-`bun run dev:fixtures --setup` starts as a new installation, to build the [first setup](#first-setup-of-an-installation). A generated client is [tested](../tests/contract/generated-client.test.ts) with every operation of that server.
+`bun run dev:fixtures --setup` starts as a new installation, to build the [first setup](#first-setup-of-an-installation). The generated SDK is [tested](../tests/sdk/client.test.ts) with that server.
 
 **Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Repositories show every state, and enabling, archiving, restoring and adding one work. Sync, backfill, access check and a new document answer with an example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds. A question to the assistant with `#fail` breaks off, and one with `#empty` finds nothing.
 

@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test"
-import type { z } from "zod"
-import { Access, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, type Exchange, SESSION_COOKIE, SETUP_COOKIE } from "../../contracts/http"
-import type { operations } from "../../openapi/api"
+import { Access, API_ERROR_STATUS, API_OPERATIONS, AUTH_EXCHANGES, errorsOf, type Exchange, SESSION_COOKIE, SETUP_COOKIE } from "../../contracts/http"
 import { EXCHANGE_EXAMPLES } from "../../contracts/http/examples"
 import document from "../../openapi/openapi.json"
 import { createApi } from "../../src/http/api"
@@ -12,19 +10,6 @@ type Operation = { operationId: string; parameters: { $ref?: string; name: strin
 const documented = Object.entries(document.paths).flatMap(([path, methods]) => Object.entries(methods as unknown as Record<string, Operation>).map(([method, operation]) => ({ path, method, ...operation })))
 const EXCHANGES = Object.entries<Exchange<any, any, any>>(AUTH_EXCHANGES)
 const parameter = (id: string, name: string) => documented.find(({ operationId }) => operationId === id)?.parameters.find(candidate => candidate.name === name)
-
-// Checked by the compiler: what the contract answers fits the generated type of each operation. That the files are up
-// to date is checked by `bun run docs:api --check`.
-type Contract = { [K in keyof ApiOperations]: z.output<ApiOperations[K]["response"]> }
-// Of an operation that answers with events, the schema is that of one event.
-type ContentOf<T> = T extends { "application/json": infer Json } ? Json : T extends { "text/event-stream": infer Event } ? Event : never
-type Generated = { [K in keyof ApiOperations]: ContentOf<operations[K]["responses"][200]["content"]> }
-type Fits<A, B> = [A] extends [B] ? true : false
-
-test("the generated types agree with the contract in both directions", () => {
-  const agree: [Fits<Contract, Generated>, Fits<Generated, Contract>] = [true, true]
-  expect(agree).toEqual([true, true])
-})
 
 test("it holds every operation once, with its route and its body", () => {
   const expected = Object.entries({ ...API_OPERATIONS, ...AUTH_EXCHANGES }).map(([name, { method, path }]) => ({ name, method: method.toLowerCase(), path: path.replace(/:(\w+)/g, "{$1}"), hasBody: method !== "GET" }))
