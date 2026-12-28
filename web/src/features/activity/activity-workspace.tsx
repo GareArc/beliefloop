@@ -199,7 +199,7 @@ function JudgmentTableRow({
       </td>
 
       {/* Actor */}
-      <td className="px-2.5 py-2.5 align-middle">
+      <td className="whitespace-nowrap px-2.5 py-2.5 align-middle">
         <div className="min-w-0 overflow-hidden">
           <ActorLabel actor={summary.actor} size="xs" />
         </div>
@@ -550,8 +550,8 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
                     <table className="w-full min-w-[680px] table-fixed border-collapse text-left">
                       <colgroup>
                         <col />
-                        <col className="w-[138px]" />
-                        <col className="w-[126px]" />
+                        <col className="w-[122px]" />
+                        <col className="w-[142px]" />
                         <col className="w-[100px]" />
                         <col className="w-[96px]" />
                         <col className="w-[80px]" />
