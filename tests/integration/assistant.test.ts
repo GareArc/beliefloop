@@ -397,7 +397,7 @@ describe("what no model may answer", () => {
     try {
       await refused(keyless, /No model is configured for the assistant/)
       expect(vendor.received).toEqual([])
-      expect((await keyless.send("GET", "/api/status")).body).toMatchObject({ model: { isConfigured: true, missingSettings: [], reason: "never_called" }, investigation: { isConfigured: true } })
+      expect((await keyless.send("GET", "/api/status")).body).toMatchObject({ model: { isConfigured: true, providersWithoutKey: [], reason: "never_called" }, investigation: { isConfigured: true } })
       expect(await featureOf(keyless)).toMatchObject({ supported: "all", configured: false, reason: "model_key_missing", action: { code: "store_model_key", by: "admin" } })
     } finally {
       await keyless.app.close()

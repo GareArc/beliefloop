@@ -104,10 +104,11 @@ export const addressOf = (url: string) => (URL.canParse(url) ? new URL(url).href
 
 // The only addresses that a key or a prompt may go to: those in models.yaml, and what the operator approved beside them.
 // Everything else is refused, also localhost and private networks. Each entry is one address with its path, not a pattern.
-export type EndpointPolicy = { isApproved(url: string): boolean }
+export type EndpointPolicy = { addresses: string[]; isApproved(url: string): boolean }
 export function createEndpointPolicy({ providers }: Pick<ModelCatalog, "providers">, approved: string[] = []): EndpointPolicy {
-  const addresses = new Set([...[...providers.values()].map(({ baseUrl }) => baseUrl), ...approved].map(addressOf))
-  return { isApproved: url => addresses.has(addressOf(url)) }
+  // Shown as models.yaml spells them, so that a client finds the present address among them.
+  const addresses = new Map([...approved, ...[...providers.values()].map(({ baseUrl }) => baseUrl)].map(url => [addressOf(url), url]))
+  return { addresses: [...addresses.values()].toSorted(), isApproved: url => addresses.has(addressOf(url)) }
 }
 
 // A name of a provider stands for one address, because its credential is sent there and nowhere else.

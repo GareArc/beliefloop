@@ -66,6 +66,7 @@ export function createFixtureModels(now: () => number): ModelHandlers {
         return { name, ...profile, origin: builtIn === null ? "added" : isChanged ? "changed" : "built_in", usedBy: roles.filter(({ profile }) => profile === name).map(({ role }) => role) }
       }),
       providers: example.providers.map(provider => ({ ...provider, baseUrl: of.addresses.get(provider.name)!, credential: { isSet: of.keys.has(provider.name), isReadable: true } })),
+      approvedBaseUrls: [...APPROVED].toSorted(),
       concurrentCalls: { ...example.concurrentCalls, value: of.concurrentCalls },
     }
   }

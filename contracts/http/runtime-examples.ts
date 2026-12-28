@@ -114,7 +114,7 @@ export const pausedTasks = (tasks: RuntimeTask[]): RuntimeTask[] =>
 
 const action = (code: NextAction["code"], by: NextAction["by"], operation: NextAction["operation"] = null): NextAction => ({ code, by, operation })
 const RESUME = action("resume_paid_calls", "admin", "resumePaidCalls")
-const SET_KEY = action("set_model_key", "operator")
+const STORE_KEY = action("store_model_key", "admin", "setModelCredential")
 
 const ORIGINS: Record<RuntimeTask["kind"], TaskOrigin> = { document: "document_added", pull_request: "pull_request_merged", conclusion: "ticket_resolved", investigation: "new_evidence", maintenance: "sample" }
 const WAIT: TaskRecovery = { ...action("wait", "nobody"), params: null }
@@ -220,7 +220,7 @@ const DEFAULTS: RuntimeSettingsValues = {
   review: { modelCalls: 6 },
   maintenance: { checksGuidance: true, takesSamples: true, everyHours: 6, beliefs: 5, modelCalls: 4 },
 }
-const initial: RuntimeSettings = { version: 0, origin: "default", updatedAt: null, updatedBy: null, values: DEFAULTS, backgroundWork: "full", effective: DEFAULTS }
+const initial: RuntimeSettings = { version: 0, origin: "default", updatedAt: null, updatedBy: null, values: DEFAULTS, defaults: DEFAULTS, backgroundWork: "full", effective: DEFAULTS }
 const slower: RuntimeSettingsValues = { ...DEFAULTS, collection: { everyMinutes: 30 }, investigation: { ...DEFAULTS.investigation, beliefsPerHour: 100, inferredBeliefsPerHour: 40 } }
 const stored = (version: number, values: RuntimeSettingsValues): RuntimeSettings => ({ ...initial, version, origin: "stored", updatedAt: at(20), updatedBy: "alex", values, effective: values })
 const reducedValues: RuntimeSettingsValues = {
@@ -269,7 +269,7 @@ export const RUNTIME_NAMED: NamedExamples = {
     responses: {
       idle: { summary: "Nothing is left to do", value: overview({}) },
       paused: { summary: "An Admin paused paid calls. Collection goes on", value: pausedOverview },
-      unconfigured: { summary: "The key of the model is missing", value: overview(held("model_key_missing", SET_KEY)) },
+      unconfigured: { summary: "The key of the model is missing", value: overview(held("model_key_missing", STORE_KEY)) },
       failed: {
         summary: "The last investigation failed, and the search index is out of reach",
         value: overview({

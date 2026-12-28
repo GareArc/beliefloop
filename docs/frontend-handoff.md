@@ -153,7 +153,10 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 
 - An answer has the `version` of its area. Send it as `expectedVersion`. `conflict` means that somebody was faster: read again and show what changed.
 - A secret is never sent back, only `isSet` and `isReadable`. Leave its field out to keep it. Otherwise send `{ action: "replace", value }` or `{ action: "clear" }`.
-- `origin` is `default`, `environment` (taken over once) or `stored`. A change answers 503 if the server has no `SETTINGS_ENCRYPTION_KEY`: show the message.
+- `origin` is `default`, `environment` (taken over once) or `stored`.
+- Without `SETTINGS_ENCRYPTION_KEY` nobody can change the models, the token of GitHub or the sign-in. `canChange` is false there: show them as read-only. The workspace and the runtime can always be changed.
+- Take every list from the answer, never from the code: `providers`, `profiles`, `roles` and `approvedBaseUrls` of `getModelSettings`. `builtIn`, `builtInBaseUrl` and `defaults` say what a reset brings back.
+- `effective` of `getRuntimeSettings` differs from `values` where the deployment allows less. Say so beside the setting.
 - A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
 - A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
 - Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.

@@ -167,7 +167,7 @@ export function CommandSearchModal() {
         icon: <DeliveryBadge delivery={item.delivery} iconOnly />,
         run: () => {
           closeAndReset()
-          void navigate({ to: "/findings", search: { ticket: item.id } })
+          void navigate({ to: "/findings/$ticketId", params: { ticketId: item.id } })
         },
       }
     })

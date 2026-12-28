@@ -114,14 +114,14 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
 
   const selectBelief = (ref: BeliefRef | undefined) => {
     if (!ref) {
-      void navigate({ to: "/knowledge", search: prev => ({ ...prev, belief: undefined }) })
+      void navigate({ to: "/knowledge" })
       return
     }
     if (isNarrow) {
       pushInspect({ type: "belief", ref })
       return
     }
-    void navigate({ to: "/knowledge", search: prev => ({ ...prev, belief: beliefKey(ref) }) })
+    void navigate({ to: "/knowledge/$beliefId", params: { beliefId: beliefKey(ref) } })
   }
 
   const countForTab = (t: KnowledgeTab): number | null => {
@@ -147,7 +147,7 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
       if (!nextItem) return
       event.preventDefault()
       const nextKey = beliefKey(nextItem.ref)
-      void navigate({ to: "/knowledge", search: prev => ({ ...prev, belief: nextKey }) })
+      void navigate({ to: "/knowledge/$beliefId", params: { beliefId: nextKey } })
       document.getElementById(`belief-row-${nextKey}`)?.scrollIntoView({ block: "nearest" })
     }
     document.addEventListener("keydown", onKeyDown)

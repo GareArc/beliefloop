@@ -333,7 +333,7 @@ describe("settings", () => {
     expect(await first.change(0, slower, { validateOnly: true })).toMatchObject({ values: slower })
     expect(await other.settings()).toMatchObject({ version: 0, values: DEFAULTS })
     const stored = await first.change(0, slower)
-    expect(stored).toMatchObject({ version: 1, origin: "stored", updatedBy: "alex", values: slower, effective: slower })
+    expect(stored).toMatchObject({ version: 1, origin: "stored", updatedBy: "alex", values: slower, defaults: DEFAULTS, effective: slower })
     expect(await other.settings()).toEqual(stored)
     for (const more of [{}, { validateOnly: true }]) expect((await other.change(0, DEFAULTS, more, 409)).error.code).toBe("conflict")
     expect(await other.settings()).toEqual(stored)

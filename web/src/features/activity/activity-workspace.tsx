@@ -453,7 +453,11 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
   }
 
   const setTab = (next: ActivityTab) => {
-    void navigate({ to: "/activity", search: next === "all" ? {} : { tab: next } })
+    if (next === "all") {
+      void navigate({ to: "/activity" })
+    } else {
+      void navigate({ to: "/activity/$tab", params: { tab: next } })
+    }
   }
 
   const handleInspectAnalysis = (operationId: string, ticketId?: string) => {
@@ -465,11 +469,11 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
   }
 
   const handleOpenFinding = (ticketId: string) => {
-    void navigate({ to: "/findings", search: { ticket: ticketId } })
+    void navigate({ to: "/findings/$ticketId", params: { ticketId } })
   }
 
   const handleOpenSources = (tab?: "github" | "documents") => {
-    void navigate({ to: "/sources", search: tab === "documents" ? { tab: "documents" } : {} })
+    void navigate({ to: "/sources/$tab", params: { tab: tab ?? "github" } })
   }
 
   const isJudgments = activeTab === "judgments"

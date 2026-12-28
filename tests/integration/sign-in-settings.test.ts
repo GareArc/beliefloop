@@ -42,7 +42,7 @@ async function memberOf(name: "ben" | "heir" | "ann"): Promise<Visitor> {
 test("another client is in use once the same Admin came back with it, without a restart and without ending a session", async () => {
   const ben = await memberOf("ben")
   const present = await settingsOf(mira)
-  expect(present).toMatchObject({ version: 1, clientId: CLIENT.clientId, allowedDomain: "example.com", clientSecret: { isSet: true, isReadable: true }, callbackUrl: `${ORIGIN}/api/auth/google/callback`, canBeChanged: true, prepared: null })
+  expect(present).toMatchObject({ version: 1, clientId: CLIENT.clientId, allowedDomain: "example.com", clientSecret: { isSet: true, isReadable: true }, callbackUrl: `${ORIGIN}/api/auth/google/callback`, canChange: true, prepared: null })
 
   const checked = await mira.call("PUT", PREPARED, { ...next, validateOnly: true })
   expect(checked).toMatchObject({ status: 200, body: { prepared: { clientId: NEXT.clientId } } })

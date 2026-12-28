@@ -79,7 +79,7 @@ export type UpdateModelSettings = {
     providers?: {
         [key: string]: {
             /**
-             * One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back
+             * One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back
              */
             baseUrl: string | null;
             /**
@@ -654,7 +654,7 @@ export type WorkspaceSetup = {
  */
 export type NextAction = {
     /**
-     * What helps, as a code to translate. `set_model_key`: set the variables in `model.missingSettings` and restart. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
+     * What helps, as a code to translate. `set_model_key`: give the server the key of the model in its environment and restart. Its log names the variable. `correct_model_configuration`: the provider refused the key, the account or the model. Correct it and restart. `store_model_key`: an Admin stores the key of the model. Nothing has to be restarted. `change_model_settings`: an Admin corrects the key, the address or the model. Nothing has to be restarted. The server names the first two only if it has no SETTINGS_ENCRYPTION_KEY, because then no Admin can change the models. `turn_on_background_work`: set BACKGROUND_WORK and restart. `restore_memory_database`: the search index is out of reach or not prepared. The server connects again by itself. `set_github_token`: private repositories need one. It applies at once, without a restart. `collect_earlier_pull_requests`: ask for a backfill. `resume_paid_calls`: an Admin paused all paid model calls, and an Admin can resume them. `switch_on_investigation`: an Admin switched it off in the settings. `wait`: nothing has to be done.
      */
     code: 'set_model_key' | 'correct_model_configuration' | 'store_model_key' | 'change_model_settings' | 'turn_on_background_work' | 'restore_memory_database' | 'set_github_token' | 'add_document' | 'mark_guidance' | 'add_repository' | 'enable_repository' | 'check_repository' | 'collect_earlier_pull_requests' | 'retry_documents' | 'retry_pull_requests' | 'retry_conclusions' | 'resume_paid_calls' | 'switch_on_investigation' | 'wait';
     /**
@@ -785,9 +785,9 @@ export type SystemStatus = {
          */
         isConfigured: boolean;
         /**
-         * The names of the variables whose key is missing. Never a value. If `action` is `store_model_key`, an Admin stores the key instead, and once anything was stored the variable has no effect
+         * The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`
          */
-        missingSettings: Array<Text>;
+        providersWithoutKey: Array<Text>;
         /**
          * The last recorded call that ended, whoever made it. Null if there never was one
          */
@@ -1722,7 +1722,7 @@ export type SignInSettings = {
     /**
      * False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again
      */
-    canBeChanged: boolean;
+    canChange: boolean;
     /**
      * What waits to be activated, and is not in use
      */
@@ -1782,6 +1782,10 @@ export type ModelSettings = {
         problem: Text;
     }>;
     providers: Array<ModelProviderView>;
+    /**
+     * Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets
+     */
+    approvedBaseUrls: Array<Text>;
     /**
      * The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare
      */
@@ -2525,9 +2529,13 @@ export type RuntimeSettings = {
      */
     updatedBy: Id | null;
     /**
-     * What was set, or the defaults of the product
+     * What was set, or the defaults
      */
     values: RuntimeSettingsValues;
+    /**
+     * What a reset brings back
+     */
+    defaults: RuntimeSettingsValues;
     /**
      * BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay
      */
@@ -3859,6 +3867,10 @@ export type GitHubSettings = {
      * The member who changed it last. Null if it was the server or an operator at its command line
      */
     updatedBy: Id | null;
+    /**
+     * False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the token, and a new one answers `unavailable`. Clearing it works
+     */
+    canChange: boolean;
     /**
      * Without a token that can be read, only public repositories are read, with a small rate limit
      */
@@ -7072,7 +7084,7 @@ export type TestModelProviderData = {
          */
         key?: string;
         /**
-         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost
+         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost
          */
         baseUrl?: string;
     };

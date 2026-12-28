@@ -54,7 +54,10 @@ export function useApiQuery<K extends ReadName>(name: K, ...[input, { enabled = 
 
 type AnyPagedName = { [K in ReadName]: ApiOutput<K> extends { items: unknown[]; offset: number } ? K : never }[ReadName]
 // The lists that a screen reads page by page. Add an operation here and below when a screen needs it.
-export type PagedName = Extract<AnyPagedName, "listFindings" | "listBeliefs" | "listJudgments" | "listActivity" | "listTopics" | "listPullRequests">
+export type PagedName = Extract<
+  AnyPagedName,
+  "listFindings" | "listBeliefs" | "listJudgments" | "listActivity" | "listTopics" | "listPullRequests" | "listRepositorySyncs"
+>
 type Page<K extends PagedName> = Extract<ApiOutput<K>, { items: unknown[] }>
 export type ItemOf<K extends PagedName> = Page<K>["items"][number]
 
@@ -65,6 +68,7 @@ const ID_OF: { [K in PagedName]: (item: ItemOf<K>) => string } = {
   listActivity: ({ id }) => id,
   listTopics: ({ id }) => id,
   listPullRequests: ({ repository, number }) => `${repository}#${number}`,
+  listRepositorySyncs: ({ id }) => String(id),
 }
 
 // A row that arrives between two pages moves another one to the next page, so that one comes twice. The first one stays.
