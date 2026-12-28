@@ -8232,6 +8232,10 @@
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
+                          "embeddingModels": [],
                           "credential": {
                             "isSet": true,
                             "isReadable": true
@@ -8246,8 +8250,41 @@
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "acme-embed",
+                              "dimensions": 1024
+                            }
+                          ],
                           "credential": {
                             "isSet": true,
+                            "isReadable": true
+                          }
+                        },
+                        {
+                          "name": "transformers.js",
+                          "label": "On this server",
+                          "origin": "built_in",
+                          "needsKey": false,
+                          "adapter": "transformers",
+                          "baseUrl": null,
+                          "builtInBaseUrl": null,
+                          "canChangeBaseUrl": false,
+                          "modelTypes": [
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "Xenova/multilingual-e5-small",
+                              "dimensions": 384
+                            }
+                          ],
+                          "credential": {
+                            "isSet": false,
                             "isReadable": true
                           }
                         }
@@ -8263,6 +8300,9 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
                           "suggestedModels": [
                             "deepseek-flash"
                           ]
@@ -8277,6 +8317,10 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         },
                         {
@@ -8287,6 +8331,10 @@
                           "baseUrls": [],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         }
                       ],
@@ -8295,10 +8343,16 @@
                         "https://models.example.com/v1"
                       ],
                       "embedding": {
-                        "profile": "local",
-                        "provider": null,
+                        "provider": "transformers.js",
                         "model": "Xenova/multilingual-e5-small",
-                        "problem": null
+                        "dimensions": 384,
+                        "source": "built_in",
+                        "builtIn": {
+                          "provider": "transformers.js",
+                          "model": "Xenova/multilingual-e5-small"
+                        },
+                        "problem": null,
+                        "isIndexed": true
                       },
                       "concurrentCalls": {
                         "value": 4,
@@ -8466,6 +8520,10 @@
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
+                          "embeddingModels": [],
                           "credential": {
                             "isSet": true,
                             "isReadable": true
@@ -8480,6 +8538,39 @@
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "acme-embed",
+                              "dimensions": 1024
+                            }
+                          ],
+                          "credential": {
+                            "isSet": false,
+                            "isReadable": true
+                          }
+                        },
+                        {
+                          "name": "transformers.js",
+                          "label": "On this server",
+                          "origin": "built_in",
+                          "needsKey": false,
+                          "adapter": "transformers",
+                          "baseUrl": null,
+                          "builtInBaseUrl": null,
+                          "canChangeBaseUrl": false,
+                          "modelTypes": [
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "Xenova/multilingual-e5-small",
+                              "dimensions": 384
+                            }
+                          ],
                           "credential": {
                             "isSet": false,
                             "isReadable": true
@@ -8497,6 +8588,9 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
                           "suggestedModels": [
                             "deepseek-flash"
                           ]
@@ -8511,6 +8605,10 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         },
                         {
@@ -8521,6 +8619,10 @@
                           "baseUrls": [],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         }
                       ],
@@ -8529,10 +8631,16 @@
                         "https://models.example.com/v1"
                       ],
                       "embedding": {
-                        "profile": "local",
-                        "provider": null,
+                        "provider": "transformers.js",
                         "model": "Xenova/multilingual-e5-small",
-                        "problem": null
+                        "dimensions": 384,
+                        "source": "built_in",
+                        "builtIn": {
+                          "provider": "transformers.js",
+                          "model": "Xenova/multilingual-e5-small"
+                        },
+                        "problem": null,
+                        "isIndexed": true
                       },
                       "concurrentCalls": {
                         "value": 4,
@@ -8681,6 +8789,10 @@
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
+                          "embeddingModels": [],
                           "credential": {
                             "isSet": true,
                             "isReadable": true
@@ -8695,8 +8807,41 @@
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
                           "canChangeBaseUrl": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "acme-embed",
+                              "dimensions": 1024
+                            }
+                          ],
                           "credential": {
                             "isSet": true,
+                            "isReadable": true
+                          }
+                        },
+                        {
+                          "name": "transformers.js",
+                          "label": "On this server",
+                          "origin": "built_in",
+                          "needsKey": false,
+                          "adapter": "transformers",
+                          "baseUrl": null,
+                          "builtInBaseUrl": null,
+                          "canChangeBaseUrl": false,
+                          "modelTypes": [
+                            "embedding"
+                          ],
+                          "embeddingModels": [
+                            {
+                              "model": "Xenova/multilingual-e5-small",
+                              "dimensions": 384
+                            }
+                          ],
+                          "credential": {
+                            "isSet": false,
                             "isReadable": true
                           }
                         }
@@ -8712,6 +8857,9 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation"
+                          ],
                           "suggestedModels": [
                             "deepseek-flash"
                           ]
@@ -8726,6 +8874,10 @@
                           ],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         },
                         {
@@ -8736,6 +8888,10 @@
                           "baseUrls": [],
                           "needsKey": true,
                           "listsModels": true,
+                          "modelTypes": [
+                            "generation",
+                            "embedding"
+                          ],
                           "suggestedModels": []
                         }
                       ],
@@ -8744,10 +8900,16 @@
                         "https://models.example.com/v1"
                       ],
                       "embedding": {
-                        "profile": "local",
-                        "provider": null,
+                        "provider": "transformers.js",
                         "model": "Xenova/multilingual-e5-small",
-                        "problem": null
+                        "dimensions": 384,
+                        "source": "built_in",
+                        "builtIn": {
+                          "provider": "transformers.js",
+                          "model": "Xenova/multilingual-e5-small"
+                        },
+                        "problem": null,
+                        "isIndexed": true
                       },
                       "concurrentCalls": {
                         "value": 4,
@@ -8781,7 +8943,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Changes the default, the roles, profiles, providers, addresses, keys and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, paid calls are paused, and `resumePaidCalls` starts them",
+        "summary": "Changes the default, the roles, profiles, providers, addresses, keys, the embedding and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, or the search a paid one before that, paid calls are paused, and `resumePaidCalls` starts them",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -8966,6 +9128,10 @@
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
+                      "embeddingModels": [],
                       "credential": {
                         "isSet": true,
                         "isReadable": true
@@ -8980,8 +9146,41 @@
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "acme-embed",
+                          "dimensions": 1024
+                        }
+                      ],
                       "credential": {
                         "isSet": true,
+                        "isReadable": true
+                      }
+                    },
+                    {
+                      "name": "transformers.js",
+                      "label": "On this server",
+                      "origin": "built_in",
+                      "needsKey": false,
+                      "adapter": "transformers",
+                      "baseUrl": null,
+                      "builtInBaseUrl": null,
+                      "canChangeBaseUrl": false,
+                      "modelTypes": [
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "Xenova/multilingual-e5-small",
+                          "dimensions": 384
+                        }
+                      ],
+                      "credential": {
+                        "isSet": false,
                         "isReadable": true
                       }
                     }
@@ -8997,6 +9196,9 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
                       "suggestedModels": [
                         "deepseek-flash"
                       ]
@@ -9011,6 +9213,10 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     },
                     {
@@ -9021,6 +9227,10 @@
                       "baseUrls": [],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     }
                   ],
@@ -9029,10 +9239,16 @@
                     "https://models.example.com/v1"
                   ],
                   "embedding": {
-                    "profile": "local",
-                    "provider": null,
+                    "provider": "transformers.js",
                     "model": "Xenova/multilingual-e5-small",
-                    "problem": null
+                    "dimensions": 384,
+                    "source": "built_in",
+                    "builtIn": {
+                      "provider": "transformers.js",
+                      "model": "Xenova/multilingual-e5-small"
+                    },
+                    "problem": null,
+                    "isIndexed": true
                   },
                   "concurrentCalls": {
                     "value": 4,
@@ -9378,6 +9594,10 @@
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
+                      "embeddingModels": [],
                       "credential": {
                         "isSet": true,
                         "isReadable": true
@@ -9392,6 +9612,39 @@
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "acme-embed",
+                          "dimensions": 1024
+                        }
+                      ],
+                      "credential": {
+                        "isSet": false,
+                        "isReadable": true
+                      }
+                    },
+                    {
+                      "name": "transformers.js",
+                      "label": "On this server",
+                      "origin": "built_in",
+                      "needsKey": false,
+                      "adapter": "transformers",
+                      "baseUrl": null,
+                      "builtInBaseUrl": null,
+                      "canChangeBaseUrl": false,
+                      "modelTypes": [
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "Xenova/multilingual-e5-small",
+                          "dimensions": 384
+                        }
+                      ],
                       "credential": {
                         "isSet": false,
                         "isReadable": true
@@ -9409,6 +9662,9 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
                       "suggestedModels": [
                         "deepseek-flash"
                       ]
@@ -9423,6 +9679,10 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     },
                     {
@@ -9433,6 +9693,10 @@
                       "baseUrls": [],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     }
                   ],
@@ -9441,10 +9705,16 @@
                     "https://models.example.com/v1"
                   ],
                   "embedding": {
-                    "profile": "local",
-                    "provider": null,
+                    "provider": "transformers.js",
                     "model": "Xenova/multilingual-e5-small",
-                    "problem": null
+                    "dimensions": 384,
+                    "source": "built_in",
+                    "builtIn": {
+                      "provider": "transformers.js",
+                      "model": "Xenova/multilingual-e5-small"
+                    },
+                    "problem": null,
+                    "isIndexed": true
                   },
                   "concurrentCalls": {
                     "value": 4,
@@ -9829,7 +10099,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices",
+        "summary": "Brings back what came with this version, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices. If another embedding was chosen, the index is built anew",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -9854,7 +10124,7 @@
                   },
                   "keepKeys": {
                     "default": false,
-                    "description": "Confirms that a stored key may be sent to the address in models.yaml. Only needed if the address of a provider changes with it",
+                    "description": "Confirms that a stored key may be sent to the built-in address. Only needed if the address of a provider changes with it",
                     "type": "boolean"
                   }
                 },
@@ -10010,6 +10280,10 @@
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
+                      "embeddingModels": [],
                       "credential": {
                         "isSet": true,
                         "isReadable": true
@@ -10024,8 +10298,41 @@
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
                       "canChangeBaseUrl": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "acme-embed",
+                          "dimensions": 1024
+                        }
+                      ],
                       "credential": {
                         "isSet": true,
+                        "isReadable": true
+                      }
+                    },
+                    {
+                      "name": "transformers.js",
+                      "label": "On this server",
+                      "origin": "built_in",
+                      "needsKey": false,
+                      "adapter": "transformers",
+                      "baseUrl": null,
+                      "builtInBaseUrl": null,
+                      "canChangeBaseUrl": false,
+                      "modelTypes": [
+                        "embedding"
+                      ],
+                      "embeddingModels": [
+                        {
+                          "model": "Xenova/multilingual-e5-small",
+                          "dimensions": 384
+                        }
+                      ],
+                      "credential": {
+                        "isSet": false,
                         "isReadable": true
                       }
                     }
@@ -10041,6 +10348,9 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation"
+                      ],
                       "suggestedModels": [
                         "deepseek-flash"
                       ]
@@ -10055,6 +10365,10 @@
                       ],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     },
                     {
@@ -10065,6 +10379,10 @@
                       "baseUrls": [],
                       "needsKey": true,
                       "listsModels": true,
+                      "modelTypes": [
+                        "generation",
+                        "embedding"
+                      ],
                       "suggestedModels": []
                     }
                   ],
@@ -10073,10 +10391,16 @@
                     "https://models.example.com/v1"
                   ],
                   "embedding": {
-                    "profile": "local",
-                    "provider": null,
+                    "provider": "transformers.js",
                     "model": "Xenova/multilingual-e5-small",
-                    "problem": null
+                    "dimensions": 384,
+                    "source": "built_in",
+                    "builtIn": {
+                      "provider": "transformers.js",
+                      "model": "Xenova/multilingual-e5-small"
+                    },
+                    "problem": null,
+                    "isIndexed": true
                   },
                   "concurrentCalls": {
                     "value": 4,
@@ -30883,7 +31207,7 @@
             "type": "boolean"
           },
           "generation": {
-            "description": "The default profile. Null brings the value of models.yaml back",
+            "description": "The default profile. Null brings the built-in value back",
             "anyOf": [
               {
                 "type": "string",
@@ -30941,7 +31265,7 @@
                       "maxLength": 200
                     },
                     "model": {
-                      "description": "As the provider names it. Null brings the value of models.yaml back",
+                      "description": "As the provider names it. Null brings the built-in value back",
                       "anyOf": [
                         {
                           "type": "string",
@@ -30954,7 +31278,7 @@
                       ]
                     },
                     "maxRequestBytes": {
-                      "description": "Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown",
+                      "description": "Null brings the built-in value back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown",
                       "anyOf": [
                         {
                           "type": "integer",
@@ -31012,7 +31336,7 @@
                       "maxLength": 200
                     },
                     "baseUrl": {
-                      "description": "One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back, or the default of the kind for an added provider",
+                      "description": "One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the built-in value back, or the default of the kind for an added provider",
                       "anyOf": [
                         {
                           "type": "string",
@@ -31037,6 +31361,42 @@
               ]
             }
           },
+          "embedding": {
+            "description": "The model behind the search. Null brings the built-in value back. Another one gets a new index in the background, and the earlier index answers until it is ready. At a provider that charges, this pays for the text of every Belief once, and later for each new Belief and each search",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "One of `providers` with the type `embedding`, also one that the same change adds"
+                  },
+                  "model": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "As the provider names it"
+                  },
+                  "dimensions": {
+                    "description": "The length of its vectors. Only needed for a model that `embeddingModels` does not name. With a wrong number the index is not built, and the earlier one stays",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 16000
+                  }
+                },
+                "required": [
+                  "provider",
+                  "model"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "credentials": {
             "description": "By the name of the provider. `setModelCredential` does the same for one",
             "type": "object",
@@ -31050,7 +31410,7 @@
             }
           },
           "concurrentCalls": {
-            "description": "Null brings the value of models.yaml back",
+            "description": "Null brings the built-in value back",
             "anyOf": [
               {
                 "type": "integer",
@@ -37407,7 +37767,7 @@
                 "$ref": "#/components/schemas/Text"
               },
               "builtIn": {
-                "description": "The default in models.yaml",
+                "description": "The default of this version",
                 "$ref": "#/components/schemas/Text"
               }
             },
@@ -37468,27 +37828,47 @@
             "items": {
               "$ref": "#/components/schemas/Text"
             },
-            "description": "The addresses that any provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind"
+            "description": "The addresses that any provider can have: the built-in ones and those in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind"
           },
           "embedding": {
             "type": "object",
             "properties": {
-              "profile": {
-                "$ref": "#/components/schemas/Text"
-              },
               "provider": {
-                "anyOf": [
-                  {
-                    "$ref": "#/components/schemas/Text"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Null if the model runs on the server itself. Then it needs no key and costs nothing"
+                "description": "One of `providers` with the type `embedding`",
+                "$ref": "#/components/schemas/Text"
               },
               "model": {
                 "$ref": "#/components/schemas/Text"
+              },
+              "dimensions": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "The length of its vectors"
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "assigned",
+                  "built_in"
+                ],
+                "description": "`assigned`: an Admin chose it. `built_in`: nobody did"
+              },
+              "builtIn": {
+                "type": "object",
+                "properties": {
+                  "provider": {
+                    "$ref": "#/components/schemas/Text"
+                  },
+                  "model": {
+                    "$ref": "#/components/schemas/Text"
+                  }
+                },
+                "required": [
+                  "provider",
+                  "model"
+                ],
+                "additionalProperties": false
               },
               "problem": {
                 "anyOf": [
@@ -37505,16 +37885,26 @@
                   }
                 ],
                 "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works"
+              },
+              "isIndexed": {
+                "description": "Whether the search index was built with this model. False while that is under way or cannot go on, and then the earlier index answers. Null if the index cannot be read now",
+                "type": [
+                  "boolean",
+                  "null"
+                ]
               }
             },
             "required": [
-              "profile",
               "provider",
               "model",
-              "problem"
+              "dimensions",
+              "source",
+              "builtIn",
+              "problem",
+              "isIndexed"
             ],
             "additionalProperties": false,
-            "description": "The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare"
+            "description": "The model behind the search"
           },
           "concurrentCalls": {
             "type": "object",
@@ -37580,7 +37970,7 @@
               "built_in",
               "default"
             ],
-            "description": "Why this one. `assigned`: an Admin assigned it. `built_in`: models.yaml assigns it. `default`: nobody did, so it follows the default profile"
+            "description": "Why this one. `assigned`: an Admin assigned it. `built_in`: this version assigns it. `default`: nobody did, so it follows the default profile"
           },
           "provider": {
             "anyOf": [
@@ -37658,7 +38048,7 @@
               "changed",
               "added"
             ],
-            "description": "`built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it"
+            "description": "`built_in`: as it came. `changed`: it came with this version, and an Admin changed a value. `added`: an Admin added it"
           },
           "provider": {
             "$ref": "#/components/schemas/Text"
@@ -37724,7 +38114,7 @@
                 "type": "null"
               }
             ],
-            "description": "The values in models.yaml. Null for an added profile"
+            "description": "The values that it came with. Null for an added profile"
           },
           "usedBy": {
             "type": "array",
@@ -37771,18 +38161,33 @@
               "built_in",
               "added"
             ],
-            "description": "`built_in`: from models.yaml. It cannot be removed, but its key can be cleared. `added`: an Admin added it"
+            "description": "`built_in`: it came with this version. It cannot be removed, but its key can be cleared. `added`: an Admin added it"
           },
           "adapter": {
-            "description": "The kind. One of `providerKinds`, or `openai-compatible` for the provider of a remote embedding",
+            "description": "The kind. One of `providerKinds`, or `transformers` for this server itself",
             "$ref": "#/components/schemas/Text"
           },
           "baseUrl": {
-            "$ref": "#/components/schemas/Text"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for this server itself. It has no address and no key, and its models cost nothing"
           },
           "builtInBaseUrl": {
-            "description": "The address in models.yaml. Of an added provider the one that it has",
-            "$ref": "#/components/schemas/Text"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The address that it came with. Of an added provider the one that it has"
           },
           "needsKey": {
             "type": "boolean",
@@ -37790,7 +38195,40 @@
           },
           "canChangeBaseUrl": {
             "type": "boolean",
-            "description": "False for the provider of the embedding"
+            "description": "False for this server itself. If the embedding uses the provider, another address builds the index anew"
+          },
+          "modelTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "generation",
+                "embedding"
+              ]
+            },
+            "description": "What its models do. `generation`: they write text, for the roles. `embedding`: they make vectors, for the search"
+          },
+          "embeddingModels": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "$ref": "#/components/schemas/Text"
+                },
+                "dimensions": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "model",
+                "dimensions"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The embedding models that this version knows. This server can run no other one. At any other provider an Admin can name another one with its `dimensions`"
           },
           "credential": {
             "$ref": "#/components/schemas/SecretState"
@@ -37805,6 +38243,8 @@
           "builtInBaseUrl",
           "needsKey",
           "canChangeBaseUrl",
+          "modelTypes",
+          "embeddingModels",
           "credential"
         ],
         "additionalProperties": false
@@ -37856,12 +38296,23 @@
             "type": "boolean",
             "description": "Whether `listProviderModels` can ask it. If not, a name has to be typed"
           },
+          "modelTypes": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "generation",
+                "embedding"
+              ]
+            },
+            "description": "What its models do. `generation`: they write text, for the roles. `embedding`: they make vectors, for the search"
+          },
           "suggestedModels": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Text"
             },
-            "description": "Models that this version knows something about. Any other name can be used too"
+            "description": "Models of the type `generation` that this version knows something about. Any other name can be used too"
           }
         },
         "required": [
@@ -37872,6 +38323,7 @@
           "baseUrls",
           "needsKey",
           "listsModels",
+          "modelTypes",
           "suggestedModels"
         ],
         "additionalProperties": false

@@ -68,7 +68,7 @@ async function start({ github = new FakeGitHub([]), settings = SETTINGS } = {}) 
   const open = async (used = settings) => {
     const app = await compose(
       { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings: used, modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
+      { identity: SIMULATED_IDENTITY, log: (event, fields) => void events.push({ event, fields }), clock: time.clock, settings: used, modelDefaults: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")), encoder: encoderA(), github },
     )
     ends.push(async () => {
       await app.investigations.runtime.stop()

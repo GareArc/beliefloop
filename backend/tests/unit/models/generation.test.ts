@@ -7,7 +7,7 @@ import { ScriptedModel } from "../../doubles/model"
 import { accepted, CHARGED, completion, execution, fakeVendor, LOOKUP, models, request, SECRET, slow, status, USAGE } from "./support"
 
 const vendor = fakeVendor()
-const { generation } = models(vendor.url, { roles: "{ investigator: expert }" })
+const { generation } = models(vendor.url, { roles: { investigator: "expert" } })
 const ADAPTERS = [
   ["deepseek", generation(ActorKind.Dream)],
   ["openai-compatible", generation(ActorKind.Investigator)],
@@ -340,7 +340,7 @@ describe("limits", () => {
   })
 
   test("a profile without tool calling rejects tools before any call, and still answers without them", async () => {
-    const plain = models(vendor.url, { roles: "{ investigator: expert }", extra: ", tools: false" }).generation(ActorKind.Investigator)
+    const plain = models(vendor.url, { roles: { investigator: "expert" }, extra: { tools: false } }).generation(ActorKind.Investigator)
     const { context, trace } = execution()
     await expect(plain.generate(withTools, context)).rejects.toMatchObject({ code: OperationErrorCode.UnsupportedCapability })
     expect(trace.events).toEqual([])

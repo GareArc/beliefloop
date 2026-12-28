@@ -1,6 +1,6 @@
 import { beforeEach, expect, mock, test } from "bun:test"
 import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
-import { createLocalEmbedding } from "../../../src/infrastructure/models/embedding"
+import { createLocalEmbedding } from "../../../src/infrastructure/models/local-embedding"
 import { execution, OUTSIDE_RUN } from "./support"
 
 // SIMULATED pipeline. `bun run smoke:embedding` runs the real weights.
@@ -30,7 +30,7 @@ beforeEach(() => {
 })
 
 const create = (maxRequestBytes = 1_000) =>
-  createLocalEmbedding({ name: "local", adapter: "transformers", model: "Xenova/multilingual-e5-small", maxRequestBytes })
+  createLocalEmbedding({ name: "embedding", adapter: "transformers", provider: "transformers.js", baseUrl: null, keyEnv: null, dimensions: DIMENSIONS, model: "Xenova/multilingual-e5-small", maxRequestBytes })
 
 test("declares the space its vectors live in", () => {
   expect(create().space).toEqual({
@@ -63,7 +63,7 @@ test("loads the pinned model once, with its console output off, and embeds one p
       callId: ended()[0].callId,
       operation: "model.embed",
       input: { texts: ["a", "b"] },
-      model: { model: "transformers.js/Xenova/multilingual-e5-small", profile: "local", attempt: 1, purpose: null },
+      model: { model: "transformers.js/Xenova/multilingual-e5-small", profile: "embedding", attempt: 1, purpose: null },
     },
   ])
   expect(ended()).toEqual([

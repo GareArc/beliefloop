@@ -97,14 +97,14 @@ export function changeFor(settings: ModelSettings, provider: string, model: stri
   const known = same[0]
   const name =
     known?.name ?? freeName(slugOf(model), [...settings.profiles.map(profile => profile.name), ...settings.unusableProfiles.map(profile => profile.name)])
-  // Naming the model again reads its price and limits anew. What models.yaml brings stays untouched.
-  // Reading sources needs large requests. The server derives their size from the context, but not at a provider of models.yaml.
+  // Naming the model again reads its price and limits anew. What is built in stays untouched.
+  // Reading sources needs large requests. The server derives their size from the context, but not at a built-in provider.
   const reading = settings.profiles.find(each => each.usedBy.includes(ModelRole.Provider))?.maxRequestBytes
   const isDerived = settings.providers.some(each => each.name === provider && each.origin === "added")
   const maxRequestBytes = known || isDerived || !rolesOf(settings, use).includes(ModelRole.Provider) ? undefined : reading
   const profile =
     known?.origin === "built_in" ? undefined : { ...(!known && { provider }), model, ...(maxRequestBytes && { maxRequestBytes }), ...(limits && { limits }) }
-  // The default does not reach a task to which models.yaml gives a model, so this one is named as well.
+  // The default does not reach a task with a built-in model, so this one is named as well.
   // One that has the model already keeps its profile, because that can hold other settings.
   const hasIt = (role: ModelSettings["roles"][number]) => role.provider === provider && role.model === model
   const roles = use.kind === "some" ? use.roles : settings.roles.filter(role => role.source === "built_in" && !hasIt(role)).map(({ role }) => role)
@@ -117,12 +117,28 @@ export function changeFor(settings: ModelSettings, provider: string, model: stri
   }
 }
 
-// Null if nothing keeps the provider. Otherwise the tasks that use one of its models.
+// The tasks that use one of its models.
 export function usersOf(settings: ModelSettings, provider: string): ModelRole[] {
   return settings.roles.filter(role => role.provider === provider).map(({ role }) => role)
 }
 export const isDefaultAt = (settings: ModelSettings, provider: string) =>
   settings.profiles.some(profile => profile.name === settings.generation.profile && profile.provider === provider)
+
+export const isSearchAt = (settings: ModelSettings, provider: string) => settings.embedding.provider === provider
+
+// Those that can serve the search now. One without its key would only leave the index behind.
+export const searchProviders = (settings: ModelSettings) =>
+  settings.providers.filter(
+    ({ modelTypes, needsKey, credential }) => modelTypes.includes("embedding") && (!needsKey || (credential.isSet && credential.isReadable)),
+  )
+
+// Null as long as something is missing. The built-in model is stored as no choice, so a later version can bring another one.
+export function searchChangeFor({ embedding: { builtIn }, providers }: ModelSettings, provider: string, model: string, dimensions: string): ModelChange | null {
+  if (!model) return null
+  if (provider === builtIn.provider && model === builtIn.model) return { embedding: null }
+  if (providers.find(({ name }) => name === provider)?.embeddingModels.some(known => known.model === model)) return { embedding: { provider, model } }
+  return /^[1-9]\d{0,4}$/.test(dimensions) ? { embedding: { provider, model, dimensions: Number(dimensions) } } : null
+}
 
 // Removes the provider with the models that nobody uses.
 export function removalOf(settings: ModelSettings, provider: string): ModelChange {

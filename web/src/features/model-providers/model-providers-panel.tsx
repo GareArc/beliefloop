@@ -10,7 +10,17 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { AddProviderDialog } from "@/features/model-providers/add-provider-dialog"
 import { ChooseModelDialog, ModelFacts } from "@/features/model-providers/choose-model-dialog"
-import { isDefaultAt, isWaitingForStart, NOTICE_LABELS, PROBLEM_LABELS, removalOf, ROLE_LABELS, usersOf } from "@/features/model-providers/model-choice"
+import { ChooseSearchModelDialog } from "@/features/model-providers/choose-search-model-dialog"
+import {
+  isDefaultAt,
+  isSearchAt,
+  isWaitingForStart,
+  NOTICE_LABELS,
+  PROBLEM_LABELS,
+  removalOf,
+  ROLE_LABELS,
+  usersOf,
+} from "@/features/model-providers/model-choice"
 import { Note, OutcomeNote } from "@/features/model-providers/outcome-note"
 import { useUiStore } from "@/store/ui"
 
@@ -60,6 +70,7 @@ export function ModelProvidersPanel() {
       </Section>
 
       <Roles settings={settings} />
+      <Search settings={settings} />
 
       {isAdding && (
         <AddProviderDialog
@@ -169,7 +180,10 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
 
   const { name, label, credential: stored } = provider
   const users = usersOf(settings, name)
-  const isInUse = users.length > 0 || isDefaultAt(settings, name)
+  const isSearch = isSearchAt(settings, name)
+  const isInUse = users.length > 0 || isDefaultAt(settings, name) || isSearch
+  // This server itself, which has no address and no key.
+  const isServer = provider.baseUrl === null
   const isReady = stored.isSet && stored.isReadable ? true : !provider.needsKey && !stored.isSet
   // Two profiles can hold one model, with other settings.
   const profiles = uniqueBy(
@@ -215,26 +229,30 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
               {stored.isSet ? (stored.isReadable ? "Key stored" : "Key unreadable") : provider.needsKey ? "No key" : "No key needed"}
             </Badge>
           </p>
-          <p className="truncate font-mono text-[11px] text-muted-foreground">{provider.baseUrl}</p>
+          <p className="truncate font-mono text-[11px] text-muted-foreground">{provider.baseUrl ?? "Runs here and costs nothing"}</p>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={test.isPending || !isReady}
-            onClick={() => test.mutate({ params: { provider: name }, body: {} }, { onSuccess: setCheck })}
-          >
-            {test.isPending && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
-            Test connection
-          </Button>
-          {settings.canChange && (
+          {!isServer && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={test.isPending || !isReady}
+              onClick={() => test.mutate({ params: { provider: name }, body: {} }, { onSuccess: setCheck })}
+            >
+              {test.isPending && <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />}
+              Test connection
+            </Button>
+          )}
+          {settings.canChange && !isServer && (
             <>
               <Button variant="outline" size="sm" onClick={() => setEditing(!isEditing)} aria-expanded={isEditing}>
                 {stored.isSet ? "Replace key" : "Set key"}
               </Button>
-              <Button variant="outline" size="sm" disabled={!isReady} onClick={onChooseModel}>
-                Choose model
-              </Button>
+              {provider.modelTypes.includes("generation") && (
+                <Button variant="outline" size="sm" disabled={!isReady} onClick={onChooseModel}>
+                  Choose model
+                </Button>
+              )}
               {provider.origin === "added" && !isInUse ? (
                 <Button variant="ghost" size="sm" onClick={() => setAsking("remove")}>
                   Remove
@@ -283,7 +301,7 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
         </Note>
       )}
 
-      {profiles.length > 0 && (
+      {(profiles.length > 0 || isSearch) && (
         <ul className="space-y-1.5">
           {profiles.map(profile => (
             <li key={profile.name} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
@@ -291,6 +309,12 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
               <ProfileFacts settings={settings} name={profile.name} />
             </li>
           ))}
+          {isSearch && (
+            <li className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              <span className="font-mono text-foreground">{settings.embedding.model}</span>
+              <Badge variant="outline">For the search</Badge>
+            </li>
+          )}
         </ul>
       )}
 
@@ -302,7 +326,7 @@ function ProviderRow({ settings, provider, onChooseModel }: { settings: ModelSet
           asking === "remove"
             ? "Its key, its prices and its models are removed from BeliefLoop. What was recorded about earlier calls stays."
             : isInUse
-              ? "The tasks that use it stop until a key is stored again. A key in the environment does not take its place."
+              ? "What uses it stops until a key is stored again. A key in the environment does not take its place."
               : "Nothing uses this provider at the moment."
         }
         confirmLabel={asking === "remove" ? "Remove" : "Clear key"}
@@ -369,7 +393,7 @@ function Roles({ settings }: { settings: ModelSettings }) {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={INHERITED}>
-                {source === "assigned" ? "No model of its own" : `${source === "built_in" ? "From models.yaml" : "Default"}: ${labelOf(profile)}`}
+                {source === "assigned" ? "No model of its own" : `${source === "built_in" ? "Built in" : "Default"}: ${labelOf(profile)}`}
               </SelectItem>
               {items}
             </SelectContent>
@@ -388,6 +412,43 @@ function Roles({ settings }: { settings: ModelSettings }) {
           ))}
         </div>
       )}
+    </Section>
+  )
+}
+
+// The model that finds Beliefs by their meaning. It needs no model of a task, and another one needs a new index.
+function Search({ settings }: { settings: ModelSettings }) {
+  const [isChoosing, setChoosing] = useState(false)
+  const { provider, model, source, problem, isIndexed } = settings.embedding
+  const label = settings.providers.find(({ name }) => name === provider)?.label ?? provider
+  return (
+    <Section
+      title="Search"
+      description="The model that finds Beliefs by their meaning."
+      action={
+        settings.canChange && (
+          <Button variant="outline" size="sm" onClick={() => setChoosing(true)}>
+            Change…
+          </Button>
+        )
+      }
+    >
+      <div data-search="" className="space-y-1.5 px-4 py-3">
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="font-mono text-xs text-foreground">{model}</span>
+          <span className="text-xs text-muted-foreground">
+            {label}
+            {source === "built_in" && " · built in"}
+          </span>
+          {isIndexed && <Badge variant="success">Index is ready</Badge>}
+        </p>
+        {problem ? (
+          <Hint isProblem>{PROBLEM_LABELS[problem]}. The earlier index stays, and a search may compare words only</Hint>
+        ) : (
+          isIndexed === false && <Hint>The index for this model is not ready yet. The search uses the earlier one until then</Hint>
+        )}
+      </div>
+      {isChoosing && <ChooseSearchModelDialog settings={settings} onClose={() => setChoosing(false)} />}
     </Section>
   )
 }

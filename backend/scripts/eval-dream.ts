@@ -10,7 +10,7 @@ import { mkdir, readdir } from "node:fs/promises"
 import { parseArgs } from "node:util"
 import type { EmbeddingModel } from "@beliefloop/contracts"
 import { compose } from "../src/composition"
-import { createModels, parseModelConfig } from "../src/infrastructure/models"
+import { createModels, DEFAULT_MODELS } from "../src/infrastructure/models"
 import { breakDownUsage } from "../src/modules/trace"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { type DreamCase, DreamCases, DreamExpectations, type DreamRun, judge, maintain } from "./dream-case"
@@ -31,7 +31,7 @@ else if (positionals[0] !== "score") throw new Error("Use run or score")
 await score()
 
 async function run() {
-  const models = createModels(parseModelConfig(await Bun.file(new URL("../models.yaml", import.meta.url)).text()), process.env)
+  const models = createModels(DEFAULT_MODELS, process.env)
   if (models.missingSecrets.length > 0) {
     console.error(`PENDING: no live call was made. Set ${models.missingSecrets.join(", ")}.`)
     process.exit(2)

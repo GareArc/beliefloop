@@ -1,7 +1,7 @@
 import { afterAll } from "bun:test"
 import { z } from "zod"
 import { ActorKind, type ModelMessage, TraceEventName } from "@beliefloop/contracts"
-import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
+import { createModels, type ModelDefaults } from "../../../src/infrastructure/models"
 import { SimulatedTrace, simulatedExecution } from "../../doubles/execution"
 
 export const SECRET = "sk-fake-9f3a-do-not-leak"
@@ -62,21 +62,18 @@ export const slow = (ms: number, reply: Reply): Reply => async request => {
   return reply(request)
 }
 
-export const models = (url: string, { roles = "{}", concurrentCalls = 4, environment = ENVIRONMENT as object, extra = "", standardExtra = "" } = {}) =>
-  createModels(
-    parseModelConfig(`
-profiles:
-  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${url}", keyEnv: STANDARD_KEY ${standardExtra} }
-  expert: { adapter: openai-compatible, provider: acme, baseUrl: "${url}", model: expert-1, keyEnv: EXPERT_KEY ${extra} }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-  remote: { adapter: openai-compatible, provider: acme, baseUrl: "${url}", model: embed-1, dimensions: 2, keyEnv: EMBED_KEY }
-generation: standard
-embedding: remote
-roles: ${roles}
-concurrentCalls: ${concurrentCalls}
-`),
-    environment as Record<string, string>,
-  )
+type Options = Pick<ModelDefaults, "roles" | "concurrentCalls"> & { extra?: Partial<ModelDefaults["profiles"][string]> }
+export const defaultsAt = (baseUrl: string, { roles = {}, concurrentCalls = 4, extra }: Options = {}): ModelDefaults => ({
+  profiles: {
+    standard: { adapter: "deepseek", model: "deepseek-flash", baseUrl, keyEnv: "STANDARD_KEY" },
+    expert: { adapter: "openai-compatible", provider: "acme", baseUrl, model: "expert-1", keyEnv: "EXPERT_KEY", ...extra },
+  },
+  generation: "standard",
+  embedding: { adapter: "openai-compatible", provider: "acme", baseUrl, model: "embed-1", dimensions: 2, keyEnv: "EMBED_KEY" },
+  roles,
+  concurrentCalls,
+})
+export const models = (url: string, { environment = ENVIRONMENT, ...options }: Options & { environment?: Record<string, string | undefined> } = {}) => createModels(defaultsAt(url, options), environment)
 
 export const request = {
   instructions: "Answer in JSON",

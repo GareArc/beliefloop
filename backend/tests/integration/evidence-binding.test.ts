@@ -17,6 +17,7 @@ import { conclude, discuss, TWO_DEFAULTS } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 import { SIMULATED_IDENTITY } from "../identity"
+import type { ModelDefaults } from "../../src/infrastructure/models"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
@@ -84,8 +85,8 @@ let first: Ticket
 let later: Ticket
 const refs = {} as Record<"rule" | "change" | "mobile" | "answer", BeliefRef>
 
-const open = (modelConfig: string, encoder: Pick<EmbeddingModel, "space" | "embed"> = encoderA()) =>
-  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelConfig, encoder, github: new FakeGitHub([]) })
+const open = (modelDefaults: ModelDefaults, encoder: Pick<EmbeddingModel, "space" | "embed"> = encoderA()) =>
+  compose({ databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 }, { identity: SIMULATED_IDENTITY, log: () => {}, clock, modelDefaults, encoder, github: new FakeGitHub([]) })
 
 async function get<T>(from: Application, path: string): Promise<T> {
   const response = await from.api.request(path)
@@ -214,7 +215,7 @@ test("everything reads the same after a restart with every model disabled, and w
   const refuse = async (): Promise<never> => {
     throw new Error("Every model is disabled")
   }
-  const replay = await open(simulatedModels("http://127.0.0.1:9/v1").replace(SIMULATED_KEY, "NO_SUCH_KEY"), { space: encoderA().space, embed: refuse })
+  const replay = await open(simulatedModels("http://127.0.0.1:9/v1", "NO_SUCH_KEY"), { space: encoderA().space, embed: refuse })
   try {
     expect(replay.models.missingSecrets).toEqual(["NO_SUCH_KEY"])
     expect(await read(replay)).toBe(before)

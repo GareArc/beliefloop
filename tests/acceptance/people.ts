@@ -11,7 +11,7 @@ export const ACCEPTANCE = {
   settingsKey: "acceptance-settings-key-of-32-characters",
   // The simulated services accept these and no other ones.
   modelKeys: ["simulated-key", "simulated-second-key", "simulated-router-key"],
-  // The provider lists both. The first one stands in models.yaml.
+  // The provider lists both. The first one is built in.
   models: ["deepseek-flash", "deepseek-other"],
   // At another vendor, which takes the last key only.
   routedModel: "example/small-1.5",

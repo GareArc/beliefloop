@@ -16,7 +16,7 @@ describe("remote embedding (against a simulated vendor)", () => {
     const result = await embedding.embed(["a", "b"], context)
     expect(result).toEqual({ vectors: [[0.6, 0.8], [0, 1]], usage })
     expect(embedding.space).toEqual({
-      backend: "acme",
+      backend: expect.stringMatching(/^acme@[0-9a-f]{12}$/),
       model: "embed-1",
       modelRevision: null,
       dimensions: 2,
@@ -26,7 +26,7 @@ describe("remote embedding (against a simulated vendor)", () => {
     })
     expect(started()[0]).toMatchObject({ operation: "model.embed", input: { texts: ["a", "b"] } })
     expect(started()[0].input).toEqual({ texts: ["a", "b"] })
-    expect(started()[0].model).toEqual({ model: "acme/embed-1", profile: "remote", attempt: 1, purpose: null })
+    expect(started()[0].model).toEqual({ model: "acme/embed-1", profile: "embedding", attempt: 1, purpose: null })
     expect(ended()[0]).toMatchObject({ output: { count: 2, dimensions: 2 }, failure: null, model: { model: "acme/embed-1", usage } })
     expect(context.allowance.remaining()).toEqual({ tokens: 15_000 - 7, modelCalls: 6 })
   })
@@ -66,19 +66,55 @@ describe("remote embedding (against a simulated vendor)", () => {
     const { context, trace, ended } = execution()
     vendor.reply(status(503), status(401, { error: { message: `Bearer ${SECRET}` } }, { "x-key": SECRET }))
     const error = await embedding.embed(["a"], context).catch((failure: unknown) => failure)
-    expect(error).toMatchObject({ code: OperationErrorCode.Misconfigured, profile: { profile: "remote", provider: "acme", model: "embed-1" } })
+    expect(error).toMatchObject({ code: OperationErrorCode.Misconfigured, profile: { profile: "embedding", provider: "acme", model: "embed-1" } })
     expect(ended()).toHaveLength(2)
     expect(Bun.inspect(error) + JSON.stringify(trace.events)).not.toContain(SECRET)
   })
 
-  test("sends nothing for no texts, too many texts or too much text", async () => {
+  test("sends nothing for no texts or too much text", async () => {
     const before = vendor.received.length
     expect(await embedding.embed([], OUTSIDE_RUN)).toEqual({ vectors: [], usage: null })
-    for (const texts of [new Array<string>(2049).fill("a"), ["a".repeat(300_000)]]) {
+    // Also if only the last call would be too large, so nobody pays for the others.
+    for (const texts of [["a".repeat(300_000)], [...new Array<string>(32).fill("a"), "a".repeat(300_000)]]) {
       await expect(embedding.embed(texts, OUTSIDE_RUN)).rejects.toMatchObject({ code: OperationErrorCode.InvalidInput })
     }
     expect(vendor.received).toHaveLength(before)
   })
+})
+
+describe("more texts than one call takes", () => {
+  const texts = Array.from({ length: 40 }, (_, index) => `text ${index}`)
+  // Each vector says which text it belongs to.
+  const answer = (usage?: object) => async (received: Request) => {
+    const { input } = (await received.json()) as { input: string[] }
+    return Response.json({ data: input.map((text, index) => ({ index, embedding: [1, Number(text.split(" ")[1])] })), usage })
+  }
+
+  test("go in several, which each count and stay in order", async () => {
+    const { context, started } = execution()
+    const before = vendor.received.length
+    vendor.reply(answer({ prompt_tokens: 32, total_tokens: 32 }), answer({ prompt_tokens: 8, total_tokens: 8 }))
+    const { vectors, usage } = await embedding.embed(texts, context)
+    expect(vendor.received.slice(before).map(({ body }) => body.input.length)).toEqual([32, 8])
+    expect(vectors.map(([one, other]) => Math.round(other! / one!))).toEqual(texts.map((_, index) => index))
+    expect(usage).toEqual({ inputTokens: 40, cachedInputTokens: null, outputTokens: 0, reasoningTokens: null, totalTokens: 40 })
+    expect(started()).toHaveLength(2)
+    expect(context.allowance.remaining()).toEqual({ tokens: 15_000 - 40, modelCalls: 5 })
+  })
+
+  test("have an unknown usage as soon as one call does not say it", async () => {
+    vendor.reply(answer({ prompt_tokens: 32, total_tokens: 32 }), answer())
+    expect((await embedding.embed(texts, OUTSIDE_RUN)).usage).toBeNull()
+  })
+})
+
+test("another address is another space, because nobody knows whether the same model answers there", () => {
+  const other = models("https://other.example.com/v1").embedding
+  expect(other.space).toEqual({ ...embedding.space, backend: expect.any(String) })
+  expect(other.space.backend).not.toBe(embedding.space.backend)
+  expect(JSON.stringify(other.space)).not.toContain("example.com")
+  // Another spelling of one address is none.
+  expect(models("https://Other.example.com:443/v1/").embedding.space).toEqual(other.space)
 })
 
 describe("the model name that the vendor reports", () => {

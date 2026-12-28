@@ -1,61 +1,32 @@
-import { z } from "zod"
-import { RunKind, Text } from "@beliefloop/contracts"
+import type { RunKind } from "@beliefloop/contracts"
 import { ConfigurationError, EndpointUrl } from "../../shared/config"
-import { LOCAL_MODELS, type LocalModelName } from "./local-models"
-import { ModelLimits, type ProviderDefinition, officialAddresses, type ProviderDefinitions } from "./providers"
+import { type ModelLimits, type ProviderDefinition, officialAddresses, type ProviderDefinitions } from "./providers"
 
 export const DEFAULT_MAX_REQUEST_BYTES = 256 * 1024
 const DEFAULT_CONCURRENT_CALLS = 4
 
-// Of an embedding. Those of generation are the providers that the composition root registers.
-export const EmbeddingAdapter = { OpenAICompatible: "openai-compatible", Transformers: "transformers" } as const
-
-const maxRequestBytes = z.int().positive().default(DEFAULT_MAX_REQUEST_BYTES)
-const remote = {
-  model: Text,
-  keyEnv: z.string().regex(/^[A-Z][A-Z0-9_]*$/, "must be the name of an environment variable"),
-  maxRequestBytes,
+// What a deployment starts with, as code. Everything else is a setting. `keyEnv` names the variable that gives the key until
+// the settings hold one.
+type EndpointDefault = { adapter: string; model: string; provider?: string; baseUrl?: string; keyEnv?: string | null; maxRequestBytes?: number }
+export type ProfileDefault = EndpointDefault & Partial<ModelLimits>
+// `dimensions` can be left out for a model that its provider knows.
+export type EmbeddingDefault = EndpointDefault & { dimensions?: number }
+export type ModelDefaults = {
+  profiles: Record<string, ProfileDefault>
+  // The profile of every role that has no other one.
+  generation: string
+  roles?: Partial<Record<RunKind, string>>
+  embedding: EmbeddingDefault
+  concurrentCalls?: number
 }
+
 // `provider` tells endpoints apart that serve a model under the same name, in usage and in vector spaces.
-const ProviderName = z.string().regex(/^[a-z][a-z0-9-]*$/, "must be a short lowercase name")
-
-// models.yaml can say what a model can do. What it leaves out is taken from the definition of the provider.
-const { tools, contextLength, maxOutputTokens, structuredOutput } = ModelLimits.shape
-const limits = { tools: tools.default(null), contextLength: contextLength.default(null), maxOutputTokens: maxOutputTokens.default(null), structuredOutput: structuredOutput.default(null) }
-const generationOf = ({ id, defaultName, defaultBaseUrl, needsKey }: ProviderDefinition) =>
-  z.strictObject({
-    ...remote,
-    ...limits,
-    // Null if the provider needs no key and models.yaml names none.
-    keyEnv: needsKey ? remote.keyEnv : remote.keyEnv.nullable().default(null),
-    adapter: z.literal(id),
-    provider: defaultName === null ? ProviderName : ProviderName.default(defaultName),
-    baseUrl: defaultBaseUrl === null ? EndpointUrl : EndpointUrl.default(defaultBaseUrl),
-  })
-type GenerationSchema = ReturnType<typeof generationOf>
-const generationSchema = (definitions: ProviderDefinitions) => z.discriminatedUnion("adapter", [...definitions.values()].map(generationOf) as [GenerationSchema])
-const EmbeddingProfile = z.discriminatedUnion("adapter", [
-  z.strictObject({ ...remote, adapter: z.literal(EmbeddingAdapter.OpenAICompatible), provider: ProviderName, baseUrl: EndpointUrl, dimensions: z.int().positive() }),
-  z.strictObject({
-    adapter: z.literal(EmbeddingAdapter.Transformers),
-    model: z.enum(Object.keys(LOCAL_MODELS) as LocalModelName[]),
-    maxRequestBytes,
-  }),
-])
-
-const Selection = z.strictObject({
-  profiles: z.record(z.string(), z.unknown()),
-  generation: Text,
-  embedding: Text,
-  roles: z.partialRecord(z.enum(RunKind), Text).default({}),
-  concurrentCalls: z.int().positive().default(DEFAULT_CONCURRENT_CALLS),
-})
-
-type Named<T> = T & { name: string }
-export type GenerationProfile = Named<Omit<z.infer<GenerationSchema>, "keyEnv">> & { keyEnv: string | null }
-export type EmbeddingProfile = Named<z.infer<typeof EmbeddingProfile>>
-export type RemoteEmbeddingProfile = Extract<EmbeddingProfile, { adapter: typeof EmbeddingAdapter.OpenAICompatible }>
-export type LocalEmbeddingProfile = Extract<EmbeddingProfile, { adapter: typeof EmbeddingAdapter.Transformers }>
+type Endpoint = { name: string; adapter: string; provider: string; model: string; keyEnv: string | null; maxRequestBytes: number }
+export type GenerationProfile = Endpoint & ModelLimits & { baseUrl: string }
+// `baseUrl` is null for a model that runs on this server.
+export type EmbeddingProfile = Endpoint & { baseUrl: string | null; dimensions: number }
+// There is one embedding at a time, so it needs no name of its own.
+export const EMBEDDING_PROFILE = "embedding"
 
 export type ModelConfig = {
   generation: GenerationProfile
@@ -66,109 +37,91 @@ export type ModelConfig = {
 
 // What is known about the model of a profile: what `profile` says itself, then what the definition says about this model, then
 // what holds for all models of the provider. The rest stays null, which keeps nobody from trying.
-export function completed(profile: GenerationProfile, definitions: ProviderDefinitions): GenerationProfile {
-  const { knownModels, capabilities } = definitions.get(profile.adapter)!
+export function completed(profile: Omit<GenerationProfile, keyof ModelLimits> & Partial<ModelLimits>, definitions: ProviderDefinitions): GenerationProfile {
+  const { knownModels, capabilities } = definitions.get(profile.adapter)!.generation!
   const known = knownModels.find(({ id }) => id === profile.model)
-  const limit = <K extends keyof ModelLimits>(name: K): ModelLimits[K] => (profile as ModelLimits)[name] ?? known?.[name] ?? (capabilities as Partial<ModelLimits>)[name] ?? null
+  const limit = <K extends keyof ModelLimits>(name: K): ModelLimits[K] => profile[name] ?? known?.[name] ?? (capabilities as Partial<ModelLimits>)[name] ?? (null as ModelLimits[K])
   return { ...profile, tools: limit("tools"), contextLength: limit("contextLength"), maxOutputTokens: limit("maxOutputTokens"), structuredOutput: limit("structuredOutput") }
 }
 
-const readSelection = (yaml: string) => parse(Selection, "models", parseYaml(yaml))
+// One endpoint with one credential, or this server itself. That one has no address and no key.
+export type ModelProvider = { name: string; label: string; adapter: string; baseUrl: string | null; needsKey: boolean; variables: string[] }
 
-// Validates the selected profiles only. Diagnostics name the setting and the rule it broke, never its value.
-export function parseModelConfig(yaml: string, definitions: ProviderDefinitions): ModelConfig {
-  const Generation = generationSchema(definitions)
-  const selection = readSelection(yaml)
-  const select = <T extends object>(schema: z.ZodType<T>, purpose: string, name: string): Named<T> => {
-    if (!Object.hasOwn(selection.profiles, name)) {
-      throw new ConfigurationError(`Invalid model configuration: ${purpose} selects the unknown profile "${name}"`)
-    }
-    return { ...parse(schema, `${purpose} profile "${name}"`, selection.profiles[name]), name }
-  }
-  const generationFor = (purpose: string, name: string) => completed(select(Generation, purpose, name), definitions)
-  const roles = Object.entries(selection.roles).map(([role, name]) => [role, generationFor(role, name)])
-  return {
-    generation: generationFor("generation", selection.generation),
-    embedding: select(EmbeddingProfile, "embedding", selection.embedding),
-    roles: Object.fromEntries(roles),
-    concurrentCalls: selection.concurrentCalls,
-  }
-}
-
-// One endpoint with one credential.
-export type ModelProvider = { name: string; label: string; adapter: string; baseUrl: string; needsKey: boolean; variables: string[] }
-
-// Everything that models.yaml offers: what applies unless somebody changed it, and what an Admin can choose from.
+// What applies unless somebody changed it, and what an Admin can choose from.
 export type ModelCatalog = {
   definitions: ProviderDefinitions
   config: ModelConfig
   profiles: ReadonlyMap<string, GenerationProfile>
   providers: ReadonlyMap<string, ModelProvider>
-  // Profiles that nothing selects and that could not be selected, with the rule that they break.
-  unusable: { name: string; problem: string }[]
 }
 
 // Two spellings of one address are the same: the case of the host, a default port and a slash at the end do not count.
 export const addressOf = (url: string) => (URL.canParse(url) ? new URL(url).href : url).replace(/\/+$/, "")
 
-// The only addresses that a key or a prompt may go to: those in models.yaml, and what the operator approved beside them.
+// The only addresses that a key or a prompt may go to: the built-in ones, and what the operator approved beside them.
 // Everything else is refused, also localhost and private networks. Each entry is one address with its path, not a pattern.
 // The one addition is the address of a vendor itself, for a provider of that kind alone.
 export type EndpointPolicy = { addresses: string[]; isApproved(url: string, adapter?: string): boolean }
 export function createEndpointPolicy({ providers, definitions }: Pick<ModelCatalog, "providers" | "definitions">, approved: string[] = []): EndpointPolicy {
-  // Shown as models.yaml spells them, so that a client finds the present address among them.
-  const addresses = new Map([...approved, ...[...providers.values()].map(({ baseUrl }) => baseUrl)].map(url => [addressOf(url), url]))
+  // Shown as the defaults spell them, so that a client finds the present address among them.
+  const builtIn = [...providers.values()].flatMap(({ baseUrl }) => (baseUrl === null ? [] : [baseUrl]))
+  const addresses = new Map([...approved, ...builtIn].map(url => [addressOf(url), url]))
   return { addresses: [...addresses.values()].toSorted(), isApproved: (url, adapter = "") => addresses.has(addressOf(url)) || isOfficial(url, definitions.get(adapter)) }
 }
 
 const isOfficial = (url: string, definition: ProviderDefinition | undefined) => definition !== undefined && officialAddresses(definition).some(address => addressOf(address) === addressOf(url))
 
-// A name of a provider stands for one address, because its credential is sent there and nowhere else.
-export function parseModelCatalog(yaml: string, definitions: ProviderDefinitions): ModelCatalog {
-  const config = parseModelConfig(yaml, definitions)
-  const Generation = generationSchema(definitions)
-  const profiles = new Map<string, GenerationProfile>()
+// Diagnostics name the setting and the rule it broke, never its value.
+const broken = (subject: string, problem: string) => new ConfigurationError(`Invalid model defaults: ${subject}: ${problem}`)
+
+export function createModelCatalog({ profiles: given, generation, roles = {}, embedding, concurrentCalls = DEFAULT_CONCURRENT_CALLS }: ModelDefaults, definitions: ProviderDefinitions): ModelCatalog {
   const providers = new Map<string, ModelProvider>()
-  const unusable: ModelCatalog["unusable"] = []
 
-  function register(profile: GenerationProfile | RemoteEmbeddingProfile): string | null {
-    const { provider: name, adapter, keyEnv, baseUrl } = profile
-    const known = providers.get(name)
-    if (!known) providers.set(name, { name, label: name, adapter, baseUrl, needsKey: definitions.get(adapter)?.needsKey ?? true, variables: keyEnv === null ? [] : [keyEnv] })
-    else if (known.adapter !== adapter || addressOf(known.baseUrl) !== addressOf(baseUrl)) return `profile "${profile.name}": its provider "${name}" already stands for another endpoint. Give it a name of its own`
-    else if (keyEnv !== null && !known.variables.includes(keyEnv)) known.variables.push(keyEnv)
-    return null
+  // A name of a provider stands for one address, because its credential is sent there and nowhere else.
+  function endpointOf(name: string, type: "generation" | "embedding", { adapter, model, provider: named, baseUrl: address, keyEnv = null, maxRequestBytes = DEFAULT_MAX_REQUEST_BYTES }: EndpointDefault) {
+    const definition = definitions.get(adapter)
+    if (!definition?.[type]) throw broken(name, `this version has no adapter "${adapter}" for this type of model`)
+    const provider = named ?? definition.defaultName
+    const baseUrl = definition.isLocal ? null : (address ?? definition.defaultBaseUrl)
+    if (provider === null) throw broken(name, "it names no provider")
+    if (!definition.isLocal && !EndpointUrl.safeParse(baseUrl).success) throw broken(name, "its baseUrl is no address without credentials and a query")
+    const known = providers.get(provider)
+    if (!known) providers.set(provider, { name: provider, label: provider === definition.defaultName ? definition.label : provider, adapter, baseUrl, needsKey: definition.needsKey, variables: [] })
+    else if (known.adapter !== adapter || addressOf(known.baseUrl ?? "") !== addressOf(baseUrl ?? "")) throw broken(name, `its provider "${provider}" already stands for another endpoint. Give it a name of its own`)
+    const { variables } = providers.get(provider)!
+    if (keyEnv !== null && !variables.includes(keyEnv)) variables.push(keyEnv)
+    return { name, adapter, provider, model, baseUrl, keyEnv, maxRequestBytes }
   }
 
-  const selected = [config.generation, ...Object.values(config.roles), ...(config.embedding.adapter === EmbeddingAdapter.OpenAICompatible ? [config.embedding] : [])]
-  for (const profile of selected) {
-    const problem = register(profile)
-    if (problem) throw new ConfigurationError(`Invalid model configuration: ${problem}`)
-    if (profile !== config.embedding) profiles.set(profile.name, profile as GenerationProfile)
+  const profiles = new Map(Object.entries(given).map(([name, { tools, contextLength, maxOutputTokens, structuredOutput, ...endpoint }]) => {
+    const { baseUrl, ...rest } = endpointOf(name, "generation", endpoint)
+    return [name, completed({ ...rest, baseUrl: baseUrl!, tools, contextLength, maxOutputTokens, structuredOutput }, definitions)] as const
+  }))
+  const profileOf = (purpose: string, name: string) => {
+    const profile = profiles.get(name)
+    if (!profile) throw broken(purpose, `there is no profile "${name}"`)
+    return profile
   }
-  for (const [name, value] of Object.entries(readSelection(yaml).profiles)) {
-    if (profiles.has(name) || name === config.embedding.name || EmbeddingProfile.safeParse(value).success) continue
-    const parsed = Generation.safeParse(value)
-    const profile = parsed.data && completed({ ...parsed.data, name }, definitions)
-    const problem = profile ? register(profile) : problemsOf(parsed.error!)
-    if (problem) unusable.push({ name, problem })
-    else profiles.set(name, profile!)
+  const { dimensions, ...rest } = embedding
+  const endpoint = endpointOf(EMBEDDING_PROFILE, "embedding", rest)
+  const length = dimensions ?? dimensionsOf(definitions.get(endpoint.adapter)!, endpoint.model)
+  if (length === null) throw broken(EMBEDDING_PROFILE, "it does not say how many dimensions the model has")
+  // What runs on this server needs no setup, so it can always be chosen.
+  for (const { id, label, defaultName, isLocal } of definitions.values()) {
+    if (isLocal && defaultName !== null && !providers.has(defaultName)) providers.set(defaultName, { name: defaultName, label, adapter: id, baseUrl: null, needsKey: false, variables: [] })
   }
-  return { definitions, config, profiles, providers, unusable }
+  return {
+    definitions,
+    profiles,
+    providers,
+    config: {
+      generation: profileOf("generation", generation),
+      embedding: { ...endpoint, dimensions: length },
+      roles: Object.fromEntries(Object.entries(roles).map(([role, name]) => [role, profileOf(role, name)])),
+      concurrentCalls,
+    },
+  }
 }
 
-function parseYaml(yaml: string): unknown {
-  try {
-    return Bun.YAML.parse(yaml)
-  } catch {
-    throw new ConfigurationError("Invalid model configuration: it is not valid YAML")
-  }
-}
-
-function parse<T>(schema: z.ZodType<T>, subject: string, value: unknown): T {
-  const parsed = schema.safeParse(value)
-  if (parsed.success) return parsed.data
-  throw new ConfigurationError(`Invalid model configuration: ${subject}: ${problemsOf(parsed.error)}`)
-}
-
-const problemsOf = ({ issues }: z.ZodError) => issues.map(({ path, message }) => [path.join("."), message].filter(Boolean).join(" ")).join("; ")
+// Null if nobody but an Admin can say it.
+export const dimensionsOf = ({ embedding }: ProviderDefinition, model: string): number | null => embedding?.knownModels.find(({ id }) => id === model)?.dimensions ?? null

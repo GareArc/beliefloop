@@ -88,9 +88,7 @@ export const openRouter = openAICompatibleProvider({
   label: "OpenRouter",
   defaultName: "openrouter",
   defaultBaseUrl: "https://openrouter.ai/api/v1",
-  // Without this it would drop what a vendor behind it does not support, such as the schema. It names no other model to go on
-  // with, so none answers in place of the chosen one.
-  adjust: body => ({ ...body, provider: { require_parameters: true } }),
+  embedding: { knownModels: [{ id: "openai/text-embedding-3-small", dimensions: 1_536 }] },
   models: MODELS,
   key: {
     path: "/key",
@@ -99,9 +97,14 @@ export const openRouter = openAICompatibleProvider({
       return data ? { canPay: data.data.limit_remaining == null ? null : data.data.limit_remaining > 0 } : null
     },
   },
-  // In US dollars. With the key of a vendor that the account brought, the vendor charges beside it, so this is not the cost.
-  readCost(raw) {
-    const { data } = Cost.safeParse(raw)
-    return data && !data.is_byok ? data.cost : null
+  generation: {
+    // Without this it would drop what a vendor behind it does not support, such as the schema. It names no other model to go on
+    // with, so none answers in place of the chosen one.
+    adjust: body => ({ ...body, provider: { require_parameters: true } }),
+    // In US dollars. With the key of a vendor that the account brought, the vendor charges beside it, so this is not the cost.
+    readCost(raw) {
+      const { data } = Cost.safeParse(raw)
+      return data && !data.is_byok ? data.cost : null
+    },
   },
 })

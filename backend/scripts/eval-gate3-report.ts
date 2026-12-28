@@ -133,7 +133,7 @@ function markdownOf(plan: Plan, repetitions: Repetition[]): string {
 
 **${plan.evidence ?? EVIDENCE[plan.group]}**${plan.hash ? ` Hash of the group: \`${plan.hash}\`.` : ""}
 
-Commit \`${plan.sha}\`${plan.isClean ? "" : " with uncommitted changes"}. Models file \`${plan.modelsHash}\`.
+Commit \`${plan.sha}\`${plan.isClean ? "" : " with uncommitted changes"}. Models \`${plan.modelsHash}\`.
 
 Settings that differ from the defaults of the product: ${Object.entries(plan.changedSettings).map(([name, { default: standard, used }]) => `\`${name}\` ${standard} → ${used}`).join(", ") || "none"}. Providers use the same model through a profile of their own, so that every state of a repetition gets the same extraction.
 

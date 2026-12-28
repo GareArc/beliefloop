@@ -37,7 +37,7 @@ import {
 } from "./calls"
 import { BYTES_PER_TOKEN, type GenerationProfile, type ModelSettings } from "../../modules/models"
 import type { ProviderRegistry } from "./providers"
-import type { GenerationProvider, SdkModel } from "./providers/provider"
+import type { GenerationPart, SdkModel } from "./providers/provider"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
 type Answer<T> = { type: "output"; output: T } | { type: "tool_calls"; message: AssistantMessage }
@@ -87,8 +87,8 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, p
     return { value, usage: charge.usage, trace: ended! }
   }
 
-  function providerOf({ adapter }: GenerationProfile): GenerationProvider {
-    const provider = providers.get(adapter)
+  function providerOf({ adapter }: GenerationProfile): GenerationPart {
+    const provider = providers.get(adapter)?.generation
     // The catalog was read with the same registry, so this is a mistake of whoever wired them.
     if (!provider) throw new Error(`No model provider is registered as "${adapter}"`)
     return provider
@@ -113,7 +113,7 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, p
   }
 }
 
-function reportedBy({ readUsage, readCost }: GenerationProvider, raw: unknown): ReportedUsage {
+function reportedBy({ readUsage, readCost }: GenerationPart, raw: unknown): ReportedUsage {
   const cost = readCost?.(raw) ?? null
   // A vendor can write anything there. What is no amount is unknown.
   return { usage: readUsage(raw), ...(cost !== null && Number.isFinite(cost) && cost >= 0 && { reportedCost: cost }) }

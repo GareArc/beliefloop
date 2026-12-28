@@ -1,71 +1,54 @@
 import { describe, expect, test } from "bun:test"
 import { ActorKind, OperationErrorCode } from "@beliefloop/contracts"
-import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
+import { createModelCatalog, createModels, DEFAULT_MODELS, LOCAL_EMBEDDING, type ModelDefaults } from "../../../src/infrastructure/models"
 import { ConfigurationError } from "../../../src/shared/config"
-import { accepted, ENVIRONMENT, execution, fakeVendor, models, request, SECRET } from "./support"
+import { accepted, execution, fakeVendor, models, request, SECRET } from "./support"
 
 const vendor = fakeVendor()
-const VALID = {
-  profiles: {
-    standard: { adapter: "deepseek", model: "m", keyEnv: "STANDARD_KEY" },
-    local: { adapter: "transformers", model: "Xenova/multilingual-e5-small" },
-  } as Record<string, unknown>,
-  generation: "standard",
-  embedding: "local",
-}
+const standard = { adapter: "deepseek", model: "m", keyEnv: "STANDARD_KEY" }
+const VALID: ModelDefaults = { profiles: { standard }, generation: "standard", embedding: LOCAL_EMBEDDING }
 const remote = { adapter: "openai-compatible", provider: "acme", baseUrl: "https://models.test/v1", model: "m", keyEnv: "KEY" }
+const withStandard = (profile: ModelDefaults["profiles"][string]) => ({ ...VALID, profiles: { standard: profile } })
 
-function diagnostic(config: object | string): string {
+function diagnostic(defaults: ModelDefaults): string {
   try {
-    parseModelConfig(typeof config === "string" ? config : JSON.stringify(config))
+    createModelCatalog(defaults)
   } catch (error) {
     expect(error).toBeInstanceOf(ConfigurationError)
     return (error as Error).message
   }
-  throw new Error("Expected the configuration to be rejected")
+  throw new Error("Expected the defaults to be rejected")
 }
-const withStandard = (profile: unknown) => ({ ...VALID, profiles: { ...VALID.profiles, standard: profile } })
 
-describe("configuration", () => {
-  test("the committed models.yaml is valid and reports its missing key by name", async () => {
-    const config = parseModelConfig(await Bun.file(new URL("../../../models.yaml", import.meta.url)).text())
-    expect(createModels(config, {}).missingSecrets).toEqual(["DEEPSEEK_API_KEY"])
+describe("the defaults", () => {
+  test("those of this version need one key for the roles, and none for the search", () => {
+    expect(createModels(DEFAULT_MODELS, {}).missingSecrets).toEqual(["DEEPSEEK_API_KEY"])
+    expect(createModelCatalog(DEFAULT_MODELS).config.embedding).toMatchObject({ provider: "transformers.js", baseUrl: null, keyEnv: null, dimensions: 384 })
   })
 
-  test.each([
-    ["unknown profile", { ...VALID, generation: "nope" }, 'unknown profile "nope"'],
-    ["inherited property as a profile", { ...VALID, generation: "constructor" }, "unknown profile"],
-    ["unknown adapter", withStandard({ adapter: "magic", model: "m" }), "adapter"],
-    ["embedding adapter for generation", { ...VALID, generation: "local" }, "adapter"],
-    ["generation adapter for embedding", { ...VALID, embedding: "standard" }, "adapter"],
-    ["unknown local model", { ...VALID, profiles: { ...VALID.profiles, local: { adapter: "transformers", model: "x" } } }, "model"],
-    ["a key in place of its variable", withStandard({ adapter: "deepseek", model: "m", keyEnv: SECRET }), "keyEnv"],
-    ["an inline key", withStandard({ adapter: "deepseek", model: "m", keyEnv: "K", apiKey: SECRET }), "apiKey"],
+  test.each<[string, ModelDefaults, string]>([
+    ["an unknown profile", { ...VALID, generation: "nope" }, 'no profile "nope"'],
+    ["an inherited property as a profile", { ...VALID, generation: "constructor" }, "no profile"],
+    ["an unknown profile for a role", { ...VALID, roles: { dream: "nope" } }, "dream"],
+    ["an unknown adapter", withStandard({ ...standard, adapter: "magic" }), 'no adapter "magic"'],
+    ["a provider of embeddings for a role", withStandard(LOCAL_EMBEDDING), "no adapter"],
+    ["a provider of text for the embedding", { ...VALID, embedding: standard }, "no adapter"],
+    ["an unknown local model", { ...VALID, embedding: { ...LOCAL_EMBEDDING, model: "x" } }, "dimensions"],
+    ["a remote embedding without dimensions", { ...VALID, embedding: remote }, "dimensions"],
     ["credentials in the URL", withStandard({ ...remote, baseUrl: `https://me:${SECRET}@models.test` }), "baseUrl"],
     ["a token in the query", withStandard({ ...remote, baseUrl: `https://models.test?key=${SECRET}` }), "baseUrl"],
     ["no provider name", withStandard({ ...remote, provider: undefined }), "provider"],
-    ["remote embedding without dimensions", { ...VALID, embedding: "remote", profiles: { ...VALID.profiles, remote } }, "dimensions"],
-    ["unknown role", { ...VALID, roles: { oracle: "standard" } }, "oracle"],
-    ["no concurrency", { ...VALID, concurrentCalls: 0 }, "concurrentCalls"],
-    ["broken YAML", `profiles: { a: "${SECRET}`, "YAML"],
-    ["empty file", "", "models"],
-  ])("rejects %s", (_, config, expected) => {
-    const message = diagnostic(config)
+  ])("%s is refused", (_, defaults, expected) => {
+    const message = diagnostic(defaults)
     expect(message).toContain(expected)
     expect(message).not.toContain(SECRET)
-  })
-
-  test("a profile that nothing selects is neither validated nor needs its key", () => {
-    const profiles = { ...VALID.profiles, unused: { adapter: "magic" }, spare: remote }
-    const { missingSecrets } = createModels(parseModelConfig(JSON.stringify({ ...VALID, profiles })), ENVIRONMENT)
-    expect(missingSecrets).toEqual([])
   })
 })
 
 describe("selection", () => {
   test("overriding only Investigator leaves the other roles and the embedding alone", async () => {
     const plain = models(vendor.url)
-    const overridden = models(vendor.url, { roles: "{ investigator: expert }" })
+    const overridden = models(vendor.url, { roles: { investigator: "expert" } })
     expect(overridden.embedding.space).toEqual(plain.embedding.space)
     for (const role of Object.values(ActorKind)) {
       const { context, started, ended } = execution()
@@ -80,7 +63,7 @@ describe("selection", () => {
 
   test.each([undefined, "", " "])("a missing selected secret (%p) fails its capability and nothing else", async value => {
     const environment = { STANDARD_KEY: SECRET, EXPERT_KEY: value }
-    const bound = models(vendor.url, { roles: "{ investigator: expert }", environment })
+    const bound = models(vendor.url, { roles: { investigator: "expert" }, environment })
     expect(bound.missingSecrets).toEqual(["EXPERT_KEY", "EMBED_KEY"])
     const calls = vendor.received.length
     const { context, trace } = execution()

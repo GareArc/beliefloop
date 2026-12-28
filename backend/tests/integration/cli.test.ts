@@ -15,6 +15,7 @@ import { createStoredCore } from "./canonical"
 import type { ProcessOptions } from "./dispatch-process"
 import { spawnApp } from "./spawn-app"
 import { createMigratedDatabase, SIGN_IN_ENVIRONMENT } from "./support"
+import { LOCAL_EMBEDDING } from "../../src/infrastructure/models"
 
 // Nobody calls this. It tells `bun test --changed` what the process depends on, which a type alone does not.
 export const spawned = () => import("./dispatch-process")
@@ -118,7 +119,7 @@ test("an invalid model configuration stops the start before the database is touc
     host: "127.0.0.1",
     port: 0,
   }
-  const started = compose(config, { log: () => {}, modelConfig: "generation: missing" })
+  const started = compose(config, { log: () => {}, modelDefaults: { profiles: {}, generation: "missing", embedding: LOCAL_EMBEDDING } })
   await expect(started).rejects.toBeInstanceOf(ConfigurationError)
 })
 

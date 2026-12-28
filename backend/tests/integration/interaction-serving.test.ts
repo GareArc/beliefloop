@@ -21,7 +21,7 @@ async function start(databaseUrl: string, now = Date.UTC(2026, 3, 1)) {
   }
   const app = await compose(
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), host: "127.0.0.1", port: 0 },
-    { log, clock: new ControlledClock(now), modelConfig: simulatedModels(vendor.url) },
+    { log, clock: new ControlledClock(now), modelDefaults: simulatedModels(vendor.url) },
   )
   // Watch before the step that causes it.
   const nextOutcome = () => {

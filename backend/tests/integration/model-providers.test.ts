@@ -1,5 +1,5 @@
 // Providers that an Admin adds in the settings, over HTTP on the composed application and PostgreSQL. SIMULATED: OpenRouter, a
-// server of our own and the vendor in models.yaml, all on localhost. No request leaves this machine.
+// server of our own and the built-in vendor, all on localhost. No request leaves this machine.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, ModelPurpose } from "@beliefloop/contracts"
 import { type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, type ProviderModels, SIMULATED_MEMBER_HEADER, type SystemStatus, WAITING_FOR_START } from "@beliefloop/contracts/http"
@@ -13,6 +13,7 @@ import { OPENROUTER_MODELS } from "../openrouter-models"
 import { request } from "../unit/models/support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { LOCAL_EMBEDDING, type ModelDefaults } from "../../src/infrastructure/models"
 
 setDefaultTimeout(60_000)
 
@@ -53,15 +54,12 @@ const builtIn = startServer(({ body }) => answered(body.model))
 const SERVERS = [openRouter, local, builtIn]
 const [ROUTER_URL, LOCAL_URL] = [`${openRouter.url}/api/v1`, `${local.url}/v1`]
 
-const MODELS = `
-profiles:
-  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${builtIn.url}", keyEnv: PROVIDERS_TEST_KEY }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: standard
-embedding: local
-`
-const VECTORS = `  vectors: { adapter: openai-compatible, provider: vectors, model: vectors-1, dimensions: 384, baseUrl: "${LOCAL_URL}", keyEnv: PROVIDERS_TEST_VECTORS }`
-const REMOTE_EMBEDDING = MODELS.replace("generation:", `${VECTORS}\ngeneration:`).replace("embedding: local", "embedding: vectors")
+const MODELS: ModelDefaults = {
+  profiles: { standard: { adapter: "deepseek", model: "deepseek-flash", baseUrl: builtIn.url, keyEnv: "PROVIDERS_TEST_KEY" } },
+  generation: "standard",
+  embedding: LOCAL_EMBEDDING,
+}
+const REMOTE_EMBEDDING: ModelDefaults = { ...MODELS, embedding: { adapter: "openai-compatible", provider: "vectors", model: "vectors-1", dimensions: 384, baseUrl: LOCAL_URL, keyEnv: "PROVIDERS_TEST_VECTORS" } }
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
 let open: Application[] = []
@@ -77,10 +75,10 @@ afterEach(async () => {
   await database.drop()
 })
 
-async function start(modelConfig = MODELS) {
+async function start(modelDefaults = MODELS) {
   const app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey: "simulated-settings-key-of-32-characters", modelEndpoints: [ROUTER_URL, LOCAL_URL], host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: (...entry) => void told.push(JSON.stringify(entry)), clock, github: new FakeGitHub([]), encoder: encoderA(), modelConfig, backgroundWork: "full" },
+    { identity: SIMULATED_IDENTITY, log: (...entry) => void told.push(JSON.stringify(entry)), clock, github: new FakeGitHub([]), encoder: encoderA(), modelDefaults, backgroundWork: "full" },
   )
   open.push(app)
   async function send(method: string, path: string, body?: object) {
@@ -270,7 +268,7 @@ test("a provider goes with its key and its prices, not while a profile uses it, 
   await process.resume()
   expect(await process.send("PATCH", PATH, { expectedVersion: before.version, providers: { openrouter: null } })).toMatchObject({ status: 400, body: { error: { message: expect.stringContaining('"main" still uses') } } })
   const after = await process.update(before.version, { providers: { openrouter: null }, profiles: { main: null }, roles: { dream: null } })
-  expect(after.providers.map(({ name }) => name)).toEqual(["deepseek"])
+  expect(after.providers.map(({ name }) => name)).toEqual(["deepseek", "transformers.js"])
   expect((await process.app.modelSettings.current()).credentialOf("openrouter")).toBeNull()
   await process.ask()
   expect([builtIn.paid().length, openRouter.paid().length]).toEqual([1, 0])

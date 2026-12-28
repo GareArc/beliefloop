@@ -160,6 +160,8 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 - A change applies to the next sign-in, model call, reading of GitHub or scheduled work. There is no restart and nothing to wait for.
 - A test of a provider, of GitHub or of the client at Google stores nothing. Offer it before saving.
 - Replacing the sign-in takes two steps: `prepareSignInSettings`, then navigate to `/api/auth/google/activation`. Everybody uses the present one until the Admin came back.
+- `embedding` of `getModelSettings` is the model behind the search. `isIndexed` is false while its index is built or cannot be built, and the earlier index answers. Say before a change that the index is built anew, and that a provider can charge for it.
+- One of the `providers` is the server itself: its `baseUrl` is null, and it has no key, no test and no list. Offer a provider only for the `modelTypes` that it has, and leave out a type that you do not know.
 - `getModelSettings` has five roles: `provider`, `investigator`, `skeptic`, `dream` and `assistant`. The assistant only reads. In `getModelUsage` the `estimatedCostUsd` of a local model is 0, and null means unknown.
 
 **Pause.** `pausePaidCalls` and `resumePaidCalls`. `getStatus` tells every member with the reason `paused`, and people go on working meanwhile. `getRuntime` and `listTasks` are for Admins. `listTasks` never lists or counts a private review.
@@ -208,7 +210,7 @@ For Admins. Every area works alike, and [api.md](api.md) has the forms.
 
 ### Models
 
-`ModelProvidersPanel` in `web/src/features/model-providers/` holds the whole way: add a provider, test, choose a model, activate, start paid work. It needs no props and fits any page for Admins. `ModelsPage` is only its frame at `/settings/models`, until a page with all settings has it as its section. Then that section renders the panel, and `models-page.tsx` with its route and its menu entry goes. Prices, addresses, profiles and the number of concurrent calls are not part of it.
+`ModelProvidersPanel` in `web/src/features/model-providers/` holds the whole way: add a provider, test, choose a model, activate, start paid work, and choose the model for the search. It needs no props and fits any page for Admins. `ModelsPage` is only its frame at `/settings/models`, until a page with all settings has it as its section. Then that section renders the panel, and `models-page.tsx` with its route and its menu entry goes. Prices, addresses, profiles and the number of concurrent calls are not part of it.
 
 To check it, with `bun run dev:fixtures` and `pnpm dev`:
 

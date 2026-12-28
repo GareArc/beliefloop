@@ -274,7 +274,7 @@ async function combinations() {
   const opened = await open()
   const { app, seeds, stored, named } = opened
   const store = createProjectionStore(app.memoryStorage.database)
-  const encoder = app.models.embedding
+  const encoder = await app.models.embeddings.now()
   const broken: EmbeddingModel = {
     space: encoder.space,
     embed: () => Promise.reject(new OperationError(OperationErrorCode.Unavailable, "Simulated outage of the embedding model")),

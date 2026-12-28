@@ -5,7 +5,7 @@ import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEv
 import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type ProviderModels, type SystemStatus, WAITING_FOR_START } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
 import type { CompositionOptions } from "../../src/composition/options"
-import { createProviderRegistry, PROVIDERS } from "../../src/infrastructure/models"
+import { createProviderRegistry, LOCAL_EMBEDDING, type ModelDefaults, PROVIDERS } from "../../src/infrastructure/models"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { traceEvents } from "../../db/core/schema/trace"
 import { dispatches } from "../../db/core/schema/dispatch"
@@ -55,19 +55,19 @@ function startVendor(...keys: string[]) {
 }
 const deepseek = startVendor(ENV_KEY, NEW_KEY)
 const acme = startVendor(ACME_KEY)
-// Runs at an address that models.yaml does not have. Without an approval nothing may reach it.
+// Runs at an address that nothing here comes with. Without an approval nothing may reach it.
 const custom = startVendor(ENV_KEY, NEW_KEY)
 
 const VARIABLES = ["MODELS_TEST_KEY", "MODELS_TEST_ACME_KEY"] as const
-const MODELS = `
-profiles:
-  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${deepseek.url}", keyEnv: ${VARIABLES[0]} }
-  expert: { adapter: openai-compatible, provider: acme, model: acme-medium, baseUrl: "${acme.url}", keyEnv: ${VARIABLES[1]} }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: standard
-embedding: local
-concurrentCalls: 2
-`
+const MODELS: ModelDefaults = {
+  profiles: {
+    standard: { adapter: "deepseek", model: "deepseek-flash", baseUrl: deepseek.url, keyEnv: VARIABLES[0] },
+    expert: { adapter: "openai-compatible", provider: "acme", model: "acme-medium", baseUrl: acme.url, keyEnv: VARIABLES[1] },
+  },
+  generation: "standard",
+  embedding: LOCAL_EMBEDDING,
+  concurrentCalls: 2,
+}
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
 let open: Application[] = []
@@ -91,7 +91,7 @@ const clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z"))
 async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own = clock as Clock, modelEndpoints = undefined as string[] | undefined, own: options = {} as Partial<CompositionOptions> } = {}) {
   const app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey, modelEndpoints, host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), clock: own, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: MODELS, backgroundWork: "full", ...options },
+    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), clock: own, github: new FakeGitHub([]), encoder: encoderA(), modelDefaults: MODELS, backgroundWork: "full", ...options },
   )
   open.push(app)
   async function send(method: string, path: string, body?: object, member = "alex") {
@@ -195,7 +195,7 @@ describe("a change of the models", () => {
     const mock = mockProvider({ capabilities: { tools: true } })
     const own = {
       modelProviders: createProviderRegistry([...PROVIDERS.values(), mock.provider]),
-      modelConfig: MODELS.replace("  local:", `  studio: { adapter: mock, provider: studio, model: mock-1, keyEnv: ${VARIABLES[1]} }\n  local:`),
+      modelDefaults: { ...MODELS, profiles: { ...MODELS.profiles, studio: { adapter: "mock", provider: "studio", model: "mock-1", keyEnv: VARIABLES[1] } } },
     }
     const first = await start({ own })
     const changed = await first.update({ expectedVersion: 1, generation: "studio", credentials: { studio: replace("sk-mock") } })
@@ -285,7 +285,7 @@ describe("a change of the models", () => {
     expect((await process.send("PATCH", PATH, { expectedVersion: 2, profiles: { "second-opinion": null } })).status).toBe(400)
     const reset = await process.reset({ expectedVersion: 2 })
     expect(reset.profiles.map(({ name }) => name)).toEqual(["standard", "expert"])
-    expect(reset.providers.map(({ credential }) => credential.isSet)).toEqual([true, true])
+    expect(reset.providers.map(({ name, credential }) => [name, credential.isSet])).toEqual([["deepseek", true], ["acme", true], ["transformers.js", false]])
     expect(roleIn(reset, "skeptic")).toMatchObject({ profile: "standard", source: "default" })
   })
 
@@ -611,7 +611,7 @@ describe("the addresses that a key and a prompt may go to", () => {
     expect([custom.lists, custom.calls, deepseek.lists, deepseek.calls]).toEqual([[], [], [], []])
     const { version, approvedBaseUrls } = await process.read()
     expect([version, approvedBaseUrls]).toEqual([1, [acme.url, deepseek.url].toSorted()])
-    // The addresses in models.yaml need no approval.
+    // The built-in addresses need no approval.
     expect(await process.check("deepseek")).toMatchObject({ outcome: "listed" })
     await process.ask()
     expect(deepseek.calls).toHaveLength(1)
@@ -621,7 +621,7 @@ describe("the addresses that a key and a prompt may go to", () => {
     // Another spelling of the same address.
     const spelled = `${custom.url.replace("http://", "HTTP://")}/`
     const process = await start({ modelEndpoints: [spelled, `${deepseek.url}/`] })
-    // Each address once, and the built-in one as models.yaml spells it.
+    // Each address once, and the built-in one as it is spelled there.
     expect((await process.read()).approvedBaseUrls).toEqual([spelled, acme.url, deepseek.url].toSorted())
     expect(await process.check("deepseek", { key: ENV_KEY, baseUrl: custom.url })).toMatchObject({ outcome: "listed", baseUrl: custom.url })
     // The approval is no confirmation that the stored key may go there.

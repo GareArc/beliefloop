@@ -1,20 +1,14 @@
 import { MockLanguageModelV4 } from "ai/test"
-import type { GenerationProvider } from "../src/infrastructure/models"
+import type { ProviderAdapter } from "../src/infrastructure/models"
 
 export type MockCall = { provider: string; baseUrl: string; apiKey: string | null; model: string }
 
 // SIMULATED. A provider with a protocol of its own, which nothing but this file knows: no HTTP, another form of usage, and a
 // cost that the vendor names. What works with it needs neither a real vendor nor the protocol of OpenAI.
-export function mockProvider(overrides: Partial<GenerationProvider> = {}) {
+export function mockProvider(overrides: Partial<NonNullable<ProviderAdapter["generation"]>> = {}) {
   const calls: MockCall[] = []
   const answers: (() => Promise<string> | string)[] = []
-  const provider: GenerationProvider = {
-    id: "mock",
-    label: "Mock",
-    defaultName: null,
-    defaultBaseUrl: "https://mock.example.com",
-    otherBaseUrls: [],
-    needsKey: true,
+  const generation: NonNullable<ProviderAdapter["generation"]> = {
     knownModels: [],
     capabilities: { tools: false },
     connect: ({ fetch: _, structuredOutput: __, ...call }) =>
@@ -40,5 +34,6 @@ export function mockProvider(overrides: Partial<GenerationProvider> = {}) {
     readCost: raw => (raw as { usd: number }).usd,
     ...overrides,
   }
+  const provider: ProviderAdapter = { id: "mock", label: "Mock", defaultName: null, defaultBaseUrl: "https://mock.example.com", otherBaseUrls: [], needsKey: true, generation }
   return { provider, calls, answers }
 }

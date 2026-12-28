@@ -49,7 +49,7 @@ export type ModelList = {
 export type KeyCheck = { path: string; read(body: unknown): { canPay: boolean | null } | null }
 
 export type ProviderDefinition = {
-  // What `adapter` names, in models.yaml and in the settings.
+  // What `adapter` names, in the defaults and in the settings.
   id: string
   label: string
   // The name of the provider if nobody gives another, and its address. Null if somebody has to say it.
@@ -60,14 +60,24 @@ export type ProviderDefinition = {
   otherBaseUrls: string[]
   // False if an endpoint can work without one. Then no key is sent, and none counts as missing.
   needsKey: boolean
-  // What holds for all of its models.
-  capabilities: Partial<ModelCapabilities>
-  // Models that are known without a list, with what the vendor documents about them. Nothing is limited to them.
-  knownModels: ModelMetadata[]
+  // True if its models run on this server. Then it has no address and no key, costs nothing, is always there, and nobody adds it.
+  isLocal?: boolean
+  // One part for each type of model that it serves. Another type of model is another part here, with a gateway of its own.
+  generation?: {
+    // What holds for all of its models.
+    capabilities: Partial<ModelCapabilities>
+    // Models that are known without a list, with what the vendor documents about them. Nothing is limited to them.
+    knownModels: ModelMetadata[]
+  }
+  // Which models are known with the length of their vectors. For any other one an Admin says it.
+  embedding?: { knownModels: { id: string; dimensions: number }[] }
   // Left out if the vendor has no list. Then a name is typed.
   models?: ModelList
   key?: KeyCheck
 }
+export const MODEL_TYPES = ["generation", "embedding"] as const
+export type ModelType = (typeof MODEL_TYPES)[number]
+export const typesOf = (definition: ProviderDefinition): ModelType[] => MODEL_TYPES.filter(type => definition[type] !== undefined)
 export type ProviderDefinitions = ReadonlyMap<string, ProviderDefinition>
 
 export const officialAddresses = ({ defaultBaseUrl, otherBaseUrls }: ProviderDefinition): string[] => [...(defaultBaseUrl === null ? [] : [defaultBaseUrl]), ...otherBaseUrls]

@@ -67,7 +67,7 @@ test("a Belief is admitted, investigated, asked about, answered and retired, and
         log: () => {},
         clock,
         settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, maintenance: { ...DEFAULT_SETTINGS.maintenance, sample: 0 } },
-        modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")),
+        modelDefaults: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")),
         encoder: encoderA(),
         github: new FakeGitHub([fromScenario("webLimit")]),
       },

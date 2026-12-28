@@ -1,15 +1,14 @@
 // The vendors as the gateway uses them. SIMULATED: they answer on localhost. Nothing here says that a real one works.
 import { describe, expect, test } from "bun:test"
 import { ActorKind, OperationErrorCode } from "@beliefloop/contracts"
-import { createModels, parseModelConfig, PROVIDERS } from "../../../src/infrastructure/models"
+import { createModelCatalog, createModels, LOCAL_EMBEDDING, type ModelDefaults, PROVIDERS } from "../../../src/infrastructure/models"
 import { cannotServe, createEndpointPolicy, UNKNOWN_CAPABILITIES } from "../../../src/modules/models"
-import { parseModelCatalog } from "../../../src/infrastructure/models"
 import { accepted, completion, execution, fakeVendor, LOOKUP, request, status } from "./support"
 
-const LOCAL = "local: { adapter: transformers, model: Xenova/multilingual-e5-small }"
-const configOf = (adapter: string, model: string, url: string, extra = "keyEnv: ONE_KEY") => `{ profiles: { one: { adapter: ${adapter}, provider: one, model: "${model}", baseUrl: "${url}", ${extra} }, ${LOCAL} }, generation: one, embedding: local }`
+type Profile = ModelDefaults["profiles"][string]
+const configOf = (adapter: string, model: string, baseUrl: string, extra: Partial<Profile> = {}): ModelDefaults => ({ profiles: { one: { adapter, provider: "one", model, baseUrl, keyEnv: "ONE_KEY", ...extra } }, generation: "one", embedding: LOCAL_EMBEDDING })
 const KEYS = { ONE_KEY: "sk-one" }
-const gatewayOf = (adapter: string, model: string, url: string, extra?: string) => createModels(parseModelConfig(configOf(adapter, model, url, extra)), KEYS).generation(ActorKind.Dream)
+const gatewayOf = (adapter: string, model: string, url: string, extra?: Partial<Profile>) => createModels(configOf(adapter, model, url, extra), KEYS).generation(ActorKind.Dream)
 
 describe("what each vendor is sent", () => {
   test("OpenAI gets the limit under its present name, the schema and the tools", async () => {
@@ -48,7 +47,7 @@ describe("what each vendor is sent", () => {
   test("a server of our own gets no key if it has none", async () => {
     const vendor = fakeVendor()
     vendor.reply(accepted())
-    await gatewayOf("self-hosted", "qwen3:8b", vendor.url, "tools: true").generate(request, execution().context)
+    await gatewayOf("self-hosted", "qwen3:8b", vendor.url, { keyEnv: null, tools: true }).generate(request, execution().context)
     expect(vendor.received[0]!.headers.get("authorization")).toBeNull()
   })
 
@@ -60,20 +59,20 @@ describe("what each vendor is sent", () => {
 })
 
 describe("the output that is asked for", () => {
-  const ask = async (extra: string, maxOutputTokens: number) => {
+  const ask = async (extra: Partial<Profile>, maxOutputTokens: number) => {
     const vendor = fakeVendor()
     vendor.reply(accepted())
     const { context, started } = execution()
-    await gatewayOf("openai-compatible", "m", vendor.url, `keyEnv: ONE_KEY${extra}`).generate({ ...request, maxOutputTokens }, context)
+    await gatewayOf("openai-compatible", "m", vendor.url, extra).generate({ ...request, maxOutputTokens }, context)
     const sent = vendor.received[0]!.body.max_tokens
     expect(JSON.stringify(started()[0])).toContain(`"maxOutputTokens":${sent}`)
     return sent
   }
   test("is what the role asks for, or what the model can write or has room for", async () => {
-    expect(await ask("", 393_216)).toBe(393_216)
-    expect(await ask(", maxOutputTokens: 8000", 393_216)).toBe(8_000)
-    expect(await ask(", maxOutputTokens: 8000", 500)).toBe(500)
-    const room = await ask(", contextLength: 32000", 393_216)
+    expect(await ask({}, 393_216)).toBe(393_216)
+    expect(await ask({ maxOutputTokens: 8_000 }, 393_216)).toBe(8_000)
+    expect(await ask({ maxOutputTokens: 8_000 }, 500)).toBe(500)
+    const room = await ask({ contextLength: 32_000 }, 393_216)
     expect(room).toBeGreaterThan(31_000)
     expect(room).toBeLessThan(32_000)
   })
@@ -106,7 +105,7 @@ test("a role that needs tools or JSON is only refused a model that is known to l
 })
 
 test("the address of a vendor works for its own kind, and any other one needs the operator", () => {
-  const { isApproved, addresses } = createEndpointPolicy(parseModelCatalog(configOf("deepseek", "m", "https://api.deepseek.com")), ["http://ollama:11434/v1"])
+  const { isApproved, addresses } = createEndpointPolicy(createModelCatalog(configOf("deepseek", "m", "https://api.deepseek.com")), ["http://ollama:11434/v1"])
   for (const [adapter, url, expected] of [
     ["openai", "https://api.openai.com/v1", true],
     ["openrouter", "https://openrouter.ai/api/v1/", true],
@@ -121,5 +120,5 @@ test("the address of a vendor works for its own kind, and any other one needs th
     ["qwen", "https://ws-1.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1", false],
   ] as const) expect([adapter, url, isApproved(url, adapter)]).toEqual([adapter, url, expected])
   expect(addresses).toEqual(["http://ollama:11434/v1", "https://api.deepseek.com"].toSorted())
-  expect([...PROVIDERS.values()].filter(({ defaultBaseUrl }) => defaultBaseUrl === null).map(({ id }) => id)).toEqual(["self-hosted", "openai-compatible"])
+  expect([...PROVIDERS.values()].filter(({ defaultBaseUrl, isLocal }) => defaultBaseUrl === null && !isLocal).map(({ id }) => id)).toEqual(["self-hosted", "openai-compatible"])
 })

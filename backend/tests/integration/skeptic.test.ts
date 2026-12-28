@@ -54,7 +54,7 @@ async function start() {
   const database = await createEmptyDatabase()
   const app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), host: "127.0.0.1", port: 0 },
-    { log: () => {}, settings: DEFAULT_SETTINGS, modelConfig: simulatedModels(vendor.url), encoder: encoderA() },
+    { log: () => {}, settings: DEFAULT_SETTINGS, modelDefaults: simulatedModels(vendor.url), encoder: encoderA() },
   )
   ends.push(async () => {
     await app.close()

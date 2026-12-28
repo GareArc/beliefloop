@@ -1,6 +1,6 @@
 import type { Id, ModelUsage, Timestamp } from "@beliefloop/contracts"
 import { ApiError, ApiErrorCode, type Handlers, MAX_USAGE_DAYS, type MODEL_OPERATIONS, type ModelPrices as ModelPricesView, ModelNotice, type ModelPrice as ModelPriceView, type ModelProviderCheck, type ModelSettings as ModelSettingsView, type ModelUsageLine, type Principal, type ProviderModels, USAGE_EXCLUDES, WAITING_FOR_START } from "@beliefloop/contracts/http"
-import { BYTES_PER_TOKEN, cannotServe, DEFAULT_MAX_REQUEST_BYTES, type EndpointCheck, type GenerationProfile, MODEL_ROLES, type ModelDirectory, type ModelLimits, type ModelMetadata, type ModelPrice, type ModelRole, type ModelSettings, type ModelState, needsTools, notApproved, officialAddresses } from "../modules/models"
+import { BYTES_PER_TOKEN, cannotServe, DEFAULT_MAX_REQUEST_BYTES, type EndpointCheck, type GenerationProfile, MODEL_ROLES, type ModelDirectory, type ModelLimits, type ModelMetadata, type ModelPrice, type ModelRole, type ModelSettings, type ModelState, needsTools, notApproved, officialAddresses, typesOf } from "../modules/models"
 import { metaOf, secretOf } from "./settings"
 
 // `known` is null if there were calls and none reported it. `unknownCalls` says how many did not, so a gap never looks like 0.
@@ -16,6 +16,8 @@ export interface ModelCallRecords {
 export type ModelAdministrationPorts = {
   models: ModelSettings
   directory: ModelDirectory
+  // Whether the search index was built with the chosen embedding. Null if nobody can tell now.
+  isIndexed(): Promise<boolean | null>
   // The pause of paid calls.
   paidCalls: {
     pause(change: { by: Id; at: Timestamp; reason: string }): Promise<unknown>
@@ -48,12 +50,12 @@ type Answer = EndpointCheck | typeof KEY_MISSING
 
 // The models as an Admin manages them: which one each role uses, their keys, and what they used. What is valid is decided by
 // the models module.
-export function createModelHandlers({ models, directory, paidCalls, records, isCharged, now }: ModelAdministrationPorts): Handlers<typeof MODEL_OPERATIONS> {
-  const { config, definitions, profiles: builtIn, providers: builtInProviders, unusable } = models.catalog
-  const { embedding } = config
+export function createModelHandlers({ models, directory, isIndexed, paidCalls, records, isCharged, now }: ModelAdministrationPorts): Handlers<typeof MODEL_OPERATIONS> {
+  const { config, definitions, profiles: builtIn, providers: builtInProviders } = models.catalog
 
-  function view(state: ModelState): ModelSettingsView {
+  async function view(state: ModelState): Promise<ModelSettingsView> {
     const { current, selection } = state
+    const { profile: embedding } = selection.embedding
     const roles = MODEL_ROLES.map(role => {
       const { name, source, profile } = selection.roleOf(role)
       return { role, profile: name, source, provider: profile?.provider ?? null, model: profile?.model ?? null, problem: state.problemOf(role)?.code ?? null, notices: profile ? noticesOf(state, role, profile) : [] }
@@ -68,28 +70,33 @@ export function createModelHandlers({ models, directory, paidCalls, records, isC
         const own = origin === "added" ? undefined : builtIn.get(name)
         return { name, origin, provider, model, maxRequestBytes, limits, enteredLimits: entered, listedAt: listed?.at ?? null, builtIn: own ? { model: own.model, maxRequestBytes: own.maxRequestBytes } : null, usedBy: roles.filter(({ profile }) => profile === name).map(({ role }) => role) }
       }),
-      unusableProfiles: [...unusable, ...selection.orphans],
+      unusableProfiles: selection.orphans,
       providers: [...selection.providers.values()].map(({ name, label, adapter, baseUrl, needsKey }) => ({
         name,
-        label: builtInProviders.has(name) ? (definitions.get(adapter)?.defaultName === name ? definitions.get(adapter)!.label : name) : label,
+        label,
         origin: builtInProviders.has(name) ? "built_in" : "added",
         adapter,
         baseUrl,
         builtInBaseUrl: builtInProviders.get(name)?.baseUrl ?? baseUrl,
         needsKey,
-        canChangeBaseUrl: !("provider" in embedding && embedding.provider === name),
+        canChangeBaseUrl: baseUrl !== null,
+        modelTypes: typesOf(definitions.get(adapter)!),
+        embeddingModels: definitions.get(adapter)!.embedding?.knownModels.map(({ id: model, dimensions }) => ({ model, dimensions })) ?? [],
         credential: secretOf(current, name),
       })),
-      providerKinds: [...definitions.values()].map(definition => {
-        const { id: adapter, label, defaultName, defaultBaseUrl, needsKey, knownModels, models: list } = definition
-        return { adapter, label, defaultName, defaultBaseUrl, baseUrls: officialAddresses(definition), needsKey, listsModels: list !== undefined, suggestedModels: knownModels.map(({ id }) => id) }
+      providerKinds: [...definitions.values()].filter(({ isLocal }) => !isLocal).map(definition => {
+        const { id: adapter, label, defaultName, defaultBaseUrl, needsKey, generation, models: list } = definition
+        return { adapter, label, defaultName, defaultBaseUrl, baseUrls: officialAddresses(definition), needsKey, listsModels: list !== undefined, modelTypes: typesOf(definition), suggestedModels: generation?.knownModels.map(({ id }) => id) ?? [] }
       }),
       approvedBaseUrls: models.policy.addresses,
       embedding: {
-        profile: embedding.name,
-        provider: "provider" in embedding ? embedding.provider : null,
+        provider: embedding.provider,
         model: embedding.model,
+        dimensions: embedding.dimensions,
+        source: selection.embedding.source,
+        builtIn: { provider: config.embedding.provider, model: config.embedding.model },
         problem: state.embeddingProblem()?.code ?? null,
+        isIndexed: await isIndexed(),
       },
       concurrentCalls: { value: selection.concurrentCalls, builtIn: config.concurrentCalls },
     }
@@ -111,7 +118,7 @@ export function createModelHandlers({ models, directory, paidCalls, records, isC
     const reported = [...selection.profiles.values()].flatMap(({ profile, listed }) => (listed?.price ? [{ model: `${profile.provider}/${profile.model}`, ...priceView(listed.price), readAt: listed.at }] : []))
     const latest = [...Map.groupBy(reported, ({ model }) => model).values()].map(found => found.toSorted((one, other) => (one.readAt < other.readAt ? 1 : -1))[0]!)
     const known = new Set([...Object.keys(prices), ...latest.map(({ model }) => model)])
-    const used = [...[...selection.profiles.values()].map(({ profile }) => profile), ...("provider" in embedding ? [embedding] : [])]
+    const used = [...[...selection.profiles.values()].map(({ profile }) => profile), ...(selection.embedding.profile.baseUrl === null ? [] : [selection.embedding.profile])]
     return {
       ...metaOf(current),
       canChange: models.canStoreKeys,
@@ -133,6 +140,7 @@ export function createModelHandlers({ models, directory, paidCalls, records, isC
   function endpointOf(state: ModelState, name: string, proposed: { key?: string; baseUrl?: string } = {}) {
     const { adapter, needsKey, ...stored } = providerIn(state, name)
     const baseUrl = proposed.baseUrl ?? stored.baseUrl
+    if (stored.baseUrl === null || baseUrl === null) throw invalid(`The models of "${name}" run on this server, so there is nothing to ask`)
     // Before anything is sent, and also for the stored address.
     if (!models.policy.isApproved(baseUrl, adapter)) throw invalid(notApproved(name))
     const apiKey = proposed.key ?? state.credentialOf(name)
@@ -140,8 +148,10 @@ export function createModelHandlers({ models, directory, paidCalls, records, isC
   }
 
   const isUsable = (state: ModelState) => MODEL_ROLES.some(role => state.problemOf(role) === null)
-  // A remote embedding costs money too. Once a role works, paid work was agreed to, and its key adds nothing new.
-  const wouldStart = (before: ModelState, after: ModelState) => !isUsable(before) && (isUsable(after) || (before.embeddingProblem() !== null && after.embeddingProblem() === null))
+  // A remote embedding costs money too, because it fills the index. Once a role works, paid work was agreed to, and it adds
+  // nothing new.
+  const isPaidSearch = (state: ModelState) => state.selection.embedding.profile.baseUrl !== null && state.embeddingProblem() === null
+  const wouldStart = (before: ModelState, after: ModelState) => !isUsable(before) && (isUsable(after) || (!isPaidSearch(before) && isPaidSearch(after)))
   // A key and a model alone authorize no payment. Whoever sets up the first usable model may have imported much before, so its
   // work waits until an Admin starts it. The pause comes first, so no process can take up anything in between. Only an Admin
   // ends it, also if the change then fails: another change may rely on the same pause, or somebody may have asked for it.
@@ -190,7 +200,7 @@ export function createModelHandlers({ models, directory, paidCalls, records, isC
       const { endpoint } = endpointOf(state, provider)
       const definition = definitions.get(providerIn(state, provider).adapter)
       const { outcome, isKeyValid, models: listed, at }: Answer = endpoint ? await directory.list(endpoint, query.refresh) : KEY_MISSING
-      const known = new Map(definition?.knownModels.map(model => [model.id, model]))
+      const known = new Map(definition?.generation?.knownModels.map(model => [model.id, model]))
       // What the provider leaves open about a model is filled with what this version knows about it.
       const all = listed?.map(model => ({ ...model, ...Object.fromEntries(Object.entries(known.get(model.id) ?? {}).filter(([field]) => model[field as keyof ModelMetadata] === null)) }))
       return { provider, outcome, isKeyValid, readAt: at, isForAccount: listed !== null && definition?.models?.isForAccount === true, models: (all ?? [...known.values()]).map(listedModel) }

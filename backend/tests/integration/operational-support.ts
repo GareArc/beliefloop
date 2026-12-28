@@ -36,7 +36,7 @@ export async function startProcess(databaseUrl: string, vendorUrl: string, optio
   const { github = new FakeGitHub([]), clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z")), key = SIMULATED_KEY, settingsKey, ...rest } = options
   const app: Application = await compose(
     { databaseUrl, memoryDatabaseUrl: memoryUrlOf(databaseUrl), settingsKey, host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: () => {}, clock, github: rest.gitHubUrl ? undefined : github, encoder: encoderA(), modelConfig: simulatedModels(vendorUrl).replace(SIMULATED_KEY, key), backgroundWork: "full", ...rest },
+    { identity: SIMULATED_IDENTITY, log: () => {}, clock, github: rest.gitHubUrl ? undefined : github, encoder: encoderA(), modelDefaults: simulatedModels(vendorUrl, key), backgroundWork: "full", ...rest },
   )
   const send = async (method: string, path: string, member = "alex", content: object = {}) => {
     const init = { method, headers: { [SIMULATED_MEMBER_HEADER]: member, "Content-Type": "application/json" }, ...(method !== "GET" && { body: JSON.stringify(content) }) }

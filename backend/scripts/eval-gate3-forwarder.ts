@@ -5,9 +5,8 @@
 // - It counts the calls of each state without the help of Trace.
 import { createHash } from "node:crypto"
 import { ActorKind } from "@beliefloop/contracts"
+import type { ModelDefaults } from "../src/infrastructure/models"
 
-type Profile = { adapter: string; baseUrl?: string } & Record<string, unknown>
-type ModelsFile = { profiles: Record<string, Profile>; generation: string; roles?: Record<string, string> } & Record<string, unknown>
 type Answer = { status: number; body: string; headers: Record<string, string> }
 
 export type ForwardedCall = {
@@ -22,8 +21,8 @@ export type ForwardedCall = {
   ms: number
 }
 export type Forwarder = {
-  // The same models.yaml, with every remote profile pointing here.
-  modelConfigFor(state: string): string
+  // The same models, with every one of them pointing here.
+  modelDefaultsFor(state: string): ModelDefaults
   calls: ForwardedCall[]
   // Calls that the vendor has not answered yet. What they use is unknown if the run ends now.
   underWay(): number
@@ -33,19 +32,17 @@ export type Forwarder = {
 }
 export type Refusal = { status: number; at: string }
 
-const LOCAL = "transformers"
 const DEFAULT_URLS: Record<string, string> = { deepseek: "https://api.deepseek.com" }
 const KEPT_HEADERS = ["content-type", "retry-after"]
 // The key is not accepted, or the account cannot pay.
 const REFUSALS = [401, 402]
 
-export function startForwarder(modelsYaml: string): Forwarder {
-  const file = Bun.YAML.parse(modelsYaml) as ModelsFile
-  const remote = Object.entries(file.profiles).filter(([, { adapter }]) => adapter !== LOCAL)
+export function startForwarder(defaults: ModelDefaults): Forwarder {
   // Providers get a profile of their own, or their answers could reach a role that judges.
-  const extraction = `${file.roles?.[ActorKind.Provider] ?? file.generation}-of-providers`
-  const extractionProfile = file.profiles[file.roles?.[ActorKind.Provider] ?? file.generation]!
-  const profiles = new Map([...remote, [extraction, extractionProfile] as const])
+  const reading = defaults.roles?.[ActorKind.Provider] ?? defaults.generation
+  const extraction = `${reading}-of-providers`
+  const extractionProfile = defaults.profiles[reading]!
+  const profiles = new Map([...Object.entries(defaults.profiles), [extraction, extractionProfile] as const])
   const upstreamOf = (name: string) => {
     const { adapter, baseUrl } = profiles.get(name)!
     const url = baseUrl ?? DEFAULT_URLS[adapter]
@@ -127,7 +124,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
   })
 
   return {
-    modelConfigFor(state) {
+    modelDefaultsFor(state) {
       const pointed = Object.fromEntries(
         [...profiles].map(([name, profile]) => [
           name,
@@ -135,8 +132,7 @@ export function startForwarder(modelsYaml: string): Forwarder {
           { ...profile, ...(name === extraction && { provider: `${profile.provider ?? profile.adapter}-of-providers` }), baseUrl: `http://127.0.0.1:${server.port}/${state}/${name}` },
         ]),
       )
-      // JSON is YAML.
-      return JSON.stringify({ ...file, profiles: { ...file.profiles, ...pointed }, roles: { ...file.roles, [ActorKind.Provider]: extraction } })
+      return { ...defaults, profiles: pointed, roles: { ...defaults.roles, [ActorKind.Provider]: extraction } }
     },
     calls,
     underWay: () => underWay,

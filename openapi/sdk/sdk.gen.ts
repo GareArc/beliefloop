@@ -931,7 +931,7 @@ export const getModelSettings = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Changes the default, the roles, profiles, providers, addresses, keys and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, paid calls are paused, and `resumePaidCalls` starts them
+ * Changes the default, the roles, profiles, providers, addresses, keys, the embedding and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, or the search a paid one before that, paid calls are paused, and `resumePaidCalls` starts them
  *
  * Only for an Admin.
  */
@@ -1003,7 +1003,7 @@ export const listProviderModels = <ThrowOnError extends boolean = false>(options
 });
 
 /**
- * Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices
+ * Brings back what came with this version, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices. If another embedding was chosen, the index is built anew
  *
  * Only for an Admin.
  */

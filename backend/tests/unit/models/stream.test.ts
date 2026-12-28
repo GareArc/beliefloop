@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test"
 import { ActorKind, OperationError, OperationErrorCode, RunKind, type TextRequest } from "@beliefloop/contracts"
 import { paidCallsPaused } from "../../../src/shared/paid-calls"
-import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
-import { CHARGED, ENVIRONMENT, execution, fakeVendor, models, SECRET, status, USAGE } from "./support"
+import { createModels } from "../../../src/infrastructure/models"
+import { CHARGED, defaultsAt, ENVIRONMENT, execution, fakeVendor, models, SECRET, status, USAGE } from "./support"
 import { streamed } from "../../streaming-vendor"
 
 const vendor = fakeVendor()
-const { generation } = models(vendor.url, { roles: "{ investigator: expert }" })
+const { generation } = models(vendor.url, { roles: { investigator: "expert" } })
 const ADAPTERS = [
   ["deepseek", generation(RunKind.Assistant)],
   ["openai-compatible", generation(ActorKind.Investigator)],
@@ -95,14 +95,7 @@ describe.each(ADAPTERS)("%s", (_, model) => {
 
 test("a pause and a spent budget refuse it before anything is sent", async () => {
   const before = vendor.received.length
-  const config = parseModelConfig(`
-profiles:
-  standard: { adapter: deepseek, model: deepseek-flash, baseUrl: "${vendor.url}", keyEnv: STANDARD_KEY }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: standard
-embedding: local
-`)
-  const paused = createModels(config, ENVIRONMENT, { check: async () => {}, issue: async () => Promise.reject(paidCallsPaused()) }).generation(RunKind.Assistant)
+  const paused = createModels(defaultsAt(vendor.url), ENVIRONMENT, { check: async () => {}, issue: async () => Promise.reject(paidCallsPaused()) }).generation(RunKind.Assistant)
   const { context, ended } = execution()
   expect(await failureOf(paused.stream(question, context, () => {}))).toMatchObject({ code: OperationErrorCode.Paused })
   expect(ended()).toMatchObject([{ failure: { code: OperationErrorCode.Paused } }])

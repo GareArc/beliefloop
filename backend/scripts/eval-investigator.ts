@@ -49,7 +49,7 @@ import {
 } from "../evals/investigator/evaluation"
 import { loadInputs } from "../evals/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../src/composition"
-import { createModels, parseModelConfig } from "../src/infrastructure/models"
+import { createModels, DEFAULT_MODELS } from "../src/infrastructure/models"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"
 import { createCognitiveInterface, createMemory, MEMORY_CAPABILITIES } from "../src/modules/memory"
 import type { InvestigationLimits } from "../src/runtime/investigation"
@@ -383,7 +383,7 @@ async function run(out: string) {
   const create = stub === null ? await realInvestigator() : null
 
   await mkdir(`${out}/runs`, { recursive: true })
-  const models = createModels(parseModelConfig(await Bun.file(new URL("../models.yaml", import.meta.url)).text()), process.env)
+  const models = createModels(DEFAULT_MODELS, process.env)
   if (stub === null) exitWithoutKey(models.missingSecrets)
   const encoder = models.embedding
   const file = Bun.file(`${out}/bases.json`)

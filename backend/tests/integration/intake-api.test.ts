@@ -21,6 +21,7 @@ import { answer, extracted, ingestionHarness, routedModel } from "../ingestion-h
 import { contentsOf, createStoredCore, emptyBeliefSpace } from "./canonical"
 import { createMigratedDatabase, memoryUrlOf } from "./support"
 import { principalOf, SIMULATED_IDENTITY, simulatedApi } from "../identity"
+import { LOCAL_EMBEDDING } from "../../src/infrastructure/models"
 
 const START = Date.parse("2026-03-04T00:00:00.000Z")
 const SINCE = "2026-01-01T00:00:00.000Z"
@@ -784,8 +785,8 @@ test("the composed server knows from its settings that no model can read anythin
   const config = { databaseUrl: migrated.url, memoryDatabaseUrl: memoryUrlOf(migrated.url), host: "127.0.0.1", port: 0 }
   // The Provider has a profile of its own, and only that one counts.
   const profile = (keyEnv: string) => ({ adapter: "deepseek", model: "simulated", keyEnv })
-  const modelConfig = JSON.stringify({ profiles: { standard: profile("PATH"), extraction: profile("NO_SUCH_KEY"), local: { adapter: "transformers", model: "Xenova/multilingual-e5-small" } }, generation: "standard", embedding: "local", roles: { provider: "extraction" } })
-  const app = await compose(config, { log: () => {}, github: new FakeGitHub([]), identity: SIMULATED_IDENTITY, modelConfig })
+  const modelDefaults = { profiles: { standard: profile("PATH"), extraction: profile("NO_SUCH_KEY") }, generation: "standard", embedding: LOCAL_EMBEDDING, roles: { provider: "extraction" } }
+  const app = await compose(config, { log: () => {}, github: new FakeGitHub([]), identity: SIMULATED_IDENTITY, modelDefaults })
   try {
     await app.sources.addDocument({ name: rule.name, content: rule.text })
     const response = await app.api.fetch(new Request("http://local/api/documents"))

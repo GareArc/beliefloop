@@ -2,6 +2,7 @@ import type {
   BeliefRef,
   BeliefState,
   CallScope,
+  EmbeddingModel,
   Id,
   ProjectionProgress,
   ProjectionReadResult,
@@ -18,6 +19,14 @@ export type IndexedBelief = {
   text: string
   premises: BeliefRef[]
   sources: Id[]
+}
+
+// Which model encodes, as it is chosen at the moment of a read or a sync. Vectors of another space cannot be compared, so a new
+// choice gets a generation of its own, and the earlier one serves with its own model until that has caught up.
+export type Encoders = {
+  now(): Promise<EmbeddingModel>
+  // The model that made the vectors of this space. Null if it cannot be asked any more.
+  forSpace(space: VectorSpace): Promise<EmbeddingModel | null>
 }
 
 export type IndexedDocument = IndexedBelief & { vector: number[] }

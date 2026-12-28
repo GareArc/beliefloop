@@ -184,12 +184,12 @@ export async function selftest(say: (line: string) => void = () => {}): Promise<
 
   async function runWith(behaviour: Behaviour, index: number, credit?: number) {
     const vendor = startVendor(texts, behaviour, credit)
-    const modelsYaml = simulatedModels(vendor.url.href.replace(/\/$/, ""))
-    const forwarder = startForwarder(modelsYaml)
+    const address = vendor.url.href.replace(/\/$/, "")
+    const forwarder = startForwarder(simulatedModels(address))
     try {
       const records = await runRepetition({ plan, inputs, settings, forwarder, encoder, prefix: `${prefix}_${index}`, parallel: 2, save: async () => {}, say })
       const replays = []
-      const withoutKey = modelsYaml.replaceAll(SIMULATED_KEY, "GATE3_NO_KEY")
+      const withoutKey = simulatedModels(address, "GATE3_NO_KEY")
       for (const record of records) replays.push(await replayState(record, records.find(({ name }) => name === record.origin?.name) ?? null, inputs, settings, withoutKey, encoder.space))
       for (const { databases } of records) await dropState(databases.core)
       return { records, replays, refusal: forwarder.refusal(), refused: forwarder.calls.filter(({ status }) => status === 402).length }

@@ -48,7 +48,7 @@ beforeAll(async () => {
       log: () => {},
       clock,
       settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, maintenance: { ...DEFAULT_SETTINGS.maintenance, sample: 0 } },
-      modelConfig: simulatedModels(loops.url.href.replace(/\/$/, "/v1")),
+      modelDefaults: simulatedModels(loops.url.href.replace(/\/$/, "/v1")),
       encoder: encoderA(),
       github,
     },

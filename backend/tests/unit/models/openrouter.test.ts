@@ -64,7 +64,7 @@ test("broken fields and broken entries cost only themselves", () => {
 })
 
 test("the reported cost is what it charged, and unknown where the vendor behind it charges too", () => {
-  const cost = openRouter.readCost!
+  const cost = openRouter.generation!.readCost!
   expect([cost({ cost: 0.0012 }), cost({ cost: 0 }), cost({ cost: 0.0001, is_byok: true }), cost({ cost: 0.0001, is_byok: false })]).toEqual([0.0012, 0, null, 0.0001])
   expect([cost({}), cost(null), cost({ cost: "1" }), cost(undefined)]).toEqual([null, null, null, null])
 })

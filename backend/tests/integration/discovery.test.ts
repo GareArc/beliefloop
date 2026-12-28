@@ -57,7 +57,7 @@ const start = () =>
       log: (event, fields) => void events.push({ event, fields }),
       clock,
       settings: { ...DEFAULT_SETTINGS, topicActiveAt: 2 },
-      modelConfig: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")),
+      modelDefaults: simulatedModels(vendor.url.href.replace(/\/$/, "/v1")),
       encoder: encoderA(),
       github: new FakeGitHub([]),
     },

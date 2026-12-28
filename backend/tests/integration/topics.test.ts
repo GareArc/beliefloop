@@ -21,7 +21,7 @@ let other: Application
 const start = (topicActiveAt = DEFAULT_SETTINGS.topicActiveAt) =>
   compose(
     { databaseUrl: empty.url, memoryDatabaseUrl: memoryUrlOf(empty.url), host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log() {}, clock: new ControlledClock(), settings: { ...DEFAULT_SETTINGS, topicActiveAt }, modelConfig: simulatedModels("http://127.0.0.1:9") },
+    { identity: SIMULATED_IDENTITY, log() {}, clock: new ControlledClock(), settings: { ...DEFAULT_SETTINGS, topicActiveAt }, modelDefaults: simulatedModels("http://127.0.0.1:9") },
   )
 beforeAll(async () => {
   empty = await createEmptyDatabase()

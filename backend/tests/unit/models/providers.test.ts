@@ -1,25 +1,23 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { ActorKind, OperationErrorCode } from "@beliefloop/contracts"
-import { createModelDirectory, createModels, createModelsFrom, createProviderRegistry, type ModelSource, parseModelConfig, PROVIDERS } from "../../../src/infrastructure/models"
+import { createModelCatalog, createModelDirectory, createModels, createModelsFrom, createProviderRegistry, LOCAL_EMBEDDING, type ModelDefaults, type ModelSource, PROVIDERS } from "../../../src/infrastructure/models"
+import { local } from "../../../src/infrastructure/models/providers/local"
 import { NAMED_MODELS } from "../../../src/infrastructure/models/providers/openai-compatible"
 import { OPEN_GATE } from "../../../src/shared/paid-calls"
 import { mockProvider } from "../../mock-provider"
 import { accepted, completion, execution, fakeVendor, LOOKUP, models, request } from "./support"
 
-const CONFIG = JSON.stringify({
-  profiles: { standard: { adapter: "mock", provider: "studio", model: "mock-1", keyEnv: "MOCK_KEY" }, local: { adapter: "transformers", model: "Xenova/multilingual-e5-small" } },
-  generation: "standard",
-  embedding: "local",
-})
+const STUDIO = { adapter: "mock", provider: "studio", model: "mock-1", keyEnv: "MOCK_KEY" }
+const CONFIG: ModelDefaults = { profiles: { standard: STUDIO }, generation: "standard", embedding: LOCAL_EMBEDDING }
 const KEYS = { MOCK_KEY: "sk-mock" }
 
 describe("a provider that this version does not know", () => {
   const mock = mockProvider()
-  // The only one. No vendor is needed for the platform to work.
-  const only = createProviderRegistry([mock.provider])
+  // The only one beside the search on this server. No vendor is needed for the platform to work.
+  const only = createProviderRegistry([mock.provider, local])
 
   test("works for every role as soon as it is registered, with its own usage and cost", async () => {
-    const { generation } = createModels(parseModelConfig(CONFIG, only), KEYS, OPEN_GATE, only)
+    const { generation } = createModels(CONFIG, KEYS, OPEN_GATE, only)
     const { context, ended } = execution()
     for (const role of [ActorKind.Investigator, ActorKind.Dream]) {
       expect(await generation(role).generate(request, context)).toMatchObject({ type: "output", output: { answer: "yes" }, usage: { totalTokens: 10 } })
@@ -30,7 +28,7 @@ describe("a provider that this version does not know", () => {
   })
 
   test("what it cannot do is refused before a call", async () => {
-    const { generation } = createModels(parseModelConfig(CONFIG, only), KEYS, OPEN_GATE, only)
+    const { generation } = createModels(CONFIG, KEYS, OPEN_GATE, only)
     const before = mock.calls.length
     await expect(generation(ActorKind.Investigator).generate({ ...request, tools: [LOOKUP] }, execution().context)).rejects.toMatchObject({ code: OperationErrorCode.UnsupportedCapability })
     expect(mock.calls).toHaveLength(before)
@@ -40,16 +38,16 @@ describe("a provider that this version does not know", () => {
     const vendor = fakeVendor()
     vendor.reply(accepted())
     const both = createProviderRegistry([...PROVIDERS.values(), mock.provider])
-    const moved = CONFIG.replace('"mock"', `"openai-compatible","baseUrl":"${vendor.url}"`)
+    const moved = { ...CONFIG, profiles: { standard: { ...STUDIO, adapter: "openai-compatible", baseUrl: vendor.url } } }
     for (const config of [CONFIG, moved]) {
-      const { generation } = createModels(parseModelConfig(config, both), KEYS, OPEN_GATE, both)
+      const { generation } = createModels(config, KEYS, OPEN_GATE, both)
       expect(await generation(ActorKind.Dream).generate(request, execution().context)).toMatchObject({ output: { answer: "yes" } })
     }
     expect(vendor.received).toHaveLength(1)
   })
 
   test("without its definition the configuration is refused, and two cannot share an ID", () => {
-    expect(() => parseModelConfig(CONFIG)).toThrow("adapter")
+    expect(() => createModels(CONFIG, KEYS)).toThrow("adapter")
     expect(() => createProviderRegistry([mock.provider, mock.provider])).toThrow("same ID")
   })
 
@@ -59,20 +57,20 @@ describe("a provider that this version does not know", () => {
 })
 
 test.each([Number.NaN, -1, Number.POSITIVE_INFINITY, null])("a reported cost of %p is unknown and breaks nothing", async cost => {
-  const providers = createProviderRegistry([mockProvider({ readCost: () => cost }).provider])
-  const { generation } = createModels(parseModelConfig(CONFIG, providers), KEYS, OPEN_GATE, providers)
+  const providers = createProviderRegistry([mockProvider({ readCost: () => cost }).provider, local])
+  const { generation } = createModels(CONFIG, KEYS, OPEN_GATE, providers)
   const { context, ended } = execution()
   await generation(ActorKind.Dream).generate(request, context)
   expect(ended()[0].model).not.toHaveProperty("reportedCost")
 })
 
-test.each([...PROVIDERS.values()].map(provider => [provider.id, provider] as const))("%s sends through the fetch that it is given, to its own address with its own key", async (_, provider) => {
+test.each([...PROVIDERS.values()].flatMap(({ id, generation }) => (generation ? [[id, generation] as const] : [])))("%s sends through the fetch that it is given, to its own address with its own key", async (_, generation) => {
   const sent: Request[] = []
   const fetch = Object.assign(async (input: Parameters<typeof globalThis.fetch>[0], init?: RequestInit) => {
     sent.push(new Request(input as string, init))
     return completion({ content: "yes" })(sent.at(-1)!)
   }, { preconnect: () => {} })
-  const connect = (baseUrl: string, apiKey: string) => provider.connect({ provider: "one", baseUrl, apiKey, model: "m", structuredOutput: null, fetch })
+  const connect = (baseUrl: string, apiKey: string) => generation.connect({ provider: "one", baseUrl, apiKey, model: "m", structuredOutput: null, fetch })
   const prompt = [{ role: "user" as const, content: [{ type: "text" as const, text: "Hello" }] }]
   // Made at the same time, so nothing that they share could tell them apart.
   const clients = [connect("https://one.example.com/v1", "sk-one"), connect("https://two.example.com/v1", "sk-two")]
@@ -90,14 +88,17 @@ test("a list keeps what it can read, invents nothing, and no list is told apart 
 
 test("a call that was sent ends with what it began with, and the next one uses the change", async () => {
   const mock = mockProvider()
-  const providers = createProviderRegistry([mock.provider])
-  const { generation: standard, embedding } = parseModelConfig(CONFIG, providers)
+  const providers = createProviderRegistry([mock.provider, local])
+  const { generation: standard } = createModelCatalog(CONFIG, providers).config
+  const noEmbedding = () => Promise.reject(new Error("No embedding is asked"))
   let present = { model: "before", apiKey: "sk-before" }
   const source: ModelSource = {
     resolve: async () => ({ profile: { ...standard, model: present.model }, apiKey: present.apiKey, concurrentCalls: 2, priceOf: () => null }),
-    embedding: () => Promise.reject(new Error("No embedding is asked")),
+    embedding: noEmbedding,
+    embeddingsLike: noEmbedding,
+    embeddingBinding: noEmbedding,
   }
-  const platform = createModelsFrom(source, { embedding, concurrentCalls: 2, missingSecrets: [] }, OPEN_GATE, providers)
+  const platform = createModelsFrom(source, { concurrentCalls: 2, missingSecrets: [] }, OPEN_GATE, providers)
   afterAll(() => platform.close())
   const gateway = platform.generation(ActorKind.Dream)
   const [sent, release] = [Promise.withResolvers<void>(), Promise.withResolvers<string>()]

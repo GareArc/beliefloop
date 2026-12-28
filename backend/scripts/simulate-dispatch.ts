@@ -25,7 +25,7 @@ const app = await compose(
     log: (event, fields) => logToConsole(event, { simulated: true, ...fields }),
     // The simulated Investigator infers something from everything, so inferences would go on until the allowance ends.
     settings: { ...DEFAULT_SETTINGS, allowance: { ...DEFAULT_SETTINGS.allowance, internalSeeds: 0 } },
-    modelConfig: simulatedModels(vendor.url.href),
+    modelDefaults: simulatedModels(vendor.url.href),
     bindServices: platform => simulatedServices(platform, new RecordingTickets(platform.core)),
   },
 )

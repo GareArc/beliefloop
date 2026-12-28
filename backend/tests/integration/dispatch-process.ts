@@ -89,7 +89,7 @@ if (import.meta.main) {
   }
   await runCli(process.argv.slice(2), {
     clock: { ...systemClock, now: () => new Date(Date.now() + clockAheadMs) },
-    modelConfig: simulatedModels(vendorUrl),
+    modelDefaults: simulatedModels(vendorUrl),
     ...(githubUrl && { github: createGitHubReader({ apiUrl: githubUrl }) }),
     settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY },
     bindServices,

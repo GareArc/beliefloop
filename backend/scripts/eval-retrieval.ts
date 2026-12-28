@@ -1,4 +1,4 @@
-// Retrieval evaluation with the configured embedding profile (by default the local CPU model of models.yaml), on a
+// Retrieval evaluation with the embedding of the application, by default the local model on the CPU, on a
 // scratch database of its own. It admits hand-written Beliefs of the publishing-defaults captures through Lifecycle,
 // syncs M3, runs the cases of evals/retrieval/fixture.ts and prints what search returned: ranks, exact references,
 // channels, cited fragments, limitations and misses. It also switches from a simulated encoder of the same dimension to
@@ -75,7 +75,8 @@ try {
 
   // Phase 0: an index built with a simulated encoder of the same dimension, then the configured one takes over.
   const store = createProjectionStore(app.memoryStorage.database)
-  const simulated = new SimulatedEmbedding({ model: "word-hash-before-cutover", dimensions: app.models.embedding.space.dimensions })
+  const chosen = (await app.models.embeddings.now()).space
+  const simulated = new SimulatedEmbedding({ model: "word-hash-before-cutover", dimensions: chosen.dimensions })
   const before = createMemory({ canonical: core, store, encoder: simulated })
   for (const [sourceId, drafts] of Object.entries(OBSERVATIONS)) await admit(sourceId, byId.get(sourceId)!, drafts, "observed")
   const s07 = [...sourceOfBelief].find(([, source]) => source === RETIRED.capture)![0]
@@ -88,7 +89,7 @@ try {
   let started = performance.now()
   const cutover = await memory.sync.catchUp()
   out("cutover", {
-    space: app.models.embedding.space,
+    space: chosen,
     beforeSpace: simulated.space,
     progressDuringTransition: partial,
     readDuringTransition: { status: partialRead.contributions[0]!.status, limitations: partialRead.contributions[0]!.limitations, hits: partialRead.hits.length },

@@ -1,8 +1,8 @@
-// The committed models.yaml, the real gateway and the real Provider against a local HTTP server that plays the vendor.
+// The defaults of this version, the real gateway and the real Provider against a local HTTP server that plays the vendor.
 // The large inputs are artificial. No model is called.
 import { beforeEach, expect, test } from "bun:test"
 import { ActorKind, AdmissionStatus, OperationErrorCode } from "@beliefloop/contracts"
-import { createModels, parseModelConfig } from "../../src/infrastructure/models"
+import { createModelCatalog, createModels, DEFAULT_MODELS } from "../../src/infrastructure/models"
 import { createMemoryTraceStore } from "../contract/memory-trace-store"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { simulatedExecution, SimulatedTrace } from "../doubles/execution"
@@ -13,9 +13,8 @@ const DEFAULT_BYTES = 256 * 1024
 const PROVIDER_BYTES = 1024 * 1024
 
 const vendor = fakeVendor()
-const committed = await Bun.file(new URL("../../models.yaml", import.meta.url)).text()
-const yaml = committed.replaceAll("keyEnv: DEEPSEEK_API_KEY", `keyEnv: DEEPSEEK_API_KEY, baseUrl: "${vendor.url}"`)
-const models = createModels(parseModelConfig(yaml), { DEEPSEEK_API_KEY: "sk-simulated" })
+const profiles = Object.fromEntries(Object.entries(DEFAULT_MODELS.profiles).map(([name, profile]) => [name, { ...profile, baseUrl: vendor.url }]))
+const models = createModels({ ...DEFAULT_MODELS, profiles }, { DEEPSEEK_API_KEY: "sk-simulated" })
 beforeEach(() => void vendor.received.splice(0))
 
 // A diff of one new file with about `bytes` bytes and a last line of its own.
@@ -36,7 +35,7 @@ function setUp() {
 const sent = () => vendor.received.map(({ body }) => JSON.stringify(body))
 
 test("only Providers may send more than the default, to the same model", () => {
-  const { generation, roles } = parseModelConfig(committed)
+  const { generation, roles } = createModelCatalog(DEFAULT_MODELS).config
   expect(generation.maxRequestBytes).toBe(DEFAULT_BYTES)
   expect(Object.keys(roles)).toEqual([ActorKind.Provider])
   expect(roles.provider).toEqual({ ...generation, name: "extraction", maxRequestBytes: PROVIDER_BYTES })

@@ -4,15 +4,16 @@ import type { ListedModel, MODEL_OPERATIONS, ModelLimits, ModelPrices, ModelProv
 const at = (minute: number) => `2026-12-20T09:${String(minute).padStart(2, "0")}:00.000Z`
 const DEEPSEEK = "https://api.deepseek.com"
 const ACME = "https://models.example.com/v1"
+const [SERVER, E5] = ["transformers.js", "Xenova/multilingual-e5-small"]
 const isSet = { isSet: true, isReadable: true }
 const MIB = 1024 * 1024
 const FLASH: ModelLimits = { contextLength: 1_000_000, maxOutputTokens: 393_216, tools: true, structuredOutput: "json" }
 const UNKNOWN: ModelLimits = { contextLength: null, maxOutputTokens: null, tools: null, structuredOutput: null }
 const OPENROUTER = "https://openrouter.ai/api/v1"
 const KINDS: ModelProviderKind[] = [
-  { adapter: "deepseek", label: "DeepSeek", defaultName: "deepseek", defaultBaseUrl: DEEPSEEK, baseUrls: [DEEPSEEK], needsKey: true, listsModels: true, suggestedModels: ["deepseek-flash"] },
-  { adapter: "openrouter", label: "OpenRouter", defaultName: "openrouter", defaultBaseUrl: OPENROUTER, baseUrls: [OPENROUTER], needsKey: true, listsModels: true, suggestedModels: [] },
-  { adapter: "openai-compatible", label: "Other (OpenAI-compatible)", defaultName: null, defaultBaseUrl: null, baseUrls: [], needsKey: true, listsModels: true, suggestedModels: [] },
+  { adapter: "deepseek", label: "DeepSeek", defaultName: "deepseek", defaultBaseUrl: DEEPSEEK, baseUrls: [DEEPSEEK], needsKey: true, listsModels: true, modelTypes: ["generation"], suggestedModels: ["deepseek-flash"] },
+  { adapter: "openrouter", label: "OpenRouter", defaultName: "openrouter", defaultBaseUrl: OPENROUTER, baseUrls: [OPENROUTER], needsKey: true, listsModels: true, modelTypes: ["generation", "embedding"], suggestedModels: [] },
+  { adapter: "openai-compatible", label: "Other (OpenAI-compatible)", defaultName: null, defaultBaseUrl: null, baseUrls: [], needsKey: true, listsModels: true, modelTypes: ["generation", "embedding"], suggestedModels: [] },
 ]
 
 // An installation with a second, invented provider. Its key was replaced by an Admin, and the Skeptic uses a profile of the
@@ -39,12 +40,13 @@ const settings: ModelSettings = {
   ],
   unusableProfiles: [],
   providers: [
-    { name: "deepseek", label: "DeepSeek", origin: "built_in", needsKey: true, adapter: "deepseek", baseUrl: DEEPSEEK, builtInBaseUrl: DEEPSEEK, canChangeBaseUrl: true, credential: isSet },
-    { name: "acme", label: "acme", origin: "built_in", needsKey: true, adapter: "openai-compatible", baseUrl: ACME, builtInBaseUrl: ACME, canChangeBaseUrl: true, credential: isSet },
+    { name: "deepseek", label: "DeepSeek", origin: "built_in", needsKey: true, adapter: "deepseek", baseUrl: DEEPSEEK, builtInBaseUrl: DEEPSEEK, canChangeBaseUrl: true, modelTypes: ["generation"], embeddingModels: [], credential: isSet },
+    { name: "acme", label: "acme", origin: "built_in", needsKey: true, adapter: "openai-compatible", baseUrl: ACME, builtInBaseUrl: ACME, canChangeBaseUrl: true, modelTypes: ["generation", "embedding"], embeddingModels: [{ model: "acme-embed", dimensions: 1024 }], credential: isSet },
+    { name: SERVER, label: "On this server", origin: "built_in", needsKey: false, adapter: "transformers", baseUrl: null, builtInBaseUrl: null, canChangeBaseUrl: false, modelTypes: ["embedding"], embeddingModels: [{ model: E5, dimensions: 384 }], credential: { isSet: false, isReadable: true } },
   ],
   providerKinds: KINDS,
   approvedBaseUrls: [DEEPSEEK, ACME],
-  embedding: { profile: "local", provider: null, model: "Xenova/multilingual-e5-small", problem: null },
+  embedding: { provider: SERVER, model: E5, dimensions: 384, source: "built_in", builtIn: { provider: SERVER, model: E5 }, problem: null, isIndexed: true },
   concurrentCalls: { value: 4, builtIn: 4 },
 }
 const withoutKey: ModelSettings = {

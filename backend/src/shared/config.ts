@@ -44,7 +44,7 @@ export type Config = {
   // Seals the secrets that are stored in the Core database, and is never stored there itself. Without it no secret can be
   // stored or read. The server that people use needs it.
   settingsKey?: string | null
-  // Base URLs that an Admin may give to a provider of models, beside those in models.yaml. Only the operator approves them.
+  // Base URLs that an Admin may give to a provider of models, beside the built-in ones. Only the operator approves them.
   modelEndpoints?: string[]
   host: string
   port: number

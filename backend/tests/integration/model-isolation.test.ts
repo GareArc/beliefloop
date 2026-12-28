@@ -11,6 +11,7 @@ import { answerAsVendor, type VendorOptions } from "../simulated-vendor"
 import { conclude, createFinding, discuss, publishedBy } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { LOCAL_EMBEDDING, type ModelDefaults } from "../../src/infrastructure/models"
 
 setDefaultTimeout(90_000)
 
@@ -37,18 +38,18 @@ const KEYS = { ISOLATION_SHARED_KEY: "sk-simulated-shared", ISOLATION_DREAM_KEY:
 Object.assign(process.env, KEYS)
 // The Provider shares an address and a key with the two roles that investigate, and has a model of its own. Dream and the
 // assistant share nothing with anybody, and nobody uses the last profile.
-const MODELS = `
-profiles:
-  standard: { adapter: deepseek, model: standard-1, baseUrl: "${at("shared")}", keyEnv: ISOLATION_SHARED_KEY }
-  reading: { adapter: deepseek, model: reading-1, baseUrl: "${at("shared")}", keyEnv: ISOLATION_SHARED_KEY }
-  checking: { adapter: openai-compatible, provider: checker, model: checking-1, baseUrl: "${at("checker")}", keyEnv: ISOLATION_DREAM_KEY }
-  helping: { adapter: openai-compatible, provider: helper, model: helping-1, baseUrl: "${at("helper")}", keyEnv: ISOLATION_HELPER_KEY }
-  spare: { adapter: openai-compatible, provider: spare, model: spare-1, baseUrl: "${at("spare")}", keyEnv: ISOLATION_SPARE_KEY }
-  local: { adapter: transformers, model: Xenova/multilingual-e5-small }
-generation: standard
-roles: { provider: reading, dream: checking, assistant: helping }
-embedding: local
-`
+const MODELS: ModelDefaults = {
+  profiles: {
+    standard: { adapter: "deepseek", model: "standard-1", baseUrl: at("shared"), keyEnv: "ISOLATION_SHARED_KEY" },
+    reading: { adapter: "deepseek", model: "reading-1", baseUrl: at("shared"), keyEnv: "ISOLATION_SHARED_KEY" },
+    checking: { adapter: "openai-compatible", provider: "checker", model: "checking-1", baseUrl: at("checker"), keyEnv: "ISOLATION_DREAM_KEY" },
+    helping: { adapter: "openai-compatible", provider: "helper", model: "helping-1", baseUrl: at("helper"), keyEnv: "ISOLATION_HELPER_KEY" },
+    spare: { adapter: "openai-compatible", provider: "spare", model: "spare-1", baseUrl: at("spare"), keyEnv: "ISOLATION_SPARE_KEY" },
+  },
+  generation: "standard",
+  roles: { provider: "reading", dream: "checking", assistant: "helping" },
+  embedding: LOCAL_EMBEDDING,
+}
 const PATH = "/api/settings/models"
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
@@ -61,7 +62,7 @@ beforeEach(async () => {
   database = await createEmptyDatabase()
   app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey: "simulated-settings-key-of-32-characters", modelEndpoints: [at("corrected")], host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, concurrentRuns: 1 }, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: MODELS },
+    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), settings: { ...DEFAULT_SETTINGS, retryDelayMs: 1, pollMs: 20, concurrentRuns: 1 }, github: new FakeGitHub([]), encoder: encoderA(), modelDefaults: MODELS },
   )
 })
 afterEach(async () => {

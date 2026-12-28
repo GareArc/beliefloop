@@ -15,10 +15,10 @@ import {
   SEARCH_LIMIT,
   SearchQuery,
 } from "@beliefloop/contracts"
-import { sameSpace } from "./documents"
+import { sameSpace, toEncoders } from "./documents"
 import { holds } from "./sync"
 import { type Fused, fuseRanks, inOrder, type Ranked } from "./fusion"
-import { type IndexView, LEXICAL_THRESHOLD, type Neighbor, type ProjectionStore, type Scored, type SearchProjection, type StoredIndex } from "./ports"
+import { type Encoders, type IndexView, LEXICAL_THRESHOLD, type Neighbor, type ProjectionStore, type Scored, type SearchProjection, type StoredIndex } from "./ports"
 
 export const HYBRID = "memory.hybrid"
 // Candidates each channel offers before fusion, and how many fused candidates seed the neighbor channel.
@@ -28,8 +28,8 @@ const CANDIDATES_ONLY = "Candidates only: lexical, cosine and reference proximit
 
 export type HybridPorts = {
   store: ProjectionStore
-  // The configured profile. Queries use it only against a generation of its own space.
-  encoder: EmbeddingModel
+  // The chosen model. Queries use it only against a generation of its own space.
+  encoder: EmbeddingModel | Encoders
   // Encoders of earlier spaces that may still answer queries against their own generation during a rebuild.
   priorEncoders?: EmbeddingModel[]
   feed: Pick<CommitFeed, "read">
@@ -90,7 +90,8 @@ export const LEXICAL_CAPABILITY: CapabilityDescriptor = {
 // The one real projection: lexical (pg_trgm), exact cosine (pgvector) and reference neighbors of the active generation,
 // fused by rank.
 export function createHybridProjection(ports: HybridPorts) {
-  const { store, encoder, priorEncoders = [], feed } = ports
+  const { store, feed } = ports
+  const encoders = toEncoders(ports.encoder, ports.priorEncoders)
 
   // The active generation and the encoder that may query it, or a progress that says why nothing can be served.
   async function serve(): Promise<Served | Unserved> {
@@ -103,8 +104,9 @@ export function createHybridProjection(ports: HybridPorts) {
       return { progress: notReady(index.checkpoint), reason }
     }
     const progress = (status: ProjectionStatus) => ({ projection: HYBRID, checkpoint: index.checkpoint!, status })
+    const encoder = await encoders.now()
     if (sameSpace(index.space, encoder.space)) return { index, encoder, progress: progress(ProjectionStatus.Ready), notes: [] }
-    const prior = priorEncoders.find(candidate => sameSpace(candidate.space, index.space))
+    const prior = await encoders.forSpace(index.space)
     const building = indexes.some(candidate => !candidate.active && sameSpace(candidate.space, encoder.space))
     const rebuild = building ? "A generation for the configured space is being built." : "No generation for the configured space exists yet."
     if (prior) {

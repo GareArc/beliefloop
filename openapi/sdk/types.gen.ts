@@ -48,7 +48,7 @@ export type UpdateModelSettings = {
      */
     validateOnly?: boolean;
     /**
-     * The default profile. Null brings the value of models.yaml back
+     * The default profile. Null brings the built-in value back
      */
     generation?: string | null;
     /**
@@ -67,11 +67,11 @@ export type UpdateModelSettings = {
              */
             provider?: string;
             /**
-             * As the provider names it. Null brings the value of models.yaml back
+             * As the provider names it. Null brings the built-in value back
              */
             model?: string | null;
             /**
-             * Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown
+             * Null brings the built-in value back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown
              */
             maxRequestBytes?: number | null;
             /**
@@ -94,7 +94,7 @@ export type UpdateModelSettings = {
              */
             label?: string;
             /**
-             * One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back, or the default of the kind for an added provider
+             * One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the built-in value back, or the default of the kind for an added provider
              */
             baseUrl?: string | null;
             /**
@@ -104,13 +104,30 @@ export type UpdateModelSettings = {
         } | null;
     };
     /**
+     * The model behind the search. Null brings the built-in value back. Another one gets a new index in the background, and the earlier index answers until it is ready. At a provider that charges, this pays for the text of every Belief once, and later for each new Belief and each search
+     */
+    embedding?: {
+        /**
+         * One of `providers` with the type `embedding`, also one that the same change adds
+         */
+        provider: string;
+        /**
+         * As the provider names it
+         */
+        model: string;
+        /**
+         * The length of its vectors. Only needed for a model that `embeddingModels` does not name. With a wrong number the index is not built, and the earlier one stays
+         */
+        dimensions?: number;
+    } | null;
+    /**
      * By the name of the provider. `setModelCredential` does the same for one
      */
     credentials?: {
         [key: string]: SecretChange;
     };
     /**
-     * Null brings the value of models.yaml back
+     * Null brings the built-in value back
      */
     concurrentCalls?: number | null;
 };
@@ -1802,7 +1819,7 @@ export type ModelSettings = {
     generation: {
         profile: Text;
         /**
-         * The default in models.yaml
+         * The default of this version
          */
         builtIn: Text;
     };
@@ -1821,23 +1838,38 @@ export type ModelSettings = {
      */
     providerKinds: Array<ModelProviderKind>;
     /**
-     * The addresses that any provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind
+     * The addresses that any provider can have: the built-in ones and those in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind
      */
     approvedBaseUrls: Array<Text>;
     /**
-     * The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare
+     * The model behind the search
      */
     embedding: {
-        profile: Text;
         /**
-         * Null if the model runs on the server itself. Then it needs no key and costs nothing
+         * One of `providers` with the type `embedding`
          */
-        provider: Text | null;
+        provider: Text;
         model: Text;
+        /**
+         * The length of its vectors
+         */
+        dimensions: number;
+        /**
+         * `assigned`: an Admin chose it. `built_in`: nobody did
+         */
+        source: 'assigned' | 'built_in';
+        builtIn: {
+            provider: Text;
+            model: Text;
+        };
         /**
          * Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works
          */
         problem: 'key_missing' | 'profile_missing' | 'address_not_approved' | null;
+        /**
+         * Whether the search index was built with this model. False while that is under way or cannot go on, and then the earlier index answers. Null if the index cannot be read now
+         */
+        isIndexed: boolean | null;
     };
     /**
      * How many calls one process sends at the same time, of all roles together
@@ -1855,7 +1887,7 @@ export type ModelRoleView = {
      */
     profile: Text;
     /**
-     * Why this one. `assigned`: an Admin assigned it. `built_in`: models.yaml assigns it. `default`: nobody did, so it follows the default profile
+     * Why this one. `assigned`: an Admin assigned it. `built_in`: this version assigns it. `default`: nobody did, so it follows the default profile
      */
     source: 'assigned' | 'built_in' | 'default';
     /**
@@ -1879,7 +1911,7 @@ export type ModelRoleView = {
 export type ModelProfileView = {
     name: Text;
     /**
-     * `built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it
+     * `built_in`: as it came. `changed`: it came with this version, and an Admin changed a value. `added`: an Admin added it
      */
     origin: 'built_in' | 'changed' | 'added';
     provider: Text;
@@ -1901,7 +1933,7 @@ export type ModelProfileView = {
      */
     listedAt: string | null;
     /**
-     * The values in models.yaml. Null for an added profile
+     * The values that it came with. Null for an added profile
      */
     builtIn: {
         model: Text;
@@ -1920,26 +1952,40 @@ export type ModelProviderView = {
      */
     label: Text;
     /**
-     * `built_in`: from models.yaml. It cannot be removed, but its key can be cleared. `added`: an Admin added it
+     * `built_in`: it came with this version. It cannot be removed, but its key can be cleared. `added`: an Admin added it
      */
     origin: 'built_in' | 'added';
     /**
-     * The kind. One of `providerKinds`, or `openai-compatible` for the provider of a remote embedding
+     * The kind. One of `providerKinds`, or `transformers` for this server itself
      */
     adapter: Text;
-    baseUrl: Text;
     /**
-     * The address in models.yaml. Of an added provider the one that it has
+     * Null for this server itself. It has no address and no key, and its models cost nothing
      */
-    builtInBaseUrl: Text;
+    baseUrl: Text | null;
+    /**
+     * The address that it came with. Of an added provider the one that it has
+     */
+    builtInBaseUrl: Text | null;
     /**
      * Whether its calls are refused without a key
      */
     needsKey: boolean;
     /**
-     * False for the provider of the embedding
+     * False for this server itself. If the embedding uses the provider, another address builds the index anew
      */
     canChangeBaseUrl: boolean;
+    /**
+     * What its models do. `generation`: they write text, for the roles. `embedding`: they make vectors, for the search
+     */
+    modelTypes: Array<'generation' | 'embedding'>;
+    /**
+     * The embedding models that this version knows. This server can run no other one. At any other provider an Admin can name another one with its `dimensions`
+     */
+    embeddingModels: Array<{
+        model: Text;
+        dimensions: number;
+    }>;
     credential: SecretState;
 };
 
@@ -1970,7 +2016,11 @@ export type ModelProviderKind = {
      */
     listsModels: boolean;
     /**
-     * Models that this version knows something about. Any other name can be used too
+     * What its models do. `generation`: they write text, for the roles. `embedding`: they make vectors, for the search
+     */
+    modelTypes: Array<'generation' | 'embedding'>;
+    /**
+     * Models of the type `generation` that this version knows something about. Any other name can be used too
      */
     suggestedModels: Array<Text>;
 };
@@ -7406,7 +7456,7 @@ export type ResetModelSettingsData = {
          */
         validateOnly?: boolean;
         /**
-         * Confirms that a stored key may be sent to the address in models.yaml. Only needed if the address of a provider changes with it
+         * Confirms that a stored key may be sent to the built-in address. Only needed if the address of a provider changes with it
          */
         keepKeys?: boolean;
     };
