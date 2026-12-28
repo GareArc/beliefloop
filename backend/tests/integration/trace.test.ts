@@ -27,6 +27,9 @@ import { emptyBeliefSpace } from "./canonical"
 import { Cut, startProxy } from "./proxy"
 import { createMigratedDatabase } from "./support"
 
+// Nobody calls this. It tells `bun test --changed` what the processes below depend on.
+export const spawned = () => import("./record-judgments")
+
 // Lifecycle, the trace and the canonical records are real and stored in PostgreSQL. Tickets, their reviews and the
 // index are simulated.
 let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>

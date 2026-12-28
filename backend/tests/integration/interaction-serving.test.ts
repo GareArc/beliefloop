@@ -7,7 +7,8 @@ import { ControlledClock } from "../clock"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { completion, fakeVendor, status } from "../unit/models/support"
 import { conclude, createFinding, discuss, publishedBy, TWO_DEFAULTS } from "./interaction-support"
-import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 setDefaultTimeout(20_000)
 process.env[SIMULATED_KEY] = "sk-simulated"

@@ -13,7 +13,8 @@ import { admitEvidence, SIMULATED_KEY } from "../simulated-services"
 import { accepted, fakeVendor, status } from "../unit/models/support"
 import { createStoredCore } from "./canonical"
 import type { ProcessOptions } from "./dispatch-process"
-import { createMigratedDatabase, SIGN_IN_ENVIRONMENT, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createMigratedDatabase, SIGN_IN_ENVIRONMENT } from "./support"
 
 setDefaultTimeout(15_000)
 

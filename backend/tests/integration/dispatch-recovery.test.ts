@@ -11,7 +11,7 @@ import { accepted, fakeVendor } from "../unit/models/support"
 import { Boundary, type ProcessOptions } from "./dispatch-process"
 import { arrange, type Arranged, storeTask, whileTimePasses } from "./dispatch-support"
 import { Cut, startProxy } from "./proxy"
-import { spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
 
 const ONE_CALL_SPENT = DEFAULT_SETTINGS.limits.modelCalls - 1
 const DOCKER_GRACE_SECONDS = 20

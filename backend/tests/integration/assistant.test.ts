@@ -10,7 +10,8 @@ import { eventsIn } from "../requests"
 import { SIMULATED_KEY } from "../simulated-services"
 import { answerIn, ASSISTANT_KEY, type AssistantProcess, eventually, readEvents, startAssistant, startAssistantVendor, typesOf, USAGE } from "./assistant-support"
 import { conclude, createFinding, publishedBy, type SimulatedFinding } from "./interaction-support"
-import { createEmptyDatabase, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase } from "./support"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"

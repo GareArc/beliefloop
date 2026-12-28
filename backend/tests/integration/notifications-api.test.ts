@@ -26,7 +26,8 @@ import { createFinding } from "./interaction-support"
 import { encoderA } from "./memory-support"
 import { startVendor } from "./operational-support"
 import { DEPLOYMENT, errorOf, KEY, setUp, startGoogle, Visitor } from "./sign-in-support"
-import { createEmptyDatabase, memoryUrlOf, SIGN_IN_ENVIRONMENT, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf, SIGN_IN_ENVIRONMENT } from "./support"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"

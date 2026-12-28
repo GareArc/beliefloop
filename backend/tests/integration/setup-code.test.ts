@@ -2,7 +2,8 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { compose } from "../../src/composition"
 import { loadAuthSettings } from "../../src/shared/config"
-import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 import { CLIENT, DEPLOYMENT, KEY, LEGACY, ORIGIN, setUp, startGoogle } from "./sign-in-support"
 
 setDefaultTimeout(30_000)
