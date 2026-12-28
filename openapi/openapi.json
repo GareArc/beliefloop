@@ -8091,7 +8091,8 @@
                           "source": "built_in",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "investigator",
@@ -8099,7 +8100,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "skeptic",
@@ -8107,7 +8109,11 @@
                           "source": "assigned",
                           "provider": "acme",
                           "model": "acme-large",
-                          "problem": null
+                          "problem": null,
+                          "notices": [
+                            "output_unknown",
+                            "price_unknown"
+                          ]
                         },
                         {
                           "role": "dream",
@@ -8115,7 +8121,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "assistant",
@@ -8123,7 +8130,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         }
                       ],
                       "profiles": [
@@ -8133,6 +8141,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 262144
@@ -8149,6 +8165,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 1048576,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 1048576
@@ -8163,6 +8187,14 @@
                           "provider": "acme",
                           "model": "acme-medium",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": null,
+                            "maxOutputTokens": null,
+                            "tools": null,
+                            "structuredOutput": null
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "acme-medium",
                             "maxRequestBytes": 262144
@@ -8175,6 +8207,14 @@
                           "provider": "acme",
                           "model": "acme-large",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": null,
+                            "maxOutputTokens": null,
+                            "tools": null,
+                            "structuredOutput": null
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": null,
                           "usedBy": [
                             "skeptic"
@@ -8185,6 +8225,9 @@
                       "providers": [
                         {
                           "name": "deepseek",
+                          "label": "DeepSeek",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "deepseek",
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
@@ -8196,6 +8239,9 @@
                         },
                         {
                           "name": "acme",
+                          "label": "acme",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "openai-compatible",
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
@@ -8204,6 +8250,44 @@
                             "isSet": true,
                             "isReadable": true
                           }
+                        }
+                      ],
+                      "providerKinds": [
+                        {
+                          "adapter": "deepseek",
+                          "label": "DeepSeek",
+                          "defaultName": "deepseek",
+                          "defaultBaseUrl": "https://api.deepseek.com",
+                          "baseUrls": [
+                            "https://api.deepseek.com"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": [
+                            "deepseek-flash"
+                          ]
+                        },
+                        {
+                          "adapter": "openrouter",
+                          "label": "OpenRouter",
+                          "defaultName": "openrouter",
+                          "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                          "baseUrls": [
+                            "https://openrouter.ai/api/v1"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
+                        },
+                        {
+                          "adapter": "openai-compatible",
+                          "label": "Other (OpenAI-compatible)",
+                          "defaultName": null,
+                          "defaultBaseUrl": null,
+                          "baseUrls": [],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
                         }
                       ],
                       "approvedBaseUrls": [
@@ -8241,7 +8325,8 @@
                           "source": "built_in",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "investigator",
@@ -8249,7 +8334,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "skeptic",
@@ -8257,7 +8343,11 @@
                           "source": "assigned",
                           "provider": "acme",
                           "model": "acme-large",
-                          "problem": "key_missing"
+                          "problem": "key_missing",
+                          "notices": [
+                            "output_unknown",
+                            "price_unknown"
+                          ]
                         },
                         {
                           "role": "dream",
@@ -8265,7 +8355,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "assistant",
@@ -8273,7 +8364,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         }
                       ],
                       "profiles": [
@@ -8283,6 +8375,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 262144
@@ -8299,6 +8399,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 1048576,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 1048576
@@ -8313,6 +8421,14 @@
                           "provider": "acme",
                           "model": "acme-medium",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": null,
+                            "maxOutputTokens": null,
+                            "tools": null,
+                            "structuredOutput": null
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "acme-medium",
                             "maxRequestBytes": 262144
@@ -8325,6 +8441,14 @@
                           "provider": "acme",
                           "model": "acme-large",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": null,
+                            "maxOutputTokens": null,
+                            "tools": null,
+                            "structuredOutput": null
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": null,
                           "usedBy": [
                             "skeptic"
@@ -8335,6 +8459,9 @@
                       "providers": [
                         {
                           "name": "deepseek",
+                          "label": "DeepSeek",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "deepseek",
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
@@ -8346,6 +8473,9 @@
                         },
                         {
                           "name": "acme",
+                          "label": "acme",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "openai-compatible",
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
@@ -8354,6 +8484,44 @@
                             "isSet": false,
                             "isReadable": true
                           }
+                        }
+                      ],
+                      "providerKinds": [
+                        {
+                          "adapter": "deepseek",
+                          "label": "DeepSeek",
+                          "defaultName": "deepseek",
+                          "defaultBaseUrl": "https://api.deepseek.com",
+                          "baseUrls": [
+                            "https://api.deepseek.com"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": [
+                            "deepseek-flash"
+                          ]
+                        },
+                        {
+                          "adapter": "openrouter",
+                          "label": "OpenRouter",
+                          "defaultName": "openrouter",
+                          "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                          "baseUrls": [
+                            "https://openrouter.ai/api/v1"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
+                        },
+                        {
+                          "adapter": "openai-compatible",
+                          "label": "Other (OpenAI-compatible)",
+                          "defaultName": null,
+                          "defaultBaseUrl": null,
+                          "baseUrls": [],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
                         }
                       ],
                       "approvedBaseUrls": [
@@ -8391,7 +8559,8 @@
                           "source": "built_in",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "investigator",
@@ -8399,7 +8568,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "skeptic",
@@ -8407,7 +8577,11 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": [
+                            "output_unknown",
+                            "price_unknown"
+                          ]
                         },
                         {
                           "role": "dream",
@@ -8415,7 +8589,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         },
                         {
                           "role": "assistant",
@@ -8423,7 +8598,8 @@
                           "source": "default",
                           "provider": "deepseek",
                           "model": "deepseek-flash",
-                          "problem": null
+                          "problem": null,
+                          "notices": []
                         }
                       ],
                       "profiles": [
@@ -8433,6 +8609,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 262144
@@ -8449,6 +8633,14 @@
                           "provider": "deepseek",
                           "model": "deepseek-flash",
                           "maxRequestBytes": 1048576,
+                          "limits": {
+                            "contextLength": 1000000,
+                            "maxOutputTokens": 393216,
+                            "tools": true,
+                            "structuredOutput": "json"
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "deepseek-flash",
                             "maxRequestBytes": 1048576
@@ -8463,6 +8655,14 @@
                           "provider": "acme",
                           "model": "acme-medium",
                           "maxRequestBytes": 262144,
+                          "limits": {
+                            "contextLength": null,
+                            "maxOutputTokens": null,
+                            "tools": null,
+                            "structuredOutput": null
+                          },
+                          "enteredLimits": null,
+                          "listedAt": null,
                           "builtIn": {
                             "model": "acme-medium",
                             "maxRequestBytes": 262144
@@ -8474,6 +8674,9 @@
                       "providers": [
                         {
                           "name": "deepseek",
+                          "label": "DeepSeek",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "deepseek",
                           "baseUrl": "https://api.deepseek.com",
                           "builtInBaseUrl": "https://api.deepseek.com",
@@ -8485,6 +8688,9 @@
                         },
                         {
                           "name": "acme",
+                          "label": "acme",
+                          "origin": "built_in",
+                          "needsKey": true,
                           "adapter": "openai-compatible",
                           "baseUrl": "https://models.example.com/v1",
                           "builtInBaseUrl": "https://models.example.com/v1",
@@ -8493,6 +8699,44 @@
                             "isSet": true,
                             "isReadable": true
                           }
+                        }
+                      ],
+                      "providerKinds": [
+                        {
+                          "adapter": "deepseek",
+                          "label": "DeepSeek",
+                          "defaultName": "deepseek",
+                          "defaultBaseUrl": "https://api.deepseek.com",
+                          "baseUrls": [
+                            "https://api.deepseek.com"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": [
+                            "deepseek-flash"
+                          ]
+                        },
+                        {
+                          "adapter": "openrouter",
+                          "label": "OpenRouter",
+                          "defaultName": "openrouter",
+                          "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                          "baseUrls": [
+                            "https://openrouter.ai/api/v1"
+                          ],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
+                        },
+                        {
+                          "adapter": "openai-compatible",
+                          "label": "Other (OpenAI-compatible)",
+                          "defaultName": null,
+                          "defaultBaseUrl": null,
+                          "baseUrls": [],
+                          "needsKey": true,
+                          "listsModels": true,
+                          "suggestedModels": []
                         }
                       ],
                       "approvedBaseUrls": [
@@ -8537,7 +8781,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it",
+        "summary": "Changes the default, the roles, profiles, providers, addresses, keys and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, paid calls are paused, and `resumePaidCalls` starts them",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -8580,7 +8824,8 @@
                       "source": "built_in",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "investigator",
@@ -8588,7 +8833,8 @@
                       "source": "assigned",
                       "provider": "acme",
                       "model": "acme-medium",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "skeptic",
@@ -8596,7 +8842,11 @@
                       "source": "assigned",
                       "provider": "acme",
                       "model": "acme-large",
-                      "problem": null
+                      "problem": null,
+                      "notices": [
+                        "output_unknown",
+                        "price_unknown"
+                      ]
                     },
                     {
                       "role": "dream",
@@ -8604,7 +8854,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "assistant",
@@ -8612,7 +8863,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     }
                   ],
                   "profiles": [
@@ -8622,6 +8874,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 262144
@@ -8637,6 +8897,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 1048576,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 1048576
@@ -8651,6 +8919,14 @@
                       "provider": "acme",
                       "model": "acme-medium",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": null,
+                        "maxOutputTokens": null,
+                        "tools": null,
+                        "structuredOutput": null
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "acme-medium",
                         "maxRequestBytes": 262144
@@ -8665,6 +8941,14 @@
                       "provider": "acme",
                       "model": "acme-large",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": null,
+                        "maxOutputTokens": null,
+                        "tools": null,
+                        "structuredOutput": null
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": null,
                       "usedBy": [
                         "skeptic"
@@ -8675,6 +8959,9 @@
                   "providers": [
                     {
                       "name": "deepseek",
+                      "label": "DeepSeek",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "deepseek",
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
@@ -8686,6 +8973,9 @@
                     },
                     {
                       "name": "acme",
+                      "label": "acme",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "openai-compatible",
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
@@ -8694,6 +8984,44 @@
                         "isSet": true,
                         "isReadable": true
                       }
+                    }
+                  ],
+                  "providerKinds": [
+                    {
+                      "adapter": "deepseek",
+                      "label": "DeepSeek",
+                      "defaultName": "deepseek",
+                      "defaultBaseUrl": "https://api.deepseek.com",
+                      "baseUrls": [
+                        "https://api.deepseek.com"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": [
+                        "deepseek-flash"
+                      ]
+                    },
+                    {
+                      "adapter": "openrouter",
+                      "label": "OpenRouter",
+                      "defaultName": "openrouter",
+                      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                      "baseUrls": [
+                        "https://openrouter.ai/api/v1"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
+                    },
+                    {
+                      "adapter": "openai-compatible",
+                      "label": "Other (OpenAI-compatible)",
+                      "defaultName": null,
+                      "defaultBaseUrl": null,
+                      "baseUrls": [],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
                     }
                   ],
                   "approvedBaseUrls": [
@@ -8734,11 +9062,29 @@
                       }
                     }
                   },
+                  "unsuitable_model": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The model \"acme-open:free\" of the profile \"open\" cannot use tools, and the role investigator needs that. Choose another model for it",
+                        "retryable": false
+                      }
+                    }
+                  },
+                  "provider_in_use": {
+                    "value": {
+                      "error": {
+                        "code": "invalid_input",
+                        "message": "The profile \"second-opinion\" still uses the provider \"openrouter\". Remove the profile with it, or first",
+                        "retryable": false
+                      }
+                    }
+                  },
                   "address_not_approved": {
                     "value": {
                       "error": {
                         "code": "invalid_input",
-                        "message": "The address of \"acme\" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST",
+                        "message": "The address of \"acme\" is not approved for this deployment. Use an approved one, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST",
                         "retryable": false
                       }
                     }
@@ -8816,7 +9162,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Replaces or clears the key of one provider. The next call uses it",
+        "summary": "Replaces or clears the key of one provider. The next call uses it. It runs no model. If it makes the first role usable, paid calls are paused, and `resumePaidCalls` starts them",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -8891,7 +9237,8 @@
                       "source": "built_in",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "investigator",
@@ -8899,7 +9246,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "skeptic",
@@ -8907,7 +9255,11 @@
                       "source": "assigned",
                       "provider": "acme",
                       "model": "acme-large",
-                      "problem": "key_missing"
+                      "problem": "key_missing",
+                      "notices": [
+                        "output_unknown",
+                        "price_unknown"
+                      ]
                     },
                     {
                       "role": "dream",
@@ -8915,7 +9267,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "assistant",
@@ -8923,7 +9276,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     }
                   ],
                   "profiles": [
@@ -8933,6 +9287,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 262144
@@ -8949,6 +9311,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 1048576,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 1048576
@@ -8963,6 +9333,14 @@
                       "provider": "acme",
                       "model": "acme-medium",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": null,
+                        "maxOutputTokens": null,
+                        "tools": null,
+                        "structuredOutput": null
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "acme-medium",
                         "maxRequestBytes": 262144
@@ -8975,6 +9353,14 @@
                       "provider": "acme",
                       "model": "acme-large",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": null,
+                        "maxOutputTokens": null,
+                        "tools": null,
+                        "structuredOutput": null
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": null,
                       "usedBy": [
                         "skeptic"
@@ -8985,6 +9371,9 @@
                   "providers": [
                     {
                       "name": "deepseek",
+                      "label": "DeepSeek",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "deepseek",
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
@@ -8996,6 +9385,9 @@
                     },
                     {
                       "name": "acme",
+                      "label": "acme",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "openai-compatible",
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
@@ -9004,6 +9396,44 @@
                         "isSet": false,
                         "isReadable": true
                       }
+                    }
+                  ],
+                  "providerKinds": [
+                    {
+                      "adapter": "deepseek",
+                      "label": "DeepSeek",
+                      "defaultName": "deepseek",
+                      "defaultBaseUrl": "https://api.deepseek.com",
+                      "baseUrls": [
+                        "https://api.deepseek.com"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": [
+                        "deepseek-flash"
+                      ]
+                    },
+                    {
+                      "adapter": "openrouter",
+                      "label": "OpenRouter",
+                      "defaultName": "openrouter",
+                      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                      "baseUrls": [
+                        "https://openrouter.ai/api/v1"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
+                    },
+                    {
+                      "adapter": "openai-compatible",
+                      "label": "Other (OpenAI-compatible)",
+                      "defaultName": null,
+                      "defaultBaseUrl": null,
+                      "baseUrls": [],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
                     }
                   ],
                   "approvedBaseUrls": [
@@ -9057,7 +9487,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "Asks a provider for its list of models, which costs nothing and runs no model. Stores nothing and also works during a pause",
+        "summary": "Looks at the key and asks the provider for its list of models, which costs nothing. It runs no model, so it does not prove that one answers. Stores nothing and also works during a pause",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -9091,7 +9521,7 @@
                     "maxLength": 4096
                   },
                   "baseUrl": {
-                    "description": "An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost",
+                    "description": "An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2048
@@ -9117,6 +9547,7 @@
                       "baseUrl": "https://models.example.com/v1",
                       "key": "stored",
                       "outcome": "listed",
+                      "isKeyValid": null,
                       "httpStatus": 200,
                       "profiles": [
                         {
@@ -9139,6 +9570,7 @@
                       "baseUrl": "https://models.example.com/v1",
                       "key": "proposed",
                       "outcome": "refused",
+                      "isKeyValid": false,
                       "httpStatus": 401,
                       "profiles": [
                         {
@@ -9161,6 +9593,7 @@
                       "baseUrl": "https://models.example.com/v1",
                       "key": "none",
                       "outcome": "key_missing",
+                      "isKeyValid": null,
                       "httpStatus": null,
                       "profiles": [
                         {
@@ -9201,13 +9634,202 @@
         }
       }
     },
+    "/api/settings/models/providers/{provider}/models": {
+      "get": {
+        "operationId": "listProviderModels",
+        "tags": [
+          "Models"
+        ],
+        "summary": "The models of one provider, with what it says about them. It costs nothing and runs no model. If the provider cannot be asked, `outcome` says why, and nothing that is configured changes",
+        "description": "Only for an Admin.",
+        "x-access": "admin",
+        "x-implementation-status": "implemented",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provider",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200,
+              "description": "The name of a provider in `getModelSettings`"
+            },
+            "required": true,
+            "description": "The name of a provider in `getModelSettings`",
+            "example": "acme"
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "schema": {
+              "description": "Asks again, also if a list was read a short while ago",
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            },
+            "description": "Asks again, also if a list was read a short while ago"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The answer",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProviderModels"
+                },
+                "examples": {
+                  "default": {
+                    "value": {
+                      "provider": "acme",
+                      "outcome": "listed",
+                      "isKeyValid": true,
+                      "readAt": "2026-12-20T09:30:00.000Z",
+                      "isForAccount": true,
+                      "models": [
+                        {
+                          "inputModalities": [
+                            "text"
+                          ],
+                          "outputModalities": [
+                            "text"
+                          ],
+                          "hasOtherPrices": true,
+                          "endsOn": null,
+                          "id": "acme-large",
+                          "name": "Acme Large",
+                          "contextLength": 1000000,
+                          "maxOutputTokens": 128000,
+                          "tools": true,
+                          "structuredOutput": "schema",
+                          "price": {
+                            "inputUsdPerMillion": 2,
+                            "cachedInputUsdPerMillion": 0.2,
+                            "outputUsdPerMillion": 8
+                          },
+                          "unsuitableFor": []
+                        },
+                        {
+                          "inputModalities": [
+                            "text"
+                          ],
+                          "outputModalities": [
+                            "text"
+                          ],
+                          "hasOtherPrices": false,
+                          "endsOn": null,
+                          "id": "acme-medium",
+                          "name": "Acme Medium",
+                          "contextLength": 128000,
+                          "maxOutputTokens": 32000,
+                          "tools": true,
+                          "structuredOutput": "json",
+                          "price": {
+                            "inputUsdPerMillion": 0.1,
+                            "cachedInputUsdPerMillion": null,
+                            "outputUsdPerMillion": 0.4
+                          },
+                          "unsuitableFor": []
+                        },
+                        {
+                          "inputModalities": [
+                            "text"
+                          ],
+                          "outputModalities": [
+                            "text"
+                          ],
+                          "hasOtherPrices": false,
+                          "endsOn": "2027-02-01",
+                          "id": "acme-open:free",
+                          "name": "Acme Open (free)",
+                          "contextLength": 64000,
+                          "maxOutputTokens": null,
+                          "tools": false,
+                          "structuredOutput": "json",
+                          "price": {
+                            "inputUsdPerMillion": 0,
+                            "cachedInputUsdPerMillion": null,
+                            "outputUsdPerMillion": 0
+                          },
+                          "unsuitableFor": [
+                            "investigator",
+                            "skeptic",
+                            "assistant"
+                          ]
+                        },
+                        {
+                          "inputModalities": null,
+                          "outputModalities": null,
+                          "hasOtherPrices": false,
+                          "endsOn": null,
+                          "id": "acme-preview",
+                          "name": null,
+                          "contextLength": null,
+                          "maxOutputTokens": null,
+                          "tools": null,
+                          "structuredOutput": null,
+                          "price": null,
+                          "unsuitableFor": []
+                        }
+                      ]
+                    }
+                  },
+                  "refused": {
+                    "summary": "The provider refused the key. What this version knows about its models is shown in place of its list",
+                    "value": {
+                      "provider": "acme",
+                      "outcome": "refused",
+                      "isKeyValid": false,
+                      "readAt": "2026-12-20T09:30:00.000Z",
+                      "isForAccount": false,
+                      "models": []
+                    }
+                  },
+                  "unavailable": {
+                    "summary": "The provider does not answer. What is configured stays as it is",
+                    "value": {
+                      "provider": "acme",
+                      "outcome": "unavailable",
+                      "isKeyValid": null,
+                      "readAt": "2026-12-20T09:30:00.000Z",
+                      "isForAccount": false,
+                      "models": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error_invalid_input"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error_unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error_forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error_not_found"
+          },
+          "500": {
+            "$ref": "#/components/responses/Error_internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Error_unavailable"
+          }
+        }
+      }
+    },
     "/api/settings/models/reset": {
       "post": {
         "operationId": "resetModelSettings",
         "tags": [
           "Models"
         ],
-        "summary": "Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed",
+        "summary": "Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -9266,7 +9888,8 @@
                       "source": "built_in",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "investigator",
@@ -9274,7 +9897,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "skeptic",
@@ -9282,7 +9906,11 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": [
+                        "output_unknown",
+                        "price_unknown"
+                      ]
                     },
                     {
                       "role": "dream",
@@ -9290,7 +9918,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     },
                     {
                       "role": "assistant",
@@ -9298,7 +9927,8 @@
                       "source": "default",
                       "provider": "deepseek",
                       "model": "deepseek-flash",
-                      "problem": null
+                      "problem": null,
+                      "notices": []
                     }
                   ],
                   "profiles": [
@@ -9308,6 +9938,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 262144
@@ -9324,6 +9962,14 @@
                       "provider": "deepseek",
                       "model": "deepseek-flash",
                       "maxRequestBytes": 1048576,
+                      "limits": {
+                        "contextLength": 1000000,
+                        "maxOutputTokens": 393216,
+                        "tools": true,
+                        "structuredOutput": "json"
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "deepseek-flash",
                         "maxRequestBytes": 1048576
@@ -9338,6 +9984,14 @@
                       "provider": "acme",
                       "model": "acme-medium",
                       "maxRequestBytes": 262144,
+                      "limits": {
+                        "contextLength": null,
+                        "maxOutputTokens": null,
+                        "tools": null,
+                        "structuredOutput": null
+                      },
+                      "enteredLimits": null,
+                      "listedAt": null,
                       "builtIn": {
                         "model": "acme-medium",
                         "maxRequestBytes": 262144
@@ -9349,6 +10003,9 @@
                   "providers": [
                     {
                       "name": "deepseek",
+                      "label": "DeepSeek",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "deepseek",
                       "baseUrl": "https://api.deepseek.com",
                       "builtInBaseUrl": "https://api.deepseek.com",
@@ -9360,6 +10017,9 @@
                     },
                     {
                       "name": "acme",
+                      "label": "acme",
+                      "origin": "built_in",
+                      "needsKey": true,
                       "adapter": "openai-compatible",
                       "baseUrl": "https://models.example.com/v1",
                       "builtInBaseUrl": "https://models.example.com/v1",
@@ -9368,6 +10028,44 @@
                         "isSet": true,
                         "isReadable": true
                       }
+                    }
+                  ],
+                  "providerKinds": [
+                    {
+                      "adapter": "deepseek",
+                      "label": "DeepSeek",
+                      "defaultName": "deepseek",
+                      "defaultBaseUrl": "https://api.deepseek.com",
+                      "baseUrls": [
+                        "https://api.deepseek.com"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": [
+                        "deepseek-flash"
+                      ]
+                    },
+                    {
+                      "adapter": "openrouter",
+                      "label": "OpenRouter",
+                      "defaultName": "openrouter",
+                      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+                      "baseUrls": [
+                        "https://openrouter.ai/api/v1"
+                      ],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
+                    },
+                    {
+                      "adapter": "openai-compatible",
+                      "label": "Other (OpenAI-compatible)",
+                      "defaultName": null,
+                      "defaultBaseUrl": null,
+                      "baseUrls": [],
+                      "needsKey": true,
+                      "listsModels": true,
+                      "suggestedModels": []
                     }
                   ],
                   "approvedBaseUrls": [
@@ -9418,7 +10116,7 @@
         "tags": [
           "Models"
         ],
-        "summary": "The prices that the cost of a call is estimated by. None until an Admin enters one",
+        "summary": "The prices that the cost of a call is estimated by: those that an Admin entered, and those that a provider reported",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -9447,6 +10145,7 @@
                           "outputUsdPerMillion": 0.5
                         }
                       ],
+                      "reported": [],
                       "unpriced": [
                         "acme/acme-large",
                         "acme/acme-medium"
@@ -9462,6 +10161,7 @@
                       "updatedBy": "alex",
                       "canChange": true,
                       "prices": [],
+                      "reported": [],
                       "unpriced": [
                         "acme/acme-large",
                         "acme/acme-medium",
@@ -9579,6 +10279,7 @@
                       "outputUsdPerMillion": 0.5
                     }
                   ],
+                  "reported": [],
                   "unpriced": [
                     "acme/acme-medium"
                   ]
@@ -9748,6 +10449,7 @@
                             "unknownCalls": 1
                           },
                           "estimatedCostUsd": null,
+                          "reportedCostUsd": null,
                           "role": "investigator",
                           "profile": "standard",
                           "model": "deepseek/deepseek-flash",
@@ -9780,6 +10482,7 @@
                             "unknownCalls": 1
                           },
                           "estimatedCostUsd": null,
+                          "reportedCostUsd": null,
                           "role": "provider",
                           "profile": "extraction",
                           "model": "deepseek/deepseek-flash",
@@ -9812,6 +10515,7 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": null,
+                          "reportedCostUsd": null,
                           "role": "skeptic",
                           "profile": "second-opinion",
                           "model": "acme/acme-large",
@@ -9857,6 +10561,7 @@
                             "unknownCalls": 2
                           },
                           "estimatedCostUsd": null,
+                          "reportedCostUsd": null,
                           "role": "dream",
                           "profile": "standard",
                           "model": "deepseek/deepseek-flash",
@@ -11866,7 +12571,7 @@
         "tags": [
           "Runtime"
         ],
-        "summary": "Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason",
+        "summary": "Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. The first usable model begins one too, so that a key alone spends nothing. Asking again changes nothing and keeps the first reason",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -15516,6 +16221,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0012,
                             "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 5
                           }
                         }
                       }
@@ -15586,6 +16295,10 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
                           }
@@ -17937,7 +18650,36 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                          },
+                          "reportedCostUsd": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                           }
                         },
                         "required": [
@@ -17950,7 +18692,8 @@
                           "cachedInputTokens",
                           "outputTokens",
                           "totalTokens",
-                          "estimatedCostUsd"
+                          "estimatedCostUsd",
+                          "reportedCostUsd"
                         ],
                         "additionalProperties": false
                       },
@@ -18133,7 +18876,36 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                          },
+                          "reportedCostUsd": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                           }
                         },
                         "required": [
@@ -18144,7 +18916,8 @@
                           "cachedInputTokens",
                           "outputTokens",
                           "totalTokens",
-                          "estimatedCostUsd"
+                          "estimatedCostUsd",
+                          "reportedCostUsd"
                         ],
                         "additionalProperties": false
                       }
@@ -18319,7 +19092,36 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                          },
+                          "reportedCostUsd": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                           }
                         },
                         "required": [
@@ -18331,7 +19133,8 @@
                           "cachedInputTokens",
                           "outputTokens",
                           "totalTokens",
-                          "estimatedCostUsd"
+                          "estimatedCostUsd",
+                          "reportedCostUsd"
                         ],
                         "additionalProperties": false
                       },
@@ -18503,7 +19306,36 @@
                               "unknownCalls"
                             ],
                             "additionalProperties": false,
-                            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                          },
+                          "reportedCostUsd": {
+                            "type": "object",
+                            "properties": {
+                              "known": {
+                                "anyOf": [
+                                  {
+                                    "type": "number",
+                                    "minimum": 0
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                              },
+                              "unknownCalls": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 9007199254740991,
+                                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                              }
+                            },
+                            "required": [
+                              "known",
+                              "unknownCalls"
+                            ],
+                            "additionalProperties": false,
+                            "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                           }
                         },
                         "required": [
@@ -18514,7 +19346,8 @@
                           "cachedInputTokens",
                           "outputTokens",
                           "totalTokens",
-                          "estimatedCostUsd"
+                          "estimatedCostUsd",
+                          "reportedCostUsd"
                         ],
                         "additionalProperties": false
                       },
@@ -18712,7 +19545,36 @@
                                   "unknownCalls"
                                 ],
                                 "additionalProperties": false,
-                                "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                                "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              },
+                              "reportedCostUsd": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                               }
                             },
                             "required": [
@@ -18724,7 +19586,8 @@
                               "cachedInputTokens",
                               "outputTokens",
                               "totalTokens",
-                              "estimatedCostUsd"
+                              "estimatedCostUsd",
+                              "reportedCostUsd"
                             ],
                             "additionalProperties": false
                           },
@@ -18896,7 +19759,36 @@
                                 "unknownCalls"
                               ],
                               "additionalProperties": false,
-                              "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            },
+                            "reportedCostUsd": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                             }
                           },
                           "required": [
@@ -18907,7 +19799,8 @@
                             "cachedInputTokens",
                             "outputTokens",
                             "totalTokens",
-                            "estimatedCostUsd"
+                            "estimatedCostUsd",
+                            "reportedCostUsd"
                           ],
                           "additionalProperties": false,
                           "description": "All other ones together. Answers of the assistant are always here, because a conversation belongs to one member"
@@ -19106,7 +19999,36 @@
                                   "unknownCalls"
                                 ],
                                 "additionalProperties": false,
-                                "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                                "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              },
+                              "reportedCostUsd": {
+                                "type": "object",
+                                "properties": {
+                                  "known": {
+                                    "anyOf": [
+                                      {
+                                        "type": "number",
+                                        "minimum": 0
+                                      },
+                                      {
+                                        "type": "null"
+                                      }
+                                    ],
+                                    "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                  },
+                                  "unknownCalls": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                  }
+                                },
+                                "required": [
+                                  "known",
+                                  "unknownCalls"
+                                ],
+                                "additionalProperties": false,
+                                "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                               },
                               "sharedCalls": {
                                 "type": "integer",
@@ -19125,6 +20047,7 @@
                               "outputTokens",
                               "totalTokens",
                               "estimatedCostUsd",
+                              "reportedCostUsd",
                               "sharedCalls"
                             ],
                             "additionalProperties": false
@@ -19297,7 +20220,36 @@
                                 "unknownCalls"
                               ],
                               "additionalProperties": false,
-                              "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                              "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+                            },
+                            "reportedCostUsd": {
+                              "type": "object",
+                              "properties": {
+                                "known": {
+                                  "anyOf": [
+                                    {
+                                      "type": "number",
+                                      "minimum": 0
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ],
+                                  "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+                                },
+                                "unknownCalls": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+                                }
+                              },
+                              "required": [
+                                "known",
+                                "unknownCalls"
+                              ],
+                              "additionalProperties": false,
+                              "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
                             }
                           },
                           "required": [
@@ -19308,7 +20260,8 @@
                             "cachedInputTokens",
                             "outputTokens",
                             "totalTokens",
-                            "estimatedCostUsd"
+                            "estimatedCostUsd",
+                            "reportedCostUsd"
                           ],
                           "additionalProperties": false,
                           "description": "All further sources together"
@@ -19403,6 +20356,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         },
                         {
@@ -19430,6 +20387,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0012,
                             "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 5
                           }
                         },
                         {
@@ -19457,6 +20418,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         }
                       ],
@@ -19482,6 +20447,10 @@
                         "estimatedCostUsd": {
                           "known": 0.0012,
                           "unknownCalls": 2
+                        },
+                        "reportedCostUsd": {
+                          "known": null,
+                          "unknownCalls": 5
                         }
                       },
                       "byRole": [
@@ -19508,6 +20477,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0007,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
                           }
                         },
                         {
@@ -19533,6 +20506,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0005,
                             "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 3
                           }
                         }
                       ],
@@ -19561,6 +20538,10 @@
                             "known": 0.0012,
                             "unknownCalls": 0
                           },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 3
+                          },
                           "isPaid": true
                         },
                         {
@@ -19584,6 +20565,10 @@
                             "unknownCalls": 1
                           },
                           "estimatedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
                             "known": null,
                             "unknownCalls": 2
                           },
@@ -19614,6 +20599,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0007,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
                           }
                         },
                         {
@@ -19637,6 +20626,10 @@
                             "unknownCalls": 1
                           },
                           "estimatedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
                             "known": null,
                             "unknownCalls": 2
                           }
@@ -19664,6 +20657,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0005,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 1
                           }
                         }
                       ],
@@ -19687,6 +20684,10 @@
                           "unknownCalls": 0
                         },
                         "estimatedCostUsd": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "reportedCostUsd": {
                           "known": 0,
                           "unknownCalls": 0
                         }
@@ -19717,6 +20718,10 @@
                               "known": 0.0004,
                               "unknownCalls": 0
                             },
+                            "reportedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 1
+                            },
                             "role": "provider"
                           },
                           {
@@ -19743,6 +20748,10 @@
                               "known": 0.0003,
                               "unknownCalls": 0
                             },
+                            "reportedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 1
+                            },
                             "role": "provider"
                           },
                           {
@@ -19766,6 +20775,10 @@
                               "unknownCalls": 1
                             },
                             "estimatedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 2
+                            },
+                            "reportedCostUsd": {
                               "known": null,
                               "unknownCalls": 2
                             },
@@ -19795,6 +20808,10 @@
                               "known": 0.0005,
                               "unknownCalls": 0
                             },
+                            "reportedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 1
+                            },
                             "role": "investigator"
                           }
                         ],
@@ -19819,6 +20836,10 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
                           }
@@ -19851,6 +20872,10 @@
                               "known": 0.0004,
                               "unknownCalls": 0
                             },
+                            "reportedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 1
+                            },
                             "sharedCalls": 2
                           },
                           {
@@ -19878,6 +20903,10 @@
                               "known": 0.0003,
                               "unknownCalls": 0
                             },
+                            "reportedCostUsd": {
+                              "known": null,
+                              "unknownCalls": 1
+                            },
                             "sharedCalls": 2
                           }
                         ],
@@ -19904,6 +20933,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         },
                         "shared": {
@@ -19926,6 +20959,10 @@
                             "unknownCalls": 1
                           },
                           "estimatedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 2
+                          },
+                          "reportedCostUsd": {
                             "known": null,
                             "unknownCalls": 2
                           }
@@ -19952,6 +20989,10 @@
                           "estimatedCostUsd": {
                             "known": 0.0005,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": null,
+                            "unknownCalls": 1
                           }
                         }
                       },
@@ -20004,6 +21045,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         },
                         {
@@ -20029,6 +21074,10 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
                           }
@@ -20058,6 +21107,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         }
                       ],
@@ -20081,6 +21134,10 @@
                           "unknownCalls": 0
                         },
                         "estimatedCostUsd": {
+                          "known": 0,
+                          "unknownCalls": 0
+                        },
+                        "reportedCostUsd": {
                           "known": 0,
                           "unknownCalls": 0
                         }
@@ -20110,6 +21167,10 @@
                         "estimatedCostUsd": {
                           "known": 0,
                           "unknownCalls": 0
+                        },
+                        "reportedCostUsd": {
+                          "known": 0,
+                          "unknownCalls": 0
                         }
                       },
                       "byTask": {
@@ -20135,6 +21196,10 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
                           }
@@ -20165,6 +21230,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         },
                         "shared": {
@@ -20189,6 +21258,10 @@
                           "estimatedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
                           }
                         },
                         "unattributed": {
@@ -20211,6 +21284,10 @@
                             "unknownCalls": 0
                           },
                           "estimatedCostUsd": {
+                            "known": 0,
+                            "unknownCalls": 0
+                          },
+                          "reportedCostUsd": {
                             "known": 0,
                             "unknownCalls": 0
                           }
@@ -29858,7 +30935,7 @@
                   "type": "object",
                   "properties": {
                     "provider": {
-                      "description": "Only for a profile that is added. One of `providers`",
+                      "description": "Only for a profile that is added. One of `providers`, also one that the same change adds",
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 200
@@ -29877,12 +30954,23 @@
                       ]
                     },
                     "maxRequestBytes": {
-                      "description": "Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones",
+                      "description": "Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown",
                       "anyOf": [
                         {
                           "type": "integer",
                           "minimum": 1024,
                           "maximum": 16777216
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "limits": {
+                      "description": "What an Admin knows about the model. It comes before what the provider says. Null in a field leaves it to the provider, and null as a whole removes all of it. Another model begins without",
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/ModelLimits"
                         },
                         {
                           "type": "null"
@@ -29899,6 +30987,7 @@
             }
           },
           "providers": {
+            "description": "By name. Null removes an added provider with its key and its prices. While a profile uses it, that answers `invalid_input`",
             "type": "object",
             "propertyNames": {
               "type": "string",
@@ -29906,30 +30995,46 @@
               "maxLength": 200
             },
             "additionalProperties": {
-              "type": "object",
-              "properties": {
-                "baseUrl": {
-                  "anyOf": [
-                    {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "adapter": {
+                      "description": "Adds a provider of this kind, under a name that is not taken. One of `providerKinds`",
                       "type": "string",
                       "minLength": 1,
-                      "maxLength": 2048
+                      "maxLength": 200
                     },
-                    {
-                      "type": "null"
+                    "label": {
+                      "description": "What to show for an added provider. The name of its kind if it is left out",
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "baseUrl": {
+                      "description": "One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back, or the default of the kind for an added provider",
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 2048
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "keepKey": {
+                      "description": "Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`",
+                      "type": "boolean"
                     }
-                  ],
-                  "description": "One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back"
+                  },
+                  "additionalProperties": false
                 },
-                "keepKey": {
-                  "description": "Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`",
-                  "type": "boolean"
+                {
+                  "type": "null"
                 }
-              },
-              "required": [
-                "baseUrl"
-              ],
-              "additionalProperties": false
+              ]
             }
           },
           "credentials": {
@@ -29963,6 +31068,67 @@
         ],
         "additionalProperties": false,
         "description": "What is left out stays. All of it applies together, or nothing does"
+      },
+      "ModelLimits": {
+        "type": "object",
+        "properties": {
+          "contextLength": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In tokens. Null if nobody says it"
+          },
+          "maxOutputTokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In tokens. Null if nobody says it"
+          },
+          "tools": {
+            "description": "Whether it can call tools. Null if nobody says it",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "structuredOutput": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "schema",
+                  "json",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`schema`: it can be held to a JSON schema. `json`: it only promises JSON, and gets the schema in its instructions. `none`: neither, so no role can use it. Null if nobody says it"
+          }
+        },
+        "required": [
+          "contextLength",
+          "maxOutputTokens",
+          "tools",
+          "structuredOutput"
+        ],
+        "additionalProperties": false
       },
       "SecretChange": {
         "oneOf": [
@@ -30020,7 +31186,7 @@
           "outputUsdPerMillion"
         ],
         "additionalProperties": false,
-        "description": "US dollars for a million tokens, as an Admin entered them. The server knows no price of its own"
+        "description": "US dollars for a million tokens"
       },
       "RuntimeSettingsValues": {
         "type": "object",
@@ -36290,12 +37456,19 @@
               "$ref": "#/components/schemas/ModelProviderView"
             }
           },
+          "providerKinds": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelProviderKind"
+            },
+            "description": "What can be added. Offer these and keep no list of your own"
+          },
           "approvedBaseUrls": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Text"
             },
-            "description": "Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets"
+            "description": "The addresses that any provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind"
           },
           "embedding": {
             "type": "object",
@@ -36376,6 +37549,7 @@
           "profiles",
           "unusableProfiles",
           "providers",
+          "providerKinds",
           "approvedBaseUrls",
           "embedding",
           "concurrentCalls"
@@ -36445,6 +37619,19 @@
               }
             ],
             "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works"
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tools_unknown",
+                "output_unknown",
+                "small_context",
+                "price_unknown"
+              ]
+            },
+            "description": "What nobody has confirmed about this model. `tools_unknown`: whether it can call tools, which this role needs. `output_unknown`: whether it can answer in JSON. `small_context`: a request of the usual largest size, or of the size that the profile allows, may not fit. `price_unknown`: its calls have no estimated cost"
           }
         },
         "required": [
@@ -36453,7 +37640,8 @@
           "source",
           "provider",
           "model",
-          "problem"
+          "problem",
+          "notices"
         ],
         "additionalProperties": false
       },
@@ -36483,6 +37671,34 @@
             "minimum": 0,
             "maximum": 9007199254740991,
             "description": "A larger request is refused before it is sent"
+          },
+          "limits": {
+            "description": "As they apply: what an Admin entered, or else what the provider said, or else what this version knows",
+            "$ref": "#/components/schemas/ModelLimits"
+          },
+          "enteredLimits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelLimits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What an Admin entered. Null if nothing"
+          },
+          "listedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the provider was asked about the model, which happens when it is chosen. Null if it was not, or did not know it"
           },
           "builtIn": {
             "anyOf": [
@@ -36531,6 +37747,9 @@
           "provider",
           "model",
           "maxRequestBytes",
+          "limits",
+          "enteredLimits",
+          "listedAt",
           "builtIn",
           "usedBy"
         ],
@@ -36542,16 +37761,32 @@
           "name": {
             "$ref": "#/components/schemas/Text"
           },
+          "label": {
+            "description": "What to show for it",
+            "$ref": "#/components/schemas/Text"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "built_in",
+              "added"
+            ],
+            "description": "`built_in`: from models.yaml. It cannot be removed, but its key can be cleared. `added`: an Admin added it"
+          },
           "adapter": {
-            "description": "How the server talks to it",
+            "description": "The kind. One of `providerKinds`, or `openai-compatible` for the provider of a remote embedding",
             "$ref": "#/components/schemas/Text"
           },
           "baseUrl": {
             "$ref": "#/components/schemas/Text"
           },
           "builtInBaseUrl": {
-            "description": "The address in models.yaml",
+            "description": "The address in models.yaml. Of an added provider the one that it has",
             "$ref": "#/components/schemas/Text"
+          },
+          "needsKey": {
+            "type": "boolean",
+            "description": "Whether its calls are refused without a key"
           },
           "canChangeBaseUrl": {
             "type": "boolean",
@@ -36563,11 +37798,81 @@
         },
         "required": [
           "name",
+          "label",
+          "origin",
           "adapter",
           "baseUrl",
           "builtInBaseUrl",
+          "needsKey",
           "canChangeBaseUrl",
           "credential"
+        ],
+        "additionalProperties": false
+      },
+      "ModelProviderKind": {
+        "type": "object",
+        "properties": {
+          "adapter": {
+            "description": "Names the kind when a provider is added",
+            "$ref": "#/components/schemas/Text"
+          },
+          "label": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "defaultName": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A name for the provider that is added. Null if an Admin has to choose one"
+          },
+          "defaultBaseUrl": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null if an Admin has to enter the address"
+          },
+          "baseUrls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "The addresses of the vendor itself, such as one for each region. They work without an approval by the operator, for this kind alone"
+          },
+          "needsKey": {
+            "type": "boolean",
+            "description": "False if an endpoint of this kind can work without a key"
+          },
+          "listsModels": {
+            "type": "boolean",
+            "description": "Whether `listProviderModels` can ask it. If not, a name has to be typed"
+          },
+          "suggestedModels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "Models that this version knows something about. Any other name can be used too"
+          }
+        },
+        "required": [
+          "adapter",
+          "label",
+          "defaultName",
+          "defaultBaseUrl",
+          "baseUrls",
+          "needsKey",
+          "listsModels",
+          "suggestedModels"
         ],
         "additionalProperties": false
       },
@@ -36598,9 +37903,18 @@
               "refused",
               "no_list",
               "moved",
+              "no_credit",
+              "rate_limited",
               "unavailable"
             ],
-            "description": "`listed`: the endpoint answered with its list of models and did not refuse the key. It does not prove that the account can pay or that a model answers, and a provider that shows the list to everybody has not looked at the key. `refused`: it refused the key. `no_list`: something answered without a readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is busy or broken. `key_missing`: there is no key, and nothing was sent."
+            "description": "`listed`: the endpoint answered with its list of models. It does not prove that a model answers. `isKeyValid` says whether the key was looked at. `refused`: it refused the key. `no_credit`: the account or the key has nothing left to spend. `rate_limited`: it asks to wait, which proves nothing about the key. `no_list`: there is no readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is broken. `key_missing`: there is no key, and nothing was sent."
+          },
+          "isKeyValid": {
+            "description": "Whether the provider looked at the key and took it. Null if nobody can tell. True does not say that the account can pay or that a model answers",
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "httpStatus": {
             "anyOf": [
@@ -36627,7 +37941,7 @@
                   "$ref": "#/components/schemas/Text"
                 },
                 "isListed": {
-                  "description": "Whether the list names this model. Null without a list",
+                  "description": "Whether the list names this model. If not, the provider may have ended it or does not allow it to this account. Null without a list",
                   "type": [
                     "boolean",
                     "null"
@@ -36649,8 +37963,222 @@
           "baseUrl",
           "key",
           "outcome",
+          "isKeyValid",
           "httpStatus",
           "profiles"
+        ],
+        "additionalProperties": false
+      },
+      "ProviderModels": {
+        "type": "object",
+        "properties": {
+          "provider": {
+            "$ref": "#/components/schemas/Text"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "key_missing",
+              "listed",
+              "refused",
+              "no_list",
+              "moved",
+              "no_credit",
+              "rate_limited",
+              "unavailable"
+            ],
+            "description": "`listed`: the endpoint answered with its list of models. It does not prove that a model answers. `isKeyValid` says whether the key was looked at. `refused`: it refused the key. `no_credit`: the account or the key has nothing left to spend. `rate_limited`: it asks to wait, which proves nothing about the key. `no_list`: there is no readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is broken. `key_missing`: there is no key, and nothing was sent."
+          },
+          "isKeyValid": {
+            "description": "Whether the provider looked at the key and took it. Null if nobody can tell. True does not say that the account can pay or that a model answers",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "readAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the provider was asked. A list is used again for five minutes. Null if nothing was asked"
+          },
+          "isForAccount": {
+            "type": "boolean",
+            "description": "Whether the list holds what this account may use, by its settings at the provider. If not, a listed model can still be refused"
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ListedModel"
+            },
+            "description": "Models that read and write text, as far as the provider tells. Without a list these are the ones that this version knows. A name that is not here can still be used"
+          }
+        },
+        "required": [
+          "provider",
+          "outcome",
+          "isKeyValid",
+          "readAt",
+          "isForAccount",
+          "models"
+        ],
+        "additionalProperties": false
+      },
+      "ListedModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "description": "What `model` of a profile names",
+            "$ref": "#/components/schemas/Text"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Text"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contextLength": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In tokens. Null if nobody says it"
+          },
+          "maxOutputTokens": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In tokens. Null if nobody says it"
+          },
+          "tools": {
+            "description": "Whether it can call tools. Null if nobody says it",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "structuredOutput": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "schema",
+                  "json",
+                  "none"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`schema`: it can be held to a JSON schema. `json`: it only promises JSON, and gets the schema in its instructions. `none`: neither, so no role can use it. Null if nobody says it"
+          },
+          "inputModalities": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Text"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputModalities": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Text"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelPrice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider says that an ordinary call costs. Null if it does not say so, which does not mean free. Free is a price of 0"
+          },
+          "hasOtherPrices": {
+            "type": "boolean",
+            "description": "Whether a call can cost more than `price` says, such as a fee for each request or a higher price for a long input. Then no cost is estimated from it"
+          },
+          "endsOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day from which the provider does not serve it any more"
+          },
+          "unsuitableFor": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "provider",
+                "investigator",
+                "skeptic",
+                "dream",
+                "assistant"
+              ]
+            },
+            "description": "The roles that cannot use it, as far as is known. Assigning it to one of them answers `invalid_input`"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "contextLength",
+          "maxOutputTokens",
+          "tools",
+          "structuredOutput",
+          "inputModalities",
+          "outputModalities",
+          "price",
+          "hasOtherPrices",
+          "endsOn",
+          "unsuitableFor"
         ],
         "additionalProperties": false
       },
@@ -36739,14 +38267,64 @@
               ],
               "additionalProperties": false
             },
-            "description": "By name. Each call is estimated once, by the price of the moment in which it is made"
+            "description": "What an Admin entered, by name. It comes before what a provider says. Each call is estimated once, by the price of the moment in which it is made"
+          },
+          "reported": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "description": "`<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for",
+                  "$ref": "#/components/schemas/Text"
+                },
+                "inputUsdPerMillion": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000
+                },
+                "cachedInputUsdPerMillion": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 1000000
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost"
+                },
+                "outputUsdPerMillion": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1000000,
+                  "description": "Also for reasoning, which the output includes"
+                },
+                "readAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                }
+              },
+              "required": [
+                "model",
+                "inputUsdPerMillion",
+                "cachedInputUsdPerMillion",
+                "outputUsdPerMillion",
+                "readAt"
+              ],
+              "additionalProperties": false
+            },
+            "description": "What providers said when an Admin chose the models of the present profiles. Such a price counts for the calls of its profile until an Admin enters one for the model. Choosing the model again reads it anew"
           },
           "unpriced": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Text"
             },
-            "description": "The models of the present profiles that have no price. What they cost is unknown, and not 0"
+            "description": "The models of the present profiles that have no price of either kind. What they cost is unknown, and not 0"
           }
         },
         "required": [
@@ -36756,6 +38334,7 @@
           "updatedBy",
           "canChange",
           "prices",
+          "reported",
           "unpriced"
         ],
         "additionalProperties": false
@@ -37006,6 +38585,33 @@
               }
             ],
             "description": "Each call by the price that `getModelPrices` had when it was made, so a later price changes nothing here. It is no bill. Null: nobody knows, because the model had no price then or the provider reported no tokens. 0 if `isPaid` is false"
+          },
+          "reportedCostUsd": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "known": {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  "unknownCalls": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "known",
+                  "unknownCalls"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the provider itself said that it charged, for the same calls. Never add it to the estimate. Null if it said nothing. 0 if `isPaid` is false"
           }
         },
         "required": [
@@ -37023,7 +38629,8 @@
           "outputTokens",
           "reasoningTokens",
           "totalTokens",
-          "estimatedCostUsd"
+          "estimatedCostUsd",
+          "reportedCostUsd"
         ],
         "additionalProperties": false
       },
@@ -37118,7 +38725,7 @@
                 "type": "null"
               }
             ],
-            "description": "What the member gave as the reason of the pause"
+            "description": "What the member gave as the reason of the pause. `waiting_for_start` if nobody asked for a pause, but the first usable model was set up: then an Admin starts the work with `resumePaidCalls`"
           }
         },
         "required": [
@@ -40163,7 +41770,36 @@
               "unknownCalls"
             ],
             "additionalProperties": false,
-            "description": "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+            "description": "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"
+          },
+          "reportedCostUsd": {
+            "type": "object",
+            "properties": {
+              "known": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The sum over the calls that are known. Null if there were calls and none is known. 0 without any call"
+              },
+              "unknownCalls": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "How many calls did not report it. If there are any, `known` is a lower limit"
+              }
+            },
+            "required": [
+              "known",
+              "unknownCalls"
+            ],
+            "additionalProperties": false,
+            "description": "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"
           }
         },
         "required": [
@@ -40173,7 +41809,8 @@
           "cachedInputTokens",
           "outputTokens",
           "totalTokens",
-          "estimatedCostUsd"
+          "estimatedCostUsd",
+          "reportedCostUsd"
         ],
         "additionalProperties": false
       },

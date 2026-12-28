@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from "bun:test"
 import { ActorKind, OperationErrorCode } from "@beliefloop/contracts"
-import { createEndpointChecker, createModels, createModelsFrom, createProviderRegistry, type ModelSource, parseModelConfig, PROVIDERS } from "../../../src/infrastructure/models"
+import { createModelDirectory, createModels, createModelsFrom, createProviderRegistry, type ModelSource, parseModelConfig, PROVIDERS } from "../../../src/infrastructure/models"
 import { NAMED_MODELS } from "../../../src/infrastructure/models/providers/openai-compatible"
 import { OPEN_GATE } from "../../../src/shared/paid-calls"
 import { mockProvider } from "../../mock-provider"
@@ -54,7 +54,7 @@ describe("a provider that this version does not know", () => {
   })
 
   test("one without a list of models is not asked for it, and still works with a typed name", async () => {
-    expect(await createEndpointChecker(only).check({ adapter: "mock", baseUrl: "http://127.0.0.1:1", apiKey: "sk-mock" })).toEqual({ outcome: "no_list", httpStatus: null, models: null })
+    expect(await createModelDirectory(only).check({ adapter: "mock", baseUrl: "http://127.0.0.1:1", apiKey: "sk-mock" })).toMatchObject({ outcome: "no_list", httpStatus: null, isKeyValid: null, models: null })
   })
 })
 
@@ -72,7 +72,7 @@ test.each([...PROVIDERS.values()].map(provider => [provider.id, provider] as con
     sent.push(new Request(input as string, init))
     return completion({ content: "yes" })(sent.at(-1)!)
   }, { preconnect: () => {} })
-  const connect = (baseUrl: string, apiKey: string) => provider.connect({ provider: "one", baseUrl, apiKey, model: "m", fetch })
+  const connect = (baseUrl: string, apiKey: string) => provider.connect({ provider: "one", baseUrl, apiKey, model: "m", structuredOutput: null, fetch })
   const prompt = [{ role: "user" as const, content: [{ type: "text" as const, text: "Hello" }] }]
   // Made at the same time, so nothing that they share could tell them apart.
   const clients = [connect("https://one.example.com/v1", "sk-one"), connect("https://two.example.com/v1", "sk-two")]
@@ -83,7 +83,7 @@ test.each([...PROVIDERS.values()].map(provider => [provider.id, provider] as con
 test("a list keeps what it can read, invents nothing, and no list is told apart from an empty one", () => {
   const { read } = NAMED_MODELS
   expect(read({ data: [{ id: "a", price: 0 }, { name: "no id" }, null, { id: "" }] })).toEqual([
-    { id: "a", name: null, price: null, contextLength: null, maxOutputTokens: null, inputModalities: null, outputModalities: null, tools: null, structuredOutput: null },
+    { id: "a", name: null, price: null, hasOtherPrices: false, endsOn: null, contextLength: null, maxOutputTokens: null, inputModalities: null, outputModalities: null, tools: null, structuredOutput: null },
   ])
   expect([read({ data: [] }), read({ models: [] }), read(null), read("text")]).toEqual([[], null, null, null])
 })

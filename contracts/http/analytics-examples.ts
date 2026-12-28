@@ -55,6 +55,7 @@ function usageOf(calls: Call[]): Usage {
     outputTokens: tokens(({ output }) => output),
     totalTokens: tokens(({ input, output }) => input + output),
     estimatedCostUsd: measured(calls.map(({ cost }) => cost)),
+    reportedCostUsd: measured(calls.map(() => null)),
   }
 }
 const groups = <K extends "role" | "model" | "profile" | "taskId">(key: K) => [...new Set(SAMPLE_CALLS.map(call => call[key]))].map(value => ({ [key]: value, ...usageOf(SAMPLE_CALLS.filter(call => call[key] === value)) }) as Record<K, Call[K]> & Usage)

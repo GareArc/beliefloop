@@ -370,7 +370,7 @@ M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allow
 
 [Model platform](model-platform.md) has the parts, the order in which a role finds its model, and how to add a provider. The providers are one explicit list that the composition root hands in. Model names in examples are defaults. The composition root injects narrow generation or embedding capabilities, and a named profile is resolved for each call. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No routing service and no model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
 
-[models.yaml](../backend/models.yaml) holds the catalog and its defaults. An Admin overrides profiles, roles, addresses and keys [at run time](#how-it-is-built), except for the embedding, whose change needs a new index. An address has to stand in models.yaml or in `MODEL_ENDPOINT_ALLOWLIST`, which only the operator sets. This example shows every adapter:
+[models.yaml](../backend/models.yaml) holds the catalog and its defaults. An Admin overrides profiles, roles, addresses and keys [at run time](#how-it-is-built), except for the embedding, whose change needs a new index. An address has to stand in models.yaml, in `MODEL_ENDPOINT_ALLOWLIST`, which only the operator sets, or in the code as an official one of that kind of provider. This example shows the adapters that need the most settings:
 
 ```yaml
 profiles:

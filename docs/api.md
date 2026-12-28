@@ -4217,7 +4217,8 @@ Response:
       "source": "built_in",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "investigator",
@@ -4225,7 +4226,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "skeptic",
@@ -4233,7 +4235,11 @@ Response:
       "source": "assigned",
       "provider": "acme",
       "model": "acme-large",
-      "problem": null
+      "problem": null,
+      "notices": [
+        "output_unknown",
+        "price_unknown"
+      ]
     },
     {
       "role": "dream",
@@ -4241,7 +4247,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "assistant",
@@ -4249,7 +4256,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     }
   ],
   "profiles": [
@@ -4259,6 +4267,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 262144
@@ -4275,6 +4291,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 1048576,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 1048576
@@ -4289,6 +4313,14 @@ Response:
       "provider": "acme",
       "model": "acme-medium",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "acme-medium",
         "maxRequestBytes": 262144
@@ -4301,6 +4333,14 @@ Response:
       "provider": "acme",
       "model": "acme-large",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": null,
       "usedBy": [
         "skeptic"
@@ -4311,6 +4351,9 @@ Response:
   "providers": [
     {
       "name": "deepseek",
+      "label": "DeepSeek",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "deepseek",
       "baseUrl": "https://api.deepseek.com",
       "builtInBaseUrl": "https://api.deepseek.com",
@@ -4322,6 +4365,9 @@ Response:
     },
     {
       "name": "acme",
+      "label": "acme",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "openai-compatible",
       "baseUrl": "https://models.example.com/v1",
       "builtInBaseUrl": "https://models.example.com/v1",
@@ -4330,6 +4376,44 @@ Response:
         "isSet": true,
         "isReadable": true
       }
+    }
+  ],
+  "providerKinds": [
+    {
+      "adapter": "deepseek",
+      "label": "DeepSeek",
+      "defaultName": "deepseek",
+      "defaultBaseUrl": "https://api.deepseek.com",
+      "baseUrls": [
+        "https://api.deepseek.com"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": [
+        "deepseek-flash"
+      ]
+    },
+    {
+      "adapter": "openrouter",
+      "label": "OpenRouter",
+      "defaultName": "openrouter",
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "baseUrls": [
+        "https://openrouter.ai/api/v1"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
+    },
+    {
+      "adapter": "openai-compatible",
+      "label": "Other (OpenAI-compatible)",
+      "defaultName": null,
+      "defaultBaseUrl": null,
+      "baseUrls": [],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
     }
   ],
   "approvedBaseUrls": [
@@ -4353,9 +4437,9 @@ Response:
 
 ### PATCH /api/settings/models
 
-Changes the default, the roles, profiles, addresses, keys and the number of concurrent calls. The next call uses it. Operation `updateModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Changes the default, the roles, profiles, providers, addresses, keys and the number of concurrent calls. The next call uses it. It runs no model. If it gives a role its first usable model, paid calls are paused, and `resumePaidCalls` starts them. Operation `updateModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
-More examples in the OpenAPI document: `invalid_input: unknown_profile`, `invalid_input: address_not_approved`, `invalid_input: key_and_address`, `conflict: stale`, `unavailable: no_encryption_key`.
+More examples in the OpenAPI document: `invalid_input: unknown_profile`, `invalid_input: unsuitable_model`, `invalid_input: provider_in_use`, `invalid_input: address_not_approved`, `invalid_input: key_and_address`, `conflict: stale`, `unavailable: no_encryption_key`.
 
 <details><summary>Example</summary>
 
@@ -4390,7 +4474,8 @@ Response:
       "source": "built_in",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "investigator",
@@ -4398,7 +4483,8 @@ Response:
       "source": "assigned",
       "provider": "acme",
       "model": "acme-medium",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "skeptic",
@@ -4406,7 +4492,11 @@ Response:
       "source": "assigned",
       "provider": "acme",
       "model": "acme-large",
-      "problem": null
+      "problem": null,
+      "notices": [
+        "output_unknown",
+        "price_unknown"
+      ]
     },
     {
       "role": "dream",
@@ -4414,7 +4504,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "assistant",
@@ -4422,7 +4513,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     }
   ],
   "profiles": [
@@ -4432,6 +4524,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 262144
@@ -4447,6 +4547,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 1048576,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 1048576
@@ -4461,6 +4569,14 @@ Response:
       "provider": "acme",
       "model": "acme-medium",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "acme-medium",
         "maxRequestBytes": 262144
@@ -4475,6 +4591,14 @@ Response:
       "provider": "acme",
       "model": "acme-large",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": null,
       "usedBy": [
         "skeptic"
@@ -4485,6 +4609,9 @@ Response:
   "providers": [
     {
       "name": "deepseek",
+      "label": "DeepSeek",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "deepseek",
       "baseUrl": "https://api.deepseek.com",
       "builtInBaseUrl": "https://api.deepseek.com",
@@ -4496,6 +4623,9 @@ Response:
     },
     {
       "name": "acme",
+      "label": "acme",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "openai-compatible",
       "baseUrl": "https://models.example.com/v1",
       "builtInBaseUrl": "https://models.example.com/v1",
@@ -4504,6 +4634,44 @@ Response:
         "isSet": true,
         "isReadable": true
       }
+    }
+  ],
+  "providerKinds": [
+    {
+      "adapter": "deepseek",
+      "label": "DeepSeek",
+      "defaultName": "deepseek",
+      "defaultBaseUrl": "https://api.deepseek.com",
+      "baseUrls": [
+        "https://api.deepseek.com"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": [
+        "deepseek-flash"
+      ]
+    },
+    {
+      "adapter": "openrouter",
+      "label": "OpenRouter",
+      "defaultName": "openrouter",
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "baseUrls": [
+        "https://openrouter.ai/api/v1"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
+    },
+    {
+      "adapter": "openai-compatible",
+      "label": "Other (OpenAI-compatible)",
+      "defaultName": null,
+      "defaultBaseUrl": null,
+      "baseUrls": [],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
     }
   ],
   "approvedBaseUrls": [
@@ -4527,7 +4695,7 @@ Response:
 
 ### PUT /api/settings/models/providers/:provider/credential
 
-Replaces or clears the key of one provider. The next call uses it. Operation `setModelCredential`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Replaces or clears the key of one provider. The next call uses it. It runs no model. If it makes the first role usable, paid calls are paused, and `resumePaidCalls` starts them. Operation `setModelCredential`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -4562,7 +4730,8 @@ Response:
       "source": "built_in",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "investigator",
@@ -4570,7 +4739,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "skeptic",
@@ -4578,7 +4748,11 @@ Response:
       "source": "assigned",
       "provider": "acme",
       "model": "acme-large",
-      "problem": "key_missing"
+      "problem": "key_missing",
+      "notices": [
+        "output_unknown",
+        "price_unknown"
+      ]
     },
     {
       "role": "dream",
@@ -4586,7 +4760,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "assistant",
@@ -4594,7 +4769,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     }
   ],
   "profiles": [
@@ -4604,6 +4780,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 262144
@@ -4620,6 +4804,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 1048576,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 1048576
@@ -4634,6 +4826,14 @@ Response:
       "provider": "acme",
       "model": "acme-medium",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "acme-medium",
         "maxRequestBytes": 262144
@@ -4646,6 +4846,14 @@ Response:
       "provider": "acme",
       "model": "acme-large",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": null,
       "usedBy": [
         "skeptic"
@@ -4656,6 +4864,9 @@ Response:
   "providers": [
     {
       "name": "deepseek",
+      "label": "DeepSeek",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "deepseek",
       "baseUrl": "https://api.deepseek.com",
       "builtInBaseUrl": "https://api.deepseek.com",
@@ -4667,6 +4878,9 @@ Response:
     },
     {
       "name": "acme",
+      "label": "acme",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "openai-compatible",
       "baseUrl": "https://models.example.com/v1",
       "builtInBaseUrl": "https://models.example.com/v1",
@@ -4675,6 +4889,44 @@ Response:
         "isSet": false,
         "isReadable": true
       }
+    }
+  ],
+  "providerKinds": [
+    {
+      "adapter": "deepseek",
+      "label": "DeepSeek",
+      "defaultName": "deepseek",
+      "defaultBaseUrl": "https://api.deepseek.com",
+      "baseUrls": [
+        "https://api.deepseek.com"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": [
+        "deepseek-flash"
+      ]
+    },
+    {
+      "adapter": "openrouter",
+      "label": "OpenRouter",
+      "defaultName": "openrouter",
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "baseUrls": [
+        "https://openrouter.ai/api/v1"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
+    },
+    {
+      "adapter": "openai-compatible",
+      "label": "Other (OpenAI-compatible)",
+      "defaultName": null,
+      "defaultBaseUrl": null,
+      "baseUrls": [],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
     }
   ],
   "approvedBaseUrls": [
@@ -4698,7 +4950,7 @@ Response:
 
 ### POST /api/settings/models/providers/:provider/test
 
-Asks a provider for its list of models, which costs nothing and runs no model. Stores nothing and also works during a pause. Operation `testModelProvider`. Only for an Admin. Errors: `forbidden`, `not_found`.
+Looks at the key and asks the provider for its list of models, which costs nothing. It runs no model, so it does not prove that one answers. Stores nothing and also works during a pause. Operation `testModelProvider`. Only for an Admin. Errors: `forbidden`, `not_found`.
 
 More examples in the OpenAPI document: `refused`, `key_missing`.
 
@@ -4718,6 +4970,7 @@ Response:
   "baseUrl": "https://models.example.com/v1",
   "key": "stored",
   "outcome": "listed",
+  "isKeyValid": null,
   "httpStatus": 200,
   "profiles": [
     {
@@ -4736,9 +4989,119 @@ Response:
 
 </details>
 
+### GET /api/settings/models/providers/:provider/models
+
+The models of one provider, with what it says about them. It costs nothing and runs no model. If the provider cannot be asked, `outcome` says why, and nothing that is configured changes. Operation `listProviderModels`. Only for an Admin. Errors: `forbidden`, `not_found`.
+
+Query: `refresh` (true, false).
+
+More examples in the OpenAPI document: `refused`, `unavailable`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "provider": "acme",
+  "outcome": "listed",
+  "isKeyValid": true,
+  "readAt": "2026-12-20T09:30:00.000Z",
+  "isForAccount": true,
+  "models": [
+    {
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "hasOtherPrices": true,
+      "endsOn": null,
+      "id": "acme-large",
+      "name": "Acme Large",
+      "contextLength": 1000000,
+      "maxOutputTokens": 128000,
+      "tools": true,
+      "structuredOutput": "schema",
+      "price": {
+        "inputUsdPerMillion": 2,
+        "cachedInputUsdPerMillion": 0.2,
+        "outputUsdPerMillion": 8
+      },
+      "unsuitableFor": []
+    },
+    {
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "hasOtherPrices": false,
+      "endsOn": null,
+      "id": "acme-medium",
+      "name": "Acme Medium",
+      "contextLength": 128000,
+      "maxOutputTokens": 32000,
+      "tools": true,
+      "structuredOutput": "json",
+      "price": {
+        "inputUsdPerMillion": 0.1,
+        "cachedInputUsdPerMillion": null,
+        "outputUsdPerMillion": 0.4
+      },
+      "unsuitableFor": []
+    },
+    {
+      "inputModalities": [
+        "text"
+      ],
+      "outputModalities": [
+        "text"
+      ],
+      "hasOtherPrices": false,
+      "endsOn": "2027-02-01",
+      "id": "acme-open:free",
+      "name": "Acme Open (free)",
+      "contextLength": 64000,
+      "maxOutputTokens": null,
+      "tools": false,
+      "structuredOutput": "json",
+      "price": {
+        "inputUsdPerMillion": 0,
+        "cachedInputUsdPerMillion": null,
+        "outputUsdPerMillion": 0
+      },
+      "unsuitableFor": [
+        "investigator",
+        "skeptic",
+        "assistant"
+      ]
+    },
+    {
+      "inputModalities": null,
+      "outputModalities": null,
+      "hasOtherPrices": false,
+      "endsOn": null,
+      "id": "acme-preview",
+      "name": null,
+      "contextLength": null,
+      "maxOutputTokens": null,
+      "tools": null,
+      "structuredOutput": null,
+      "price": null,
+      "unsuitableFor": []
+    }
+  ]
+}
+```
+
+</details>
+
 ### POST /api/settings/models/reset
 
-Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Brings back what models.yaml says, for everything but the keys and the prices. Added profiles are removed, and added providers with their keys and prices. Operation `resetModelSettings`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 <details><summary>Example</summary>
 
@@ -4770,7 +5133,8 @@ Response:
       "source": "built_in",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "investigator",
@@ -4778,7 +5142,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "skeptic",
@@ -4786,7 +5151,11 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": [
+        "output_unknown",
+        "price_unknown"
+      ]
     },
     {
       "role": "dream",
@@ -4794,7 +5163,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     },
     {
       "role": "assistant",
@@ -4802,7 +5172,8 @@ Response:
       "source": "default",
       "provider": "deepseek",
       "model": "deepseek-flash",
-      "problem": null
+      "problem": null,
+      "notices": []
     }
   ],
   "profiles": [
@@ -4812,6 +5183,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 262144
@@ -4828,6 +5207,14 @@ Response:
       "provider": "deepseek",
       "model": "deepseek-flash",
       "maxRequestBytes": 1048576,
+      "limits": {
+        "contextLength": 1000000,
+        "maxOutputTokens": 393216,
+        "tools": true,
+        "structuredOutput": "json"
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "deepseek-flash",
         "maxRequestBytes": 1048576
@@ -4842,6 +5229,14 @@ Response:
       "provider": "acme",
       "model": "acme-medium",
       "maxRequestBytes": 262144,
+      "limits": {
+        "contextLength": null,
+        "maxOutputTokens": null,
+        "tools": null,
+        "structuredOutput": null
+      },
+      "enteredLimits": null,
+      "listedAt": null,
       "builtIn": {
         "model": "acme-medium",
         "maxRequestBytes": 262144
@@ -4853,6 +5248,9 @@ Response:
   "providers": [
     {
       "name": "deepseek",
+      "label": "DeepSeek",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "deepseek",
       "baseUrl": "https://api.deepseek.com",
       "builtInBaseUrl": "https://api.deepseek.com",
@@ -4864,6 +5262,9 @@ Response:
     },
     {
       "name": "acme",
+      "label": "acme",
+      "origin": "built_in",
+      "needsKey": true,
       "adapter": "openai-compatible",
       "baseUrl": "https://models.example.com/v1",
       "builtInBaseUrl": "https://models.example.com/v1",
@@ -4872,6 +5273,44 @@ Response:
         "isSet": true,
         "isReadable": true
       }
+    }
+  ],
+  "providerKinds": [
+    {
+      "adapter": "deepseek",
+      "label": "DeepSeek",
+      "defaultName": "deepseek",
+      "defaultBaseUrl": "https://api.deepseek.com",
+      "baseUrls": [
+        "https://api.deepseek.com"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": [
+        "deepseek-flash"
+      ]
+    },
+    {
+      "adapter": "openrouter",
+      "label": "OpenRouter",
+      "defaultName": "openrouter",
+      "defaultBaseUrl": "https://openrouter.ai/api/v1",
+      "baseUrls": [
+        "https://openrouter.ai/api/v1"
+      ],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
+    },
+    {
+      "adapter": "openai-compatible",
+      "label": "Other (OpenAI-compatible)",
+      "defaultName": null,
+      "defaultBaseUrl": null,
+      "baseUrls": [],
+      "needsKey": true,
+      "listsModels": true,
+      "suggestedModels": []
     }
   ],
   "approvedBaseUrls": [
@@ -4895,7 +5334,7 @@ Response:
 
 ### GET /api/settings/models/prices
 
-The prices that the cost of a call is estimated by. None until an Admin enters one. Operation `getModelPrices`. Only for an Admin. Errors: `forbidden`.
+The prices that the cost of a call is estimated by: those that an Admin entered, and those that a provider reported. Operation `getModelPrices`. Only for an Admin. Errors: `forbidden`.
 
 More examples in the OpenAPI document: `none`.
 
@@ -4918,6 +5357,7 @@ Response:
       "outputUsdPerMillion": 0.5
     }
   ],
+  "reported": [],
   "unpriced": [
     "acme/acme-large",
     "acme/acme-medium"
@@ -4973,6 +5413,7 @@ Response:
       "outputUsdPerMillion": 0.5
     }
   ],
+  "reported": [],
   "unpriced": [
     "acme/acme-medium"
   ]
@@ -5025,6 +5466,7 @@ Response:
         "unknownCalls": 1
       },
       "estimatedCostUsd": null,
+      "reportedCostUsd": null,
       "role": "investigator",
       "profile": "standard",
       "model": "deepseek/deepseek-flash",
@@ -5057,6 +5499,7 @@ Response:
         "unknownCalls": 1
       },
       "estimatedCostUsd": null,
+      "reportedCostUsd": null,
       "role": "provider",
       "profile": "extraction",
       "model": "deepseek/deepseek-flash",
@@ -5089,6 +5532,7 @@ Response:
         "unknownCalls": 0
       },
       "estimatedCostUsd": null,
+      "reportedCostUsd": null,
       "role": "skeptic",
       "profile": "second-opinion",
       "model": "acme/acme-large",
@@ -5645,7 +6089,7 @@ Response:
 
 ### POST /api/runtime/paid-calls/pause
 
-Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. Asking again changes nothing and keeps the first reason. Operation `pausePaidCalls`. Only for an Admin. Errors: `forbidden`.
+Pauses every paid model call. Once this answers, no process starts another one. Calls that are on their way may finish, and everything else waits until somebody resumes. A restart or new model settings do not end it. The first usable model begins one too, so that a key alone spends nothing. Asking again changes nothing and keeps the first reason. Operation `pausePaidCalls`. Only for an Admin. Errors: `forbidden`.
 
 <details><summary>Example</summary>
 
@@ -7275,6 +7719,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0012,
         "unknownCalls": 2
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 5
       }
     }
   }
@@ -7750,6 +8198,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
       }
     },
     {
@@ -7777,6 +8229,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0012,
         "unknownCalls": 2
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 5
       }
     },
     {
@@ -7804,6 +8260,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
       }
     }
   ],
@@ -7829,6 +8289,10 @@ Response:
     "estimatedCostUsd": {
       "known": 0.0012,
       "unknownCalls": 2
+    },
+    "reportedCostUsd": {
+      "known": null,
+      "unknownCalls": 5
     }
   },
   "byRole": [
@@ -7855,6 +8319,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0007,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
       }
     },
     {
@@ -7880,6 +8348,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0005,
         "unknownCalls": 2
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 3
       }
     }
   ],
@@ -7908,6 +8380,10 @@ Response:
         "known": 0.0012,
         "unknownCalls": 0
       },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 3
+      },
       "isPaid": true
     },
     {
@@ -7931,6 +8407,10 @@ Response:
         "unknownCalls": 1
       },
       "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      },
+      "reportedCostUsd": {
         "known": null,
         "unknownCalls": 2
       },
@@ -7961,6 +8441,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0007,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
       }
     },
     {
@@ -7984,6 +8468,10 @@ Response:
         "unknownCalls": 1
       },
       "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      },
+      "reportedCostUsd": {
         "known": null,
         "unknownCalls": 2
       }
@@ -8011,6 +8499,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0005,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 1
       }
     }
   ],
@@ -8034,6 +8526,10 @@ Response:
       "unknownCalls": 0
     },
     "estimatedCostUsd": {
+      "known": 0,
+      "unknownCalls": 0
+    },
+    "reportedCostUsd": {
       "known": 0,
       "unknownCalls": 0
     }
@@ -8064,6 +8560,10 @@ Response:
           "known": 0.0004,
           "unknownCalls": 0
         },
+        "reportedCostUsd": {
+          "known": null,
+          "unknownCalls": 1
+        },
         "role": "provider"
       },
       {
@@ -8090,6 +8590,10 @@ Response:
           "known": 0.0003,
           "unknownCalls": 0
         },
+        "reportedCostUsd": {
+          "known": null,
+          "unknownCalls": 1
+        },
         "role": "provider"
       },
       {
@@ -8113,6 +8617,10 @@ Response:
           "unknownCalls": 1
         },
         "estimatedCostUsd": {
+          "known": null,
+          "unknownCalls": 2
+        },
+        "reportedCostUsd": {
           "known": null,
           "unknownCalls": 2
         },
@@ -8142,6 +8650,10 @@ Response:
           "known": 0.0005,
           "unknownCalls": 0
         },
+        "reportedCostUsd": {
+          "known": null,
+          "unknownCalls": 1
+        },
         "role": "investigator"
       }
     ],
@@ -8166,6 +8678,10 @@ Response:
         "unknownCalls": 0
       },
       "estimatedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
+      },
+      "reportedCostUsd": {
         "known": 0,
         "unknownCalls": 0
       }
@@ -8198,6 +8714,10 @@ Response:
           "known": 0.0004,
           "unknownCalls": 0
         },
+        "reportedCostUsd": {
+          "known": null,
+          "unknownCalls": 1
+        },
         "sharedCalls": 2
       },
       {
@@ -8225,6 +8745,10 @@ Response:
           "known": 0.0003,
           "unknownCalls": 0
         },
+        "reportedCostUsd": {
+          "known": null,
+          "unknownCalls": 1
+        },
         "sharedCalls": 2
       }
     ],
@@ -8251,6 +8775,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": 0,
+        "unknownCalls": 0
       }
     },
     "shared": {
@@ -8273,6 +8801,10 @@ Response:
         "unknownCalls": 1
       },
       "estimatedCostUsd": {
+        "known": null,
+        "unknownCalls": 2
+      },
+      "reportedCostUsd": {
         "known": null,
         "unknownCalls": 2
       }
@@ -8299,6 +8831,10 @@ Response:
       "estimatedCostUsd": {
         "known": 0.0005,
         "unknownCalls": 0
+      },
+      "reportedCostUsd": {
+        "known": null,
+        "unknownCalls": 1
       }
     }
   },

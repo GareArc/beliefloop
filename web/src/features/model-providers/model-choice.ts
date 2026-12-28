@@ -1,0 +1,158 @@
+import {
+  type ListedModel,
+  type ModelCheckOutcome,
+  type ModelNotice,
+  type ModelPrice,
+  type ModelProviderKind,
+  ModelRole,
+  type ModelSettings,
+  type PaidCalls,
+} from "@beliefloop/contracts/http"
+import type { ApiInput } from "@/api/client"
+
+export type ModelChange = Omit<NonNullable<ApiInput<"updateModelSettings">["body"]>, "expectedVersion" | "validateOnly">
+type RoleProblem = NonNullable<ModelSettings["roles"][number]["problem"]>
+export type Tone = "good" | "bad" | "unsure"
+
+export const ROLE_LABELS: Record<ModelRole, { label: string; task: string }> = {
+  provider: { label: "Provider", task: "Reads documents, pull requests and conclusions" },
+  investigator: { label: "Investigator", task: "Looks for differences and open questions" },
+  skeptic: { label: "Skeptic", task: "Checks each candidate" },
+  dream: { label: "Dream", task: "Looks after recorded Beliefs" },
+  assistant: { label: "Assistant", task: "Answers questions of members" },
+}
+
+// The server refuses a model without tools for these.
+export const TOOL_ROLES: ReadonlySet<ModelRole> = new Set<ModelRole>(["investigator", "skeptic", "assistant"])
+
+export const OUTCOME_LABELS: Record<ModelCheckOutcome, { title: string; detail: string; tone: Tone }> = {
+  listed: { title: "Connected", detail: "The provider answered with its models. No model was run, so this does not prove that one answers.", tone: "good" },
+  refused: {
+    title: "Refused",
+    detail: "The provider does not accept this key, or the key may not read the list of models. Check it, or create another one there.",
+    tone: "bad",
+  },
+  no_credit: {
+    title: "No credit",
+    detail: "The account or this key has nothing left to spend. Add credit or raise the limit of the key at the provider.",
+    tone: "bad",
+  },
+  rate_limited: { title: "Too many requests", detail: "The provider asks to wait. That says nothing about the key. Try again in a minute.", tone: "unsure" },
+  no_list: { title: "No list of models", detail: "This provider offers none, so nothing is proven. You can type the name of a model.", tone: "unsure" },
+  moved: { title: "Address has moved", detail: "The endpoint sent a redirect, which is never followed with a key. Correct the address.", tone: "bad" },
+  unavailable: { title: "No answer", detail: "The provider did not answer in time, or it is broken. What is configured stays as it is.", tone: "unsure" },
+  key_missing: { title: "No key", detail: "This provider needs an API key. Nothing was sent.", tone: "bad" },
+}
+
+export const PROBLEM_LABELS: Record<RoleProblem, string> = {
+  key_missing: "Its provider has no API key",
+  profile_missing: "Its model is not configured any more. Choose another one",
+  address_not_approved: "The address of its provider is not approved any more",
+}
+
+export const NOTICE_LABELS: Record<ModelNotice, string> = {
+  tools_unknown: "Nobody has confirmed that this model can use tools, which this task needs",
+  output_unknown: "Nobody has confirmed that this model can answer in JSON, which every task needs",
+  small_context: "The context of this model is small, so a long source or a long investigation may be refused",
+  price_unknown: "The price is unknown, so no cost is estimated",
+}
+
+const MAX_NAME = 40
+function slugOf(text: string): string {
+  const slug = text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+|-+$/g, "")
+  return slug.slice(0, MAX_NAME).replace(/-+$/, "") || "model"
+}
+function freeName(wanted: string, taken: Iterable<string>): string {
+  const names = new Set(taken)
+  if (!names.has(wanted)) return wanted
+  for (let index = 2; ; index++) {
+    const ending = `-${index}`
+    const name = wanted.slice(0, MAX_NAME - ending.length) + ending
+    if (!names.has(name)) return name
+  }
+}
+
+export const providerNameFor = (settings: ModelSettings, kind: ModelProviderKind) =>
+  freeName(
+    kind.defaultName ?? slugOf(kind.label.replace(/\(.*\)/, "")),
+    settings.providers.map(({ name }) => name),
+  )
+
+// What a model is to be used for: for every task that has no model of its own, or for some tasks alone.
+export type ModelUse = { kind: "all" } | { kind: "some"; roles: ModelRole[] }
+
+// Tasks that an Admin gave a model of their own keep it when the default changes.
+export const keptRoles = (settings: ModelSettings) => settings.roles.filter(({ source }) => source === "assigned")
+export const rolesOf = (settings: ModelSettings, use: ModelUse): ModelRole[] =>
+  use.kind === "some" ? use.roles : settings.roles.filter(({ source }) => source !== "assigned").map(({ role }) => role)
+
+export type EnteredLimits = NonNullable<NonNullable<NonNullable<ModelChange["profiles"]>[string]>["limits"]>
+
+// Everything that has to be stored so that the model serves the tasks. A profile that has the same model already is used again.
+export function changeFor(settings: ModelSettings, provider: string, model: string, use: ModelUse, limits?: EnteredLimits): ModelChange {
+  const same = settings.profiles.filter(profile => profile.provider === provider && profile.model === model)
+  const known = same[0]
+  const name =
+    known?.name ?? freeName(slugOf(model), [...settings.profiles.map(profile => profile.name), ...settings.unusableProfiles.map(profile => profile.name)])
+  // Naming the model again reads its price and limits anew. What models.yaml brings stays untouched.
+  // Reading sources needs large requests. The server derives their size from the context, but not at a provider of models.yaml.
+  const reading = settings.profiles.find(each => each.usedBy.includes(ModelRole.Provider))?.maxRequestBytes
+  const isDerived = settings.providers.some(each => each.name === provider && each.origin === "added")
+  const maxRequestBytes = known || isDerived || !rolesOf(settings, use).includes(ModelRole.Provider) ? undefined : reading
+  const profile =
+    known?.origin === "built_in" ? undefined : { ...(!known && { provider }), model, ...(maxRequestBytes && { maxRequestBytes }), ...(limits && { limits }) }
+  // The default does not reach a task to which models.yaml gives a model, so this one is named as well.
+  // One that has the model already keeps its profile, because that can hold other settings.
+  const hasIt = (role: ModelSettings["roles"][number]) => role.provider === provider && role.model === model
+  const roles = use.kind === "some" ? use.roles : settings.roles.filter(role => role.source === "built_in" && !hasIt(role)).map(({ role }) => role)
+  // Of several profiles with the model, reading sources takes the one for the largest requests.
+  const largest = same.toSorted((one, other) => other.maxRequestBytes - one.maxRequestBytes)[0]?.name ?? name
+  return {
+    ...(profile && { profiles: { [name]: profile } }),
+    ...(use.kind === "all" && { generation: name }),
+    ...(roles.length > 0 && { roles: Object.fromEntries(roles.map(role => [role, role === ModelRole.Provider ? largest : name])) }),
+  }
+}
+
+// Null if nothing keeps the provider. Otherwise the tasks that use one of its models.
+export function usersOf(settings: ModelSettings, provider: string): ModelRole[] {
+  return settings.roles.filter(role => role.provider === provider).map(({ role }) => role)
+}
+export const isDefaultAt = (settings: ModelSettings, provider: string) =>
+  settings.profiles.some(profile => profile.name === settings.generation.profile && profile.provider === provider)
+
+// Removes the provider with the models that nobody uses.
+export function removalOf(settings: ModelSettings, provider: string): ModelChange {
+  const profiles = settings.profiles.filter(profile => profile.provider === provider && profile.origin === "added")
+  return { providers: { [provider]: null }, ...(profiles.length > 0 && { profiles: Object.fromEntries(profiles.map(({ name }) => [name, null])) }) }
+}
+
+export type ModelOrder = "name" | "price"
+const totalPrice = ({ price }: ListedModel) => (price ? price.inputUsdPerMillion + price.outputUsdPerMillion : Number.POSITIVE_INFINITY)
+const nameOf = ({ id, name }: ListedModel) => name ?? id
+
+// Every word has to stand in the name or the ID.
+export function findModels(models: ListedModel[], query: string, order: ModelOrder = "name"): ListedModel[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const found = models.filter(({ id, name }) => words.every(word => `${id} ${name ?? ""}`.toLowerCase().includes(word)))
+  return found.toSorted((one, other) => (order === "price" ? totalPrice(one) - totalPrice(other) || 0 : 0) || nameOf(one).localeCompare(nameOf(other)))
+}
+
+const dollars = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
+// An unknown price is told as such and never as free.
+export function priceText(price: ModelPrice | null): string {
+  if (!price) return "Price unknown"
+  const { inputUsdPerMillion: input, outputUsdPerMillion: output } = price
+  return input === 0 && output === 0 ? "Free" : `${dollars(input)} in · ${dollars(output)} out per 1M tokens`
+}
+
+const text = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 1 })
+export function tokensText(tokens: number | null): string | null {
+  if (tokens === null) return null
+  return tokens >= 1_000_000 ? `${text(tokens / 1_000_000)}M` : tokens >= 1_000 ? `${text(tokens / 1_000)}K` : String(tokens)
+}
+
+export const isWaitingForStart = ({ isPaused, reason }: PaidCalls, waiting: string) => isPaused && reason === waiting

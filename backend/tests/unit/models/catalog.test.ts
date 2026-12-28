@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { ActorKind } from "@beliefloop/contracts"
 import { parseModelCatalog } from "../../../src/infrastructure/models"
 import { createEndpointPolicy } from "../../../src/modules/models"
-import { type ModelOverrides, NO_OVERRIDES, selectModels } from "../../../src/modules/models/overrides"
+import { ModelOverrides, NO_OVERRIDES, selectModels } from "../../../src/modules/models/overrides"
 
 const acme = { adapter: "openai-compatible", provider: "acme", baseUrl: "https://models.example.com/v1", model: "acme-medium", keyEnv: "ACME_KEY" }
 const CONFIG = {
@@ -16,6 +16,7 @@ const CONFIG = {
   embedding: "local",
   roles: { provider: "extraction" } as Record<string, string>,
 }
+const NOTHING = { entered: null, listed: null }
 const catalogOf = (config: object = CONFIG) => parseModelCatalog(JSON.stringify(config))
 const select = (overrides: Partial<ModelOverrides>, config: object = CONFIG) => selectModels(catalogOf(config), { ...NO_OVERRIDES, ...overrides })
 
@@ -24,8 +25,8 @@ describe("the catalog", () => {
     const { profiles, providers, unusable } = catalogOf()
     expect([...profiles.keys()].toSorted()).toEqual(["expert", "extraction", "standard"])
     expect([...providers.values()]).toEqual([
-      { name: "deepseek", adapter: "deepseek", baseUrl: "https://api.deepseek.com", variables: ["STANDARD_KEY", "EXTRACTION_KEY"] },
-      { name: "acme", adapter: "openai-compatible", baseUrl: acme.baseUrl, variables: ["ACME_KEY"] },
+      { name: "deepseek", label: "deepseek", adapter: "deepseek", baseUrl: "https://api.deepseek.com", needsKey: true, variables: ["STANDARD_KEY", "EXTRACTION_KEY"] },
+      { name: "acme", label: "acme", adapter: "openai-compatible", baseUrl: acme.baseUrl, needsKey: true, variables: ["ACME_KEY"] },
     ])
     expect(unusable).toEqual([])
   })
@@ -60,7 +61,7 @@ describe("the selection", () => {
 
   test("a changed profile keeps what nobody changed, and an added one takes the endpoint of its provider", () => {
     const { profiles } = select({
-      profiles: { extraction: { provider: null, model: "deepseek-large", maxRequestBytes: null }, second: { provider: "acme", model: "acme-large", maxRequestBytes: null } },
+      profiles: { extraction: { provider: null, model: "deepseek-large", maxRequestBytes: null, ...NOTHING }, second: { provider: "acme", model: "acme-large", maxRequestBytes: null, ...NOTHING } },
       providers: { acme: { baseUrl: "https://eu.example.com/v1" } },
     })
     expect(profiles.get("extraction")).toMatchObject({ origin: "changed", profile: { model: "deepseek-large", maxRequestBytes: 1_048_576 } })
@@ -70,7 +71,7 @@ describe("the selection", () => {
 
   test("nothing takes the place of a profile that a later models.yaml does not have", () => {
     const { expert: _, ...profiles } = CONFIG.profiles
-    const { roleOf, orphans } = select({ roles: { skeptic: "expert", dream: "second" }, profiles: { second: { provider: "acme", model: "m", maxRequestBytes: null } } }, { ...CONFIG, profiles })
+    const { roleOf, orphans } = select({ roles: { skeptic: "expert", dream: "second" }, profiles: { second: { provider: "acme", model: "m", maxRequestBytes: null, ...NOTHING } } }, { ...CONFIG, profiles })
     expect([roleOf(ActorKind.Skeptic).profile, roleOf(ActorKind.Dream).profile]).toEqual([null, null])
     expect(orphans.map(({ name }) => name)).toEqual(["second"])
   })
@@ -98,4 +99,20 @@ test.each([
   ["", false],
 ])("the address %s is approved: %p", (address, isApproved) => {
   expect(createEndpointPolicy(catalogOf(), ["http://localhost:8080/v1/"]).isApproved(address)).toBe(isApproved)
+})
+
+test("settings that an earlier version stored are read as they are, without added providers and with nothing known about a model", () => {
+  const stored = {
+    generation: "chosen",
+    roles: { skeptic: "expert" },
+    profiles: { chosen: { provider: "acme", model: "acme-large", maxRequestBytes: null } },
+    providers: { acme: { baseUrl: "https://eu.models.example.com/v1" } },
+    concurrentCalls: 2,
+    prices: { "acme/acme-large": { input: 1, cachedInput: null, output: 2 } },
+  }
+  const values = ModelOverrides.parse(JSON.parse(JSON.stringify(stored)))
+  expect(values).toEqual({ ...stored, added: {}, profiles: { chosen: { ...stored.profiles.chosen, ...NOTHING } } })
+  const { roleOf } = select(values)
+  expect(roleOf(ActorKind.Investigator).profile).toMatchObject({ provider: "acme", model: "acme-large", baseUrl: "https://eu.models.example.com/v1", tools: null })
+  expect(roleOf(ActorKind.Skeptic).profile).toMatchObject({ name: "expert" })
 })

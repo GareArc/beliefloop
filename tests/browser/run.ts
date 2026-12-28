@@ -252,6 +252,37 @@ async function run(): Promise<void> {
     expect("no new document", (await count()) === before)
   })
 
+  await check("an Admin adds a provider, finds a model and makes it the default, and a removal waits until nothing uses it", async () => {
+    // It stores a key and changes which model runs, so it never happens on a real server.
+    if (!isFixture) return "skipped: only on the fixtures"
+    const settings = () => read("getModelSettings", "/api/settings/models", first!.id)
+    const page = await alex.context().newPage()
+    page.setDefaultTimeout(8000)
+    page.on("pageerror", (error: Error) => problems.push(error.message))
+    await page.goto(`${base}/settings/models`)
+    await page.getByText("Models in use").waitFor()
+    await Bun.sleep(700)
+    if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "Add provider" }).click()
+    await page.getByRole("dialog").getByRole("button", { name: /OpenRouter/ }).click()
+    const key = page.getByLabel("API key", { exact: false })
+    await key.fill("an-invented-key")
+    await page.getByRole("button", { name: "Save and test" }).click()
+    await page.getByText("the key is valid").waitFor()
+    expect("the key has left the field", (await key.inputValue()) === "")
+    await page.getByRole("button", { name: "Choose a model" }).click()
+    await page.getByLabel("Search models by name or ID").fill("medium")
+    await page.getByRole("radiogroup", { name: "Models" }).getByText("Acme Medium").click()
+    await page.getByRole("button", { name: "Save and activate" }).click()
+    const added = page.locator('[data-provider="openrouter"]')
+    await added.getByText("acme-medium").waitFor()
+    const { generation, profiles, roles } = await settings()
+    expect("the default", profiles.find(({ name }) => name === generation.profile)?.provider === "openrouter")
+    expect("the model that an Admin gave the Skeptic", roles.find(({ role }) => role === "skeptic")?.provider === "acme")
+    expect("no removal while it is in use", (await added.getByRole("button", { name: "Remove" }).count()) === 0)
+    await page.close()
+  })
+
   if (ticketToClose) await closing(ticketToClose)
   else console.log("skip  comment, resolution and conflict: name an open Ticket with --close")
 

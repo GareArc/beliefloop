@@ -63,7 +63,7 @@ export type UpdateModelSettings = {
     profiles?: {
         [key: string]: {
             /**
-             * Only for a profile that is added. One of `providers`
+             * Only for a profile that is added. One of `providers`, also one that the same change adds
              */
             provider?: string;
             /**
@@ -71,22 +71,37 @@ export type UpdateModelSettings = {
              */
             model?: string | null;
             /**
-             * Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones
+             * Null brings the value of models.yaml back. The role `provider` sends whole documents and needs 1 MiB for the largest ones. Left out for an added profile, it follows from the context of the model, up to 1 MiB, or is 256 KiB if that is unknown
              */
             maxRequestBytes?: number | null;
+            /**
+             * What an Admin knows about the model. It comes before what the provider says. Null in a field leaves it to the provider, and null as a whole removes all of it. Another model begins without
+             */
+            limits?: ModelLimits | null;
         } | null;
     };
+    /**
+     * By name. Null removes an added provider with its key and its prices. While a profile uses it, that answers `invalid_input`
+     */
     providers?: {
         [key: string]: {
             /**
-             * One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back
+             * Adds a provider of this kind, under a name that is not taken. One of `providerKinds`
              */
-            baseUrl: string | null;
+            adapter?: string;
+            /**
+             * What to show for an added provider. The name of its kind if it is left out
+             */
+            label?: string;
+            /**
+             * One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back, or the default of the kind for an added provider
+             */
+            baseUrl?: string | null;
             /**
              * Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`
              */
             keepKey?: boolean;
-        };
+        } | null;
     };
     /**
      * By the name of the provider. `setModelCredential` does the same for one
@@ -100,6 +115,25 @@ export type UpdateModelSettings = {
     concurrentCalls?: number | null;
 };
 
+export type ModelLimits = {
+    /**
+     * In tokens. Null if nobody says it
+     */
+    contextLength: number | null;
+    /**
+     * In tokens. Null if nobody says it
+     */
+    maxOutputTokens: number | null;
+    /**
+     * Whether it can call tools. Null if nobody says it
+     */
+    tools: boolean | null;
+    /**
+     * `schema`: it can be held to a JSON schema. `json`: it only promises JSON, and gets the schema in its instructions. `none`: neither, so no role can use it. Null if nobody says it
+     */
+    structuredOutput: 'schema' | 'json' | 'none' | null;
+};
+
 /**
  * Leave the field out to keep the present value. A cleared secret stays cleared, also if an environment variable still has one
  */
@@ -108,7 +142,7 @@ export type SecretChange = SecretReplacement | {
 };
 
 /**
- * US dollars for a million tokens, as an Admin entered them. The server knows no price of its own
+ * US dollars for a million tokens
  */
 export type ModelPrice = {
     inputUsdPerMillion: number;
@@ -1783,7 +1817,11 @@ export type ModelSettings = {
     }>;
     providers: Array<ModelProviderView>;
     /**
-     * Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets
+     * What can be added. Offer these and keep no list of your own
+     */
+    providerKinds: Array<ModelProviderKind>;
+    /**
+     * The addresses that any provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. A provider can also have one of the `baseUrls` of its own kind
      */
     approvedBaseUrls: Array<Text>;
     /**
@@ -1832,6 +1870,10 @@ export type ModelRoleView = {
      * Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works
      */
     problem: 'key_missing' | 'profile_missing' | 'address_not_approved' | null;
+    /**
+     * What nobody has confirmed about this model. `tools_unknown`: whether it can call tools, which this role needs. `output_unknown`: whether it can answer in JSON. `small_context`: a request of the usual largest size, or of the size that the profile allows, may not fit. `price_unknown`: its calls have no estimated cost
+     */
+    notices: Array<'tools_unknown' | 'output_unknown' | 'small_context' | 'price_unknown'>;
 };
 
 export type ModelProfileView = {
@@ -1846,6 +1888,18 @@ export type ModelProfileView = {
      * A larger request is refused before it is sent
      */
     maxRequestBytes: number;
+    /**
+     * As they apply: what an Admin entered, or else what the provider said, or else what this version knows
+     */
+    limits: ModelLimits;
+    /**
+     * What an Admin entered. Null if nothing
+     */
+    enteredLimits: ModelLimits | null;
+    /**
+     * When the provider was asked about the model, which happens when it is chosen. Null if it was not, or did not know it
+     */
+    listedAt: string | null;
     /**
      * The values in models.yaml. Null for an added profile
      */
@@ -1862,19 +1916,63 @@ export type ModelProfileView = {
 export type ModelProviderView = {
     name: Text;
     /**
-     * How the server talks to it
+     * What to show for it
+     */
+    label: Text;
+    /**
+     * `built_in`: from models.yaml. It cannot be removed, but its key can be cleared. `added`: an Admin added it
+     */
+    origin: 'built_in' | 'added';
+    /**
+     * The kind. One of `providerKinds`, or `openai-compatible` for the provider of a remote embedding
      */
     adapter: Text;
     baseUrl: Text;
     /**
-     * The address in models.yaml
+     * The address in models.yaml. Of an added provider the one that it has
      */
     builtInBaseUrl: Text;
+    /**
+     * Whether its calls are refused without a key
+     */
+    needsKey: boolean;
     /**
      * False for the provider of the embedding
      */
     canChangeBaseUrl: boolean;
     credential: SecretState;
+};
+
+export type ModelProviderKind = {
+    /**
+     * Names the kind when a provider is added
+     */
+    adapter: Text;
+    label: Text;
+    /**
+     * A name for the provider that is added. Null if an Admin has to choose one
+     */
+    defaultName: Text | null;
+    /**
+     * Null if an Admin has to enter the address
+     */
+    defaultBaseUrl: Text | null;
+    /**
+     * The addresses of the vendor itself, such as one for each region. They work without an approval by the operator, for this kind alone
+     */
+    baseUrls: Array<Text>;
+    /**
+     * False if an endpoint of this kind can work without a key
+     */
+    needsKey: boolean;
+    /**
+     * Whether `listProviderModels` can ask it. If not, a name has to be typed
+     */
+    listsModels: boolean;
+    /**
+     * Models that this version knows something about. Any other name can be used too
+     */
+    suggestedModels: Array<Text>;
 };
 
 export type ModelProviderCheck = {
@@ -1888,9 +1986,13 @@ export type ModelProviderCheck = {
      */
     key: 'stored' | 'proposed' | 'none';
     /**
-     * `listed`: the endpoint answered with its list of models and did not refuse the key. It does not prove that the account can pay or that a model answers, and a provider that shows the list to everybody has not looked at the key. `refused`: it refused the key. `no_list`: something answered without a readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is busy or broken. `key_missing`: there is no key, and nothing was sent.
+     * `listed`: the endpoint answered with its list of models. It does not prove that a model answers. `isKeyValid` says whether the key was looked at. `refused`: it refused the key. `no_credit`: the account or the key has nothing left to spend. `rate_limited`: it asks to wait, which proves nothing about the key. `no_list`: there is no readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is broken. `key_missing`: there is no key, and nothing was sent.
      */
-    outcome: 'key_missing' | 'listed' | 'refused' | 'no_list' | 'moved' | 'unavailable';
+    outcome: 'key_missing' | 'listed' | 'refused' | 'no_list' | 'moved' | 'no_credit' | 'rate_limited' | 'unavailable';
+    /**
+     * Whether the provider looked at the key and took it. Null if nobody can tell. True does not say that the account can pay or that a model answers
+     */
+    isKeyValid: boolean | null;
     /**
      * Null if nothing answered. The words of the provider are never passed on
      */
@@ -1902,10 +2004,76 @@ export type ModelProviderCheck = {
         name: Text;
         model: Text;
         /**
-         * Whether the list names this model. Null without a list
+         * Whether the list names this model. If not, the provider may have ended it or does not allow it to this account. Null without a list
          */
         isListed: boolean | null;
     }>;
+};
+
+export type ProviderModels = {
+    provider: Text;
+    /**
+     * `listed`: the endpoint answered with its list of models. It does not prove that a model answers. `isKeyValid` says whether the key was looked at. `refused`: it refused the key. `no_credit`: the account or the key has nothing left to spend. `rate_limited`: it asks to wait, which proves nothing about the key. `no_list`: there is no readable list, which proves nothing about the key. `moved`: it answered with a redirect, which is never followed. `unavailable`: nothing answered within ten seconds, or the endpoint is broken. `key_missing`: there is no key, and nothing was sent.
+     */
+    outcome: 'key_missing' | 'listed' | 'refused' | 'no_list' | 'moved' | 'no_credit' | 'rate_limited' | 'unavailable';
+    /**
+     * Whether the provider looked at the key and took it. Null if nobody can tell. True does not say that the account can pay or that a model answers
+     */
+    isKeyValid: boolean | null;
+    /**
+     * When the provider was asked. A list is used again for five minutes. Null if nothing was asked
+     */
+    readAt: string | null;
+    /**
+     * Whether the list holds what this account may use, by its settings at the provider. If not, a listed model can still be refused
+     */
+    isForAccount: boolean;
+    /**
+     * Models that read and write text, as far as the provider tells. Without a list these are the ones that this version knows. A name that is not here can still be used
+     */
+    models: Array<ListedModel>;
+};
+
+export type ListedModel = {
+    /**
+     * What `model` of a profile names
+     */
+    id: Text;
+    name: Text | null;
+    /**
+     * In tokens. Null if nobody says it
+     */
+    contextLength: number | null;
+    /**
+     * In tokens. Null if nobody says it
+     */
+    maxOutputTokens: number | null;
+    /**
+     * Whether it can call tools. Null if nobody says it
+     */
+    tools: boolean | null;
+    /**
+     * `schema`: it can be held to a JSON schema. `json`: it only promises JSON, and gets the schema in its instructions. `none`: neither, so no role can use it. Null if nobody says it
+     */
+    structuredOutput: 'schema' | 'json' | 'none' | null;
+    inputModalities: Array<Text> | null;
+    outputModalities: Array<Text> | null;
+    /**
+     * What the provider says that an ordinary call costs. Null if it does not say so, which does not mean free. Free is a price of 0
+     */
+    price: ModelPrice | null;
+    /**
+     * Whether a call can cost more than `price` says, such as a fee for each request or a higher price for a long input. Then no cost is estimated from it
+     */
+    hasOtherPrices: boolean;
+    /**
+     * The day from which the provider does not serve it any more
+     */
+    endsOn: string | null;
+    /**
+     * The roles that cannot use it, as far as is known. Assigning it to one of them answers `invalid_input`
+     */
+    unsuitableFor: Array<'provider' | 'investigator' | 'skeptic' | 'dream' | 'assistant'>;
 };
 
 export type ModelPrices = {
@@ -1927,7 +2095,7 @@ export type ModelPrices = {
      */
     canChange: boolean;
     /**
-     * By name. Each call is estimated once, by the price of the moment in which it is made
+     * What an Admin entered, by name. It comes before what a provider says. Each call is estimated once, by the price of the moment in which it is made
      */
     prices: Array<{
         /**
@@ -1945,7 +2113,26 @@ export type ModelPrices = {
         outputUsdPerMillion: number;
     }>;
     /**
-     * The models of the present profiles that have no price. What they cost is unknown, and not 0
+     * What providers said when an Admin chose the models of the present profiles. Such a price counts for the calls of its profile until an Admin enters one for the model. Choosing the model again reads it anew
+     */
+    reported: Array<{
+        /**
+         * `<provider>/<model>`, exactly as the usage names the model that answered. It can differ from the name that was asked for
+         */
+        model: Text;
+        inputUsdPerMillion: number;
+        /**
+         * For the part of the input that the provider took from its cache. Null if it asks no other price for it. With a price of its own, a call whose cached tokens the provider did not report has an unknown cost
+         */
+        cachedInputUsdPerMillion: number | null;
+        /**
+         * Also for reasoning, which the output includes
+         */
+        outputUsdPerMillion: number;
+        readAt: string;
+    }>;
+    /**
+     * The models of the present profiles that have no price of either kind. What they cost is unknown, and not 0
      */
     unpriced: Array<Text>;
 };
@@ -2039,6 +2226,13 @@ export type ModelUsageLine = {
         known: number;
         unknownCalls: number;
     } | null;
+    /**
+     * What the provider itself said that it charged, for the same calls. Never add it to the estimate. Null if it said nothing. 0 if `isPaid` is false
+     */
+    reportedCostUsd: {
+        known: number;
+        unknownCalls: number;
+    } | null;
 };
 
 /**
@@ -2080,7 +2274,7 @@ export type PaidCalls = {
      */
     changedBy: Id | null;
     /**
-     * What the member gave as the reason of the pause
+     * What the member gave as the reason of the pause. `waiting_for_start` if nobody asked for a pause, but the first usable model was set up: then an Admin starts the work with `resumePaidCalls`
      */
     reason: Text | null;
 };
@@ -3011,9 +3205,22 @@ export type UsageTotals = {
         unknownCalls: number;
     };
     /**
-     * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+     * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
      */
     estimatedCostUsd: {
+        /**
+         * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+         */
+        known: number | null;
+        /**
+         * How many calls did not report it. If there are any, `known` is a lower limit
+         */
+        unknownCalls: number;
+    };
+    /**
+     * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+     */
+    reportedCostUsd: {
         /**
          * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
          */
@@ -7084,7 +7291,7 @@ export type TestModelProviderData = {
          */
         key?: string;
         /**
-         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost
+         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`, or of the `baseUrls` of its kind. Any other one answers `invalid_input`, also localhost
          */
         baseUrl?: string;
     };
@@ -7135,6 +7342,61 @@ export type TestModelProviderResponses = {
 };
 
 export type TestModelProviderResponse = TestModelProviderResponses[keyof TestModelProviderResponses];
+
+export type ListProviderModelsData = {
+    body?: never;
+    path: {
+        /**
+         * The name of a provider in `getModelSettings`
+         */
+        provider: string;
+    };
+    query?: {
+        /**
+         * Asks again, also if a list was read a short while ago
+         */
+        refresh?: 'true' | 'false';
+    };
+    url: '/api/settings/models/providers/{provider}/models';
+};
+
+export type ListProviderModelsErrors = {
+    /**
+     * The request breaks the contract, or it names something that cannot be used
+     */
+    400: ApiFailure;
+    /**
+     * Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`
+     */
+    401: ApiFailure;
+    /**
+     * The member may not do this, or the write came from another origin
+     */
+    403: ApiFailure;
+    /**
+     * There is no such record
+     */
+    404: ApiFailure;
+    /**
+     * A defect of the server
+     */
+    500: ApiFailure;
+    /**
+     * Something that is needed is down or not configured. Trying again can help
+     */
+    503: ApiFailure;
+};
+
+export type ListProviderModelsError = ListProviderModelsErrors[keyof ListProviderModelsErrors];
+
+export type ListProviderModelsResponses = {
+    /**
+     * The answer
+     */
+    200: ProviderModels;
+};
+
+export type ListProviderModelsResponse = ListProviderModelsResponses[keyof ListProviderModelsResponses];
 
 export type ResetModelSettingsData = {
     body: {
@@ -8829,9 +9091,22 @@ export type GetUsageStatisticsResponses = {
                 unknownCalls: number;
             };
             /**
-             * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+             * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
              */
             estimatedCostUsd: {
+                /**
+                 * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                 */
+                known: number | null;
+                /**
+                 * How many calls did not report it. If there are any, `known` is a lower limit
+                 */
+                unknownCalls: number;
+            };
+            /**
+             * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+             */
+            reportedCostUsd: {
                 /**
                  * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                  */
@@ -8906,9 +9181,22 @@ export type GetUsageStatisticsResponses = {
                 unknownCalls: number;
             };
             /**
-             * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+             * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
              */
             estimatedCostUsd: {
+                /**
+                 * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                 */
+                known: number | null;
+                /**
+                 * How many calls did not report it. If there are any, `known` is a lower limit
+                 */
+                unknownCalls: number;
+            };
+            /**
+             * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+             */
+            reportedCostUsd: {
                 /**
                  * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                  */
@@ -8986,9 +9274,22 @@ export type GetUsageStatisticsResponses = {
                 unknownCalls: number;
             };
             /**
-             * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+             * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
              */
             estimatedCostUsd: {
+                /**
+                 * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                 */
+                known: number | null;
+                /**
+                 * How many calls did not report it. If there are any, `known` is a lower limit
+                 */
+                unknownCalls: number;
+            };
+            /**
+             * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+             */
+            reportedCostUsd: {
                 /**
                  * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                  */
@@ -9062,9 +9363,22 @@ export type GetUsageStatisticsResponses = {
                 unknownCalls: number;
             };
             /**
-             * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+             * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
              */
             estimatedCostUsd: {
+                /**
+                 * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                 */
+                known: number | null;
+                /**
+                 * How many calls did not report it. If there are any, `known` is a lower limit
+                 */
+                unknownCalls: number;
+            };
+            /**
+             * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+             */
+            reportedCostUsd: {
                 /**
                  * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                  */
@@ -9150,9 +9464,22 @@ export type GetUsageStatisticsResponses = {
                     unknownCalls: number;
                 };
                 /**
-                 * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+                 * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
                  */
                 estimatedCostUsd: {
+                    /**
+                     * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                     */
+                    known: number | null;
+                    /**
+                     * How many calls did not report it. If there are any, `known` is a lower limit
+                     */
+                    unknownCalls: number;
+                };
+                /**
+                 * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+                 */
+                reportedCostUsd: {
                     /**
                      * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                      */
@@ -9226,9 +9553,22 @@ export type GetUsageStatisticsResponses = {
                     unknownCalls: number;
                 };
                 /**
-                 * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+                 * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
                  */
                 estimatedCostUsd: {
+                    /**
+                     * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                     */
+                    known: number | null;
+                    /**
+                     * How many calls did not report it. If there are any, `known` is a lower limit
+                     */
+                    unknownCalls: number;
+                };
+                /**
+                 * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+                 */
+                reportedCostUsd: {
                     /**
                      * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                      */
@@ -9314,9 +9654,22 @@ export type GetUsageStatisticsResponses = {
                     unknownCalls: number;
                 };
                 /**
-                 * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+                 * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
                  */
                 estimatedCostUsd: {
+                    /**
+                     * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                     */
+                    known: number | null;
+                    /**
+                     * How many calls did not report it. If there are any, `known` is a lower limit
+                     */
+                    unknownCalls: number;
+                };
+                /**
+                 * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+                 */
+                reportedCostUsd: {
                     /**
                      * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                      */
@@ -9394,9 +9747,22 @@ export type GetUsageStatisticsResponses = {
                     unknownCalls: number;
                 };
                 /**
-                 * An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
+                 * An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0
                  */
                 estimatedCostUsd: {
+                    /**
+                     * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
+                     */
+                    known: number | null;
+                    /**
+                     * How many calls did not report it. If there are any, `known` is a lower limit
+                     */
+                    unknownCalls: number;
+                };
+                /**
+                 * What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown
+                 */
+                reportedCostUsd: {
                     /**
                      * The sum over the calls that are known. Null if there were calls and none is known. 0 without any call
                      */

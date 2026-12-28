@@ -1,5 +1,11 @@
-// Calls the default generation profile of models.yaml for real: a tool call, a structured answer and usage.
-// Costs two small model calls. Exits with 2, not with success, if the key is not set. Never runs in CI.
+// Calls one model for real: a tool call, a structured answer and usage. It COSTS two small model calls and sends an invented
+// question only. Exits with 2, not with success, if the key is not set. Never runs in CI.
+//
+//   bun run smoke:generation                                          the default profile of models.yaml
+//   SMOKE_PROVIDER=openrouter SMOKE_MODEL=<id> SMOKE_API_KEY=<key> bun run smoke:generation
+//
+// SMOKE_PROVIDER is a kind of provider, see docs/model-platform.md. SMOKE_BASE_URL is needed for a kind without an address of
+// its own, and for another region.
 import { z } from "zod"
 import { ActorKind, type ModelMessage, ModelPurpose, OperationError } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
@@ -8,7 +14,18 @@ import { SimulatedTrace, simulatedExecution } from "../tests/doubles/execution"
 const PENDING = 2
 const MAX_OUTPUT_TOKENS = 2_000
 
-const config = parseModelConfig(await Bun.file(new URL("../models.yaml", import.meta.url)).text())
+const { SMOKE_PROVIDER: adapter, SMOKE_MODEL: model, SMOKE_BASE_URL: baseUrl, SMOKE_API_KEY: key } = process.env
+if (adapter && !model) {
+  console.log("PENDING: no live call was made. SMOKE_PROVIDER needs SMOKE_MODEL.")
+  process.exit(PENDING)
+}
+const named = adapter && {
+  // A server of your own can need no key.
+  profiles: { smoke: { adapter, model, ...(baseUrl && { baseUrl }), ...((key || !baseUrl) && { keyEnv: "SMOKE_API_KEY" }), ...(adapter === "openai-compatible" && { provider: "smoke" }) }, local: { adapter: "transformers", model: "Xenova/multilingual-e5-small" } },
+  generation: "smoke",
+  embedding: "local",
+}
+const config = parseModelConfig(named ? JSON.stringify(named) : await Bun.file(new URL("../models.yaml", import.meta.url)).text())
 const { generation, missingSecrets } = createModels(config, process.env)
 if (missingSecrets.length > 0) {
   console.log(`PENDING: no live call was made. Set ${missingSecrets.join(", ")} and run this command again.`)

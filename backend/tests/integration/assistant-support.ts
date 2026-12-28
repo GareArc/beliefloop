@@ -38,6 +38,8 @@ export function startAssistantVendor() {
     port: 0,
     idleTimeout: 0,
     async fetch(request) {
+      // The list of its models.
+      if (request.method === "GET") return Response.json({ data: [{ id: "deepseek-flash" }] })
       const body = (await request.json()) as Body
       vendor.received.push(body)
       if (vendor.status !== 200) return new Response("kestrel says no", { status: vendor.status })

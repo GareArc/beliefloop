@@ -5,6 +5,7 @@ import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activit
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { MembersWorkspace } from "@/features/members/members-workspace"
+import { ModelsPage } from "@/features/model-providers/models-page"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
 import { type SourcesTab, SourcesWorkspace } from "@/features/sources/sources-workspace"
@@ -216,6 +217,12 @@ const membersRoute = createRoute({
   component: MembersWorkspace,
 })
 
+const modelsRoute = createRoute({
+  getParentRoute: () => workbenchRoute,
+  path: "/settings/models",
+  component: ModelsPage,
+})
+
 const setupRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/setup",
@@ -239,6 +246,7 @@ const routeTree = rootRoute.addChildren([
     activityRoute.addChildren([activityIndexRoute, activityTabRoute]),
     sourcesRoute.addChildren([sourcesIndexRoute, sourcesTabRoute]),
     membersRoute,
+    modelsRoute,
     setupRoute,
   ]),
   harnessRoute,

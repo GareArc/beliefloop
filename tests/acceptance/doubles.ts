@@ -38,6 +38,17 @@ const USAGE = { prompt_tokens: 100, completion_tokens: 20, total_tokens: 120 }
 const bearerOf = (request: Request) => request.headers.get("Authorization")?.replace(/^Bearer /i, "") ?? ""
 const limits = { limit: 5000, remaining: 4990, reset: Math.floor(Date.now() / 1000) + 3600 }
 
+const ROUTER_KEY = ACCEPTANCE.modelKeys.length - 1
+const ROUTED = {
+  id: ACCEPTANCE.routedModel,
+  name: "Example: Small 1.5",
+  context_length: 1_000_000,
+  architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+  pricing: { prompt: "0.0000001", completion: "0.0000004" },
+  top_provider: { max_completion_tokens: 65_536 },
+  supported_parameters: ["max_tokens", "response_format", "tools"],
+}
+
 async function answer(request: Request): Promise<Response> {
   const url = new URL(request.url)
   const host = (request.headers.get("Host") ?? "").split(":")[0]
@@ -57,11 +68,15 @@ async function answer(request: Request): Promise<Response> {
     if (version && url.pathname.endsWith("/tokenizer_config.json")) return new Response(Bun.file(`${EMBEDDING}/${version}`))
     return Response.json({ error: "simulated: no such file" }, { status: 404 })
   }
-  if (host === "api.deepseek.com") {
+  if (host === "api.deepseek.com" || host === "openrouter.ai") {
     if (isModelDown) return Response.json({ error: { message: "simulated outage" } }, { status: 503 })
     const key = (ACCEPTANCE.modelKeys as readonly string[]).indexOf(bearerOf(request))
-    if (key < 0) return Response.json({ error: { message: "simulated refusal of the key" } }, { status: 401 })
+    const isRouter = host === "openrouter.ai"
+    // Each vendor takes its own keys only, so a key that goes to the wrong one is noticed.
+    if (key < 0 || (key === ROUTER_KEY) !== isRouter) return Response.json({ error: { message: "simulated refusal of the key" } }, { status: 401 })
     // The list of models costs nothing and is no call.
+    if (isRouter && url.pathname === "/api/v1/key") return Response.json({ data: { limit: 5, limit_remaining: 5, is_free_tier: false } })
+    if (isRouter && url.pathname === "/api/v1/models/user") return Response.json({ data: [ROUTED] })
     if (request.method === "GET" && url.pathname.endsWith("/models")) return Response.json({ object: "list", data: ACCEPTANCE.models.map(id => ({ id, object: "model" })) })
     const { messages, model, stream } = (await request.json()) as { messages: { role: string; content: string }[]; model: string; stream?: boolean }
     modelCalls.push({ key, model })

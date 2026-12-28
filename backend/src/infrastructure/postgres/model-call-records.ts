@@ -58,12 +58,13 @@ export const modelCallsIn = (from: string, to: string): SQL => sql`
       (paired.answered -> 'usage' ->> 'reasoningTokens')::numeric as reasoning_tokens,
       (paired.answered -> 'usage' ->> 'totalTokens')::numeric as total_tokens,
       -- Nobody charges for what this machine did, whatever it did not count.
-      case when starts_with(coalesce(paired.answered, paired.asked) ->> 'model', ${literal(LOCAL_MODEL_PREFIX)}) then 0 else (paired.answered ->> 'estimatedCost')::numeric end as cost
+      case when starts_with(coalesce(paired.answered, paired.asked) ->> 'model', ${literal(LOCAL_MODEL_PREFIX)}) then 0 else (paired.answered ->> 'estimatedCost')::numeric end as cost,
+      case when starts_with(coalesce(paired.answered, paired.asked) ->> 'model', ${literal(LOCAL_MODEL_PREFIX)}) then 0 else (paired.answered ->> 'reportedCost')::numeric end as reported_cost
     from paired
     left join ${traceEvents} begun on begun.run_id = paired.run_id and begun.sequence = 0 and ${isEvent(sql`begun`, TraceEventName.RunStarted)}
   )`
 
-const COUNTED = { inputTokens: "input_tokens", cachedInputTokens: "cached_input_tokens", outputTokens: "output_tokens", reasoningTokens: "reasoning_tokens", totalTokens: "total_tokens", estimatedCostUsd: "cost" } as const satisfies Record<keyof ModelUsage | "estimatedCostUsd", string>
+const COUNTED = { inputTokens: "input_tokens", cachedInputTokens: "cached_input_tokens", outputTokens: "output_tokens", reasoningTokens: "reasoning_tokens", totalTokens: "total_tokens", estimatedCostUsd: "cost", reportedCostUsd: "reported_cost" } as const satisfies Record<keyof ModelUsage | "estimatedCostUsd" | "reportedCostUsd", string>
 type Counted = keyof typeof COUNTED
 
 // The columns that add up a group of `model_calls`, also one that an outer join left without any. `measuredFrom` reads them.

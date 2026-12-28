@@ -46,7 +46,7 @@ Stop with `docker compose down`. The database stays in the folder `volumes/db/da
 
 ### Try a real change
 
-1. As an Admin, store the key of the model with [`setModelCredential`](docs/api.md#models), and for private repositories a read-only token with `updateGitHubSettings`. Until a screen exists, `DEEPSEEK_API_KEY` and `GITHUB_TOKEN` in the private `.env` work too: a start takes each of them over while nothing is stored. The default `BACKGROUND_WORK=full` can start [paid calls](docs/paid-work.md) immediately, including queued work. Use only material approved for the shared workspace and model.
+1. As an Admin, open **Models** at `/settings/models`, add a [provider](docs/model-platform.md#setting-up-a-model), choose a model and start paid work. For private repositories, store a read-only token with `updateGitHubSettings`. `DEEPSEEK_API_KEY` and `GITHUB_TOKEN` in the private `.env` work too: the first start takes each of them over while nothing is stored, and [paid calls](docs/paid-work.md) then start at once, including queued work. Use only material approved for the shared workspace and model.
 2. As an Admin, in **Documents**, preview and submit a short team rule marked **team guidance**. Check **Knowledge** for the extracted Beliefs before adding a related change.
 3. In **Repositories**, add `owner/name`. Collection starts at registration. Use **Sync now** for new merges or **Backfill** with a recent start date for an existing merged PR.
 4. Follow processing in **Activity** and **Analyses**. A change may produce no Ticket. Ordinary candidates wait about ten minutes before final review.

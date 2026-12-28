@@ -3,7 +3,7 @@ import { explain } from "../application/audit"
 import { defineGitHubCredential, importGitHubToken } from "../application/github-settings"
 import { createRuntimeSettings } from "../application/runtime"
 import { createRequestScope } from "../infrastructure/http/request-scope"
-import { createModelsFrom, parseModelCatalog, PROVIDERS } from "../infrastructure/models"
+import { createModelDirectory, createModelsFrom, parseModelCatalog, PROVIDERS } from "../infrastructure/models"
 import { createAuditReader, createAuditStore } from "../infrastructure/postgres/audit-store"
 import { createCanonicalStores } from "../infrastructure/postgres/canonical-stores"
 import { migrateDatabase, openDatabase } from "../infrastructure/postgres/database"
@@ -65,10 +65,11 @@ export async function createPlatform(config: Config, options: CompositionOptions
   if (takenOver === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   if (takenOver === "present" && process.env.GITHUB_TOKEN?.trim()) log("environment_ignored", { area: "github", variables: ["GITHUB_TOKEN"], note: "The settings hold the token. Change it there" })
   const paidCalls = createPaidCallControl(database, audit)
-  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, canStoreKeys: Boolean(config.settingsKey), log })
+  const modelDirectory = createModelDirectory(modelProviders, { now: () => clock.now().getTime() })
+  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, describe: modelDirectory.describe, now: () => clock.now(), canStoreKeys: Boolean(config.settingsKey), log })
   await modelSettings.importEnvironment()
   const { problems } = await modelSettings.readiness()
-  const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
+  const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" && problem.variable !== null ? [problem.variable] : [])))]
   const { embedding, concurrentCalls } = modelCatalog.config
   const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls, modelProviders)
   if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
@@ -83,7 +84,7 @@ export async function createPlatform(config: Config, options: CompositionOptions
     encoder: options.encoder ?? models.embedding,
     clock,
   })
-  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelProviders, modelSettings, models, paidWorkOf, memory }
+  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelDirectory, modelSettings, models, paidWorkOf, memory }
 }
 // What the other parts take from it. Each one names the fields that it needs.
 export type Foundation = Awaited<ReturnType<typeof createPlatform>>

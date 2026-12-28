@@ -166,6 +166,7 @@ test("no GET of the API writes a row, not even the graph, Impact, provenance and
     memberId: "robin",
     groupId: "product",
     topicId: "none",
+    provider: "deepseek",
     conversationId: await shown.create("alex"),
   }
   const now = clock.now().getTime()

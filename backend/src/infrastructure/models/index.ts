@@ -7,7 +7,7 @@ import { createGenerationGateway } from "./generation"
 import { type ProviderRegistry, PROVIDERS } from "./providers"
 
 export { type ModelConfig, runsLocally } from "../../modules/models"
-export { createEndpointChecker } from "./check"
+export { createModelDirectory } from "./directory"
 export { createProviderRegistry, type GenerationProvider, type ProviderRegistry, PROVIDERS } from "./providers"
 
 export const parseModelConfig = (yaml: string, providers: ProviderRegistry = PROVIDERS): ModelConfig => parseConfig(yaml, providers)
@@ -32,15 +32,18 @@ export function createModels(config: ModelConfig, environment: Record<string, st
   const { generation, roles, embedding, concurrentCalls } = config
   const remote = embedding.adapter === EmbeddingAdapter.OpenAICompatible ? [embedding] : []
   const variables = [generation, ...Object.values(roles), ...remote].map(({ keyEnv }) => keyEnv)
-  const keys = new Map(variables.map(name => [name, environment[name]?.trim() || null]))
+  const keys = new Map(variables.flatMap(name => (name === null ? [] : [[name, environment[name]?.trim() || null] as const])))
   const withKey = <P extends GenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
-    const apiKey = keys.get(profile.keyEnv)
-    if (!apiKey) throw keyMissing(profile)
+    const apiKey = keys.get(profile.keyEnv ?? "") ?? null
+    if (apiKey === null && profile.keyEnv !== null) throw keyMissing(profile)
     return { profile, apiKey, concurrentCalls, priceOf: () => null }
   }
   const source: ModelSource = {
     resolve: async role => withKey(roles[role] ?? generation),
-    embedding: async profile => withKey(profile),
+    embedding: async profile => {
+      const bound = withKey(profile)
+      return { ...bound, apiKey: bound.apiKey! }
+    },
   }
   const missingSecrets = [...keys].flatMap(([name, key]) => (key ? [] : [name]))
   return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate, providers)

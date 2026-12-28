@@ -204,7 +204,8 @@ const STATUS_FAILURES: ReadonlyMap<number, [OperationErrorCode, string]> = new M
 ])
 const FEATURE = /\b(tools|tool_choice|tool calling|function calling|response_format|json_schema)\b/i
 const UNSUPPORTED = /not support|n't support|unsupported|unavailable|not available/i
-const OUT_OF_CREDIT = /"insufficient_quota"/
+// The codes of vendors that answer with a status which would otherwise mean a wrong request or a short wait.
+const OUT_OF_CREDIT = /"(insufficient_quota|credit_balance_exhausted|\w+_(spend|usage)_limit_exceeded|Arrearage)"/
 
 // What an answer that the SDK rejected says about its cost. The rest of the body can hold anything and stays here.
 const RejectedBody = z.object({ usage: z.unknown(), model: z.unknown() }).partial().catch({})
@@ -238,9 +239,11 @@ function classify(error: unknown, signal: AbortSignal | undefined): Failure {
   if (JSONParseError.isInstance(error) || TypeValidationError.isInstance(error)) return permanent(MalformedOutput, "The provider answer is unreadable")
   if (!APICallError.isInstance(error)) return permanent(Unavailable, "The model call failed unexpectedly")
 
-  const { statusCode: status, responseBody = "", responseHeaders } = error
+  const { statusCode, responseBody = "", responseHeaders } = error
+  // A provider in front of others can report a failure of one of them in an answer that is itself successful.
+  const status = statusCode && statusCode < 300 ? (failureIn(responseBody) ?? statusCode) : statusCode
   if (OUT_OF_CREDIT.test(responseBody)) return permanent(Misconfigured, "The provider account is out of credit")
-  if (error.isRetryable) {
+  if (error.isRetryable || (status !== statusCode && isPassing(status))) {
     const message = status && status >= 400 ? `The provider is unavailable (HTTP ${status})` : "The connection failed"
     const retryAfterMs = Number(responseHeaders?.["retry-after"] ?? 0) * 1000 || 0
     return { error: new OperationError(Unavailable, message), transient: retryAfterMs <= MAX_RETRY_DELAY_MS, retryAfterMs }
@@ -254,6 +257,16 @@ function classify(error: unknown, signal: AbortSignal | undefined): Failure {
   }
   return permanent(code, `${message} (HTTP ${status})`)
 }
+
+const FailureInside = z.object({ error: z.object({ code: z.number().int().min(400).max(599) }) })
+function failureIn(body: string): number | null {
+  try {
+    return FailureInside.safeParse(JSON.parse(body)).data?.error.code ?? null
+  } catch {
+    return null
+  }
+}
+const isPassing = (status = 0) => status === 408 || status === 429 || status >= 500
 
 // Says which profile a configuration failure belongs to, so that an operator knows what to correct.
 function withProfile(error: OperationError, { profile, provider, model }: ModelCall<unknown>): OperationError {

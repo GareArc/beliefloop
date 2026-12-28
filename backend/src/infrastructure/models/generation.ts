@@ -35,7 +35,7 @@ import {
   type ReportedUsage,
   throwIfStopped,
 } from "./calls"
-import type { GenerationProfile, ModelSettings } from "../../modules/models"
+import { BYTES_PER_TOKEN, type GenerationProfile, type ModelSettings } from "../../modules/models"
 import type { ProviderRegistry } from "./providers"
 import type { GenerationProvider, SdkModel } from "./providers/provider"
 
@@ -78,7 +78,7 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, p
       const prepared = prepare(request, profile)
       const provider = providerOf(profile)
       const readUsage = (raw: unknown) => reportedBy(provider, raw)
-      const model = provider.connect({ provider: profile.provider, baseUrl: profile.baseUrl, apiKey, model: profile.model, fetch: paidFetch(gate) })
+      const model = provider.connect({ provider: profile.provider, baseUrl: profile.baseUrl, apiKey, model: profile.model, structuredOutput: profile.structuredOutput, fetch: paidFetch(gate) })
       const send = () => ask({ model, profile, readUsage }, prepared)
       const call = { operation, provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
       return { ...call, purpose: request.purpose ?? null, send, readUsage, isRead, trace, signal, allowance, gate, priceOf }
@@ -106,9 +106,8 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, p
         isRead = true
         onText(piece)
       }
-      const { maxOutputTokens } = request
       const asked: GenerationRequest<string> = { ...request, tools: [], output: z.string() }
-      const { value: text, ...recorded } = await call("model.stream", asked, context, (target, prepared) => write(target, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell), () => isRead)
+      const { value: text, ...recorded } = await call("model.stream", asked, context, (target, prepared) => write(target, { ...prepared, instructions: request.instructions }, context.signal, tell), () => isRead)
       return { text, ...recorded }
     },
   }
@@ -120,14 +119,14 @@ function reportedBy({ readUsage, readCost }: GenerationProvider, raw: unknown): 
   return { usage: readUsage(raw), ...(cost !== null && Number.isFinite(cost) && cost >= 0 && { reportedCost: cost }) }
 }
 
-type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; input: JsonValue }
+type Prepared = { messages: SdkMessage[]; outputSchema: z.core.JSONSchema.JSONSchema; maxOutputTokens: number; input: JsonValue }
 
 // Everything that can be wrong with a request is found here, before it takes a call or leaves a trace.
 function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): Prepared {
-  const { instructions, messages, tools, maxOutputTokens } = request
-  if (!Number.isSafeInteger(maxOutputTokens) || maxOutputTokens < 1) throw invalid("maxOutputTokens must be positive")
+  const { instructions, messages, tools } = request
+  if (!Number.isSafeInteger(request.maxOutputTokens) || request.maxOutputTokens < 1) throw invalid("maxOutputTokens must be positive")
   if (hasDuplicates(tools, tool => tool.name)) throw invalid("Two tools have the same name")
-  if (tools.length > 0 && !profile.tools) {
+  if (tools.length > 0 && profile.tools === false) {
     throw new OperationError(OperationErrorCode.UnsupportedCapability, `Profile "${profile.name}" has no tool calling`)
   }
   const sdkMessages = toSdkMessages(messages)
@@ -136,9 +135,18 @@ function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): 
   if (size > profile.maxRequestBytes) {
     throw invalid(`The request has ${size} bytes and the profile allows ${profile.maxRequestBytes}`)
   }
+  const maxOutputTokens = outputLimit(request.maxOutputTokens, size, profile)
   const traced = messages.map(message => ({ ...message, providerState: undefined }))
   const input = { instructions, messages: traced, tools, outputSchema, maxOutputTokens }
-  return { messages: sdkMessages, outputSchema, input: JSON.parse(JSON.stringify(input)) }
+  return { messages: sdkMessages, outputSchema, maxOutputTokens, input: JSON.parse(JSON.stringify(input)) }
+}
+
+const MIN_OUTPUT_TOKENS = 1_024
+// A role asks for as much as the largest models write. A vendor can refuse a request above what the model writes, or above what
+// is left of its context.
+function outputLimit(asked: number, size: number, { maxOutputTokens, contextLength }: GenerationProfile): number {
+  const room = contextLength === null ? asked : Math.max(contextLength - Math.ceil(size / BYTES_PER_TOKEN), MIN_OUTPUT_TOKENS)
+  return Math.min(asked, maxOutputTokens ?? asked, room)
 }
 
 // Tool arguments, tool results and the schema are sent as JSON inside a string, so they are escaped a second time.
@@ -195,8 +203,8 @@ function toSdkAssistant({ content, toolCalls, providerState }: AssistantMessage)
 
 async function ask<T>(
   { model, profile, readUsage }: Target,
-  { instructions, tools, output, maxOutputTokens }: GenerationRequest<T>,
-  { messages, outputSchema }: Prepared,
+  { instructions, tools, output }: GenerationRequest<T>,
+  { messages, outputSchema, maxOutputTokens }: Prepared,
   abortSignal: AbortSignal,
 ): Promise<Reply<Answer<T>>> {
   // It also takes a function or a promise of one.
@@ -238,7 +246,7 @@ async function ask<T>(
   }
 }
 
-type Writing = Pick<Prepared, "messages"> & Pick<GenerationRequest<string>, "instructions" | "maxOutputTokens">
+type Writing = Pick<Prepared, "messages" | "maxOutputTokens"> & Pick<GenerationRequest<string>, "instructions">
 
 // Hands every piece on as it comes. An answer that breaks off keeps nothing here: what was read stays with the reader.
 async function write({ model, profile, readUsage }: Target, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {

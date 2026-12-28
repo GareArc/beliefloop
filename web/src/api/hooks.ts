@@ -15,6 +15,8 @@ export type ReadOptions = {
   enabled?: boolean
   // Shows the previous answer until the next one is there, for a filter that changes. Leave it off for a detail page.
   keepPrevious?: boolean
+  // False for a read that asks somebody outside, such as a provider. It is then only repeated on `refetch` and after a write.
+  poll?: boolean
 }
 type ReadArguments<K extends OperationName> = {} extends ApiInput<K> ? [input?: ApiInput<K>, options?: ReadOptions] : [input: ApiInput<K>, options?: ReadOptions]
 
@@ -38,7 +40,7 @@ function refreshOf(client: QueryClient, memberId: string | null, name: Operation
 }
 
 // One read. It is repeated every `pollSeconds` of the session, on focus and after every write.
-export function useApiQuery<K extends ReadName>(name: K, ...[input, { enabled = true, keepPrevious = false } = {}]: ReadArguments<K>) {
+export function useApiQuery<K extends ReadName>(name: K, ...[input, { enabled = true, keepPrevious = false, poll = true } = {}]: ReadArguments<K>) {
   const client = useQueryClient()
   const memberId = useViewerStore(state => state.memberId)
   return useQuery<ApiOutput<K>>({
@@ -48,7 +50,7 @@ export function useApiQuery<K extends ReadName>(name: K, ...[input, { enabled = 
     ...(keepPrevious && { placeholderData: (previous, query) => (query?.queryKey[1] === memberId ? previous : undefined) }),
     enabled,
     retry,
-    ...refreshOf(client, memberId, name),
+    ...(poll ? refreshOf(client, memberId, name) : { refetchOnWindowFocus: false }),
   })
 }
 
@@ -114,6 +116,8 @@ export function useApiMutation<K extends WriteName>(name: K) {
   const memberId = useViewerStore(state => state.memberId)
   return useMutation<ApiOutput<K>, Error, ApiInput<K>>({
     mutationFn: input => callOf(name)(input, { memberId }),
+    // An input can hold a key, so nothing of it outlives the component that sent it.
+    gcTime: 0,
     onSuccess: () => (name === "previewDocument" ? undefined : refetchAll(client)),
     onError: error => (hasCode(error, ApiErrorCode.Conflict) || hasCode(error, ApiErrorCode.NotFound) ? refetchAll(client) : undefined),
   })

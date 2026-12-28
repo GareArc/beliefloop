@@ -261,6 +261,8 @@ test("a token under another key counts as none, is named as such and holds up no
   const { app, add, body, patch, send } = await start(FIRST, { settingsKey: `another-${KEY}` })
   // The key of the model cannot be read any more either. Here it is only about GitHub.
   expect((await send("PUT", "/api/settings/models/providers/deepseek/credential", "alex", { expectedVersion: 1, credential: replace("sk-simulated") })).status).toBe(200)
+  // Until now no model was usable, so paid work waits for an Admin.
+  expect((await send("POST", "/api/runtime/paid-calls/resume", "alex", {})).status).toBe(200)
   expect(await body(SETTINGS)).toMatchObject({ version: 1, token: { isSet: false, isReadable: false } })
   await add("example/public")
   await app.sources.drain()

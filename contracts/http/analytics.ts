@@ -127,7 +127,8 @@ export const UsageTotals = z.strictObject({
   cachedInputTokens: Tokens.describe("The part of the input that the provider took from its cache"),
   outputTokens: Tokens,
   totalTokens: Tokens,
-  estimatedCostUsd: measured(z.number().nonnegative(), "An estimate in US dollars, from the reported tokens and the price that an Admin had entered when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"),
+  estimatedCostUsd: measured(z.number().nonnegative(), "An estimate in US dollars, from the reported tokens and the price that was known when the call was made. It is no bill. A model without a price is unknown and not free. A model that runs on the server itself costs 0"),
+  reportedCostUsd: measured(z.number().nonnegative(), "What the provider itself said that it charged for these calls, in US dollars. Never add it to the estimate, because both are about the same calls. Most providers say nothing, and then it is unknown"),
 })
 export type UsageTotals = z.infer<typeof UsageTotals>
 

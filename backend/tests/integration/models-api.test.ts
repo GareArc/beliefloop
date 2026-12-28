@@ -2,7 +2,7 @@
 // localhost and count what they are asked, the sign-in and GitHub. Each composed application stands for one process.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "@beliefloop/contracts"
-import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "@beliefloop/contracts/http"
+import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type ProviderModels, type SystemStatus, WAITING_FOR_START } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
 import type { CompositionOptions } from "../../src/composition/options"
 import { createProviderRegistry, PROVIDERS } from "../../src/infrastructure/models"
@@ -116,6 +116,7 @@ async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own =
     update: (body: object) => ok<ModelSettings>("PATCH", PATH, body),
     credential: (provider: string, body: object) => ok<ModelSettings>("PUT", `${PATH}/providers/${provider}/credential`, body),
     check: (provider: string, body: object = {}) => ok<ModelProviderCheck>("POST", `${PATH}/providers/${provider}/test`, body),
+    list: (provider: string, query = "") => ok<ProviderModels>("GET", `${PATH}/providers/${provider}/models${query}`),
     reset: (body: object) => ok<ModelSettings>("POST", `${PATH}/reset`, body),
     prices: () => ok<ModelPrices>("GET", `${PATH}/prices`),
     setPrices: (expectedVersion: number, prices: object) => ok<ModelPrices>("PATCH", `${PATH}/prices`, { expectedVersion, prices }),
@@ -156,7 +157,7 @@ describe("a change of the models", () => {
       credentials: { deepseek: replace(NEW_KEY), acme: replace(ACME_KEY) },
     })
     expect(changed).toMatchObject({ version: 2, origin: "stored", updatedBy: "alex" })
-    expect(roleIn(changed, "skeptic")).toEqual({ role: "skeptic", profile: "expert", source: "assigned", provider: "acme", model: "acme-medium", problem: null })
+    expect(roleIn(changed, "skeptic")).toEqual({ role: "skeptic", profile: "expert", source: "assigned", provider: "acme", model: "acme-medium", problem: null, notices: ["tools_unknown", "output_unknown", "price_unknown"] })
     for (const process of [one, other, await start()]) {
       deepseek.calls = []
       acme.calls = []
@@ -191,7 +192,7 @@ describe("a change of the models", () => {
   })
 
   test("a provider that the composition root registers is chosen, called, tested and recorded like any other", async () => {
-    const mock = mockProvider()
+    const mock = mockProvider({ capabilities: { tools: true } })
     const own = {
       modelProviders: createProviderRegistry([...PROVIDERS.values(), mock.provider]),
       modelConfig: MODELS.replace("  local:", `  studio: { adapter: mock, provider: studio, model: mock-1, keyEnv: ${VARIABLES[1]} }\n  local:`),
@@ -324,7 +325,12 @@ describe("the keys", () => {
     expect((await started.status()).model).toMatchObject({ isConfigured: false, providersWithoutKey: ["deepseek"] })
     await expect(started.ask()).rejects.toMatchObject({ code: "misconfigured", message: 'No key is stored for the provider "deepseek"' })
     await started.credential("deepseek", { expectedVersion: 0, credential: replace(NEW_KEY) })
-    expect((await started.status()).model).toMatchObject({ isConfigured: true, providersWithoutKey: [], reason: "never_called" })
+    expect((await started.status()).model).toMatchObject({ isConfigured: true, providersWithoutKey: [], reason: "paused" })
+    // The key alone spends nothing. An Admin starts the work, which may have been waiting for long.
+    await expect(started.ask()).rejects.toMatchObject({ code: "paused" })
+    expect(await started.app.paidCalls.state()).toMatchObject({ isPaused: true, changedBy: "alex", reason: WAITING_FOR_START })
+    expect((await started.send("POST", "/api/runtime/paid-calls/resume", {})).status).toBe(200)
+    expect((await started.status()).model).toMatchObject({ isConfigured: true, reason: "never_called" })
     await started.ask()
     expect(deepseek.calls).toMatchObject([{ key: NEW_KEY }])
   })
@@ -402,6 +408,7 @@ describe("the test of a provider", () => {
       baseUrl: deepseek.url,
       key: "stored",
       outcome: "listed",
+      isKeyValid: null,
       httpStatus: 200,
       profiles: [{ name: "standard", model: "deepseek-flash", isListed: true }],
     })
@@ -419,7 +426,8 @@ describe("the test of a provider", () => {
   test.each([
     [302, "moved"],
     [404, "no_list"],
-    [429, "unavailable"],
+    [402, "no_credit"],
+    [429, "rate_limited"],
     [500, "unavailable"],
   ])("an answer %i is told as %s, without the words of the provider", async (status, outcome) => {
     const process = await start()
@@ -587,7 +595,7 @@ describe("the addresses that a key and a prompt may go to", () => {
       deepseek.url.replace("http:", "https:"),
       `${deepseek.url}?key=1`,
       deepseek.url.replace("http://", "http://a:b@"),
-      "https://api.deepseek.com",
+      "https://api.example.com",
       "http://10.0.0.1/v1",
       "http://169.254.169.254/latest",
       "http://[::1]:8080/v1",

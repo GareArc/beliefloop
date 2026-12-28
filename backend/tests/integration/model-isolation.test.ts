@@ -21,6 +21,8 @@ const answers: VendorOptions = { isUrgent: false, skepticAsks: false, asked: [] 
 const vendor = Bun.serve({
   port: 0,
   async fetch(request) {
+    // It offers no list of its models, for which the server asks when one is chosen.
+    if (request.method === "GET") return new Response(null, { status: 404 })
     const { model, messages } = (await request.json()) as { model: string; messages: { role: string; content: string }[] }
     const address = new URL(request.url).pathname.split("/")[1]!
     const key = (request.headers.get("authorization") ?? "").replace("Bearer ", "")

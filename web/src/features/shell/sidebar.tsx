@@ -17,6 +17,7 @@ import {
   PanelLeftClose,
   PinOff,
   Search,
+  Settings,
   UserCog,
   Users,
 } from "lucide-react"
@@ -177,6 +178,15 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
                 <Users aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">Members</span>
                 {isRouteActive(pathname, "/members") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+              </Link>
+            </DropdownItem>
+          )}
+          {canManageWorkspace && (
+            <DropdownItem asChild onSelect={closeMobile}>
+              <Link to="/settings/models">
+                <Settings aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+                <span className="flex min-w-0 flex-1 items-center gap-2">Models</span>
+                {isRouteActive(pathname, "/settings/models") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
