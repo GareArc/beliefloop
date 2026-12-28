@@ -193,7 +193,8 @@ async function ask<T>(
   { messages, outputSchema }: Prepared,
   abortSignal: AbortSignal,
 ): Promise<Reply<Answer<T>>> {
-  type SdkSchema = Parameters<typeof jsonSchema>[0]
+  // It also takes a function or a promise of one.
+  type SdkSchema = Exclude<Parameters<typeof jsonSchema>[0], PromiseLike<unknown> | (() => unknown)>
   // Without `execute` the SDK returns the calls instead of running them.
   const sdkTools: ToolSet = Object.fromEntries(
     tools.map(({ name, description, input_schema }) => [
@@ -211,7 +212,7 @@ async function ask<T>(
     // Asks for JSON but leaves the parsing to `read`, which keeps the usage and the text of a bad answer.
     output: {
       ...Output.text(),
-      responseFormat: Promise.resolve({ type: "json", schema: outputSchema as Awaited<SdkSchema> & object }),
+      responseFormat: Promise.resolve({ type: "json", schema: outputSchema as SdkSchema }),
     },
     tools: sdkTools,
     // Strict schemas would forbid the optional fields of our contracts.
