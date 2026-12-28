@@ -1,4 +1,6 @@
 .DS_Store
+# The data of a deployment, see compose.yaml
+/volumes/
 .env
 .env.*
 !.env.example

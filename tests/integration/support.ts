@@ -1,7 +1,7 @@
 import { SQL } from "bun"
 import { type Database, migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 
-const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}/beliefloop`
+const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.TEST_DB_PORT ?? 54321}/beliefloop`
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
 const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
 const START_TIMEOUT_MS = 15_000

@@ -34,9 +34,9 @@ const tls = await mkdtemp(join(tmpdir(), "beliefloop-accept-"))
 const environment: Record<string, string | undefined> = {
   ...process.env,
   COMPOSE_PROJECT_NAME: PROJECT,
-  COMPOSE_FILE: [process.env.COMPOSE_FILE ?? join(ROOT, "compose.yaml"), join(ROOT, "tests/acceptance/compose.yaml")].join(":"),
+  COMPOSE_FILE: [process.env.COMPOSE_FILE ?? join(ROOT, "compose.yaml"), join(ROOT, "compose.test.yaml"), join(ROOT, "tests/acceptance/compose.yaml")].join(":"),
   PORT: String(PORT),
-  DB_PORT: String(PORT + 2),
+  TEST_DB_PORT: String(PORT + 2),
   ACCEPT_IMAGE: IMAGE,
   ACCEPT_TLS: tls,
   ACCEPT_REPOSITORY: ROOT,

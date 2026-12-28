@@ -1,8 +1,6 @@
-# Laid over compose.yaml by tests/acceptance/run.ts. It adds the doubles and sends the names of three real services to
+# Laid over compose.yaml and compose.test.yaml by tests/acceptance/run.ts. It adds the doubles and sends the names of three real services to
 # them. The certificates are made for one run.
 services:
-  db:
-    ports: !override ["127.0.0.1:${DB_PORT}:5432"]
   app:
     image: ${ACCEPT_IMAGE}
     environment:
