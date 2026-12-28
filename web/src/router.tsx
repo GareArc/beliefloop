@@ -1,6 +1,7 @@
 import { SIGN_IN_ERROR_PARAM } from "@beliefloop/contracts/http"
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useParams, useSearch } from "@tanstack/react-router"
 import { z } from "zod"
+import { AccountWorkspace } from "@/features/account/account-workspace"
 import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activity-workspace"
 import { FirstSetupPage } from "@/features/auth/first-setup-page"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
@@ -263,6 +264,12 @@ const workspaceSetupRoute = createRoute({
   component: SetupPage,
 })
 
+const accountRoute = createRoute({
+  getParentRoute: () => workbenchRoute,
+  path: "/account",
+  component: AccountWorkspace,
+})
+
 // Unauthenticated installation bootstrap and sign-in recovery page (`/setup`), targeted by `setup-code`.
 const firstSetupRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -290,6 +297,7 @@ const routeTree = rootRoute.addChildren([
     membersRoute,
     settingsRoute.addChildren([settingsIndexRoute, settingsSectionRoute]),
     workspaceSetupRoute,
+    accountRoute,
   ]),
   firstSetupRoute,
   harnessRoute,

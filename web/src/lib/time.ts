@@ -27,6 +27,15 @@ export function getDefaultTimeZone(): string {
   }
 }
 
+export function resolveSafeTimeZone(preferred: string | null | undefined, fallback: string): string {
+  if (!preferred) return fallback
+  try {
+    return Intl.DateTimeFormat("en-US", { timeZone: preferred }).resolvedOptions().timeZone || preferred
+  } catch {
+    return fallback
+  }
+}
+
 export function getDefaultLocale(): string {
   // UI is English-first until i18n is introduced.
   return "en-US"
