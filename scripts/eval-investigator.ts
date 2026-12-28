@@ -7,6 +7,7 @@
 //   bun run eval:investigator selftest                     Shows that the evaluator catches every bad stub. No key
 //       `run` and `score` take --version 1|2|3, 2 by default. Version 1 is the frozen evaluation, and version 3 adds paths over several steps.
 //   bun run eval:investigator check --cases <folder>       Checks cases that are kept outside this repository. No key
+//   bun run eval:investigator snapshot --out <dir> [--arm group]   Keeps what recorded runs explored. No key
 //   bun run eval:investigator drop --out <dir>             Drops the prepared databases of <dir>
 //
 // Exits with 2 if a model key is missing and with 3 if this checkout has no Investigator.
@@ -57,6 +58,8 @@ import { checkout } from "./checkout"
 import { type Plan, report, type Verdicts } from "./eval-investigator-report"
 import { createStub, scenariosFor, STUBS } from "./eval-investigator-stubs"
 import { configOf, investigateUnits, nameIn, patiently } from "./eval-investigator-units"
+import { createLedger, type Ledger, preparedFor, snapshotsOf } from "./experiment-runs"
+import { installEffort, Snapshot, type Variant, VARIANTS, vary } from "./experiment-variants"
 import { wireIngestion } from "./ingestion"
 import { commitCorpus, type Corpus, describeAdmitted, type Head, indexCorpus, reduceCorpus, RESERVED_CAPTURES } from "./joint-corpus"
 
@@ -92,6 +95,16 @@ const { values, positionals } = parseArgs({
     experiment: { type: "string" },
     arm: { type: "string" },
     "first-repeat": { type: "string", default: "1" },
+    // Reasoning experiments, see evals/investigator/reasoning/README.md. The variants of one run are its arms, in a mixed order.
+    variants: { type: "string" },
+    // What earlier live runs explored. With it only the final answers are live.
+    snapshots: { type: "string" },
+    judgments: { type: "string" },
+    // Continues an experiment in --out: only what has no record yet is run. Runs that were cut off are often the long ones.
+    resume: { type: "boolean", default: false },
+    // Every paid call of the experiments is added to this file, and none starts once its sum has reached the cap.
+    ledger: { type: "string" },
+    cap: { type: "string" },
   },
 })
 
@@ -186,7 +199,7 @@ async function refuseHeldOut(corpus: Pick<Corpus, "captures">) {
 // ---- run
 
 type Base = { databaseUrl: string; refs: Record<string, string>; baselines: RunRecord["baselines"] }
-type Cell = { scenario: Scenario; configuration: string; repeat: number }
+type Cell = { scenario: Scenario; configuration: string; repeat: number; variant: string | null }
 
 // Each scenario is committed once. Every run then starts from a copy of that database, so all configurations and repeats
 // see the same IDs and the same index.
@@ -341,9 +354,21 @@ async function run(out: string) {
   const configurations = values.configurations.split(",")
   for (const name of configurations) if (!(name in CONFIGURATIONS)) throw new Error(`Unknown configuration ${name}. Use ${Object.keys(CONFIGURATIONS).join(", ")}`)
   const { experiment, arm } = values
-  if ((experiment === undefined) !== (arm === undefined)) throw new Error("--experiment and --arm belong together")
-  const limits = limitsOf()
+  const variants = values.variants?.split(",") ?? null
+  for (const name of variants ?? []) if (!(name in VARIANTS)) throw new Error(`Unknown variant ${name}. Use ${Object.keys(VARIANTS).join(", ")}`)
+  if (variants && (!experiment || !values.ledger || !values.cap)) throw new Error("--variants needs --experiment, --ledger and --cap")
+  if ((experiment === undefined) !== (arm === undefined && variants === null)) throw new Error("--experiment belongs with --arm or --variants")
+  const own = limitsOf()
+  // The limits of a variant hold inside these, which only stop a run that got out of hand.
+  const limits = variants ? { ...own, tokensForOneSeed: 3_000_000, tokensForManySeeds: 3_000_000, modelCalls: 100, ...(values.snapshots && { timeoutMs: 900_000 }) } : own
   const settings = { ...DEFAULT_SETTINGS, limits }
+  const snapshots = values.snapshots ? Snapshot.array().parse(await load(values.snapshots)) : null
+  const judgments = values.judgments ? await load<Record<string, unknown>>(values.judgments) : {}
+  let ledger: Ledger | null = null
+  if (variants) {
+    installEffort()
+    ledger = await createLedger(values.ledger!, Number(values.cap))
+  }
 
   const version = parseVersion(values.version)
   const corpus = await loadCorpus(version, values.cases)
@@ -369,14 +394,24 @@ async function run(out: string) {
   await save(`${out}/bases.json`, bases)
 
   const cells: Cell[] = Array.from({ length: Number(values.runs) }, (_, position) =>
-    configurations.flatMap(configuration => chosen.map(scenario => ({ scenario, configuration, repeat: position + Number(values["first-repeat"]) - 1 }))),
+    configurations.flatMap(configuration => chosen.flatMap(scenario => (variants ?? [null]).map(variant => ({ scenario, configuration, repeat: position + Number(values["first-repeat"]) - 1, variant })))),
   ).flat()
+  if (values.resume) {
+    const placeOf = (scenario: string, arm: string | null | undefined, repeat: number) => [scenario, arm, repeat].join()
+    const isDone = new Set((await recordsOf(out)).filter(({ comparison }) => comparison?.experiment === experiment).map(({ scenario, comparison, repeat }) => placeOf(scenario, comparison?.arm, repeat)))
+    cells.splice(0, cells.length, ...cells.filter(({ scenario, variant, repeat }) => !isDone.has(placeOf(scenario.id, variant, repeat))))
+  }
+  // Mixed, so that neither an hour nor the cache of the vendor belongs to one arm. The order is the same for the same batch.
   const batch = Date.now().toString(36)
+  const orderOf = ({ scenario, repeat, variant }: Cell) => new Bun.CryptoHasher("sha256").update([batch, repeat, scenario.id, variant].join()).digest("hex")
+  if (variants) cells.sort((a, b) => a.repeat - b.repeat || orderOf(a).localeCompare(orderOf(b)))
   const isolation: Isolation = mode === "solo" ? "unit" : "run"
   const provenance = { version, ...(await checkout()), embedding: JSON.stringify(encoder.space) }
   const common = { investigator: kind, seeds: choice, mode, limits, batch, provenance, isolation, ...(experiment && arm && { comparison: { experiment, arm } }) }
+  // Each arm is a batch of its own, because a batch counts a repetition once.
+  const armOf = (variant: string | null) => (variant && experiment ? { batch: `${batch}-${variant}`, comparison: { experiment, arm: variant }, ...(VARIANTS[variant]!.seedsPerUnit === 1 && { mode: "solo" as const, isolation: "unit" as const }) } : {})
   // Written first, so that `score` can count the runs that were lost.
-  const plan: Plan = cells.map(({ scenario, configuration, repeat }) => ({ ...common, scenario: scenario.id, configuration, repeat }))
+  const plan: Plan = cells.map(({ scenario, configuration, repeat, variant }) => ({ ...common, ...armOf(variant), scenario: scenario.id, configuration, repeat }))
   await save(`${out}/plans/${batch}.json`, plan)
   let failed = 0
   let lost = 0
@@ -390,7 +425,13 @@ async function run(out: string) {
   await models.close()
   return { cells: cells.length - lost, failed, lost }
 
-  async function perform({ scenario, configuration, repeat }: Cell) {
+  async function perform({ scenario, configuration, repeat, variant: name }: Cell) {
+    const variant: Variant | null = name === null ? null : VARIANTS[name]!
+    // Repetitions go through the snapshots of a case in turn, so all arms of one repetition get the same.
+    const recorded = snapshots?.filter(snapshot => snapshot.scenario === scenario.id)
+    const snapshot = recorded && (recorded[repeat % recorded.length] ?? null)
+    if (snapshots && !snapshot) throw new Error("There is no snapshot of this case")
+    const evidence = new Set<string>()
     const base = bases[scenario.id]!
     const index = new CorpusIndex(corpus, base.refs)
     const own = corpusOf(corpus, scenario)
@@ -401,25 +442,33 @@ async function run(out: string) {
       .map(({ ref }) => index.nameOfLabel(ref))
       .filter(name => (choice === "all" && scenario.seeds !== "focal") || focal.has(name))
       .map(name => ({ name, ref: { belief_id: index.stored(name) } }))
-    const size = mode === "solo" ? 1 : settings.batch.unitSize
+    const size = variant?.seedsPerUnit ?? (mode === "solo" ? 1 : settings.batch.unitSize)
+    const isAlone = variant?.seedsPerUnit !== undefined
     const { units, withdrawn } = await investigateUnits({
       what: scenario.id,
       databaseUrl: base.databaseUrl,
       units: Array.from({ length: Math.ceil(seeds.length / size) }, (_, part) => seeds.slice(part * size, (part + 1) * size)),
-      isolation, settings, encoder, log,
+      isolation: isAlone ? "unit" : isolation, settings, encoder, log,
       existing: own.heads.map(({ ref }) => ({ belief_id: base.refs[ref]! })),
       async investigatorFor(app) {
         const read = await readFor(configuration, app, encoder, own.heads, base.refs)
-        return create ? create({ read, gateway: app.models.generation(ActorKind.Investigator) }) : createStub(stub!, { read, index, expectations })
+        if (!create) return createStub(stub!, { read, index, expectations })
+        const ports = { read, gateway: app.models.generation(ActorKind.Investigator) }
+        if (!variant || !ledger) return create(ports)
+        const prepared = preparedFor(scenario.id, variant, judgments, own.heads, index, expectations, seeds.map(({ name }) => name))
+        return vary(create, ports, {
+          name: name!, variant, scenario: scenario.id, seedsInGroup: seeds.length, limits: { tokens: limitsOf().tokensForManySeeds, calls: limitsOf().modelCalls },
+          snapshot: snapshot ?? null, ...prepared, note: ledger.note, admit: ledger.admit, sawEvidence: digest => evidence.add(digest),
+        })
       },
     })
     const record: RunRecord = {
-      ...common, scenario: scenario.id, configuration, repeat,
+      ...common, ...armOf(name), scenario: scenario.id, configuration, repeat,
       captures: own.captures.map(({ fixture }) => fixture), refs: base.refs, baselines: base.baselines, units, withdrawn: withdrawn.map(ref => index.nameOf(ref)),
     }
     failed += units.filter(({ error }) => error !== null).length
-    await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, batch, repeat].join("_")}.json`, record)
-    console.error(`${scenario.id} ${configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
+    await save(`${out}/runs/${[kind.replace(":", "-"), configuration, values.limits, choice, mode, scenario.id, record.batch, repeat].join("_")}.json`, snapshot ? { ...record, snapshot: snapshot.run, evidence: [...evidence] } : record)
+    console.error(`${scenario.id} ${name ?? configuration} #${repeat + 1}: ${units.map(({ error, ms }) => error ?? `${Math.round(ms / 100) / 10} s`).join(", ")}`)
   }
 }
 
@@ -497,6 +546,8 @@ const STEPS: Record<string, () => Promise<unknown>> = {
     if (lost > 0) process.exitCode = 1
   },
   score: () => score(outDir()),
+  // Keeps what recorded live runs explored, for final answers from the same evidence.
+  snapshot: async () => save(values.snapshots ?? `${outDir()}/snapshots.json`, snapshotsOf(await recordsOf(outDir()), values.arm ?? "group")),
   selftest,
   check: async () => {
     if (!values.cases) throw new Error("--cases <folder> is required")
