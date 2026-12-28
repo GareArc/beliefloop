@@ -208,7 +208,7 @@ describe("an installation whose sign-in stood in the environment", () => {
     await mira.signIn({ as: "mira" })
     const before = await mira.who()
     expect(before).toMatchObject({ role: "admin" })
-    expect(await mira.call("GET", "/api/settings/sign-in")).toMatchObject({ status: 200, body: { version: 0, origin: "environment", canBeChanged: false, clientId: CLIENT.clientId } })
+    expect(await mira.call("GET", "/api/settings/sign-in")).toMatchObject({ status: 200, body: { version: 0, origin: "environment", canChange: false, clientId: CLIENT.clientId } })
     expect(errorOf(await mira.call("PUT", "/api/settings/sign-in/prepared", { expectedVersion: 0, clientId: "x", allowedDomain: "example.com" }))).toEqual([503, "unavailable"])
     expect(eventsOf("settings_not_stored")).toHaveLength(1)
     await expect(app.identity.issueSetupCode({ isRecovery: true })).rejects.toThrow("SETTINGS_ENCRYPTION_KEY")
@@ -216,7 +216,7 @@ describe("an installation whose sign-in stood in the environment", () => {
     app = await installation.restart(app, { environment: LEGACY })
     expect(await mira.moveTo(app).who()).toEqual(before)
     expect([await authOf(app), await mira.status()]).toMatchObject([CONFIGURED, { initialized: true }])
-    expect(await mira.call("GET", "/api/settings/sign-in")).toMatchObject({ body: { version: 1, origin: "environment", canBeChanged: true, allowedDomain: "example.com" } })
+    expect(await mira.call("GET", "/api/settings/sign-in")).toMatchObject({ body: { version: 1, origin: "environment", canChange: true, allowedDomain: "example.com" } })
     expect(eventsOf("environment_ignored")).toEqual([{ event: "environment_ignored", area: "sign_in", variables: Object.keys(LEGACY), note: expect.any(String) }])
 
     // Other values there change nothing, and none at all neither.
@@ -256,7 +256,7 @@ describe("an installation whose sign-in stood in the environment", () => {
       expect(await authOf(app)).toMatchObject({ ready: false, state: "misconfigured", problems: [expect.stringContaining("cannot be read with this SETTINGS_ENCRYPTION_KEY")] })
       expect((await new Visitor(app).start()).href).toBe(`${ORIGIN}/?signInError=failed`)
       // Whoever has a session keeps it, and sees why.
-      expect(await mira.moveTo(app).call("GET", "/api/settings/sign-in")).toMatchObject({ body: { clientSecret: { isSet: false, isReadable: false }, canBeChanged: key !== null } })
+      expect(await mira.moveTo(app).call("GET", "/api/settings/sign-in")).toMatchObject({ body: { clientSecret: { isSet: false, isReadable: false }, canChange: key !== null } })
     }
     app = await installation.restart(app, { environment: LEGACY })
     expect(await authOf(app)).toEqual(CONFIGURED)

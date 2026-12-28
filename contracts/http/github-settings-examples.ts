@@ -4,7 +4,7 @@ import { GITHUB_TEST_MEANINGS, type GITHUB_SETTINGS_OPERATIONS, type GitHubSetti
 type Names = keyof typeof GITHUB_SETTINGS_OPERATIONS
 
 const at = (minute: number) => `2026-12-20T09:${String(minute).padStart(2, "0")}:00.000Z`
-const imported: GitHubSettings = { version: 1, origin: "environment", updatedAt: at(0), updatedBy: null, token: { isSet: true, isReadable: true } }
+const imported: GitHubSettings = { version: 1, origin: "environment", updatedAt: at(0), updatedBy: null, canChange: true, token: { isSet: true, isReadable: true } }
 const changed: GitHubSettings = { ...imported, version: 2, origin: "stored", updatedAt: at(40), updatedBy: "alex" }
 
 const tested = (outcome: GitHubTokenOutcome): GitHubTokenTest => ({ outcome, testedAt: at(41), meaning: GITHUB_TEST_MEANINGS[outcome], rateLimit: null })
@@ -20,7 +20,8 @@ const conflict = { conflict: { stale: "Somebody changed these settings meanwhile
 export const GITHUB_SETTINGS_NAMED: Pick<NamedExamples, Names> = {
   getGitHubSettings: {
     responses: {
-      neverSet: { summary: "Nothing was ever stored. Public repositories work", value: { version: 0, origin: "default", updatedAt: null, updatedBy: null, token: { isSet: false, isReadable: true } } },
+      neverSet: { summary: "Nothing was ever stored. Public repositories work", value: { version: 0, origin: "default", updatedAt: null, updatedBy: null, canChange: true, token: { isSet: false, isReadable: true } } },
+      environment_only: { summary: "A server without SETTINGS_ENCRYPTION_KEY. The environment gives the token, and no other one can be stored", value: { version: 0, origin: "environment", updatedAt: null, updatedBy: null, canChange: false, token: { isSet: true, isReadable: true } } },
       unreadable: { summary: "Stored under another encryption key. Replace it", value: { ...changed, token: { isSet: false, isReadable: false } } },
     },
   },

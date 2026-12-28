@@ -56,7 +56,7 @@ export const SignInSettings = z.strictObject({
   allowedDomain: EmailDomain,
   clientSecret: SecretState,
   callbackUrl: z.url().describe("Has to be registered as a redirect URI of the client at Google"),
-  canBeChanged: z.boolean().describe("False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again"),
+  canChange: z.boolean().describe("False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again"),
   prepared: PreparedSignIn.nullable().describe("What waits to be activated, and is not in use"),
 })
 export type SignInSettings = z.infer<typeof SignInSettings>

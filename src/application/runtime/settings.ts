@@ -91,7 +91,7 @@ export function createRuntimeSettings<P extends RuntimePolicies>({ settings, ini
 
   function view(found: CurrentSettings<RuntimeSettingsValues>): RuntimeSettings {
     const policies = policiesOf(found)
-    return { ...metaOf(found), values: found.values, backgroundWork: mode ?? "unknown", effective: valuesOf(mode === "off" ? halt(policies) : policies, found.values) }
+    return { ...metaOf(found), values: found.values, defaults: area.defaults, backgroundWork: mode ?? "unknown", effective: valuesOf(mode === "off" ? halt(policies) : policies, found.values) }
   }
 
   async function change({ principal, body }: { principal: { memberId: string }; body: { expectedVersion: number; validateOnly: boolean } }, values: RuntimeSettingsValues, action: "updated" | "reset") {

@@ -48,6 +48,10 @@ function navLinkClass(active: boolean): string {
   )
 }
 
+function isRouteActive(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`)
+}
+
 export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const pathname = useRouterState({ select: state => state.location.pathname })
   const searchStr = useRouterState({ select: state => state.location.searchStr })
@@ -154,7 +158,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
             <Link to="/activity">
               <Activity aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
               <span className="flex min-w-0 flex-1 items-center gap-2">Activity</span>
-              {pathname === "/activity" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+              {isRouteActive(pathname, "/activity") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
             </Link>
           </DropdownItem>
           <DropdownItem asChild onSelect={closeMobile}>
@@ -164,7 +168,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
                 Data sources
                 {!canManageSources && <span className="ml-1.5 text-[11px] text-muted-foreground">(read-only)</span>}
               </span>
-              {pathname === "/sources" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+              {isRouteActive(pathname, "/sources") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
             </Link>
           </DropdownItem>
           {canManageMembers && (
@@ -172,7 +176,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               <Link to="/members">
                 <Users aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">Members</span>
-                {pathname === "/members" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+                {isRouteActive(pathname, "/members") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
@@ -181,7 +185,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               <Link to="/setup">
                 <Compass aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">Workspace setup</span>
-                {pathname === "/setup" && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+                {isRouteActive(pathname, "/setup") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
@@ -248,12 +252,12 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
         <Link
           to="/inbox"
           onClick={closeMobile}
-          aria-current={pathname === "/inbox" || pathname === "/" ? "page" : undefined}
-          className={navLinkClass(pathname === "/inbox" || pathname === "/")}
+          aria-current={isRouteActive(pathname, "/inbox") || pathname === "/" ? "page" : undefined}
+          className={navLinkClass(isRouteActive(pathname, "/inbox") || pathname === "/")}
         >
           <Inbox
             aria-hidden="true"
-            className={cn("size-[17px] flex-none", pathname === "/inbox" || pathname === "/" ? "text-purple" : "text-icon")}
+            className={cn("size-[17px] flex-none", isRouteActive(pathname, "/inbox") || pathname === "/" ? "text-purple" : "text-icon")}
             strokeWidth={1.8}
           />
           <span>Inbox</span>
@@ -262,7 +266,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               <span
                 className={cn(
                   "ml-auto min-w-5 text-center text-xs font-medium tabular-nums",
-                  pathname === "/inbox" || pathname === "/" ? "text-purple" : "text-muted-foreground",
+                  isRouteActive(pathname, "/inbox") || pathname === "/" ? "text-purple" : "text-muted-foreground",
                 )}
               >
                 {unreadPriority}
@@ -274,12 +278,12 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
         <Link
           to="/findings"
           onClick={closeMobile}
-          aria-current={pathname === "/findings" && !activeTopicId ? "page" : undefined}
-          className={navLinkClass(pathname === "/findings" && !activeTopicId)}
+          aria-current={isRouteActive(pathname, "/findings") && !activeTopicId ? "page" : undefined}
+          className={navLinkClass(isRouteActive(pathname, "/findings") && !activeTopicId)}
         >
           <LayoutList
             aria-hidden="true"
-            className={cn("size-[17px] flex-none", pathname === "/findings" && !activeTopicId ? "text-purple" : "text-icon")}
+            className={cn("size-[17px] flex-none", isRouteActive(pathname, "/findings") && !activeTopicId ? "text-purple" : "text-icon")}
             strokeWidth={1.8}
           />
           <span>All findings</span>
@@ -288,10 +292,14 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
         <Link
           to="/knowledge"
           onClick={closeMobile}
-          aria-current={pathname === "/knowledge" ? "page" : undefined}
-          className={navLinkClass(pathname === "/knowledge")}
+          aria-current={isRouteActive(pathname, "/knowledge") ? "page" : undefined}
+          className={navLinkClass(isRouteActive(pathname, "/knowledge"))}
         >
-          <BookOpen aria-hidden="true" className={cn("size-[17px] flex-none", pathname === "/knowledge" ? "text-purple" : "text-icon")} strokeWidth={1.8} />
+          <BookOpen
+            aria-hidden="true"
+            className={cn("size-[17px] flex-none", isRouteActive(pathname, "/knowledge") ? "text-purple" : "text-icon")}
+            strokeWidth={1.8}
+          />
           <span>Knowledge</span>
         </Link>
 
@@ -304,7 +312,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               <ToolButton icon={Ellipsis} iconSize={15} label="All topics" onClick={() => openModal("topics")} className="size-6" />
             </div>
             {pinnedItems.map(topic => {
-              const selected = pathname === "/findings" && activeTopicId === topic.id
+              const selected = isRouteActive(pathname, "/findings") && activeTopicId === topic.id
               return (
                 <div
                   key={topic.id}

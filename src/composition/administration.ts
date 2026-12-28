@@ -42,7 +42,7 @@ export function createAdministration({ clock, log, directory, settingsService, g
     ...audited(audit, createOrganizationHandlers({ workspaceId: directory.workspace.id, workspace, people, groups }), groupRules(groups)),
     // Repositories and documents (#87), and the credential of GitHub (#97).
     ...audited(audit, intake, intakeRules(sources)),
-    ...createGitHubSettingsHandlers({ credential: gitHubCredential, sources, now, log }),
+    ...createGitHubSettingsHandlers({ credential: gitHubCredential, canStoreToken: modelSettings.canStoreKeys, sources, now, log }),
     // What GitHub says now, and how the last readings of each repository went (#122).
     ...createGitHubDiagnosticsHandlers({ sources, tokenState: () => gitHubTokenState(gitHubCredential), now }),
   }

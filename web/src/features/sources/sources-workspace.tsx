@@ -24,7 +24,7 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
   const docCount = docsCountQuery.data?.documents.length
 
   const setTab = (tab: SourcesTab) => {
-    void navigate({ to: "/sources", search: tab === "github" ? {} : { tab } })
+    void navigate({ to: "/sources/$tab", params: { tab } })
   }
 
   return (

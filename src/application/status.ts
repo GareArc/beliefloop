@@ -234,10 +234,10 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
 // About the models that the shared work needs. What only the assistant lacks holds up nothing of it.
 function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, { isPaused, isHalted }: { isPaused: boolean; isHalted: boolean }): SystemStatus["model"] {
   const problems = all.filter(({ role }) => role !== "assistant")
-  const missingSettings = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
+  const providersWithoutKey = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.provider] : [])))]
   const reason = (() => {
     if (isPaused) return "paused"
-    if (missingSettings.length > 0) return "model_key_missing"
+    if (providersWithoutKey.length > 0) return "model_key_missing"
     if (problems.length > 0) return "model_rejected"
     if (!lastCall) return "never_called"
     if (lastCall.failureCode === null) return "last_call_succeeded"
@@ -249,8 +249,8 @@ function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problem
   })()
   return {
     ...part(reason),
-    isConfigured: missingSettings.length === 0,
-    missingSettings,
+    isConfigured: providersWithoutKey.length === 0,
+    providersWithoutKey,
     lastCall: lastCall && { at: lastCall.at, succeeded: lastCall.failureCode === null, failureCode: lastCall.failureCode },
   }
 }

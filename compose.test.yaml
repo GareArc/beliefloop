@@ -1,0 +1,14 @@
+# For tests only. `docker compose up` never reads this file. The test scripts lay it over compose.yaml, in a project of
+# their own, so that no test reaches the data of a deployment: the database gets a volume that can be thrown away, in
+# place of the folder volumes/, and a port of its own.
+name: beliefloop-test
+
+services:
+  db:
+    ports: !override ["127.0.0.1:${TEST_DB_PORT:-54321}:5432"]
+    # Takes the place of the folder, because it has the same path in the container.
+    volumes:
+      - test-data:/var/lib/postgresql
+
+volumes:
+  test-data:

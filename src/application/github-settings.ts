@@ -28,8 +28,6 @@ export const gitHubTokenState = async (credential: Pick<GitHubCredential, "curre
 export const importGitHubToken = (credential: Pick<GitHubCredential, "importOnce">, token: string | undefined) =>
   credential.importOnce(() => (token?.trim() ? { values: {}, secrets: { [TOKEN]: token.trim() } } : null))
 
-const viewOf = (settings: CurrentSettings<unknown>): GitHubSettings => ({ ...metaOf(settings), token: secretOf(settings, TOKEN) })
-
 // A header can carry these only. `fetch` would fail with every request, and nothing would say why.
 function checkToken(token: string | undefined): void {
   if (token !== undefined && !/^[\x21-\x7e]+$/.test(token)) throw new OperationError(OperationErrorCode.InvalidInput, "The token holds a character that cannot be sent to GitHub")
@@ -37,12 +35,15 @@ function checkToken(token: string | undefined): void {
 
 export type GitHubSettingsPorts = {
   credential: GitHubCredential
+  // Whether the server has a key to seal the token with.
+  canStoreToken: boolean
   sources: Pick<Sources, "checkToken" | "tokenChanged">
   now(): Date
   log: Log
 }
 
-export function createGitHubSettingsHandlers({ credential, sources, now, log }: GitHubSettingsPorts): Handlers<typeof GITHUB_SETTINGS_OPERATIONS> {
+export function createGitHubSettingsHandlers({ credential, canStoreToken, sources, now, log }: GitHubSettingsPorts): Handlers<typeof GITHUB_SETTINGS_OPERATIONS> {
+  const viewOf = (settings: CurrentSettings<unknown>): GitHubSettings => ({ ...metaOf(settings), canChange: canStoreToken, token: secretOf(settings, TOKEN) })
   const actorOf = (memberId: Id): SettingsActor => ({ kind: "member", memberId })
 
   const stale = () => new ApiError(ApiErrorCode.Conflict, "Somebody changed these settings meanwhile. Read them again")

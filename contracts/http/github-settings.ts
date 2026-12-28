@@ -9,6 +9,7 @@ import { changeOf, ExpectedVersion, SecretChange, SecretState, settingsMeta } fr
 
 export const GitHubSettings = z.strictObject({
   ...settingsMeta,
+  canChange: z.boolean().describe("False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the token, and a new one answers `unavailable`. Clearing it works"),
   token: SecretState.describe("Without a token that can be read, only public repositories are read, with a small rate limit"),
 })
 export type GitHubSettings = z.infer<typeof GitHubSettings>

@@ -1,3 +1,5 @@
+# The deployment: this is what `docker compose up` starts. All data is in the folder volumes/ beside this file, see
+# docs/deployment.md. Tests use compose.test.yaml.
 name: beliefloop
 
 services:
@@ -10,7 +12,8 @@ services:
     ports:
       - "127.0.0.1:${DB_PORT:-54320}:5432"
     volumes:
-      - db-data:/var/lib/postgresql
+      # Both databases, Core and Memory. Docker creates the folder.
+      - ./volumes/db/data:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "beliefloop"]
       interval: 2s
@@ -53,6 +56,3 @@ services:
       interval: 3s
       timeout: 5s
       retries: 20
-
-volumes:
-  db-data:

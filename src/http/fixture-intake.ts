@@ -36,7 +36,7 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
   let settings: GitHubSettings = EXAMPLES.getGitHubSettings.response
   function change(expectedVersion: number, memberId: string, token = settings.token): GitHubSettings {
     if (expectedVersion !== settings.version) throw conflict("Somebody changed these settings meanwhile. Read them again")
-    return { version: expectedVersion + 1, origin: "stored", updatedAt: new Date(now()).toISOString(), updatedBy: memberId, token }
+    return { ...settings, version: expectedVersion + 1, origin: "stored", updatedAt: new Date(now()).toISOString(), updatedBy: memberId, token }
   }
 
   function answered() {

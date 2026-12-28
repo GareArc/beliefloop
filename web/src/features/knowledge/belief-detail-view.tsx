@@ -48,7 +48,7 @@ export function BeliefDetailView({
 
   const openFinding = (ticketId: string) => {
     if (inDrawer) clearInspect()
-    void navigate({ to: "/findings", search: { ticket: ticketId } })
+    void navigate({ to: "/findings/$ticketId", params: { ticketId } })
   }
 
   const handleCopyId = async (label: string) => {

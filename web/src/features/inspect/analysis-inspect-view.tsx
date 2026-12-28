@@ -130,7 +130,7 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
 
   const openTicket = (ticketId: string) => {
     clearInspect()
-    void navigate({ to: "/findings", search: { ticket: ticketId } })
+    void navigate({ to: "/findings/$ticketId", params: { ticketId } })
   }
 
   const openBelief = (ref: BeliefRef) => pushInspect({ type: "belief", ref })

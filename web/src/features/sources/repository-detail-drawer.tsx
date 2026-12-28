@@ -181,7 +181,7 @@ function PullRequestDetailBody({
             onInspectBelief={ref => pushInspect({ type: "belief", ref })}
             onOpenFinding={ticketId => {
               onCloseDrawer()
-              void navigate({ to: "/findings", search: { ticket: ticketId } })
+              void navigate({ to: "/findings/$ticketId", params: { ticketId } })
             }}
           />
         </>

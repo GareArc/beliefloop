@@ -81,6 +81,7 @@ export const ModelSettings = z.strictObject({
   profiles: z.array(ModelProfileView),
   unusableProfiles: z.array(z.strictObject({ name: Text, problem: Text })).describe("Profiles that cannot be assigned, with the rule that they break"),
   providers: z.array(ModelProviderView),
+  approvedBaseUrls: z.array(Text).describe("Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets"),
   embedding: z
     .strictObject({
       profile: Text,
@@ -95,7 +96,7 @@ export type ModelSettings = z.infer<typeof ModelSettings>
 
 const KEEP_KEY = "Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`"
 const RESTORE = "Null brings the value of models.yaml back"
-const APPROVED = "One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost"
+const APPROVED = "One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost"
 
 export const UpdateModelSettings = changeOf({
   generation: Name.nullable().optional().describe(`The default profile. ${RESTORE}`),

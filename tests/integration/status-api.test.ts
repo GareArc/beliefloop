@@ -81,7 +81,7 @@ test("an empty installation is idle, claims no working model and holds no secret
   expect(status).toMatchObject({
     pollSeconds: 15,
     database: { core: { reason: "ready" }, memory: { reason: "ready" } },
-    model: { state: "unknown", reason: "never_called", isConfigured: true, missingSettings: [], lastCall: null },
+    model: { state: "unknown", reason: "never_called", isConfigured: true, providersWithoutKey: [], lastCall: null },
     backgroundWork: { mode: "full", reason: "switched_on" },
     github: { reason: "nothing_added", action: { operation: "addRepository" }, repositories: { total: 0 } },
     documents: { reason: "nothing_added", action: { operation: "addDocument", by: "admin" }, lastActivityAt: null },
@@ -96,11 +96,12 @@ test("an empty installation is idle, claims no working model and holds no secret
   for (const secret of ["sk-simulated", "postgres", "127.0.0.1", process.cwd()]) expect(text).not.toContain(secret)
 })
 
-test("a missing key is named and never its value, and what waits says so", async () => {
+test("a provider without a key is named, never the variable, and what waits says so", async () => {
   const started = await start({ key: "ABSENT_MODEL_KEY" })
   await started.app.sources.addDocument(documentOf("rules.md"))
   const status = await statusOf(started)
-  expect(status.model).toMatchObject({ state: "unconfigured", reason: "model_key_missing", isConfigured: false, missingSettings: ["ABSENT_MODEL_KEY"], action: { by: "operator", operation: null } })
+  expect(status.model).toMatchObject({ state: "unconfigured", reason: "model_key_missing", isConfigured: false, providersWithoutKey: ["deepseek"], action: { by: "operator", operation: null } })
+  expect(JSON.stringify(status)).not.toContain("ABSENT_MODEL_KEY")
   expect(status.documents).toMatchObject({ reason: "model_key_missing", counts: { waiting: 1 } })
   expect(status.investigation.reason).toBe("model_key_missing")
   expect(status.review.reason).toBe("model_key_missing")

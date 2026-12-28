@@ -69,6 +69,7 @@ const MAX_PRICES = 200
 const ADDED_NAME = /^[a-z][a-z0-9-]{0,39}$/
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
+// Names the variable only where it still counts and nobody can store a key.
 export const keyMissing = ({ name, provider, model, keyEnv }: Keyed, isStored = false) =>
   new ModelConfigurationError(isStored ? `No key is stored for the provider "${provider}"` : `${keyEnv} is not set`, { profile: name, provider, model })
 export const notApproved = (provider: string) =>
@@ -275,14 +276,14 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       const { provider, model } = profile
       if (!policy.isApproved(selection.providers.get(provider)!.baseUrl)) throw new ModelConfigurationError(notApproved(provider), { profile: name, provider, model })
       const apiKey = keyOf(profile)
-      if (apiKey === null) throw keyMissing(profile, current.version > 0)
+      if (apiKey === null) throw keyMissing(profile, canStoreKeys || current.version > 0)
       return { profile, apiKey, concurrentCalls: selection.concurrentCalls, priceOf }
     },
     // The model and the address of the embedding are fixed while the process runs. Only its key can change.
     async embedding(profile: RemoteEmbeddingProfile): Promise<{ apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
       const { current, selection, keyOf, priceOf } = await read()
       const apiKey = keyOf(profile)
-      if (apiKey === null) throw keyMissing(profile, current.version > 0)
+      if (apiKey === null) throw keyMissing(profile, canStoreKeys || current.version > 0)
       return { apiKey, concurrentCalls: selection.concurrentCalls, priceOf }
     },
 
