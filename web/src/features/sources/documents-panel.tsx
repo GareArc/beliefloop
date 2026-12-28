@@ -22,6 +22,7 @@ import { base64Of } from "@/api/document-file"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { OperationalStateBadge } from "@/components/domain/badges"
+import { CodeFilePreview } from "@/components/domain/code-preview"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -40,29 +41,6 @@ import { useUiStore } from "@/store/ui"
 
 type DocumentContentInput = ApiInput<"previewDocument">["body"]["content"]
 type DocumentFormat = "markdown" | "text"
-
-function LineNumberedText({ text }: { text: string }) {
-  const lines = text
-    .replace(/\n$/, "")
-    .split("\n")
-    .map((content, index) => ({ number: index + 1, content }))
-  return (
-    <div className="bl-scroll max-h-[360px] overflow-auto rounded-[8px] border border-hairline-subtle bg-inset font-mono text-xs leading-relaxed">
-      <table className="w-full border-collapse">
-        <tbody>
-          {lines.map(line => (
-            <tr key={line.number} className="hover:bg-[var(--item-hover)]">
-              <td className="w-10 select-none border-r border-hairline-subtle px-2.5 py-0.5 text-right text-[11px] text-muted-foreground tabular-nums">
-                {line.number}
-              </td>
-              <td className="px-3 py-0.5 whitespace-pre-wrap break-words text-foreground">{line.content || "\u00A0"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  )
-}
 
 function DocumentVersionDrawer({
   target,
@@ -238,7 +216,12 @@ function DocumentVersionDrawer({
             {/* Captured text */}
             <section className="space-y-2">
               <h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Captured text</h4>
-              <LineNumberedText text={text} />
+              <CodeFilePreview
+                name={versionData.document}
+                contents={text}
+                lang={versionData.format === "markdown" ? "markdown" : "text"}
+                className="bl-scroll max-h-[380px] overflow-y-auto"
+              />
             </section>
 
             {/* Verification details */}
@@ -642,7 +625,12 @@ function DocumentUploadDrawer({
               </div>
             )}
 
-            <LineNumberedText text={previewData.text} />
+            <CodeFilePreview
+              name={previewData.name}
+              contents={previewData.text}
+              lang={previewData.format === "markdown" ? "markdown" : "text"}
+              className="bl-scroll max-h-[360px] overflow-y-auto"
+            />
           </section>
         )}
       </ModalBody>
