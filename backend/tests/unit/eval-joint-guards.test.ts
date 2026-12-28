@@ -17,6 +17,8 @@ beforeAll(async () => (directory = await mkdtemp(`${tmpdir()}/joint-guards-`)))
 afterAll(() => rm(directory, { recursive: true }))
 
 const write = (name: string, value: unknown) => Bun.write(`${directory}/${name}`, JSON.stringify(value))
+// Nobody calls this. It tells `bun test --changed` what the process below depends on.
+export const spawned = () => [import("../../scripts/eval-joint"), import("../../scripts/score-joint")]
 async function run(script: string, ...args: string[]) {
   const child = Bun.spawn([process.execPath, `scripts/${script}.ts`, ...args], { cwd: ROOT, stdout: "pipe", stderr: "pipe", env: { ...process.env, DATABASE_URL: "", TEST_DATABASE_URL: "postgres://nobody@127.0.0.1:1/none" } })
   const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()])

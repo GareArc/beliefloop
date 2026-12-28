@@ -155,8 +155,8 @@ test.each([
   [{ "x-oauth-scopes": "read:org" }, "public_only"],
   [{ "x-oauth-scopes": "public_repo, repo:status" }, "public_only"],
   [{}, "unknown"],
-  // Bun drops a header without a value, so a classic token without scopes looks like one that has none to name.
-  [{ "x-oauth-scopes": "" }, "unknown"],
+  // A classic token without scopes. It reads what is public.
+  [{ "x-oauth-scopes": "" }, "public_only"],
 ] as const)("the scopes %j reach %s", async (headers, reach) => {
   answer = () => Response.json({ login: "robin", type: "User" }, { headers })
   expect((await reader(TOKEN).readAccount()).reach).toBe(reach)

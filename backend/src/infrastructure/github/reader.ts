@@ -45,8 +45,7 @@ const toRemote = ({ full_name, default_branch, visibility, archived, ...rest }: 
   isArchivedOnGitHub: archived,
 })
 
-// Only a classic token has scopes, and without `repo` it opens nothing private. One without any scope reads as unknown,
-// because Bun drops a header without a value.
+// Only a classic token has scopes, and without `repo` it opens nothing private.
 function reachOf(headers: Headers): TokenReach {
   const scopes = headers.get("x-oauth-scopes")
   if (scopes === null) return TokenReach.Unknown

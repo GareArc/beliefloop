@@ -155,6 +155,9 @@ test("only the suites on the list can run, and no summary is read or written amo
   expect(await summaryPath(`${folder}/new.json`)).toEndWith("/new.json")
 })
 
+// Nobody calls this. It tells `bun test --changed` what the process below depends on.
+export const spawned = () => import("../../scripts/eval-offline")
+
 test("the command writes both files, ends with the right code and tells nothing of its environment", async () => {
   const CANARY = "canary-7f3a"
   const command = async (...args: string[]) => {

@@ -84,6 +84,9 @@ test("a conversation is there for its member alone, and it is gone after its del
     expect((await call("GET", own)).status).toBe(404)
   }))
 
+// Nobody calls this. It tells `bun test --changed` what the process below depends on.
+export const spawned = () => import("../../scripts/serve-fixtures")
+
 test("the script that serves the fixtures answers what is still planned and says that it is invented", async () => {
   const server = Bun.spawn(["bun", "scripts/serve-fixtures.ts"], { cwd: `${import.meta.dir}/../..`, env: { ...process.env, PORT: "0" }, stdout: "pipe", stderr: "inherit" })
   try {

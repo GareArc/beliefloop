@@ -16,7 +16,8 @@ import { belief as exampleBelief, prepared as examplePrepared, retired } from ".
 import { contentHash } from "../doubles/cognitive-core"
 import { contentsOf, entryOf, TABLES } from "./canonical"
 import { Cut, startProxy } from "./proxy"
-import { createMigratedDatabase, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createMigratedDatabase } from "./support"
 
 const NOT_FOUND = { status: ReadStatus.NotFound }
 const FINGERPRINT = "request-1"

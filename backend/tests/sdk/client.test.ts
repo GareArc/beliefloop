@@ -8,6 +8,9 @@ import { streamed } from "../../../openapi/stream"
 // A client that knows nothing but the folder `openapi/`, against the server that a frontend develops with. It imports no
 // contract and no handler on purpose. Everything that the server answers is invented.
 
+// Nobody calls this. It tells `bun test --changed` what the process below depends on.
+export const spawned = () => import("../../scripts/serve-fixtures")
+
 let server: ReturnType<typeof Bun.spawn>
 let origin = ""
 beforeAll(async () => {

@@ -8,7 +8,11 @@ import type { Database } from "../../src/infrastructure/postgres/database"
 import { SIMULATED_KEY } from "../simulated-services"
 import type { ProcessOptions } from "./dispatch-process"
 import { fillQueue } from "./queue-support"
-import { createEmptyDatabase, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase } from "./support"
+
+// Nobody calls this. It tells `bun test --changed` what the process depends on, which a type alone does not.
+export const spawned = () => import("./dispatch-process")
 
 setDefaultTimeout(90_000)
 process.env[SIMULATED_KEY] = "sk-simulated"

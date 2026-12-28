@@ -12,7 +12,8 @@ import { keyOf } from "../investigation-harness"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { completion, fakeVendor } from "../unit/models/support"
 import { encoderA } from "./memory-support"
-import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 setDefaultTimeout(60_000)
 process.env[SIMULATED_KEY] = "sk-simulated"

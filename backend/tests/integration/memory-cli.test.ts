@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
-import { createMigratedDatabase, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createMigratedDatabase } from "./support"
 
 setDefaultTimeout(30_000)
 

@@ -1,13 +1,77 @@
 name: checks
 
+# A pull request runs what its changes can break. Everything runs on main, by hand, and for a file that no filter knows.
 on:
   push:
     branches: [main]
   pull_request:
-  # Started by api-contract.yml for a commit of its own.
+  # Started by hand, or by api-contract.yml for a commit of its own.
   workflow_dispatch:
 
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  pull-requests: read
+
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      everything: ${{ github.event_name != 'pull_request' || steps.filter.outputs.unknown == 'true' }}
+      web: ${{ steps.filter.outputs.web }}
+      backend: ${{ steps.filter.outputs.backend }}
+      backend-whole: ${{ steps.filter.outputs.backend-whole }}
+      product: ${{ steps.filter.outputs.product }}
+    steps:
+      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        id: filter
+        if: github.event_name == 'pull_request'
+        with:
+          predicate-quantifier: some-with-excludes
+          filters: |
+            web:
+              - 'web/**'
+              - 'contracts/**'
+              - 'openapi/**'
+            backend:
+              - 'backend/**'
+              - 'contracts/**'
+              - 'openapi/**'
+              - 'docs/api.md'
+            # What a test reads or needs without an import: migrations, settings, fixtures, dependencies. Selecting tests
+            # by their imports misses it, so all of them run.
+            backend-whole:
+              - 'backend/**'
+              - 'contracts/package.json'
+              - 'openapi/package.json'
+              - '!**/*.ts'
+            # What makes the image, what starts the server, and what the frontend and the server tell each other.
+            product:
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'tests/**'
+              - 'scripts/smoke-compose.sh'
+              - 'contracts/**'
+              - 'openapi/**'
+              - 'web/{package.json,pnpm-lock.yaml,vite.config.ts,tsconfig.json}'
+              - 'web/src/api/**'
+              - 'backend/{package.json,bun.lock,bunfig.toml,tsconfig.json,models.yaml,workspace.yaml}'
+              - 'backend/db/**'
+              - 'backend/scripts/{build,serve-fixtures}.ts'
+              - 'backend/src/{main,cli,composition}.ts'
+              - 'backend/src/{composition,http,shared,application,runtime,infrastructure/postgres}/**'
+              - 'backend/src/modules/{members,audit}/**'
+              - 'backend/tests/identity.ts'
+            unknown:
+              - '**'
+              - '!{web,backend,contracts,openapi,docs,tests,assets,.agents,.claude}/**'
+              - '!**/*.md'
+              - '!{Dockerfile,.dockerignore,LICENSE,.env.example}'
+              - '!scripts/{smoke-compose.sh,check_docs.py,check_boundaries.py}'
+
   repository:
     runs-on: ubuntu-latest
     steps:
@@ -15,50 +79,83 @@ jobs:
       - run: python3 scripts/check_docs.py
       - run: python3 scripts/check_boundaries.py
 
-  # Node and pnpm alone.
+  # Node and pnpm alone. Types, lint and build look at the whole project, because a change can break a file that it does
+  # not touch.
   web:
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.web == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
+      # With the commit before: the first parent of the merge commit of a pull request is its base.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      - run: pnpm typecheck && pnpm lint && pnpm format:check && pnpm build
+      - run: pnpm test
+        if: needs.changes.outputs.everything == 'true'
+      - run: pnpm test:changed HEAD^1
+        if: needs.changes.outputs.everything != 'true'
 
   # Bun alone.
   backend:
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    env:
+      SELECTION: ${{ needs.changes.outputs.everything != 'true' && needs.changes.outputs.backend-whole != 'true' && '--changed=HEAD^1' || '' }}
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: backend/package.json
       - run: bun install --frozen-lockfile
-      - run: bun run check
+      - run: bun run typecheck
+      # These read files as text, so no import tells when they are needed.
+      - run: bun run test:sources
+      - run: bun run test $SELECTION
+      - run: bun run build
+      - run: bun run docs:api --check
 
   integration:
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      SELECTION: ${{ needs.changes.outputs.everything != 'true' && needs.changes.outputs.backend-whole != 'true' && '--changed=HEAD^1' || '' }}
     defaults:
       run:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: backend/package.json
       - run: bun install --frozen-lockfile
-      - run: bun run test:integration
+      - run: bun run test:integration --shard=${{ matrix.shard }}/3 $SELECTION
 
   # What needs both projects, or the image that holds them.
   product:
+    needs: changes
+    if: needs.changes.outputs.everything == 'true' || needs.changes.outputs.product == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -75,3 +172,12 @@ jobs:
       - run: backend/node_modules/.bin/tsc --noEmit --project tests
       - run: bun test tests/web-client
       - run: scripts/smoke-compose.sh
+
+  # The one result to require before a merge. A job that was not needed counts as passed, a failed or cancelled one never.
+  checks:
+    needs: [changes, repository, web, backend, integration, product]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: exit 1
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || needs.changes.result != 'success' || needs.repository.result != 'success'

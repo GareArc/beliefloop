@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { SQL } from "bun"
 import { MEMORY_MIGRATIONS, readMigrations } from "../migrations"
-import { createEmptyDatabase, memoryUrlOf, spawnApp } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
 

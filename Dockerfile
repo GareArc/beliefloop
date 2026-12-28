@@ -12,7 +12,7 @@ COPY web ./
 RUN pnpm build
 
 # The backend: Bun. Its install reads the manifests of the two shared packages and no file of the frontend.
-FROM oven/bun:1.3.11-slim AS manifests
+FROM oven/bun:1.4.5-slim AS manifests
 WORKDIR /build/backend
 COPY contracts/package.json ../contracts/
 COPY openapi/package.json ../openapi/
@@ -34,7 +34,7 @@ RUN bun install --frozen-lockfile --production
 RUN install --directory --owner=bun node_modules/@huggingface/transformers/.cache
 
 # The whole product: /app is the folder backend/ without its sources, and the built frontend is in dist/web.
-FROM oven/bun:1.3.11-slim
+FROM oven/bun:1.4.5-slim
 WORKDIR /app
 COPY --from=dependencies /build/backend/node_modules ./node_modules
 COPY backend/package.json backend/models.yaml backend/workspace.yaml ./

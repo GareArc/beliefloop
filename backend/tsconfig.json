@@ -1,5 +1,13 @@
 {
   "compilerOptions": {
+    // Where the shared packages are. The links in node_modules lead there too, but `bun test --changed` follows no link.
+    "paths": {
+      "@beliefloop/contracts": ["../contracts/index.ts"],
+      "@beliefloop/contracts/http": ["../contracts/http/index.ts"],
+      "@beliefloop/contracts/http/examples": ["../contracts/http/examples.ts"],
+      "@beliefloop/api": ["../openapi/index.ts"],
+      "@beliefloop/api/openapi.json": ["../openapi/openapi.json"]
+    },
     "target": "ESNext",
     "module": "Preserve",
     "moduleResolution": "bundler",

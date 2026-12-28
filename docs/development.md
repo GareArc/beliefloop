@@ -28,10 +28,13 @@ VITE_API_TARGET=https://beliefloop.example.com pnpm dev   # http://localhost:517
 |---|---|
 | `pnpm dev`, `pnpm build` | Development server, production build in `web/dist` |
 | `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm test` | One check each |
+| `pnpm test:changed` | Only the tests that your uncommitted changes can break |
 | `pnpm format` | Writes the format |
 | `pnpm check` | All of them and the build, as in CI |
 
 ## Backend
+
+**Use the pinned Bun**, 1.4.5. `packageManager` decides, and a test fails on any other version. With [mise](https://mise.jdx.dev), `mise trust && mise install` in `backend/` installs it and switches to it in this folder. Without it: `curl -fsSL https://bun.com/install | bash -s "bun-v1.4.5"`. Homebrew installs the newest version, which can be another one. A new version is one pull request that changes every place that [check_boundaries.py](../scripts/check_boundaries.py) names.
 
 ```sh
 cd backend
@@ -43,8 +46,8 @@ docker compose up --detach --wait db && bun run dev       # the real server. It 
 | Command | |
 |---|---|
 | `bun run dev`, `bun run start`, `bun run build` | Server with and without a restart on changes, production build in `backend/dist` |
-| `bun run typecheck`, `bun run test` | Types, unit, contract and SDK tests |
-| `bun run test:integration` | On a database of its own, never on the data of a deployment |
+| `bun run typecheck`, `bun run test` | Types, unit, contract and SDK tests. `bun run test --changed` runs those that your uncommitted changes can break, `--changed=main` those of your branch |
+| `bun run test:integration` | On a database of its own, never on the data of a deployment. Takes `--changed` too |
 | `bun run check` | Everything that needs no database, as in CI |
 | `bun run docs:api` | Regenerates the [API documents and the SDK](../openapi/README.md#how-it-stays-up-to-date) |
 
@@ -65,6 +68,29 @@ These checks cross the projects. Run them at the root, with both installed:
 | `bun tests/browser/run.ts` | The harness in Chromium, on fixtures or with `--url` on a running server |
 | `scripts/smoke-compose.sh` | The image: start, readiness, first setup, loss of the database, clean stop |
 | `bun tests/acceptance/run.ts` | The image through the whole product, with simulated Google, GitHub and model |
+
+## What runs on a pull request
+
+[checks.yml](../.github/workflows/checks.yml) runs what a change can break:
+
+| Change | Jobs |
+|---|---|
+| Documents | `repository` |
+| `web/` | `web` |
+| `backend/` | `backend`, `integration` |
+| `contracts/`, `openapi/` | `web`, `backend`, `integration`, `product` |
+| The image, dependencies, the schema, the start of the server, HTTP, the client in `web/src/api` | `product` as well |
+| Compose, a workflow, any file that no filter knows | Everything |
+
+Inside a job, Vitest and Bun follow the imports and run the tests that reach a changed file. Types, lint and builds always look at the whole project. Everything runs after a merge to `main`, and when you start the workflow by hand.
+
+Imports do not show everything, so:
+
+- **A changed file of the backend that is no TypeScript**, such as a migration, a fixture, `models.yaml` or the lockfile, runs all its tests.
+- **A test that starts a program** as a process of its own names it in an `import()` that nobody calls. An `import type` does not count. See [spawn-app.ts](../backend/tests/integration/spawn-app.ts).
+- **A test that reads source code as text** belongs into `test:sources` in [package.json](../backend/package.json). These always run.
+
+Most integration tests start the whole app, so a change in `backend/src` runs most of them. `checks` is the one result to look at: it fails if any job that ran failed.
 
 ## Contracts
 
