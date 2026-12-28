@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type EmbeddingModel, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
+import { type EmbeddingModel, OperationError, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { spaceId } from "../../src/modules/memory"
 import { contentsOf } from "./canonical"
@@ -91,6 +91,26 @@ test("with the earlier encoder permitted, the old pair serves fully until the ne
   await memory.sync.catchUp()
   const after = await memory.read.search({ text: "alpha retries" }, OUTSIDE)
   expect((after.contributions[0]!.native_context as { space: { model: string } }).space.model).toBe("word-hash-b")
+})
+
+test("an earlier model takes in new Beliefs until the new index is there, and one with useless answers is asked only once", async () => {
+  arranged = await arrangeMemory()
+  const { core, compose } = arranged
+  await observe(core, "alpha", { subject: "Service alpha", claim: "The alpha service retries twice" })
+  await arranged.memory.sync.catchUp()
+  await observe(core, "beta", { subject: "Service beta", claim: "The beta service retries twice" })
+  const down = { ...encoderB(), embed: async () => Promise.reject(new OperationError(OperationErrorCode.Unavailable, "SIMULATED outage")) }
+
+  let asked = 0
+  const spoiled = { ...encoderA(), embed: async () => (asked++, Promise.reject(new OperationError(OperationErrorCode.MalformedOutput, "SIMULATED answer"))) }
+  const useless = compose({ encoder: down, priorEncoders: [spoiled] })
+  for (let round = 0; round < 3; round += 1) await useless.sync.follow()
+  expect(asked).toBe(1)
+  expect(await useless.hybrid.projection.progress()).toMatchObject({ checkpoint: 1 })
+
+  const memory = compose({ encoder: down, priorEncoders: [encoderA()] })
+  await expect(memory.sync.catchUp()).rejects.toMatchObject({ code: OperationErrorCode.Unavailable })
+  expect(await memory.hybrid.projection.progress()).toMatchObject({ checkpoint: 2, status: ProjectionStatus.Ready })
 })
 
 test("a vector of another dimension is rejected and leaves the generation unchanged", async () => {

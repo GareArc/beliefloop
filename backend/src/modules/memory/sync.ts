@@ -40,6 +40,8 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   const outsideRun = (signal?: AbortSignal) => ({ outsideRun: true as const, signal })
   // What a build got before it failed. The next one goes on from there, so nobody pays for it twice.
   let kept: { space: VectorSpace; vectors: Map<string, number[]> } | null = null
+  // An earlier model whose answers are of no use. Each one can cost money, and its index is about to go, so it is not asked again.
+  let useless: VectorSpace | null = null
 
   async function embed(encoder: EmbeddingModel, beliefs: Belief[], signal?: AbortSignal): Promise<IndexedDocument[]> {
     return embedKnowing(new Map(), encoder, beliefs, signal)
@@ -86,12 +88,13 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   // that model refuses keeps nobody from building the new one, and a search says how far the earlier one is.
   async function followEarlier(chosen: EmbeddingModel, signal?: AbortSignal): Promise<void> {
     const active = (await store.indexes()).find(index => index.active)
-    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || !(await holds(feed, active.checkpoint))) return
+    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || (useless && sameSpace(active.space, useless)) || !(await holds(feed, active.checkpoint))) return
     const encoder = await encoders.forSpace(active.space)
     if (!encoder) return
     // If another process has replaced it meanwhile, there is nothing left to follow.
     await replay(encoder, active, { signal }, async () => null).catch(error => {
       if (!(error instanceof OperationError) || signal?.aborted) throw error
+      if (error.code === OperationErrorCode.MalformedOutput) useless = active.space
     })
   }
 
