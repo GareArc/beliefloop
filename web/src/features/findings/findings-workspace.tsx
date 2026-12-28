@@ -53,35 +53,37 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
 
   const selectTicket = (ticketId: string | undefined) => {
     if (isInbox) {
-      void navigate({
-        to: "/inbox",
-        search: prev => ({ ...prev, ticket: ticketId }),
-      })
+      if (ticketId) {
+        void navigate({ to: "/inbox/$ticketId", params: { ticketId }, search: prev => prev })
+      } else {
+        void navigate({ to: "/inbox", search: prev => prev })
+      }
+    } else if (ticketId) {
+      void navigate({ to: "/findings/$ticketId", params: { ticketId }, search: prev => prev })
     } else {
-      void navigate({
-        to: "/findings",
-        search: prev => ({ ...prev, ticket: ticketId }),
-      })
+      void navigate({ to: "/findings", search: prev => prev })
     }
   }
 
   const updateFilters = (patch: Partial<FindingsViewFilters>) => {
     setFilters(prev => ({ ...prev, ...patch }))
     if ("topic" in patch && !patch.topic && initialTopicId && !isInbox) {
-      void navigate({
-        to: "/findings",
-        search: prev => ({ ...prev, topic: undefined }),
-      })
+      if (activeTicketId) {
+        void navigate({ to: "/findings/$ticketId", params: { ticketId: activeTicketId }, search: prev => ({ ...prev, topic: undefined }) })
+      } else {
+        void navigate({ to: "/findings", search: prev => ({ ...prev, topic: undefined }) })
+      }
     }
   }
 
   const clearAllFilters = () => {
     setFilters({ ...DEFAULT_FINDINGS_FILTERS, sort: effectiveFilters.sort })
     if (initialTopicId && !isInbox) {
-      void navigate({
-        to: "/findings",
-        search: prev => ({ ...prev, topic: undefined }),
-      })
+      if (activeTicketId) {
+        void navigate({ to: "/findings/$ticketId", params: { ticketId: activeTicketId }, search: prev => ({ ...prev, topic: undefined }) })
+      } else {
+        void navigate({ to: "/findings", search: prev => ({ ...prev, topic: undefined }) })
+      }
     }
   }
 
@@ -106,9 +108,9 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
       if (event.key === "Escape" && showDetailOnly) {
         event.preventDefault()
         if (isInbox) {
-          void navigate({ to: "/inbox", search: prev => ({ ...prev, ticket: undefined }) })
+          void navigate({ to: "/inbox", search: prev => prev })
         } else {
-          void navigate({ to: "/findings", search: prev => ({ ...prev, ticket: undefined }) })
+          void navigate({ to: "/findings", search: prev => prev })
         }
         return
       }
@@ -121,9 +123,9 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
       if (!nextItem) return
       event.preventDefault()
       if (isInbox) {
-        void navigate({ to: "/inbox", search: prev => ({ ...prev, ticket: nextItem.id }) })
+        void navigate({ to: "/inbox/$ticketId", params: { ticketId: nextItem.id }, search: prev => prev })
       } else {
-        void navigate({ to: "/findings", search: prev => ({ ...prev, ticket: nextItem.id }) })
+        void navigate({ to: "/findings/$ticketId", params: { ticketId: nextItem.id }, search: prev => prev })
       }
       document.getElementById(`finding-item-${nextItem.id}`)?.scrollIntoView({ block: "nearest" })
     }

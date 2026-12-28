@@ -1,67 +1,86 @@
 import { SIGN_IN_ERROR_PARAM } from "@contracts/http"
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useSearch } from "@tanstack/react-router"
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useParams, useSearch } from "@tanstack/react-router"
 import { z } from "zod"
-import { ActivityWorkspace } from "@/features/activity/activity-workspace"
+import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activity-workspace"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { MembersWorkspace } from "@/features/members/members-workspace"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
-import { SourcesWorkspace } from "@/features/sources/sources-workspace"
+import { type SourcesTab, SourcesWorkspace } from "@/features/sources/sources-workspace"
 import { HarnessSearch } from "@/harness/search"
 
-const InboxSearch = z.object({
+const SignInSearch = z.object({
   signInError: z.string().optional().catch(undefined),
-  ticket: z.string().optional().catch(undefined),
 })
 
 const FindingsSearch = z.object({
   signInError: z.string().optional().catch(undefined),
   topic: z.string().optional().catch(undefined),
-  ticket: z.string().optional().catch(undefined),
 })
 
-const KnowledgeSearch = z.object({
-  belief: z.string().optional().catch(undefined),
-})
+const ACTIVITY_SUB_TABS: ReadonlySet<string> = new Set<Exclude<ActivityTab, "all">>(["judgments", "publication", "intake", "feedback", "maintenance"])
+const SOURCES_TABS: ReadonlySet<string> = new Set<SourcesTab>(["github", "documents"])
 
-const ActivitySearch = z.object({
-  tab: z.enum(["all", "judgments", "publication", "intake", "feedback", "maintenance"]).optional().catch(undefined),
-})
-
-const SourcesSearch = z.object({
-  tab: z.enum(["github", "documents"]).optional().catch(undefined),
-})
-
-function InboxPage() {
-  const { ticket } = useSearch({ from: "/_workbench/inbox" })
-  return <FindingsWorkspace mode="inbox" selectedTicketId={ticket} />
+function InboxLayout() {
+  const { ticketId } = useParams({ strict: false })
+  return (
+    <>
+      <FindingsWorkspace mode="inbox" selectedTicketId={ticketId} />
+      <Outlet />
+    </>
+  )
 }
 
-function AllFindingsPage() {
-  const { ticket, topic } = useSearch({ from: "/_workbench/findings" })
-  return <FindingsWorkspace mode="all" selectedTicketId={ticket} initialTopicId={topic} />
+function AllFindingsLayout() {
+  const { ticketId } = useParams({ strict: false })
+  const { topic } = useSearch({ from: "/_workbench/findings" })
+  return (
+    <>
+      <FindingsWorkspace mode="all" selectedTicketId={ticketId} initialTopicId={topic} />
+      <Outlet />
+    </>
+  )
 }
 
-function KnowledgePage() {
-  const { belief } = useSearch({ from: "/_workbench/knowledge" })
-  return <KnowledgeWorkspace selectedBeliefKey={belief} />
+function KnowledgeLayout() {
+  const { beliefId } = useParams({ strict: false })
+  return (
+    <>
+      <KnowledgeWorkspace selectedBeliefKey={beliefId} />
+      <Outlet />
+    </>
+  )
 }
 
-function ActivityPage() {
-  const { tab } = useSearch({ from: "/_workbench/activity" })
-  return <ActivityWorkspace activeTab={tab ?? "all"} />
+function ActivityLayout() {
+  const { tab } = useParams({ strict: false })
+  const activeTab: ActivityTab = tab && ACTIVITY_SUB_TABS.has(tab) ? (tab as ActivityTab) : "all"
+  return (
+    <>
+      <ActivityWorkspace activeTab={activeTab} />
+      <Outlet />
+    </>
+  )
 }
 
-function SourcesPage() {
-  const { tab } = useSearch({ from: "/_workbench/sources" })
-  return <SourcesWorkspace activeTab={tab ?? "github"} />
+function SourcesLayout() {
+  const { tab } = useParams({ strict: false })
+  const activeTab: SourcesTab = tab === "documents" ? "documents" : "github"
+  return (
+    <>
+      <SourcesWorkspace activeTab={activeTab} />
+      <Outlet />
+    </>
+  )
 }
 
 function SetupPage() {
   const { menuButton } = useShell()
   return <SetupPanel menuButton={menuButton} />
 }
+
+const EmptyOutlet = () => null
 
 const rootRoute = createRootRoute({
   component: () => <Outlet />,
@@ -89,36 +108,106 @@ const indexRoute = createRoute({
 const inboxRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/inbox",
-  validateSearch: InboxSearch,
-  component: InboxPage,
+  validateSearch: SignInSearch,
+  component: InboxLayout,
+})
+
+const inboxIndexRoute = createRoute({
+  getParentRoute: () => inboxRoute,
+  path: "/",
+  component: EmptyOutlet,
+})
+
+const inboxTicketRoute = createRoute({
+  getParentRoute: () => inboxRoute,
+  path: "/$ticketId",
+  component: EmptyOutlet,
 })
 
 const findingsRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/findings",
   validateSearch: FindingsSearch,
-  component: AllFindingsPage,
+  component: AllFindingsLayout,
+})
+
+const findingsIndexRoute = createRoute({
+  getParentRoute: () => findingsRoute,
+  path: "/",
+  component: EmptyOutlet,
+})
+
+const findingsTicketRoute = createRoute({
+  getParentRoute: () => findingsRoute,
+  path: "/$ticketId",
+  component: EmptyOutlet,
 })
 
 const knowledgeRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/knowledge",
-  validateSearch: KnowledgeSearch,
-  component: KnowledgePage,
+  component: KnowledgeLayout,
+})
+
+const knowledgeIndexRoute = createRoute({
+  getParentRoute: () => knowledgeRoute,
+  path: "/",
+  component: EmptyOutlet,
+})
+
+const knowledgeBeliefRoute = createRoute({
+  getParentRoute: () => knowledgeRoute,
+  path: "/$beliefId",
+  component: EmptyOutlet,
 })
 
 const activityRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/activity",
-  validateSearch: ActivitySearch,
-  component: ActivityPage,
+  component: ActivityLayout,
+})
+
+const activityIndexRoute = createRoute({
+  getParentRoute: () => activityRoute,
+  path: "/",
+  component: EmptyOutlet,
+})
+
+const activityTabRoute = createRoute({
+  getParentRoute: () => activityRoute,
+  path: "/$tab",
+  beforeLoad: ({ params }) => {
+    if (!ACTIVITY_SUB_TABS.has(params.tab)) {
+      throw redirect({ to: "/activity", replace: true })
+    }
+  },
+  component: EmptyOutlet,
 })
 
 const sourcesRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/sources",
-  validateSearch: SourcesSearch,
-  component: SourcesPage,
+  component: SourcesLayout,
+})
+
+const sourcesIndexRoute = createRoute({
+  getParentRoute: () => sourcesRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/sources/$tab", params: { tab: "github" }, replace: true })
+  },
+  component: EmptyOutlet,
+})
+
+const sourcesTabRoute = createRoute({
+  getParentRoute: () => sourcesRoute,
+  path: "/$tab",
+  beforeLoad: ({ params }) => {
+    if (!SOURCES_TABS.has(params.tab)) {
+      throw redirect({ to: "/sources/$tab", params: { tab: "github" }, replace: true })
+    }
+  },
+  component: EmptyOutlet,
 })
 
 const membersRoute = createRoute({
@@ -142,7 +231,16 @@ const harnessRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  workbenchRoute.addChildren([indexRoute, inboxRoute, findingsRoute, knowledgeRoute, activityRoute, sourcesRoute, membersRoute, setupRoute]),
+  workbenchRoute.addChildren([
+    indexRoute,
+    inboxRoute.addChildren([inboxIndexRoute, inboxTicketRoute]),
+    findingsRoute.addChildren([findingsIndexRoute, findingsTicketRoute]),
+    knowledgeRoute.addChildren([knowledgeIndexRoute, knowledgeBeliefRoute]),
+    activityRoute.addChildren([activityIndexRoute, activityTabRoute]),
+    sourcesRoute.addChildren([sourcesIndexRoute, sourcesTabRoute]),
+    membersRoute,
+    setupRoute,
+  ]),
   harnessRoute,
 ])
 
