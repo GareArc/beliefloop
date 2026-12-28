@@ -1,5 +1,5 @@
 #!/bin/sh
-# Regenerates docs/api.md, openapi/openapi.json and openapi/api.d.ts and adds them to a commit that changes the HTTP
+# Regenerates docs/api.md, openapi/openapi.json and openapi/sdk and adds them to a commit that changes the HTTP
 # contract, its generator or the files themselves. `bun install` turns this on. CI checks the same, so a commit without it is caught.
 set -e
 git diff --cached --name-only | grep -qE '^(contracts/|scripts/(openapi|api-docs)\.ts$|openapi/|docs/api\.md$|package\.json$|bun\.lock$)' || exit 0
@@ -8,4 +8,4 @@ if ! command -v bun >/dev/null; then
   exit 0
 fi
 bun scripts/api-docs.ts
-git add docs/api.md openapi/openapi.json openapi/api.d.ts
+git add --all docs/api.md openapi/openapi.json openapi/sdk
