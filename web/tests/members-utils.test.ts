@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test"
-import { type Member, MemberRole } from "../../contracts/http"
-import { filterAndSortMembers, memberSummaryCounts } from "../../web/src/features/members/members-utils"
+import { type Member, MemberRole } from "@beliefloop/contracts/http"
+import { describe, expect, test } from "vitest"
+import { filterAndSortMembers, memberSummaryCounts } from "@/features/members/members-utils"
 
 function makeMember(overrides: Partial<Member> & { id: string; name: string }): Member {
   return {

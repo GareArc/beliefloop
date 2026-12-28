@@ -1,5 +1,5 @@
-import { beliefKey, type BeliefRef } from "@contracts"
-import { type BeliefSummary, type EntityKey, EntityKind, GraphDirection } from "@contracts/http"
+import { beliefKey, type BeliefRef } from "@beliefloop/contracts"
+import { type BeliefSummary, type EntityKey, EntityKind, GraphDirection } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import { ArrowUpRight, Compass, Crosshair, Eye, GitBranch, Layers, Loader2, Radar, RotateCcw, Tag, X } from "lucide-react"
 import { lazy, Suspense, useCallback, useMemo, useState } from "react"

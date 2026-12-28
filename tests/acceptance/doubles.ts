@@ -1,8 +1,8 @@
-import { PULL_REQUESTS } from "../../evals/development/scenario"
-import { githubDouble } from "../../scripts/github-double"
-import { startSimulatedGoogle } from "../simulated-google"
-import { answerAsVendor, type VendorOptions } from "../simulated-vendor"
-import { streamed } from "../streaming-vendor"
+import { PULL_REQUESTS } from "../../backend/evals/development/scenario"
+import { githubDouble } from "../../backend/scripts/github-double"
+import { startSimulatedGoogle } from "../../backend/tests/simulated-google"
+import { answerAsVendor, type VendorOptions } from "../../backend/tests/simulated-vendor"
+import { streamed } from "../../backend/tests/streaming-vendor"
 import { ACCEPTANCE, PEOPLE } from "./people"
 
 // SIMULATED Google, GitHub and model for the acceptance run in Docker Compose. The names of the real services lead here
@@ -26,7 +26,7 @@ let held: Promise<void> | null = null
 let letGo = () => {}
 let waiting = 0
 // The library of the local embedding model asks for this file whenever it loads, although the weights are mounted.
-const EMBEDDING = "/repository/node_modules/@huggingface/transformers/.cache/Xenova/multilingual-e5-small"
+const EMBEDDING = "/repository/backend/node_modules/@huggingface/transformers/.cache/Xenova/multilingual-e5-small"
 let githubRequests = 0
 // How many of them brought the token.
 let githubWithToken = 0

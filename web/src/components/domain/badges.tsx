@@ -1,5 +1,5 @@
-import type { BeliefKind, BeliefState, Classification, Confidence, ReviewDelivery } from "@contracts"
-import type { OperationalState, ProcessingState } from "@contracts/http"
+import type { BeliefKind, BeliefState, Classification, Confidence, ReviewDelivery } from "@beliefloop/contracts"
+import type { OperationalState, ProcessingState } from "@beliefloop/contracts/http"
 import {
   AlertCircle,
   AlertTriangle,

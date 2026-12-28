@@ -1,5 +1,5 @@
-import { type BeliefKind, beliefKey } from "@contracts"
-import { type AdmittedView, displayId, type ProcessingReason, type RepositoryReason } from "@contracts/http"
+import { type BeliefKind, beliefKey } from "@beliefloop/contracts"
+import { type AdmittedView, displayId, type ProcessingReason, type RepositoryReason } from "@beliefloop/contracts/http"
 import { ArrowRight, CheckCircle2, FileCode2, FileText } from "lucide-react"
 import { BELIEF_KIND_META } from "@/components/domain/badges"
 import { cn } from "@/lib/utils"

@@ -1,4 +1,4 @@
-import type { DocumentView } from "../../../../contracts/http"
+import type { DocumentView } from "@beliefloop/contracts/http"
 
 export type DocumentFilter = "all" | "guidance" | "attention"
 export type DocumentSort = "updated" | "name" | "beliefs" | "versions"

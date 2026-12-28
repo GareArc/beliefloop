@@ -1,4 +1,4 @@
-import { SIGN_IN_ERROR_PARAM, SignInError } from "@contracts/http"
+import { SIGN_IN_ERROR_PARAM, SignInError } from "@beliefloop/contracts/http"
 import { AlertCircle, ArrowRight, Moon, Sun } from "lucide-react"
 import { signInUrl } from "@/api/client"
 import { Brand } from "@/components/domain/brand"

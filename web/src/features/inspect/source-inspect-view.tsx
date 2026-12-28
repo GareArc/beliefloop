@@ -1,4 +1,4 @@
-import { beliefKey, type SourceRef } from "@contracts"
+import { beliefKey, type SourceRef } from "@beliefloop/contracts"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronRight, Copy, Loader2, Scissors } from "lucide-react"
 import { useState } from "react"

@@ -1,4 +1,4 @@
-import { ExecutionMode } from "@contracts/http"
+import { ExecutionMode } from "@beliefloop/contracts/http"
 import { useApiQuery } from "@/api/hooks"
 
 const LABEL = { [ExecutionMode.Live]: "Live", [ExecutionMode.Fixture]: "Fixture", [ExecutionMode.Replay]: "Replay" }

@@ -1,14 +1,15 @@
 import { parseArgs } from "node:util"
-import { API_OPERATIONS, type ApiOperations, type OperationResult, SESSION_COOKIE, SIMULATED_MEMBER_HEADER } from "../contracts/http"
+import { API_OPERATIONS, type ApiOperations, type OperationResult, SESSION_COOKIE, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
 
 // Drives the integration harness in a real browser, so that the typed client, its hooks and a server are checked together.
-//   bun run test:web                                  on the invented fixtures, which it starts itself
-//   bun run test:web --url http://127.0.0.1:3000      on a running server. It restores the read state and pins it changes
+//   bun tests/browser/run.ts                          on the invented fixtures, which it starts itself
+//   bun tests/browser/run.ts --url http://127.0.0.1:3000      on a running server. It restores the read state and pins it changes
 //                                                     A server with a real sign-in also needs two sessions, the first
 //                                                     one of an Admin: --session <cookie value> --session <cookie value>
-//   bun run test:web --url ... --close <ticket-id>    also comments on that open Ticket and resolves it for good.
+//   bun tests/browser/run.ts --url ... --close <ticket-id>    also comments on that open Ticket and resolves it for good.
 //                                                     The last check then needs a server with a model
-// It needs Playwright with Chromium on the machine, which is no dependency of this repository.
+// Run it at the root of the repository, with backend/ and web/ installed. It needs Playwright with Chromium on the
+// machine, which is no dependency of this repository.
 
 const { values } = parseArgs({ options: { url: { type: "string" }, close: { type: "string" }, session: { type: "string", multiple: true, default: [] }, headed: { type: "boolean", default: false } } })
 const FIXTURE_PORT = Number(process.env.PORT ?? 3190)
@@ -29,8 +30,9 @@ function chromium(): any {
   }
 }
 
-function start(command: string[], env: Record<string, string>): void {
-  children.push(Bun.spawn(command, { env: { ...process.env, ...env }, stdout: "ignore", stderr: "inherit" }))
+const ROOT = `${import.meta.dir}/../..`
+function start(project: "backend" | "web", command: string[], env: Record<string, string>): void {
+  children.push(Bun.spawn(command, { cwd: `${ROOT}/${project}`, env: { ...process.env, ...env }, stdout: "ignore", stderr: "inherit" }))
 }
 
 async function until<T>(what: string, probe: () => Promise<T | false | null | undefined>, milliseconds = 20_000): Promise<T> {
@@ -77,8 +79,8 @@ const harness = (view: string, search: Record<string, string> = {}) =>
 
 async function run(): Promise<void> {
   if (isFixture) {
-    start([process.execPath, "scripts/serve-fixtures.ts"], { PORT: String(FIXTURE_PORT) })
-    start([process.execPath, "x", "vite", "--config", "web/vite.config.ts", "--port", String(WEB_PORT), "--strictPort", "--logLevel", "error"], { VITE_API_TARGET: `http://127.0.0.1:${FIXTURE_PORT}` })
+    start("backend", [process.execPath, "scripts/serve-fixtures.ts"], { PORT: String(FIXTURE_PORT) })
+    start("web", ["node_modules/.bin/vite", "--port", String(WEB_PORT), "--strictPort", "--logLevel", "error"], { VITE_API_TARGET: `http://127.0.0.1:${FIXTURE_PORT}` })
   }
   await until(`${base} answers`, async () => [200, 401].includes((await fetch(`${base}/api/session`)).status), 30_000)
 

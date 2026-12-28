@@ -1,11 +1,6 @@
-import { describe, expect, test } from "bun:test"
-import { DocumentAction, type DocumentView, OperationalState } from "../../contracts/http"
-import {
-  defaultComparePair,
-  documentNeedsAttention,
-  documentSummaryCounts,
-  filterAndSortDocuments,
-} from "../../web/src/features/sources/documents-utils"
+import { DocumentAction, type DocumentView, OperationalState } from "@beliefloop/contracts/http"
+import { describe, expect, test } from "vitest"
+import { defaultComparePair, documentNeedsAttention, documentSummaryCounts, filterAndSortDocuments } from "@/features/sources/documents-utils"
 
 function makeDoc(
   overrides: Partial<DocumentView> & {

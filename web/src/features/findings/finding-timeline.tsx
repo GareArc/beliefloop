@@ -1,5 +1,5 @@
-import { type BeliefRef, beliefKey } from "@contracts"
-import { displayId, ProcessingState, type TicketDetail, type TicketTrace } from "@contracts/http"
+import { type BeliefRef, beliefKey } from "@beliefloop/contracts"
+import { displayId, ProcessingState, type TicketDetail, type TicketTrace } from "@beliefloop/contracts/http"
 import { AlertCircle, BookmarkCheck, CircleCheck, Clock3, GitCompare, Info, Lock, RefreshCw, ShieldCheck } from "lucide-react"
 import { useApiMutation } from "@/api/hooks"
 import { ActorLabel } from "@/components/domain/actor-label"

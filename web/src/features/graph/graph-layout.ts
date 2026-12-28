@@ -7,7 +7,7 @@ import {
   type GraphEdge,
   GraphEdgeType,
   type GraphNode,
-} from "../../../../contracts/http"
+} from "@beliefloop/contracts/http"
 
 export type GraphLayerIndex = 0 | 1 | 2 | 3
 

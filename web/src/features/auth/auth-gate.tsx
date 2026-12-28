@@ -1,4 +1,4 @@
-import { ApiErrorCode } from "@contracts/http"
+import { ApiErrorCode } from "@beliefloop/contracts/http"
 import { useQueryClient } from "@tanstack/react-query"
 import { AlertTriangle, ChevronRight, RefreshCw } from "lucide-react"
 import { type ReactNode, useEffect, useState } from "react"

@@ -1,4 +1,4 @@
-import type { TopicSummary } from "@contracts/http"
+import type { TopicSummary } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import { Hash, Loader2, Pin, PinOff, Search, X } from "lucide-react"
 import { useState } from "react"

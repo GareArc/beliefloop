@@ -1,4 +1,4 @@
-import type { EntityKey } from "@contracts/http"
+import type { EntityKey } from "@beliefloop/contracts/http"
 import { Edges, Line, OrbitControls, QuadraticBezierLine, Sparkles } from "@react-three/drei"
 import { Canvas, useFrame, useThree } from "@react-three/fiber"
 import { Bloom, EffectComposer } from "@react-three/postprocessing"

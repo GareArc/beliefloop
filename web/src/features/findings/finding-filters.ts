@@ -1,5 +1,5 @@
-import { Classification, ReviewDelivery } from "@contracts"
-import { FindingSort, FindingStatus } from "@contracts/http"
+import { Classification, ReviewDelivery } from "@beliefloop/contracts"
+import { FindingSort, FindingStatus } from "@beliefloop/contracts/http"
 import type { ApiInput } from "@/api/client"
 
 export type FindingFilterQuery = NonNullable<ApiInput<"countFindings">["query"]>

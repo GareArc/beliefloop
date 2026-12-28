@@ -1,4 +1,4 @@
-import { SignInError } from "@contracts/http"
+import { SignInError } from "@beliefloop/contracts/http"
 import { z } from "zod"
 
 export const VIEWS = [

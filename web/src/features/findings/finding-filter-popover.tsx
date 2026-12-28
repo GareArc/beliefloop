@@ -1,5 +1,5 @@
-import { Classification, ReviewDelivery } from "@contracts"
-import { FindingStatus } from "@contracts/http"
+import { Classification, ReviewDelivery } from "@beliefloop/contracts"
+import { FindingStatus } from "@beliefloop/contracts/http"
 import { BellOff, BellRing, Calendar, CircleCheck, CircleHelp, EqualNot, Hash, ListFilter, Mail, MailOpen, MessageSquare, UserRound, X } from "lucide-react"
 import { useState } from "react"
 import { useApiQuery, useViewer } from "@/api/hooks"

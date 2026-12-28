@@ -1,4 +1,4 @@
-import type { RepositoryView } from "../../../../contracts/http"
+import type { RepositoryView } from "@beliefloop/contracts/http"
 
 export type RepositoryFilter = "active" | "attention" | "archived"
 export type RepositorySort = "attention" | "synced" | "name" | "prs"

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react"
-import { beliefKey } from "@contracts"
-import type { TicketDetail } from "@contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import type { TicketDetail } from "@beliefloop/contracts/http"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { Actor, Answer, BeliefLink, Failure, SourceLink, Time, To, Usage } from "@/harness/parts"
 

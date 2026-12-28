@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, test } from "vitest"
 import {
   citedRangeForFileLines,
   extractFenceLanguage,
@@ -7,7 +7,7 @@ import {
   inferPreviewLanguage,
   isMarkdownMediaType,
   mapRawDiffCitedRanges,
-} from "../../web/src/components/domain/code-preview-utils"
+} from "@/components/domain/code-preview-utils"
 
 const SAMPLE_DIFF = [
   "diff --git a/gateway/limits.conf b/gateway/limits.conf",
@@ -23,8 +23,7 @@ const SAMPLE_DIFF = [
   " }",
 ]
 
-const toLines = (raw: string[], cited: number[]): FragmentLine[] =>
-  raw.map((text, idx) => ({ number: idx + 1, text, isCited: cited.includes(idx + 1) }))
+const toLines = (raw: string[], cited: number[]): FragmentLine[] => raw.map((text, idx) => ({ number: idx + 1, text, isCited: cited.includes(idx + 1) }))
 
 describe("code-preview-utils", () => {
   test("maps raw diff physical cited lines to target file line numbers", () => {

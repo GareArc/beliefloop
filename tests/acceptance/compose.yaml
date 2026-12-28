@@ -10,7 +10,7 @@ services:
     volumes:
       - ${ACCEPT_TLS}:/tls:ro
       # The weights of the local embedding model, so that nothing is downloaded.
-      - ${ACCEPT_REPOSITORY}/node_modules/@huggingface/transformers/.cache:/app/node_modules/@huggingface/transformers/.cache:ro
+      - ${ACCEPT_REPOSITORY}/backend/node_modules/@huggingface/transformers/.cache:/app/node_modules/@huggingface/transformers/.cache:ro
     depends_on:
       doubles:
         condition: service_healthy

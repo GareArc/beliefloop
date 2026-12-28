@@ -1,5 +1,5 @@
-import { beliefKey } from "@contracts"
-import { Permission, type SearchKind } from "@contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import { Permission, type SearchKind } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import { Activity, BookOpen, ChevronRight, Compass, Database, GitCompare, Hash, Inbox, LayoutList, Loader2, Search, SearchX, Users, X } from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"

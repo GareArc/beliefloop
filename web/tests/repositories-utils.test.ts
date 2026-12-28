@@ -1,12 +1,12 @@
-import { describe, expect, test } from "bun:test"
-import { OperationalState, RepositoryAction, type RepositoryView } from "../../contracts/http"
+import { OperationalState, RepositoryAction, type RepositoryView } from "@beliefloop/contracts/http"
+import { describe, expect, test } from "vitest"
 import {
   filterAndSortRepositories,
   formatDurationMs,
   repositoryNeedsAttention,
   repositorySummaryCounts,
   repositoryTotalPrs,
-} from "../../web/src/features/sources/repositories-utils"
+} from "@/features/sources/repositories-utils"
 
 function makeRepo(
   overrides: Partial<RepositoryView> & {
@@ -81,33 +81,14 @@ describe("repositories-utils", () => {
 
   test("filters by multi-word search and attention flag", () => {
     expect(filterAndSortRepositories(active, { query: "acme gate", sort: "name" }).map(r => r.repository)).toEqual(["acme/gateway"])
-    expect(filterAndSortRepositories(active, { query: "", onlyAttention: true, sort: "name" }).map(r => r.repository)).toEqual([
-      "acme/billing",
-      "acme/gateway",
-    ])
+    expect(filterAndSortRepositories(active, { query: "", onlyAttention: true, sort: "name" }).map(r => r.repository)).toEqual(["acme/billing", "acme/gateway"])
   })
 
   test("sorts by attention, last synced, name, and total PRs", () => {
-    expect(filterAndSortRepositories(active, { query: "", sort: "attention" }).map(r => r.repository)).toEqual([
-      "acme/gateway",
-      "acme/billing",
-      "acme/docs",
-    ])
-    expect(filterAndSortRepositories(active, { query: "", sort: "synced" }).map(r => r.repository)).toEqual([
-      "acme/docs",
-      "acme/gateway",
-      "acme/billing",
-    ])
-    expect(filterAndSortRepositories(active, { query: "", sort: "name" }).map(r => r.repository)).toEqual([
-      "acme/billing",
-      "acme/docs",
-      "acme/gateway",
-    ])
-    expect(filterAndSortRepositories(active, { query: "", sort: "prs" }).map(r => r.repository)).toEqual([
-      "acme/gateway",
-      "acme/docs",
-      "acme/billing",
-    ])
+    expect(filterAndSortRepositories(active, { query: "", sort: "attention" }).map(r => r.repository)).toEqual(["acme/gateway", "acme/billing", "acme/docs"])
+    expect(filterAndSortRepositories(active, { query: "", sort: "synced" }).map(r => r.repository)).toEqual(["acme/docs", "acme/gateway", "acme/billing"])
+    expect(filterAndSortRepositories(active, { query: "", sort: "name" }).map(r => r.repository)).toEqual(["acme/billing", "acme/docs", "acme/gateway"])
+    expect(filterAndSortRepositories(active, { query: "", sort: "prs" }).map(r => r.repository)).toEqual(["acme/gateway", "acme/docs", "acme/billing"])
   })
 
   test("formats sync durations cleanly", () => {

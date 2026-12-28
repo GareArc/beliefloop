@@ -1,5 +1,5 @@
-import { BeliefKind, beliefKey, type BeliefRef, BeliefState } from "@contracts"
-import { type BeliefSummary, type EntityKey, EntityKind } from "@contracts/http"
+import { BeliefKind, beliefKey, type BeliefRef, BeliefState } from "@beliefloop/contracts"
+import { type BeliefSummary, type EntityKey, EntityKind } from "@beliefloop/contracts/http"
 import { Check, ChevronDown, Crosshair, Loader2, Search, Sparkles, X } from "lucide-react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { usePagedApiQuery } from "@/api/hooks"

@@ -1,4 +1,4 @@
-import type { Member } from "../../../../contracts/http"
+import type { Member } from "@beliefloop/contracts/http"
 
 export type MemberFilter = "all" | "admins" | "active" | "disabled"
 export type MemberSort = "role" | "name" | "status"

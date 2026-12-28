@@ -1,5 +1,5 @@
 import { API_ERROR_STATUS, API_OPERATIONS, ApiFailure, AssistantEvent, type ApiOperations, AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type OperationInput, type OperationResult, SESSION_COOKIE } from "../../contracts/http"
-import { eventsIn } from "../requests"
+import { eventsIn } from "../../backend/tests/requests"
 import type { PersonName } from "./people"
 
 type Name = keyof ApiOperations

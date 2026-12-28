@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test"
-import { EXAMPLES } from "../../contracts/http/examples"
-import { computeFocusSet, computeLayeredGraphLayout, GRAPH_LAYERS } from "../../web/src/features/graph/graph-layout"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
+import { describe, expect, test } from "vitest"
+import { computeFocusSet, computeLayeredGraphLayout, GRAPH_LAYERS } from "@/features/graph/graph-layout"
 
 describe("graph-layout", () => {
   const sample = EXAMPLES.getBeliefGraph.response

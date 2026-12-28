@@ -1,6 +1,6 @@
 import { type ChangeEvent, useState } from "react"
-import { beliefKey } from "@contracts"
-import { type AdmittedView, type IntakeProcessing, IntakeState, type RepositoryView } from "@contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import { type AdmittedView, type IntakeProcessing, IntakeState, type RepositoryView } from "@beliefloop/contracts/http"
 import type { ApiInput } from "@/api/client"
 import { base64Of } from "@/api/document-file"
 import { useApiMutation, useApiQuery, usePagedApiQuery } from "@/api/hooks"

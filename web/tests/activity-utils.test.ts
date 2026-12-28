@@ -1,6 +1,6 @@
-import { describe, expect, test } from "bun:test"
-import { type ActivityEvent, ActivityType } from "../../contracts/http"
-import { formatActivityDayLabel, groupActivityByDay } from "../../web/src/features/activity/activity-utils"
+import { type ActivityEvent, ActivityType } from "@beliefloop/contracts/http"
+import { describe, expect, test } from "vitest"
+import { formatActivityDayLabel, groupActivityByDay } from "@/features/activity/activity-utils"
 
 function makeEvent(id: string, at: string): ActivityEvent {
   return {

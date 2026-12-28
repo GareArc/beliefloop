@@ -1,4 +1,4 @@
-import type { ActivityEvent } from "../../../../contracts/http"
+import type { ActivityEvent } from "@beliefloop/contracts/http"
 
 export type ActivityDayGroup = {
   key: string

@@ -1,5 +1,5 @@
-import { Classification, ReviewDelivery } from "@contracts"
-import { type FindingSummary, FindingStatus, ProcessingState } from "@contracts/http"
+import { Classification, ReviewDelivery } from "@beliefloop/contracts"
+import { type FindingSummary, FindingStatus, ProcessingState } from "@beliefloop/contracts/http"
 import { AlertCircle, BellOff, BellRing, CircleCheck, Clock3, Info, MessageSquare } from "lucide-react"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { cn } from "@/lib/utils"

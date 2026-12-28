@@ -1,5 +1,5 @@
-import { type BeliefRef, beliefKey } from "@contracts"
-import type { TicketDetail } from "@contracts/http"
+import { type BeliefRef, beliefKey } from "@beliefloop/contracts"
+import type { TicketDetail } from "@beliefloop/contracts/http"
 import { AtSign, BookmarkCheck, Link2, Search, X } from "lucide-react"
 import { useRef, useState } from "react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"

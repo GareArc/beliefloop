@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { beliefKey, type BeliefRef, type SourceRef } from "@contracts"
-import { ActivityType, type JudgmentDetail, SearchKind } from "@contracts/http"
+import { beliefKey, type BeliefRef, type SourceRef } from "@beliefloop/contracts"
+import { ActivityType, type JudgmentDetail, SearchKind } from "@beliefloop/contracts/http"
 import { useApiMutation, useApiQuery, usePagedApiQuery } from "@/api/hooks"
 import { Actor, Answer, BeliefLink, BeliefRow, Choice, Failure, FindingRow, More, SourceLink, Time, To, Usage } from "@/harness/parts"
 

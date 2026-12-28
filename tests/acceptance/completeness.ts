@@ -1,5 +1,5 @@
 import { type AssistantEvent, destinationOf, type EntityRef } from "../../contracts/http"
-import { DOCUMENTS } from "../../evals/development/scenario"
+import { DOCUMENTS } from "../../backend/evals/development/scenario"
 import type { Browser } from "./client"
 import { ACCEPTANCE } from "./people"
 

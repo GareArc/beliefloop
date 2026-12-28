@@ -1,4 +1,4 @@
-import type { Member } from "@contracts/http"
+import type { Member } from "@beliefloop/contracts/http"
 import { UserRound } from "lucide-react"
 import { Avatar as RadixAvatar } from "radix-ui"
 import { useViewer } from "@/api/hooks"

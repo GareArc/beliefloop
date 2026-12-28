@@ -1,4 +1,4 @@
-import { CompletionBlock, Permission, SetupStepState, type WorkCounts } from "@contracts/http"
+import { CompletionBlock, Permission, SetupStepState, type WorkCounts } from "@beliefloop/contracts/http"
 import { Link } from "@tanstack/react-router"
 import { ArrowRight, BookOpen, Check, Clock3, Compass, FileText, GitPullRequest, Info, Loader2, ShieldAlert } from "lucide-react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"

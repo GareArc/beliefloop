@@ -5,7 +5,7 @@
     "moduleResolution": "bundler",
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "noEmit": true,
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -17,10 +17,8 @@
     "skipLibCheck": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@contracts": ["../contracts/index.ts"],
-      "@contracts/http": ["../contracts/http/index.ts"],
-      "@contracts/http/examples": ["../contracts/http/examples.ts"]
+      "zod": ["./node_modules/zod"]
     }
   },
-  "include": ["src", "vite.config.ts"]
+  "include": ["src", "tests", "vite.config.ts"]
 }

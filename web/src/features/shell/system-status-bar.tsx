@@ -1,4 +1,4 @@
-import { type ActionBy, OperationalState, Permission, type SystemStatus } from "@contracts/http"
+import { type ActionBy, OperationalState, Permission, type SystemStatus } from "@beliefloop/contracts/http"
 import { Link } from "@tanstack/react-router"
 import { AlertCircle, AlertTriangle, ArrowRight, Loader2, SlidersHorizontal } from "lucide-react"
 import { useState } from "react"

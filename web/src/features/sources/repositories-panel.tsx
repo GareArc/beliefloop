@@ -1,4 +1,4 @@
-import { type IntakeCapabilities, IntakeState, OperationalState, RepositoryAction, type RepositoryView } from "@contracts/http"
+import { type IntakeCapabilities, IntakeState, OperationalState, RepositoryAction, type RepositoryView } from "@beliefloop/contracts/http"
 import {
   Archive,
   ArchiveRestore,
