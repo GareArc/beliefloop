@@ -1,10 +1,11 @@
 import { beliefKey, type SourceRef } from "@contracts"
 import { useNavigate } from "@tanstack/react-router"
 import { ChevronRight, Copy, Loader2, Scissors } from "lucide-react"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { DeliveryBadge, KindBadge } from "@/components/domain/badges"
+import { SourceCaptureViewer } from "@/components/domain/code-preview"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
@@ -46,7 +47,6 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
   const showToast = useUiStore(state => state.showToast)
 
   const [contextLines, setContextLines] = useState(20)
-  const codeFrameRef = useRef<HTMLDivElement>(null)
 
   const detailQuery = useApiQuery("getSource", { params: { sourceId: sourceRef.source_id } })
   const fragmentQuery = useApiQuery("getSourceFragment", {
@@ -57,19 +57,6 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
   const detail = detailQuery.data
   const fragment = fragmentQuery.data
   const source = detail?.source ?? fragment?.source ?? null
-  const isDiff = source?.media_type === "text/x-diff"
-  const linesCount = fragment?.lines.length ?? 0
-
-  // Smoothly scroll first cited line into view once lines render
-  useEffect(() => {
-    if (linesCount === 0) return
-    const target = codeFrameRef.current?.querySelector<HTMLElement>("[data-cited='true']")
-    if (!target) return
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    requestAnimationFrame(() => {
-      target.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" })
-    })
-  }, [linesCount])
 
   const handleCopyText = async () => {
     if (!fragment) return
@@ -134,34 +121,10 @@ export function SourceInspectView({ sourceRef }: { sourceRef: SourceRef }) {
             )}
           </div>
 
-          {/* Line-numbered capture viewer */}
+          {/* Code / diff capture viewer */}
           {fragment && (
             <div className="space-y-2">
-              <div ref={codeFrameRef} className="overflow-x-auto rounded-[8px] border border-hairline-subtle bg-inset py-2.5 font-mono text-[0.8125rem]">
-                {fragment.lines.map(line => {
-                  const diffTone =
-                    !line.isCited && isDiff
-                      ? line.text.startsWith("+") && !line.text.startsWith("+++")
-                        ? "bg-[color-mix(in_srgb,var(--green)_12%,transparent)]"
-                        : line.text.startsWith("-") && !line.text.startsWith("---")
-                          ? "bg-[color-mix(in_srgb,var(--destructive)_12%,transparent)]"
-                          : ""
-                      : ""
-                  return (
-                    <div
-                      key={line.number}
-                      data-cited={line.isCited}
-                      className={cn(
-                        "grid grid-cols-[44px_minmax(0,1fr)] gap-3 px-3 py-0.5 leading-relaxed",
-                        line.isCited ? "bg-accent font-semibold text-purple" : cn("text-secondary-text", diffTone),
-                      )}
-                    >
-                      <span className="select-none text-right text-xs text-muted-foreground tabular-nums">{line.number}</span>
-                      <code className="whitespace-pre-wrap break-words">{line.text || " "}</code>
-                    </div>
-                  )
-                })}
-              </div>
+              <SourceCaptureViewer lines={fragment.lines} isComplete={fragment.isComplete} mediaType={source.media_type} location={source.origin.location} />
 
               {!fragment.isComplete && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-hairline bg-background px-3 py-2 text-xs text-muted-foreground">
