@@ -1,7 +1,8 @@
 import { Permission, SIGN_IN_ERROR_PARAM } from "@contracts/http"
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect } from "@tanstack/react-router"
-import { Activity, BookOpen, Database, Inbox, LayoutList, Users } from "lucide-react"
+import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useSearch } from "@tanstack/react-router"
+import { Activity, BookOpen, Database, Users } from "lucide-react"
 import { z } from "zod"
+import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
 import { PhasePlaceholder } from "@/features/shell/phase-placeholder"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
@@ -17,6 +18,16 @@ const FindingsSearch = z.object({
   topic: z.string().optional().catch(undefined),
   ticket: z.string().optional().catch(undefined),
 })
+
+function InboxPage() {
+  const { ticket } = useSearch({ from: "/_workbench/inbox" })
+  return <FindingsWorkspace mode="inbox" selectedTicketId={ticket} />
+}
+
+function AllFindingsPage() {
+  const { ticket, topic } = useSearch({ from: "/_workbench/findings" })
+  return <FindingsWorkspace mode="all" selectedTicketId={ticket} initialTopicId={topic} />
+}
 
 function SetupPage() {
   const { menuButton } = useShell()
@@ -50,28 +61,14 @@ const inboxRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/inbox",
   validateSearch: InboxSearch,
-  component: () => (
-    <PhasePlaceholder
-      title="Inbox"
-      icon={Inbox}
-      phaseLabel="Phase 2"
-      description="Personal unread priority findings queue, causal evidence tree, discussion composer, and one-time resolution flow."
-    />
-  ),
+  component: InboxPage,
 })
 
 const findingsRoute = createRoute({
   getParentRoute: () => workbenchRoute,
   path: "/findings",
   validateSearch: FindingsSearch,
-  component: () => (
-    <PhasePlaceholder
-      title="All findings"
-      icon={LayoutList}
-      phaseLabel="Phase 2"
-      description="Full published findings ledger with multi-dimensional filters, sorting, pagination, and read-state management."
-    />
-  ),
+  component: AllFindingsPage,
 })
 
 const knowledgeRoute = createRoute({

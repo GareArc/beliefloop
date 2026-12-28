@@ -6,6 +6,7 @@ import { Modal, ModalBody } from "@/components/ui/dialog"
 import { ToastViewport } from "@/components/ui/toast"
 import { ToolButton, TooltipProvider } from "@/components/ui/tooltip"
 import { AuthGate } from "@/features/auth/auth-gate"
+import { InspectDrawer } from "@/features/inspect/inspect-drawer"
 import { WelcomeModal } from "@/features/onboarding/welcome-modal"
 import { HelpDialog } from "@/features/shell/help-dialog"
 import { ProfileModal } from "@/features/shell/profile-modal"
@@ -165,6 +166,7 @@ export function WorkbenchLayout() {
               </Modal>
             )}
 
+            <InspectDrawer />
             <WelcomeModal />
             <HelpDialog />
             <ProfileModal />

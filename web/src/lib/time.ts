@@ -28,7 +28,7 @@ export function getDefaultTimeZone(): string {
 }
 
 export function getDefaultLocale(): string {
-  if (typeof navigator !== "undefined" && navigator.language) return navigator.language
+  // UI is English-first until i18n is introduced.
   return "en-US"
 }
 
