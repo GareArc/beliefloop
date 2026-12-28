@@ -25,7 +25,8 @@ const HTTP_OK = 200
 export type Failure = { error: OperationError; transient: boolean; retryAfterMs?: number }
 
 // What one physical call brought back. A rejected answer keeps its output and its charge.
-export type Reply<T> = { output: JsonValue; charge: ModelCharge } & ({ value: T } | { failure: Failure })
+// `unbooked` counts further requests to the model that the other side made by itself, which only a command-line tool can do.
+export type Reply<T> = { output: JsonValue; charge: ModelCharge; unbooked?: number } & ({ value: T } | { failure: Failure })
 
 export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> & {
   operation: string
@@ -162,14 +163,23 @@ export async function callOnce<T>(
     name: TraceEventName.CallEnded,
     data: { callId, output, failure: failure?.error.toFailure() ?? null, model: charge },
   })
+  // They are calls like every other one, so the budget and the record have them too. What they cost is not known.
+  for (let further = 0; further < (reply.unbooked ?? 0); further += 1) {
+    call.allowance?.startCall()
+    const callId = crypto.randomUUID()
+    await call.trace?.record({ name: TraceEventName.CallStarted, data: { callId, operation, input: null, model } })
+    await call.trace?.record({ name: TraceEventName.CallEnded, data: { callId, output: null, failure: UNBOOKED.toFailure(), model: { model: charge.model, usage: null } } })
+  }
   return "failure" in reply ? { failure: reply.failure } : { value: reply.value, charge, trace }
 }
+
+const UNBOOKED = new OperationError(OperationErrorCode.Unavailable, "The command-line tool asked its model again by itself, and was ended")
 
 export function throwIfStopped(signal: AbortSignal | undefined): void {
   if (signal?.aborted) throw stopReason(signal)
 }
 
-function stopReason({ reason }: AbortSignal): OperationError {
+export function stopReason({ reason }: AbortSignal): OperationError {
   if (reason instanceof OperationError) return reason
   return reason instanceof Error && reason.name === "TimeoutError"
     ? new OperationError(OperationErrorCode.Timeout, "The deadline passed")

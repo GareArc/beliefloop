@@ -64,7 +64,7 @@ describe("the selection", () => {
     })
     expect(profiles.get("extraction")).toMatchObject({ origin: "changed", profile: { model: "deepseek-large", maxRequestBytes: 1_048_576 } })
     expect(profiles.get("second")).toMatchObject({ origin: "added", profile: { name: "second", model: "acme-large", baseUrl: "https://eu.example.com/v1", maxRequestBytes: 262_144 } })
-    expect(profiles.get("expert")!.profile.baseUrl).toBe("https://eu.example.com/v1")
+    expect(profiles.get("expert")!.profile).toMatchObject({ baseUrl: "https://eu.example.com/v1" })
   })
 
   test("nothing takes the place of a profile that a later models.yaml does not have", () => {
@@ -97,4 +97,59 @@ test.each([
   ["", false],
 ])("the address %s is approved: %p", (address, isApproved) => {
   expect(createEndpointPolicy(catalogOf(), ["http://localhost:8080/v1/"]).isApproved(address)).toBe(isApproved)
+})
+
+describe("command-line tools", () => {
+  const installation = { driver: "claude-code", executable: "/opt/tools/claude", home: "/var/lib/tools/claude" }
+  const claude = { adapter: "cli", driver: "claude-code", model: "claude-sonnet-5-6" }
+  const withTool = (own: object = {}, more: object = {}) => ({ ...CONFIG, profiles: { ...CONFIG.profiles, claude: { ...claude, ...own } }, installations: { "claude-code": installation }, roles: { dream: "claude" }, ...more })
+
+  test("a profile carries its installation, and no address or key", () => {
+    const { profiles, providers } = catalogOf(withTool())
+    expect(profiles.get("claude")).toMatchObject({ provider: "claude-code", model: "claude-sonnet-5-6", installation, tools: true })
+    expect([...providers.keys()]).toEqual(["deepseek", "acme"])
+    expect(select({}, withTool()).roleOf(ActorKind.Dream)).toMatchObject({ name: "claude", source: "built_in" })
+  })
+
+  test("a second account of one tool is an installation of its own", () => {
+    const { profiles } = catalogOf(withTool({ installation: "second" }, { installations: { second: { ...installation, home: "/var/lib/tools/second" } } }))
+    expect(profiles.get("claude")).toMatchObject({ provider: "second", installation: { home: "/var/lib/tools/second" } })
+  })
+
+  test.each([
+    ["a base URL", { baseUrl: "https://models.example.com" }, "baseUrl"],
+    ["a key", { keyEnv: "CLAUDE_KEY" }, "keyEnv"],
+    ["arguments", { args: ["--dangerously"] }, "args"],
+    ["an unknown driver", { driver: "magic" }, "driver"],
+    ["an installation that nobody described", { installation: "elsewhere" }, 'installations has no "elsewhere"'],
+    ["Codex", { driver: "codex" }, 'the driver "codex" cannot be used'],
+    ["Antigravity", { driver: "antigravity" }, 'the driver "antigravity" cannot be used'],
+  ])("%s in a selected profile stops the start, and in any other one only that profile", (_, own, message) => {
+    expect(() => catalogOf(withTool(own))).toThrow(message)
+    const { unusable } = catalogOf(withTool(own, { roles: {} }))
+    expect(unusable).toMatchObject([{ name: "claude", problem: expect.stringContaining(message) }])
+  })
+
+  test("an installation needs absolute paths, the driver of its profile and a name that no address has", () => {
+    expect(() => catalogOf(withTool({}, { installations: { "claude-code": { ...installation, executable: "claude" } } }))).toThrow("absolute path")
+    expect(() => catalogOf(withTool({}, { installations: { "claude-code": { ...installation, driver: "codex" } } }))).toThrow('is for the driver "codex"')
+    expect(() => catalogOf(withTool({ installation: "acme" }, { installations: { acme: installation }, roles: { dream: "claude", skeptic: "expert" } }))).toThrow("is the name of an address and of an installation")
+  })
+
+  test("a stored change of a profile that is a tool by now takes it out until somebody removes the change, and nobody can add one", () => {
+    const { profiles, orphans } = select({ profiles: { claude: { provider: null, model: "other", maxRequestBytes: null }, more: { provider: "claude-code", model: "m", maxRequestBytes: null } } }, withTool())
+    // The change is an Admin's wish for another model, so it is neither obeyed nor passed over in silence.
+    expect(profiles.get("claude")).toBeUndefined()
+    expect(orphans.map(({ name }) => name).toSorted()).toEqual(["claude", "more"])
+  })
+})
+
+test("the models.yaml of the image needs no command-line tool", async () => {
+  const text = await Bun.file(new URL("../../../models.yaml", import.meta.url)).text()
+  const { profiles, unusable } = parseModelCatalog(text)
+  expect(unusable).toEqual([])
+  expect([...profiles.values()].filter(({ adapter }) => adapter === "cli")).toEqual([])
+  // The commented example is one that works.
+  const withExample = parseModelCatalog(text.replace(/^  # (claude: \{.*\})$/m, "  $1"))
+  expect([withExample.unusable, withExample.profiles.get("claude")]).toMatchObject([[], { adapter: "cli", installation: { home: "/var/lib/beliefloop/claude-code" } }])
 })

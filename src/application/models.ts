@@ -1,6 +1,6 @@
 import type { ModelUsage } from "../../contracts"
 import { ApiError, ApiErrorCode, type Handlers, MAX_USAGE_DAYS, type MODEL_OPERATIONS, type ModelPrices as ModelPricesView, type ModelProviderCheck, type ModelSettings as ModelSettingsView, type ModelUsageLine, type Principal, USAGE_EXCLUDES } from "../../contracts/http"
-import { type EndpointChecker, MODEL_ROLES, type ModelSettings, type ModelState, notApproved } from "../modules/models"
+import { type EndpointChecker, isCli, MODEL_ROLES, type ModelSettings, type ModelState, notApproved } from "../modules/models"
 import { metaOf, secretOf } from "./settings"
 
 // `known` is null if there were calls and none reported it. `unknownCalls` says how many did not, so a gap never looks like 0.
@@ -78,7 +78,7 @@ export function createModelHandlers({ models, checker, records, isCharged, now }
 
   function pricesOf({ current, selection }: ModelState): ModelPricesView {
     const { prices } = current.values
-    const used = [...[...selection.profiles.values()].map(({ profile }) => profile), ...("provider" in embedding ? [embedding] : [])]
+    const used = [...[...selection.profiles.values()].map(({ profile }) => profile).filter(profile => !isCli(profile)), ...("provider" in embedding ? [embedding] : [])]
     return {
       ...metaOf(current),
       canChange: models.canStoreKeys,

@@ -3750,8 +3750,8 @@ export interface components {
                 /** @description Null if the model runs on the server itself. Then it needs no key and costs nothing */
                 provider: components["schemas"]["Text"] | null;
                 model: components["schemas"]["Text"];
-                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works */
-                problem: ("key_missing" | "profile_missing" | "address_not_approved") | null;
+                /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. `installation_unavailable`: the profile runs a command-line tool on the server that is missing, not signed in, or not allowed here. Only the operator can correct that. Null does not say that the key works */
+                problem: ("key_missing" | "profile_missing" | "address_not_approved" | "installation_unavailable") | null;
             };
             /** @description How many calls one process sends at the same time, of all roles together */
             concurrentCalls: {
@@ -3773,8 +3773,8 @@ export interface components {
             provider: components["schemas"]["Text"] | null;
             /** @description Null if the profile does not exist */
             model: components["schemas"]["Text"] | null;
-            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works */
-            problem: ("key_missing" | "profile_missing" | "address_not_approved") | null;
+            /** @description Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. `installation_unavailable`: the profile runs a command-line tool on the server that is missing, not signed in, or not allowed here. Only the operator can correct that. Null does not say that the key works */
+            problem: ("key_missing" | "profile_missing" | "address_not_approved" | "installation_unavailable") | null;
         };
         ModelProfileView: {
             name: components["schemas"]["Text"];
@@ -3783,6 +3783,7 @@ export interface components {
              * @enum {string}
              */
             origin: "built_in" | "changed" | "added";
+            /** @description One of `providers`. If it is none of them, it names a command-line tool on the server. An Admin can assign such a profile and not change it */
             provider: components["schemas"]["Text"];
             model: components["schemas"]["Text"];
             /** @description A larger request is refused before it is sent */
@@ -3853,7 +3854,7 @@ export interface components {
                 /** @description Also for reasoning, which the output includes */
                 outputUsdPerMillion: number;
             }[];
-            /** @description The models of the present profiles that have no price. What they cost is unknown, and not 0 */
+            /** @description The models of the present profiles that have no price. What they cost is unknown, and not 0. A model of a command-line tool on the server is not listed, because its account pays no price for each token. What its calls cost stays unknown too */
             unpriced: components["schemas"]["Text"][];
         };
         ModelUsageReport: {

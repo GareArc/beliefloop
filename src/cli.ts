@@ -7,6 +7,8 @@ import { type Application, compose, type CompositionOptions, type IdentityOption
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
 import { pause } from "./shared/clock"
+import { ACCOUNT_ACTIONS, type AccountAction, runAccountCommand } from "./infrastructure/models"
+import { parseInstallations } from "./modules/models"
 import { BackgroundWork, loadAuthSettings, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
@@ -218,6 +220,18 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
 }
 
+const ACCOUNT_COMMAND = "model-account"
+// Signs a command-line tool of models.yaml in or out, or says how it is signed in: model-account <login|status|logout>
+// <installation> [further options of the tool]. It needs neither a database nor a running server.
+async function runAccount([action, name, ...further]: string[], modelConfig?: string): Promise<ExitCode> {
+  const installations = parseInstallations(modelConfig ?? (await Bun.file(new URL("../models.yaml", import.meta.url)).text()))
+  const isKnown = name !== undefined && Object.hasOwn(installations, name)
+  if (!ACCOUNT_ACTIONS.includes(action as AccountAction) || !isKnown) {
+    throw new StartupError(`Usage: ${ACCOUNT_COMMAND} <${ACCOUNT_ACTIONS.join("|")}> <installation>. Installations in models.yaml: ${Object.keys(installations).join(", ") || "none"}`)
+  }
+  return (await runAccountCommand(installations[name]!, action as AccountAction, further)) === 0 ? ExitCode.Done : ExitCode.Failed
+}
+
 function parseInvestigation(argv: string[]) {
   const options = { task: { type: "string" }, seed: { type: "string", multiple: true } } as const
   const { values } = parseArgs({ args: argv, options })
@@ -265,7 +279,8 @@ const identityOf = (environment: Record<string, string | undefined>): IdentityOp
 async function execute(argv: string[], options: CliOptions & { log: Log }): Promise<ExitCode> {
   const { log } = options
   const [name = DEFAULT_COMMAND, ...rest] = argv
-  if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${Object.keys(COMMANDS).join(", ")}`)
+  if (name === ACCOUNT_COMMAND) return runAccount(rest, options.modelConfig)
+  if (!Object.hasOwn(COMMANDS, name)) throw new StartupError(`Commands: ${[...Object.keys(COMMANDS), ACCOUNT_COMMAND].join(", ")}`)
   const run = COMMANDS[name]!(rest)
   const config = loadConfig(process.env)
   // Only `serve` starts work in the background.

@@ -1,12 +1,15 @@
 import type { RunKind, EmbeddingModel, ModelGateway, TextGateway } from "../../../contracts"
-import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
+import { Adapter, type EmbeddingProfile, isCli, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile, type RemoteGenerationProfile } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
+import type { CliModels } from "./cli"
 import { createLocalEmbedding, createRemoteEmbedding } from "./embedding"
 import { createGenerationGateway } from "./generation"
 
 export { type ModelConfig, parseModelConfig, runsLocally } from "../../modules/models"
 export { createEndpointChecker } from "./check"
+export { createCliModels } from "./cli"
+export { ACCOUNT_ACTIONS, type AccountAction, runAccountCommand } from "./cli/account"
 
 export type Models = {
   // The model of the role. A gateway stays valid: with settings that can change, each call uses the committed ones.
@@ -23,22 +26,25 @@ export type ModelSource = Pick<ModelSettings, "generation" | "embedding">
 
 // The models of one fixed configuration, with the keys that the environment holds now. It has no prices, so its calls record
 // no estimate.
-export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE): Models {
+export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE, cli: CliModels | null = null): Models {
   const { generation, roles, embedding, concurrentCalls } = config
   const remote = embedding.adapter === Adapter.OpenAICompatible ? [embedding] : []
-  const variables = [generation, ...Object.values(roles), ...remote].map(({ keyEnv }) => keyEnv)
+  const variables = [...[generation, ...Object.values(roles)].flatMap(profile => (isCli(profile) ? [] : [profile])), ...remote].map(({ keyEnv }) => keyEnv)
   const keys = new Map(variables.map(name => [name, environment[name]?.trim() || null]))
-  const withKey = <P extends GenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
+  const withKey = <P extends RemoteGenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
     const apiKey = keys.get(profile.keyEnv)
     if (!apiKey) throw keyMissing(profile)
     return { profile, apiKey, concurrentCalls, priceOf: () => null }
   }
   const source: ModelSource = {
-    generation: async role => withKey(roles[role] ?? generation),
+    async generation(role) {
+      const profile = roles[role] ?? generation
+      return isCli(profile) ? { profile, apiKey: null, concurrentCalls, priceOf: () => null } : withKey(profile)
+    },
     embedding: async profile => withKey(profile),
   }
   const missingSecrets = [...keys].flatMap(([name, key]) => (key ? [] : [name]))
-  return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate)
+  return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate, cli)
 }
 
 // The models that `source` names at each call. The embedding profile is fixed.
@@ -46,6 +52,7 @@ export function createModelsFrom(
   source: ModelSource,
   { embedding, concurrentCalls, missingSecrets }: { embedding: EmbeddingProfile; concurrentCalls: number; missingSecrets: string[] },
   gate: PaidCallGate,
+  cli: CliModels | null = null,
 ): Models {
   const slots = new CallSlots(concurrentCalls)
   const sized = <T extends { concurrentCalls: number }>(bound: T): T => {
@@ -53,7 +60,7 @@ export function createModelsFrom(
     return bound
   }
   const { model, close } = createEmbedding()
-  return { generation: role => createGenerationGateway(async () => sized(await source.generation(role)), slots, gate), embedding: model, missingSecrets, close }
+  return { generation: role => createGenerationGateway(async () => sized(await source.generation(role)), slots, gate, cli), embedding: model, missingSecrets, close }
 
   function createEmbedding(): { model: EmbeddingModel; close(): Promise<void> } {
     if (embedding.adapter === Adapter.Transformers) {

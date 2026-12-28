@@ -35,6 +35,8 @@ const environment: Record<string, string | undefined> = {
   ...process.env,
   COMPOSE_PROJECT_NAME: PROJECT,
   COMPOSE_FILE: [process.env.COMPOSE_FILE ?? join(ROOT, "compose.yaml"), join(ROOT, "tests/acceptance/compose.yaml")].join(":"),
+  // No scenario here uses a command-line tool.
+  APP_TARGET: process.env.APP_TARGET ?? "api",
   PORT: String(PORT),
   DB_PORT: String(PORT + 2),
   ACCEPT_IMAGE: IMAGE,
