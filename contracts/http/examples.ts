@@ -21,6 +21,9 @@ import { SETUP_EXAMPLES } from "./setup-examples"
 import { CAPABILITY_EXAMPLES } from "./capabilities-examples"
 import { STATUS_EXAMPLES } from "./status-examples"
 
+export { MEMBERS } from "./member-examples"
+export { SAMPLE_CALLS } from "./analytics-examples"
+
 // One invented scenario, told once through every operation: a rule allows uploads of 50 MB, a merged pull request sets
 // the web gateway to 20 MB, two members discuss it and one of them resolves it. The tests validate every example.
 // It is fixture data. No model or service produced it, and it proves nothing about the system.

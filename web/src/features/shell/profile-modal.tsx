@@ -1,4 +1,4 @@
-import { Authentication } from "@contracts/http"
+import { Authentication } from "@beliefloop/contracts/http"
 import { useState } from "react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"

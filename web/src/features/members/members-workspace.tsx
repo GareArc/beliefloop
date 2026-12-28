@@ -1,4 +1,4 @@
-import { Authentication, type Member, MemberRole, Permission } from "@contracts/http"
+import { Authentication, type Member, MemberRole, Permission } from "@beliefloop/contracts/http"
 import { ArrowUpDown, ChevronRight, Loader2, MoreHorizontal, Search, Shield, ShieldAlert, UserCheck, Users, UserX, X } from "lucide-react"
 import { useMemo, useState } from "react"
 import { hasCode } from "@/api/client"

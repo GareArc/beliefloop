@@ -1,4 +1,4 @@
-import { ApiErrorCode } from "@contracts/http"
+import { ApiErrorCode } from "@beliefloop/contracts/http"
 import { AlertCircle, Clock3, RefreshCw, ShieldAlert } from "lucide-react"
 import { ApiRequestError, hasCode } from "@/api/client"
 import { Button } from "@/components/ui/button"

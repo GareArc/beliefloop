@@ -1,4 +1,4 @@
-import type { ActorRef } from "@contracts"
+import type { ActorRef } from "@beliefloop/contracts"
 import { Bot } from "lucide-react"
 import { PersonLabel } from "@/components/domain/member-avatar"
 import { cn } from "@/lib/utils"

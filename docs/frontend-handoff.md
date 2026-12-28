@@ -38,19 +38,19 @@ Use it for navigation and empty states. It decides nothing: the server checks ev
 
 | Mode | Server | Web |
 |---|---|---|
-| Fixture | `bun run dev:fixtures` | `bun run dev:web` |
-| Live | `docker compose up --build --wait`, or `bun run start` | `bun run dev:web`, or the built client on `http://127.0.0.1:3000` |
-| Replay | A server that was started as a replay | `bun run dev:web` |
+| Fixture | `bun run dev:fixtures` in `backend/` | `pnpm dev` in `web/` |
+| Live | `docker compose up --build --wait`, or `bun run start` in `backend/` | `pnpm dev`, or the built client on `http://127.0.0.1:3000` |
+| Replay | A server that was started as a replay | `pnpm dev` |
 
 A live server with a key calls a paid model on its own. `BACKGROUND_WORK=reduced` or `off` limits that, see [what costs money](paid-work.md). The two other modes cost nothing.
 
 With the fixture server and a replay the members are simulated and nobody signs in at Google. A live server needs the [sign-in settings](deployment.md#2-settings), with `PUBLIC_BASE_URL` as the address of the page: `http://localhost:5173` for the dev server, which passes `/api` on. See [for the frontend](deployment.md#10-for-the-frontend).
 
-Every server listens on port 3000, so switching the mode means switching the server. For one that runs elsewhere, name it: `VITE_API_TARGET=http://127.0.0.1:3190 bun run dev:web`.
+Every server listens on port 3000, so switching the mode means switching the server. For one that runs elsewhere, name it: `VITE_API_TARGET=http://127.0.0.1:3190 pnpm dev`. With a server elsewhere you need Node and pnpm alone, see [development](development.md#frontend).
 
 The server says which mode it is in, and nothing in the client chooses one. Put `<ModeBanner />` from `@/components/mode-banner` above everything else. It shows a fixture, a replay and any note of the server, and nothing in an ordinary live run.
 
-`bun run dev:fixtures --setup` starts as a new installation, to build the [first setup](#first-setup-of-an-installation). The generated SDK is [tested](../tests/sdk/client.test.ts) with that server.
+`bun run dev:fixtures --setup` starts as a new installation, to build the [first setup](#first-setup-of-an-installation). The generated SDK is [tested](../backend/tests/sdk/client.test.ts) with that server.
 
 **Fixtures.** Everything is invented and gone when the server stops. Read state, comments, resolutions and pins work. Repositories show every state, and enabling, archiving, restoring and adding one work. Sync, backfill, access check and a new document answer with an example and change nothing. `ticket-1` is open and a priority, `ticket-2` is open without a Topic, and `ticket-3` is resolved and its answer was used later. The conclusion chooses the outcome: with `#fail` the processing fails until somebody retries, with `#empty` it holds no assertion, and any other one is admitted after four seconds. A question to the assistant with `#fail` breaks off, and one with `#empty` finds nothing.
 
@@ -103,7 +103,7 @@ const { member, members, groups, nameOf, select } = useViewer()
 
 `/harness` shows every operation on plain HTML. It is a tool and not the product. Copy from [web/src/harness](../web/src/harness/index.tsx): the Ticket with its composer is in `ticket.tsx`, filters in `findings.tsx`, the analysis in `analysis.tsx`, upload and preview in `intake.tsx`.
 
-`bun run test:web` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun run test:web --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
+`bun tests/browser/run.ts` drives the harness with two viewers in Chromium, on fixtures that it starts itself. `bun tests/browser/run.ts --url http://127.0.0.1:3000` does it on a running server. One with a real sign-in needs the cookie values of two sessions, the first of an Admin: `--session <value> --session <value>`. It restores the read state and pins that it changes. Comment and resolution run there only with `--close <ticket-id>`, because they close that Ticket for good, and the last check waits for a real model to read the conclusion. It needs Playwright with Chromium on the machine.
 
 ## Beliefs, time and Tickets
 

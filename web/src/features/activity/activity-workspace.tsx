@@ -1,5 +1,5 @@
-import { beliefKey } from "@contracts"
-import { type ActivityEvent, ActivityType, displayId, type JudgmentSummary } from "@contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import { type ActivityEvent, ActivityType, displayId, type JudgmentSummary } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import {
   Activity,

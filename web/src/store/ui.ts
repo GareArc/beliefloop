@@ -1,4 +1,4 @@
-import type { BeliefRef, SourceRef } from "@contracts"
+import type { BeliefRef, SourceRef } from "@beliefloop/contracts"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
 

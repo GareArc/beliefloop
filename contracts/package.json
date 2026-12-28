@@ -1,0 +1,14 @@
+{
+  "name": "@beliefloop/contracts",
+  "version": "0.6.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts",
+    "./http": "./http/index.ts",
+    "./http/examples": "./http/examples.ts"
+  },
+  "peerDependencies": {
+    "zod": "4.6.7"
+  }
+}

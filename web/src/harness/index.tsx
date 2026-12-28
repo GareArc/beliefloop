@@ -1,6 +1,6 @@
 import { useSearch } from "@tanstack/react-router"
 import type { ReactNode } from "react"
-import { Authentication, BeliefKeyParam } from "@contracts/http"
+import { Authentication, BeliefKeyParam } from "@beliefloop/contracts/http"
 import { signInUrl, signOut } from "@/api/client"
 import { useApiQuery, useViewer } from "@/api/hooks"
 import { ModeBanner } from "@/components/mode-banner"

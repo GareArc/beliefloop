@@ -1,5 +1,5 @@
-import { beliefKey } from "@contracts"
-import { displayId } from "@contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import { displayId } from "@beliefloop/contracts/http"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { AnalysisInspectView } from "@/features/inspect/analysis-inspect-view"
 import { SourceInspectView } from "@/features/inspect/source-inspect-view"

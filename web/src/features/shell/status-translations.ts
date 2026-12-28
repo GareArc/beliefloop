@@ -1,4 +1,4 @@
-import type { ActionBy, NextActionCode, StatusReason } from "@contracts/http"
+import type { ActionBy, NextActionCode, StatusReason } from "@beliefloop/contracts/http"
 
 export const STATUS_REASON_LABELS: Record<StatusReason, string> = {
   ready: "Ready",

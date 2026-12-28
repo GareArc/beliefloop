@@ -1,4 +1,4 @@
-import { FindingStatus } from "@contracts/http"
+import { FindingStatus } from "@beliefloop/contracts/http"
 import { Link } from "@tanstack/react-router"
 import { ChevronLeft, ChevronRight, Copy, Ellipsis, Hash, Inbox, LayoutList, Loader2, Lock, Mail, MailOpen } from "lucide-react"
 import { useEffect, useRef, useState } from "react"

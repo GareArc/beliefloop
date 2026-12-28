@@ -38,6 +38,8 @@ curl -fsS http://127.0.0.1:3000/readyz
 
 **Open [the integration harness](http://localhost:3000/harness) and sign in.** The home page (`/`) shows only the project name. The [product screens](docs/frontend-handoff.md) are built separately on the [generated API contract](openapi/README.md). An empty Inbox is expected on a fresh database, and `GET /api/status` says why.
 
+**To work on the code**, see [development](docs/development.md): the frontend needs Node and pnpm, the backend Bun, and neither needs the other.
+
 **A server for your team** needs HTTPS and a domain name: see [deployment](docs/deployment.md), which also covers roles, the setup of the workspace, backup and troubleshooting. Keep the ports of the app and the database on the loopback interface.
 
 Stop with `docker compose down`. The database stays in the folder `volumes/db/data`, and the next start goes on with it. Only deleting the folder deletes the data.
@@ -52,14 +54,14 @@ Stop with `docker compose down`. The database stays in the folder `volumes/db/da
 
 ### Explore a populated workspace without a key
 
-With the Compose database running on its default port and Bun 1.3.11 installed on the host, run:
+With the Compose database running on its default port and [both projects installed](docs/development.md), run each in a terminal of its own:
 
 ```sh
-bun install --frozen-lockfile
-PORT=3100 bun run demo:replay
+cd backend && PORT=3100 bun run demo:replay
+cd web && VITE_API_TARGET=http://127.0.0.1:3100 pnpm dev
 ```
 
-Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 instead for SSH). It loads a recorded run into a disposable copy, with simulated members and without a sign-in. New input stays pending. See the [demo guide](evals/demo/README.md) for the live walkthrough.
+Open [the replay harness](http://localhost:5173/harness) (forward port 5173 instead for SSH). It loads a recorded run into a disposable copy, with simulated members and without a sign-in. New input stays pending. See the [demo guide](backend/evals/demo/README.md) for the live walkthrough.
 
 ## How it works
 
@@ -90,7 +92,7 @@ Open [the replay harness](http://127.0.0.1:3100/harness) (forward port 3100 inst
 | [Investigator](docs/architecture.md#investigator) | Independent Seeds, including timed exploration | New inference, grounded Ticket proposal or no finding |
 | [Skeptic](docs/architecture.md#skeptic-policy) | Related claims and pending proposals | Primary conflict discovery and final review before publication |
 | [Dream](docs/architecture.md#dream-best-effort) | Random coverage, guidance updates and retired premises | Retire superseded claims, preserve history and re-evaluate affected inferences |
-| [Distiller](docs/architecture.md#distiller) | A sample of related Beliefs. Optional and read-only. | Cited Briefs for inspection. Using Briefs as Provider context is [experimental](evals/tracer-bullets.md#distiller-pilot) and off by default. |
+| [Distiller](docs/architecture.md#distiller) | A sample of related Beliefs. Optional and read-only. | Cited Briefs for inspection. Using Briefs as Provider context is [experimental](backend/evals/tracer-bullets.md#distiller-pilot) and off by default. |
 
 For example, a new PR adds a field to one account creation path. **Investigator** checks what that change means for another product. Later, with no new PR, **Skeptic** might revisit the shared contract and the other product’s code and ask, “Does another initializer set this field?” A missing line in one snippet leaves that question open.
 

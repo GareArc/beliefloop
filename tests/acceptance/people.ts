@@ -1,4 +1,4 @@
-import type { SimulatedPerson } from "../simulated-google"
+import type { SimulatedPerson } from "../../backend/tests/simulated-google"
 
 // Invented settings and people of the acceptance run.
 export const ACCEPTANCE = {

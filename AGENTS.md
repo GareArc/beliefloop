@@ -1,6 +1,6 @@
 # BeliefLoop agent guide
 
-BeliefLoop turns authorized sources into traceable Beliefs, raises evidence-backed gaps and reuses human feedback in later judgments. This Hackfest POC uses TypeScript and Bun in a modular monolith.
+BeliefLoop turns authorized sources into traceable Beliefs, raises evidence-backed gaps and reuses human feedback in later judgments. This Hackfest POC is a modular monolith in TypeScript: `backend/` on Bun, `web/` on Node and pnpm, both on the shared `contracts/`.
 
 ## Working rules
 
@@ -22,7 +22,7 @@ For [API readiness](https://github.com/GareArc/beliefloop/issues/92), use [produ
 
 - Map each user action to its owning use case, permission, operation ID and acceptance evidence. Extend working operations in place. No screen-specific copies of domain rules.
 - Keep HTTP thin. Bind a real handler or an explicit planned result at the composition root. Even pending operations must enforce admission, validate inputs and have tested fixture successes and live errors. Do not scaffold unused repositories or entities.
-- Change executable contracts first with owner review. Run `bun run docs:api`, check generated artifacts and test the consumer. Report separately what ran live, with simulated dependencies, in fixtures or remained blocked.
+- Change executable contracts first with owner review. Run `bun run docs:api` in `backend/`, check generated artifacts and test the consumer. Report separately what ran live, with simulated dependencies, in fixtures or remained blocked.
 
 ## Governing documents
 
@@ -53,14 +53,14 @@ Agree on scope and checkable acceptance before implementation. Use [.agents/skil
 
 ## Build and verify
 
-Install Bun per [package.json](package.json), Docker and Python 3. Run `bun install`. See package scripts for the full command list.
+[Development](docs/development.md) has the versions, commands and database workflow of each project. **There is no root package:** run `bun …` in `backend/` and `pnpm …` in `web/`, and never import one from the other. A task in one project needs no tool of the other.
 
-- [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `docker compose up -d --wait db` before `bun run start`.
-- [Paid work](docs/paid-work.md) · With credentials, startup, ingestion, maintenance, demos and live evals may spend money. Background limits do not stop all paid calls. Prefer [demo replay](evals/demo/README.md) for development.
-- [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` and `bun run dev:web`. Generate [OpenAPI and the SDK](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
-- Run `bun run check` without a database, then `bun run test:integration` for database paths. Tests use `compose.test.yaml` and never the data of a deployment in `volumes/`. Run `bun run smoke:compose` and `bun run accept:foundation` for deployment changes.
-- Generate Core and Memory migrations separately with `bun run db:generate --name <name>` and `bun run db:generate:memory --name <name>`.
-- Use [joint](evals/joint/README.md), [Investigator](evals/investigator/README.md) [Skeptic](evals/skeptic/README.md) and [Dream](evals/dream/README.md) development cases. Compare a change with its baseline [offline](evals/offline/README.md), without a key. Respect Gate 3 reserved captures and single-run restrictions.
+- [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `docker compose up -d --wait db` before `bun run start` in `backend/`.
+- [Paid work](docs/paid-work.md) · With credentials, startup, ingestion, maintenance, demos and live evals may spend money. Background limits do not stop all paid calls. Prefer [demo replay](backend/evals/demo/README.md) for development.
+- [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` in `backend/` and `pnpm dev` in `web/`. Check with `pnpm check`. Generate [OpenAPI and the SDK](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).
+- In `backend/`, run `bun run check` without a database, then `bun run test:integration` for database paths. Tests use `compose.test.yaml` and never the data of a deployment in `volumes/`. At the root, run `python3 scripts/check_docs.py` and `python3 scripts/check_boundaries.py`, and `scripts/smoke-compose.sh` and `bun tests/acceptance/run.ts` for deployment changes.
+- Generate Core and Memory migrations separately with `bun run db:generate --name <name>` and `bun run db:generate:memory --name <name>`. The schema in `backend/db/` is the source. Never edit a merged migration.
+- Use [joint](backend/evals/joint/README.md), [Investigator](backend/evals/investigator/README.md) [Skeptic](backend/evals/skeptic/README.md) and [Dream](backend/evals/dream/README.md) development cases. Compare a change with its baseline [offline](backend/evals/offline/README.md), without a key. Respect Gate 3 reserved captures and single-run restrictions.
 
 Each new module adds its own entry and an independently runnable acceptance fixture; see [Architecture](docs/architecture.md#independent-execution).
 

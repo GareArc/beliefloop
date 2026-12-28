@@ -1,5 +1,5 @@
-import { type BeliefRef, beliefKey, Classification, type SourceRef } from "@contracts"
-import { type CitedBeliefView, displayId, type EvidenceNode, type TicketDetail, type TicketTrace } from "@contracts/http"
+import { type BeliefRef, beliefKey, Classification, type SourceRef } from "@beliefloop/contracts"
+import { type CitedBeliefView, displayId, type EvidenceNode, type TicketDetail, type TicketTrace } from "@beliefloop/contracts/http"
 import { ArrowRight, ArrowUpRight, ChevronRight, EqualNot, FileCode2, FileText, GitPullRequest, Info, MessageSquareText, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { ConfidenceBadge, KindBadge } from "@/components/domain/badges"

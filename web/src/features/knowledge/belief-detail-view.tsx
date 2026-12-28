@@ -1,5 +1,5 @@
-import { type BeliefRef, beliefKey, BeliefState } from "@contracts"
-import { type BeliefSummary, displayId } from "@contracts/http"
+import { type BeliefRef, beliefKey, BeliefState } from "@beliefloop/contracts"
+import { type BeliefSummary, displayId } from "@beliefloop/contracts/http"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { AlertCircle, ChevronDown, ChevronRight, Copy, Hash, Loader2 } from "lucide-react"
 import { useApiQuery } from "@/api/hooks"

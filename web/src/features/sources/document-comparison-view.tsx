@@ -1,4 +1,4 @@
-import { type DocumentView, LineChange } from "@contracts/http"
+import { type DocumentView, LineChange } from "@beliefloop/contracts/http"
 import { ArrowLeftRight, CheckCircle2, Info, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { useApiQuery } from "@/api/hooks"

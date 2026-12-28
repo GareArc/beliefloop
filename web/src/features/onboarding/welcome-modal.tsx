@@ -1,4 +1,4 @@
-import { Authentication, ProfileField } from "@contracts/http"
+import { Authentication, ProfileField } from "@beliefloop/contracts/http"
 import { ArrowRight, BookOpen, Inbox, ShieldCheck } from "lucide-react"
 import { useState } from "react"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"

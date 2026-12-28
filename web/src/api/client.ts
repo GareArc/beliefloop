@@ -1,6 +1,6 @@
 import * as sdk from "@beliefloop/api"
-import { beliefKey, BeliefRef } from "@contracts"
-import { AnswerKind, API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type EventsIn, HttpMethod, SIMULATED_MEMBER_HEADER } from "@contracts/http"
+import { beliefKey, BeliefRef } from "@beliefloop/contracts"
+import { AnswerKind, API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type EventsIn, HttpMethod, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { z } from "zod"
 import { currentMemberId } from "@/api/viewer"
 

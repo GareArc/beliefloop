@@ -28,9 +28,11 @@ jobs:
           ref: ${{ github.head_ref }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
-          bun-version-file: package.json
+          bun-version-file: backend/package.json
       - run: bun install --frozen-lockfile
+        working-directory: backend
       - run: bun run docs:api
+        working-directory: backend
       - name: Commit what changed
         run: |
           git add --all docs/api.md openapi/openapi.json openapi/sdk

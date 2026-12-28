@@ -1,4 +1,4 @@
-import { Authentication, Permission } from "@contracts/http"
+import { Authentication, Permission } from "@beliefloop/contracts/http"
 import { Link, useRouterState } from "@tanstack/react-router"
 import {
   Activity,

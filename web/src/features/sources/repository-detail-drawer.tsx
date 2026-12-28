@@ -1,4 +1,4 @@
-import { IntakeState, type PullRequestView, RepositoryAction, type RepositoryView, type SyncAttempt, SyncOutcome } from "@contracts/http"
+import { IntakeState, type PullRequestView, RepositoryAction, type RepositoryView, type SyncAttempt, SyncOutcome } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,

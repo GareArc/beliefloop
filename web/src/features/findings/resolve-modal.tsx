@@ -1,4 +1,4 @@
-import type { TicketDetail } from "@contracts/http"
+import type { TicketDetail } from "@beliefloop/contracts/http"
 import { Lock } from "lucide-react"
 import { useState } from "react"
 import { useApiMutation, useViewer } from "@/api/hooks"

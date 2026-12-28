@@ -5,7 +5,7 @@ description: Audit BeliefLoop's active project context (AGENTS.md, CONTEXT.md, d
 
 # Context review
 
-1. **Run the deterministic checks:** `python3 scripts/check_docs.py`. Fix what it reports first.
+1. **Run the deterministic checks:** `python3 scripts/check_docs.py` and `python3 scripts/check_boundaries.py`. Fix what it reports first.
 2. **Compare docs with reality.** For each claim in [docs/architecture.md](../../../docs/architecture.md) and [AGENTS.md](../../../AGENTS.md), check the code: components marked implemented or proposed, commands that still work, directories that exist.
 3. **Look for drift:**
    - **Obsolete:** guidance about removed code, finished plans, resolved open decisions still listed as open.

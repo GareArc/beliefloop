@@ -1,4 +1,4 @@
-import { Permission } from "@contracts/http"
+import { Permission } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import { FileText, GitPullRequest, Lock } from "lucide-react"
 import { useApiQuery, useViewer } from "@/api/hooks"

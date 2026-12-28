@@ -1,4 +1,4 @@
-import { FindingSort, OperationalState } from "@contracts/http"
+import { FindingSort, OperationalState } from "@beliefloop/contracts/http"
 import { Link, useNavigate } from "@tanstack/react-router"
 import { ArrowUpDown, CheckCheck, Inbox, LayoutList, Loader2, Search, X } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"

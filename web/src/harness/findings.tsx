@@ -1,6 +1,6 @@
 import { useState } from "react"
-import { Classification, ReviewDelivery } from "@contracts"
-import { FindingSort, FindingStatus } from "@contracts/http"
+import { Classification, ReviewDelivery } from "@beliefloop/contracts"
+import { FindingSort, FindingStatus } from "@beliefloop/contracts/http"
 import type { ApiInput } from "@/api/client"
 import { useApiMutation, useApiQuery, usePagedApiQuery, useViewer } from "@/api/hooks"
 import { Answer, Choice, Failure, FindingRow, More } from "@/harness/parts"

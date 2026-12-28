@@ -2,17 +2,17 @@ import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { parseArgs } from "node:util"
-import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
+import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../../backend/evals/development/scenario"
 import { API_OPERATIONS, type ApiOperations, HttpMethod, ImplementationStatus, type ModelUsageReport } from "../../contracts/http"
 import { EXAMPLES } from "../../contracts/http/examples"
-import { requestOf } from "../requests"
+import { requestOf } from "../../backend/tests/requests"
 import { type Browser, createBrowsers } from "./client"
 import { completeness } from "./completeness"
 import { ACCEPTANCE } from "./people"
 
 // The integrated acceptance of the product. It builds the image, starts it with Docker Compose in a project of its own,
 // walks through the product over HTTP as several people, and removes everything again.
-//   bun run accept:foundation [--out <file>] [--keep]
+//   bun tests/acceptance/run.ts [--out <file>] [--keep]
 // It is a fresh installation, which gets three settings of the deployment and everything else over the API. `--out` writes
 // the results as JSON, and `--keep` leaves the containers and the volume for a look at them.
 // SIMULATED: Google, GitHub and the model, see doubles.ts. So this shows how the parts work together. It is no evidence

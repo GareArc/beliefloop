@@ -1,4 +1,4 @@
-import { DocumentAction, type DocumentPreviewView, type DocumentView, type IntakeCapabilities, OperationalState } from "@contracts/http"
+import { DocumentAction, type DocumentPreviewView, type DocumentView, type IntakeCapabilities, OperationalState } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
