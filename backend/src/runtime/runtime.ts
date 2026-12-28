@@ -1,4 +1,4 @@
-import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure, refOf } from "../../contracts"
+import { BeliefState, type CommitFeed, OperationError, OperationErrorCode, type OperationFailure, refOf } from "@beliefloop/contracts"
 import { type Adjustable, present } from "../shared/adjustable"
 import { type Clock, pause, within } from "../shared/clock"
 import type { Log } from "../shared/log"

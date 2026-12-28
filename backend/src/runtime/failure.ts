@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode, type OperationFailure, Text } from "../../contracts"
+import { OperationError, OperationErrorCode, type OperationFailure, Text } from "@beliefloop/contracts"
 
 // Any other error is a bug or a leaked error of a library, and its message may hold a secret. Nobody knows how far the
 // operation came, which is what `unavailable` says: recover it under its operation ID.

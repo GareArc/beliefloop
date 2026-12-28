@@ -1,8 +1,8 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { z } from "zod"
-import { Access, AnswerKind, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, eventText, type Exchange } from "../contracts/http"
-import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
+import { Access, AnswerKind, API_ERROR_STATUS, API_OPERATIONS, type ApiOperations, AUTH_EXCHANGES, errorsOf, eventText, type Exchange } from "@beliefloop/contracts/http"
+import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { API_GROUPS, openApiDocument } from "./openapi"
 
 // Writes docs/api.md, openapi/openapi.json and openapi/sdk from the table of operations and its examples. With `--check` it
@@ -78,7 +78,7 @@ ${sections.join("\n\n")}
 const isCheck = process.argv.includes("--check")
 const files = { "docs/api.md": text, "openapi/openapi.json": `${JSON.stringify(openApiDocument(), null, 2)}\n` }
 for (const [name, expected] of Object.entries(files)) {
-  const file = Bun.file(new URL(`../${name}`, import.meta.url))
+  const file = Bun.file(new URL(`../../${name}`, import.meta.url))
   if (!isCheck) await Bun.write(file, expected)
   else if ((await file.text().catch(() => "")) !== expected) {
     console.error(`${name} is out of date. Run \`bun run docs:api\`.`)
@@ -87,7 +87,7 @@ for (const [name, expected] of Object.entries(files)) {
 }
 
 // The types and the functions come from the document. Their generator empties the folder first. A check writes to another one.
-const committed = Bun.fileURLToPath(new URL("../openapi/sdk", import.meta.url))
+const committed = Bun.fileURLToPath(new URL("../../openapi/sdk", import.meta.url))
 const directory = isCheck ? await mkdtemp(`${tmpdir()}/sdk-`) : committed
 const generated = Bun.spawnSync(["bun", "run", "generate"], { cwd: `${committed}/..`, env: { ...process.env, SDK_DIRECTORY: directory }, stdout: "ignore", stderr: "pipe" })
 if (!generated.success) {

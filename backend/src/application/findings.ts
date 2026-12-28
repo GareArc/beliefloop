@@ -1,5 +1,5 @@
-import { AdmissionStatus, type Id, type ResolutionIntake, type Text, type Ticket } from "../../contracts"
-import { displayId, DisplayKind, FindingStatus, type FindingSummary, ProcessingState, type TopicRef } from "../../contracts/http"
+import { AdmissionStatus, type Id, type ResolutionIntake, type Text, type Ticket } from "@beliefloop/contracts"
+import { displayId, DisplayKind, FindingStatus, type FindingSummary, ProcessingState, type TopicRef } from "@beliefloop/contracts/http"
 import type { CitedEvidence, Finding, Interaction } from "../modules/interaction"
 
 // What the other services need of Topics.

@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorRef, type AdmissionResult, beliefKey, BeliefRef, type DiscussionTurn, Id, type OperationFailure, type Resolution, Text, type Ticket, type Timestamp, type ValueOf } from "../../../contracts"
+import { ActorRef, type AdmissionResult, beliefKey, BeliefRef, type DiscussionTurn, Id, type OperationFailure, type Resolution, Text, type Ticket, type Timestamp, type ValueOf } from "@beliefloop/contracts"
 
 export const NoticeKind = {
   FindingPublished: "finding_published",

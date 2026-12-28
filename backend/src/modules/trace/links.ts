@@ -21,7 +21,7 @@ import {
   type TraceRef,
   type TraceResolution,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 
 // The data of every event with this name. Events that a later version added are passed over.
 export function dataOf<N extends TraceEventName>(events: TraceEvent[], name: N): TraceEventData<N>[] {

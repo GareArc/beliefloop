@@ -9,7 +9,7 @@ import {
   type Timestamp,
   type ValueOf,
   type Watermark,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { DispatchTask } from "./dispatch-store"
 
 export type BatchPolicy = {

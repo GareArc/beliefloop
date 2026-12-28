@@ -14,7 +14,7 @@ import {
   TRACE_EVENT_DATA,
   type TraceEvent,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { BeliefCatalog } from "../modules/cognitive-core"
 import { type Dream, MAINTAIN, maintenanceIn, MaintenanceResult, type MaintenanceTarget, MaintenanceTrigger, type RecordedMaintenanceRun } from "../modules/dream"
 import type { Sources } from "../modules/sources"

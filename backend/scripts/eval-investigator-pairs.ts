@@ -1,7 +1,7 @@
 // Evaluator only. Compares all repeats of two scenarios that differ in one capture. It keeps apart whether the decision
 // changed, whether the evidence was used in a grounded decision, whether it was applied within its scope, and what all of
 // that proves. An unchanged decision alone proves nothing about the evidence.
-import type { ValueOf } from "../contracts"
+import type { ValueOf } from "@beliefloop/contracts"
 import { type ExpectationScore, Expected, Outcome, type Pair, Trial } from "../evals/investigator/evaluation"
 
 // `planned` is null for runs that did not record their plan. Then nobody knows how many were lost. `judged` has a recorded

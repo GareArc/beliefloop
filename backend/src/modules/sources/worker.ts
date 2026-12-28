@@ -7,7 +7,7 @@ import {
   OperationErrorCode,
   type OperationFailure,
   ReadStatus,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import { type Admission, guardPaidWork, type PaidWork } from "../../shared/paid-work"

@@ -1,10 +1,10 @@
 // What the assistant is given of the published Tickets that name the Beliefs of a search. PostgreSQL and the Interaction
 // module are real. SIMULATED: the findings, which a person wrote, and their many copies.
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
-import type { BeliefRef, Ticket } from "../../contracts"
+import type { BeliefRef, Ticket } from "@beliefloop/contracts"
 import { createTicketReads } from "../../src/composition/assistance"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
-import { tickets } from "../../src/infrastructure/postgres/schema/interaction"
+import { tickets } from "../../db/core/schema/interaction"
 import { createInteraction, FindingOrder, type Interaction } from "../../src/modules/interaction"
 import { systemClock } from "../../src/shared/clock"
 import { createStoredCore } from "./canonical"

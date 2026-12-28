@@ -1,4 +1,4 @@
-import { ActorKind } from "../../contracts"
+import { ActorKind } from "@beliefloop/contracts"
 import { audited, createAuditHandlers, groupRules, intakeRules, signInRules } from "../application/audit"
 import { createGitHubDiagnosticsHandlers } from "../application/github-diagnostics"
 import { createGitHubSettingsHandlers, gitHubTokenState } from "../application/github-settings"

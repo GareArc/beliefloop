@@ -1,7 +1,7 @@
 // SIMULATED model, real databases and composition. Shows that the runner reaches the end of every path and that the
 // scorer notices wrong behaviour. The functions below write every extraction, judgment and review for the development
 // group, so nothing here says anything about cognition.
-import type { ModelMessage } from "../contracts"
+import type { ModelMessage } from "@beliefloop/contracts"
 import { loadExpectations } from "../evals/expectations"
 import { loadInputs } from "../evals/scenario"
 import { SimulatedEmbedding } from "../tests/doubles/model"

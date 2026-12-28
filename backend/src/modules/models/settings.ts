@@ -1,4 +1,4 @@
-import { RunKind, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { RunKind, OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
 import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { ExecutionConfiguration } from "../../shared/paid-work"

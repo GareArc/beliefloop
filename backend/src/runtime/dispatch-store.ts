@@ -1,4 +1,4 @@
-import type { BeliefRef, CognitiveWorkUnit, Id, OperationFailure, ValueOf, Watermark } from "../../contracts"
+import type { BeliefRef, CognitiveWorkUnit, Id, OperationFailure, ValueOf, Watermark } from "@beliefloop/contracts"
 import type { TraceStore } from "../modules/trace"
 import type { BatchPolicy, ExplorationPolicy, InvestigatingRole, NewSeed, SeedAllowance } from "./batches"
 import type { CallAdmission } from "./budget"

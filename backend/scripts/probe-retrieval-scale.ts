@@ -8,7 +8,7 @@
 // in its own words. The second is an ORACLE: the label names the intermediate, which no run knows. It bounds what one more
 // deterministic hop could reach, and is no result of a method.
 import { parseArgs } from "node:util"
-import { ActorKind, BeliefKind, Confidence, MutationStatus, MutationType, type PreparedSource } from "../contracts"
+import { ActorKind, BeliefKind, Confidence, MutationStatus, MutationType, type PreparedSource } from "@beliefloop/contracts"
 import { CorpusIndex, loadCorpus, loadLabels, loadScenarios } from "../evals/investigator/evaluation"
 import { compose } from "../src/composition"
 import { createEmptyDatabase } from "../tests/integration/support"

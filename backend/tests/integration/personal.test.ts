@@ -2,7 +2,7 @@
 // SIMULATED: Google and the people.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { SavedQuery } from "../../contracts/http"
+import { SavedQuery } from "@beliefloop/contracts/http"
 import type { Application } from "../../src/composition"
 import { MAX_FILTERS } from "../../src/modules/personal"
 import { createInstallation, errorOf, type Google, type Installation, setUp, startGoogle, Visitor } from "./sign-in-support"

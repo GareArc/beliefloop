@@ -1,7 +1,7 @@
 // The invented human submissions of human-signals.json and the regression checks that they carry. Used by
 // eval:ingestion with the real model and by the unit tests with a simulated one.
 import { z } from "zod"
-import { ActorRef, AdmissionStatus, type Belief, type BeliefRef, HumanSignal, parseLocator, Turn } from "../../contracts"
+import { ActorRef, AdmissionStatus, type Belief, type BeliefRef, HumanSignal, parseLocator, Turn } from "@beliefloop/contracts"
 
 export const HumanFixture = z.strictObject({
   author: ActorRef,

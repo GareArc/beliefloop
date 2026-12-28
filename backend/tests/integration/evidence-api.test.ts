@@ -2,8 +2,8 @@
 // and dispositions, and the one model answer that reads the conclusion.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, ImplementationStatus, type OperationResult } from "../../contracts/http"
+import { ActorKind, type BeliefRef, beliefKey, OperationError, OperationErrorCode, type Ticket } from "@beliefloop/contracts"
+import { API_OPERATIONS, type ApiOperations, ImplementationStatus, type OperationResult } from "@beliefloop/contracts/http"
 import { CONCLUSIONS } from "../../evals/development/scenario"
 import { type Application, compose } from "../../src/composition"
 import { MAINTAIN } from "../../src/modules/dream"

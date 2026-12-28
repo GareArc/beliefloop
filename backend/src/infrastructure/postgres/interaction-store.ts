@@ -14,15 +14,15 @@ import {
   type Ticket,
   type TicketRecord,
   type Timestamp,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { type CitedEvidence, type Finding, type FindingFilters, FindingOrder, HandoffState, type InteractionStore, type Processing } from "../../modules/interaction"
 import { wordsOf } from "../../shared/ranked"
 import { beliefsIn, lockSpace } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { contains, rankedSearch } from "./ranked-search"
-import { failureOccurrences } from "./schema/failures"
-import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "./schema/interaction"
+import { failureOccurrences } from "../../../db/core/schema/failures"
+import { ticketReceipts, ticketResolutions, tickets, ticketTurns } from "../../../db/core/schema/interaction"
 import type { Queries } from "./transaction"
 
 type TicketRow = typeof tickets.$inferSelect

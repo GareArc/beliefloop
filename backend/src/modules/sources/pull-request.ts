@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import type { PullRequestSignal } from "../ingestion"
 import { COLLECTED_BRANCH, type ListedPullRequest, type PullRequestContent, type PullRequestSubject } from "./ports"
 

@@ -1,4 +1,4 @@
-import type { Id, Timestamp } from "../../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 import type { AuditRecord } from "../audit"
 
 // What the identity provider proved about a person. `issuer` and `subject` identify the person and never change. An email

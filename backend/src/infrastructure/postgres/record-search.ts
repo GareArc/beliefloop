@@ -1,11 +1,11 @@
 import { and, eq, gte, inArray, lt, type SQL, sql } from "drizzle-orm"
-import type { Timestamp } from "../../../contracts"
+import type { Timestamp } from "@beliefloop/contracts"
 import type { RecordSearch } from "../../application/discovery"
 import { contained, isIn, listOf } from "./canonical-stores"
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { linesHolding, rankedSearch } from "./ranked-search"
-import { beliefs, sources } from "./schema/cognition"
+import { beliefs, sources } from "../../../db/core/schema/cognition"
 
 // Empty for a capture that is no text. The Providers admit a text only as valid UTF-8 without NUL.
 const CONTENT = sql`case when ${sources.mediaType} like 'text/%' then convert_from(${sources.bytes}, 'UTF8') else '' end`

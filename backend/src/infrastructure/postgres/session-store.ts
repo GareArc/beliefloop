@@ -4,7 +4,7 @@ import type { SessionStore, StoredSession } from "../../modules/sessions"
 import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { members, memberSessions } from "./schema/members"
+import { members, memberSessions } from "../../../db/core/schema/members"
 import type { Queries } from "./transaction"
 
 // The lock waits for a transaction that disables the account, and then the condition is checked again. One that starts

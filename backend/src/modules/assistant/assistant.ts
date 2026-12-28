@@ -1,4 +1,4 @@
-import { RunKind, type Id, OperationError, OperationErrorCode, type OperationFailure } from "../../../contracts"
+import { RunKind, type Id, OperationError, OperationErrorCode, type OperationFailure } from "@beliefloop/contracts"
 import { type Clock, pause, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import { guardPaidWork, type PaidWork } from "../../shared/paid-work"

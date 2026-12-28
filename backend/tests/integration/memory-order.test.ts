@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { type BeliefRef, beliefKey, type JsonValue, SearchResult } from "../../contracts"
+import { type BeliefRef, beliefKey, type JsonValue, SearchResult } from "@beliefloop/contracts"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import type { IndexedDocument } from "../../src/modules/memory"
 import { seedsOf } from "../../src/modules/memory/hybrid"

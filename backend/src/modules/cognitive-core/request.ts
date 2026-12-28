@@ -1,4 +1,4 @@
-import type { ContentHash, MutationBatch, PreparedSource } from "../../../contracts"
+import type { ContentHash, MutationBatch, PreparedSource } from "@beliefloop/contracts"
 
 // `digest` is what the bytes are, and `source.content_hash` what the caller says they are.
 export type ReceivedCapture = PreparedSource & { digest: ContentHash }

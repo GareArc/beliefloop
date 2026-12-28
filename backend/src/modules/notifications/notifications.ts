@@ -1,4 +1,4 @@
-import { type AdmissionResult, AdmissionStatus, type CanonicalReader, type Id, OperationError, OperationErrorCode, type OperationFailure, ReadStatus, type Timestamp } from "../../../contracts"
+import { type AdmissionResult, AdmissionStatus, type CanonicalReader, type Id, OperationError, OperationErrorCode, type OperationFailure, ReadStatus, type Timestamp } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import { type InboxQuery, NoticeKind, type NotificationStore, type Occurrence, type Recipient, type StoredNotice, targetKey } from "./ports"

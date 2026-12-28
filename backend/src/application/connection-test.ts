@@ -1,4 +1,4 @@
-import { ConnectionFact, ConnectionOutcome, type ConnectionTest } from "../../contracts/http"
+import { ConnectionFact, ConnectionOutcome, type ConnectionTest } from "@beliefloop/contracts/http"
 import { type GoogleClient, type IdentityProvider, IdentityProviderError, type ProviderProblem } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
 

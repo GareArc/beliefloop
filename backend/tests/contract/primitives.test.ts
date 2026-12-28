@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { Belief, BeliefDraft, BeliefRef, Id, Judgment, JudgmentRecord, JsonValue, PreparedSource, Source, SourceRef, Text } from "../../contracts"
+import { Belief, BeliefDraft, BeliefRef, Id, Judgment, JudgmentRecord, JsonValue, PreparedSource, Source, SourceRef, Text } from "@beliefloop/contracts"
 import { belief, draft, prepared } from "./examples"
 
 const RULE = "must not contain NUL or an unpaired surrogate"

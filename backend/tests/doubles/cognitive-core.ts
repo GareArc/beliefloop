@@ -26,7 +26,7 @@ import {
   type SourceRead,
   type SourceRef,
   type Watermark,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 class Rejection extends Error {
   constructor(readonly result: MutationRejection) {

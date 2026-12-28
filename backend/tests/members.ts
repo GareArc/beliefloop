@@ -1,4 +1,4 @@
-import type { Directory, Member } from "../contracts/http"
+import type { Directory, Member } from "@beliefloop/contracts/http"
 import type { People } from "../src/application/people"
 import { type Account, ChangeStatus, type Members, nameOf } from "../src/modules/members"
 import type { Clock } from "../src/shared/clock"

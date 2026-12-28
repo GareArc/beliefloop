@@ -9,7 +9,7 @@ import {
   MutationStatus,
   MutationType,
   type SourceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { contentHash } from "./cognitive-core"
 
 // SIMULATED. The test supplies the drafts that a real Human Provider would extract from the reply.

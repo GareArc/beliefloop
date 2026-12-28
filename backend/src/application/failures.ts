@@ -1,4 +1,4 @@
-import { type AdmissionResult, AdmissionStatus, OperationErrorCode, type OperationFailure } from "../../contracts"
+import { type AdmissionResult, AdmissionStatus, OperationErrorCode, type OperationFailure } from "@beliefloop/contracts"
 
 // A recorded failure as members may see it. The message about an answer that nobody accepted can quote that answer.
 export function shownFailure(failure: OperationFailure | null): OperationFailure | null {

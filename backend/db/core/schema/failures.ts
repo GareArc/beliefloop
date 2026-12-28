@@ -1,7 +1,7 @@
 import { bigint, pgTable } from "drizzle-orm/pg-core"
-import type { AdmissionResult, Id, OperationFailure } from "../../../../contracts"
-import type { SettledDelivery } from "../../../modules/sources"
-import { instant, jsonb } from "../columns"
+import type { AdmissionResult, Id, OperationFailure } from "@beliefloop/contracts"
+import type { SettledDelivery } from "../../../src/modules/sources"
+import { instant, jsonb } from "../../columns"
 
 // What failed for good, as it was at that moment. A Ticket and its resolution never change, so the ID is enough for them.
 type Failed = { type: "intake_failed"; subject: SettledDelivery["subject"]; failure: OperationFailure } | { type: "conclusion_failed"; ticketId: Id; admission: AdmissionResult }

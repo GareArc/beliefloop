@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { BeliefRef, Id, Text, TRACE_EVENT_DATA, type TraceEvent, TraceEventName, type ValueOf } from "../../../contracts"
+import { BeliefRef, Id, Text, TRACE_EVENT_DATA, type TraceEvent, TraceEventName, type ValueOf } from "@beliefloop/contracts"
 
 // The one operation that surrounds everything a maintenance run does. Its start holds a MaintenanceTarget and its end a
 // MaintenanceOutcome, so a run that decided to change nothing is as visible as one that wrote.

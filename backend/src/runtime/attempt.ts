@@ -7,7 +7,7 @@ import {
   OperationErrorCode,
   type OperationFailure,
   type RunBudget,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { TraceStore } from "../modules/trace"
 import { allowanceOf, historyOf, type IsCharged } from "./budget"
 import type { TaskOwner } from "./dispatch-store"

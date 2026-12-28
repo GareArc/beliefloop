@@ -27,7 +27,7 @@ import {
   type TraceResolution,
   type TraceReuse,
   type TraceTarget,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { dataOf, productionOf } from "./links"
 import type { CanonicalFacts, StoredRun, TraceStore } from "./store"
 

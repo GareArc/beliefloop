@@ -13,7 +13,7 @@ import {
   ReadStatus,
   type Source,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { createDream, type MaintenanceTrigger } from "../../../src/modules/dream"
 import { as, draft, prepared } from "../../contract/examples"
 import { SimulatedCore } from "../../doubles/cognitive-core"

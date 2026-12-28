@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, ImplementationStatus, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, NotificationKind, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, ApiError, ApiErrorCode, EVIDENCE_OPERATIONS, ImplementationStatus, MEMBER_OPERATIONS, NOTIFICATION_OPERATIONS, NotificationKind, Preferences, SavedQuery, TOPIC_OPERATIONS, WORKSPACE_OPERATIONS } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
 import { NoticeKind } from "../../src/modules/notifications"

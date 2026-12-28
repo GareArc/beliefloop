@@ -8,7 +8,7 @@ import {
   TRACE_EVENT_DATA,
   type TraceEvent,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { breakDownUsage, type NewTraceEvent, type TraceStore } from "../modules/trace"
 
 // Says from the model that a call recorded whether it costs, so that a later configuration changes nothing.

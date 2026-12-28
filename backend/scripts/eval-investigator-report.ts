@@ -1,7 +1,7 @@
 // Turns recorded runs into Markdown: a summary, a review sheet for a person and one readable trajectory per run. Labels
 // appear in the summary and the sheet only. Model answers are never printed: a trajectory shows the calls, what the reads
 // returned by name, and the recorded Judgment.
-import { type Basis, evidenceOf, type JudgmentOutput, OutputType, SeedStatus, type TraceEvent, TraceEventName } from "../contracts"
+import { type Basis, evidenceOf, type JudgmentOutput, OutputType, SeedStatus, type TraceEvent, TraceEventName } from "@beliefloop/contracts"
 import {
   Absence,
   callsOf,

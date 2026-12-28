@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { ANALYTICS_OPERATIONS, NOT_SHOWN, PERIOD_LIMIT_DAYS, UsageTotals } from "../../contracts/http"
-import { SAMPLE_CALLS } from "../../contracts/http/analytics-examples"
-import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { ANALYTICS_OPERATIONS, NOT_SHOWN, PERIOD_LIMIT_DAYS, UsageTotals } from "@beliefloop/contracts/http"
+import { EXAMPLES, NAMED_EXAMPLES, SAMPLE_CALLS } from "@beliefloop/contracts/http/examples"
 
 type Name = keyof typeof ANALYTICS_OPERATIONS
 const NAMES = Object.keys(ANALYTICS_OPERATIONS) as Name[]

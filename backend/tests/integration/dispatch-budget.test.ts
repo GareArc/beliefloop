@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "bun:test"
-import { ActorKind, type JsonValue, OperationErrorCode, TraceEventName } from "../../contracts"
+import { ActorKind, type JsonValue, OperationErrorCode, TraceEventName } from "@beliefloop/contracts"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { allowanceOf, createCallAdmission, historyOf } from "../../src/runtime/budget"

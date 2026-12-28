@@ -1,4 +1,4 @@
-import { type ContentHash, isExactText, OperationError, OperationErrorCode } from "../../../contracts"
+import { type ContentHash, isExactText, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { linesOf, MAX_BELIEFS, sha256 } from "../ingestion"
 import { type DocumentContent, DocumentFormat } from "./ports"
 

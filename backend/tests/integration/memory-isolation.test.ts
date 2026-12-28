@@ -7,7 +7,7 @@ import {
   OperationErrorCode,
   ProjectionStatus,
   ReadStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { compose } from "../../src/composition"
 import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-database"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"

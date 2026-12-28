@@ -14,7 +14,7 @@ import {
   type ToolCall,
   type TracedCognitiveRead,
   type TraceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { systemClock, within } from "../../shared/clock"
 import { tracedCall } from "../trace"
 import type { Evidence, Key } from "./evidence"

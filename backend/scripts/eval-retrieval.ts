@@ -14,7 +14,7 @@ import {
   type PreparedSource,
   ReadStatus,
   type SearchResult,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { CASES, OBSERVATIONS, type Observation, REPLY, RETIRED, type RetrievalCase } from "../evals/retrieval/fixture"
 import { loadInputs } from "../evals/scenario"
 import { compose } from "../src/composition"

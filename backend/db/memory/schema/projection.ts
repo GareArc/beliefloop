@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import { bigint, boolean, customType, foreignKey, index, pgTable, primaryKey, uniqueIndex } from "drizzle-orm/pg-core"
-import type { BeliefRef, BeliefState, VectorSpace } from "../../../../contracts"
-import { exactText, jsonb } from "../columns"
+import type { BeliefRef, BeliefState, VectorSpace } from "@beliefloop/contracts"
+import { exactText, jsonb } from "../../columns"
 
 // A plain float array, cast to pgvector's type when a search compares it. Generations of different spaces and dimensions
 // share the table, and the table does not depend on the extension, which a readiness probe may find missing. Exact

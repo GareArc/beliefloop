@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { cp, mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
+import { resolve } from "node:path"
 
 // The folder `openapi/` on its own, as a package in the project of somebody else. Nothing of this repository is there.
-const root = `${import.meta.dir}/../..`
+const root = `${import.meta.dir}/../../..`
 let project: string
 beforeAll(async () => {
   project = await mkdtemp(`${tmpdir()}/consumer-`)
@@ -26,7 +27,7 @@ test("it depends on nothing, and nothing in it names this machine", async () => 
     const text = await Bun.file(`${project}/node_modules/@beliefloop/api/${file}`).text()
     const imported = [...text.matchAll(/\bfrom ["']([^"']+)["']/g)].map(([, from]) => from!)
     expect(imported.filter(from => !from.startsWith(".")), file).toEqual([])
-    expect(text, file).not.toContain(process.cwd())
+    expect(text, file).not.toContain(resolve(root))
   }
   // The contract leaves nothing open, so neither may its types. What a comment says does not count.
   const types = (await Bun.file(`${root}/openapi/sdk/types.gen.ts`).text()).replace(/\/\*[\s\S]*?\*\/|'[^'\n]*'/g, "")
@@ -36,7 +37,7 @@ test("it depends on nothing, and nothing in it names this machine", async () => 
 
 test.each([["bundler", "ESNext"], ["nodenext", "NodeNext"]])("its types compile there and refuse a wrong call (%s)", (moduleResolution, module) => {
   const options = ["--strict", "--noUncheckedIndexedAccess", "--noEmit", "--target", "esnext", "--lib", "esnext,dom,dom.iterable", "--types", "", "--moduleResolution", moduleResolution, "--module", module]
-  expect(run([`${root}/node_modules/.bin/tsc`, ...options, "index.ts"])).toEqual({ exitCode: 0, output: "" })
+  expect(run([`${root}/backend/node_modules/.bin/tsc`, ...options, "index.ts"])).toEqual({ exitCode: 0, output: "" })
 })
 
 test("its functions run there, with the address, the headers and the `fetch` of the caller", () => {

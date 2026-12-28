@@ -1,7 +1,7 @@
 // SCRIPT. A deterministic stand-in for the model of the offline evaluation. It reads the expectations of a case and
 // answers with them from the records that it was really shown, so a score says nothing about a model. A record that the
 // code did not find, open or show cannot be cited, and that is what the offline evaluation makes visible.
-import type { ModelGateway, ModelMessage } from "../contracts"
+import type { ModelGateway, ModelMessage } from "@beliefloop/contracts"
 import type { Case, Expectation } from "../evals/skeptic/evaluation"
 import { ScriptedModel } from "../tests/doubles/model"
 import { ask, recordsIn, seedAnswer } from "../tests/investigation-harness"

@@ -2,7 +2,7 @@
 // GitHub and the sign-in.
 import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, MutationStatus, MutationType } from "../../contracts"
+import { ActorKind, MutationStatus, MutationType } from "@beliefloop/contracts"
 import { AccessRefused, AccessStatus, RateLimited } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"
 import { FakeGitHub, fromScenario } from "../github"

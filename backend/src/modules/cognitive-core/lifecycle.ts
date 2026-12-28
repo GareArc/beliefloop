@@ -22,7 +22,7 @@ import {
   ReadStatus,
   refOf,
   SourceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { BeliefStore, CommitLog, SourceStore, UnitOfWork, WriteTransaction } from "./ports"
 import { receive, type ReceivedCapture, type ReceivedRequest } from "./request"
 import { locate } from "./source-lines"

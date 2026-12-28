@@ -2,7 +2,7 @@
 // SIMULATED local server, and so are the model and the sign-in.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { GITHUB_ANSWER_MEANINGS, SYNC_HISTORY, type SyncAttempt } from "../../contracts/http"
+import { GITHUB_ANSWER_MEANINGS, SYNC_HISTORY, type SyncAttempt } from "@beliefloop/contracts/http"
 import { DEFAULT_SOURCES_POLICY } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"
 import { extracted } from "../ingestion-harness"

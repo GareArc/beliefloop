@@ -1,4 +1,4 @@
-import type { Id } from "../../../contracts"
+import type { Id } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import { type Audit, AuditAction, type AuditActor, type AuditEntry, AuditTarget } from "../audit"
 import { type Account, type AccountChange, type AccountsInTurn, domainOf, type MemberPolicy, type MemberStore, nameOf, type ProfileChange, type VerifiedIdentity } from "./ports"

@@ -1,7 +1,7 @@
 import { bigint, index, pgTable } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import type { AuditAction, AuditActor, AuditDetails, AuditOutcome, AuditTarget } from "../../../modules/audit"
-import { exactText, instant, jsonb } from "../columns"
+import type { Id } from "@beliefloop/contracts"
+import type { AuditAction, AuditActor, AuditDetails, AuditOutcome, AuditTarget } from "../../../src/modules/audit"
+import { exactText, instant, jsonb } from "../../columns"
 
 // Who did what to the administration of this workspace, and who signed in, where no other record says it. A change of the
 // settings stands in `settings_changes` and nowhere else. No column holds a request, a secret, an address or a message of

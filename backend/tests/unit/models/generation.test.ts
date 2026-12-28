@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "../../../contracts"
+import { ActorKind, type ExecutionContext, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { normalizeUsage } from "../../../src/infrastructure/models/usage"
 import { ModelConfigurationError } from "../../../src/shared/model-configuration"
 import { ScriptedModel } from "../../doubles/model"

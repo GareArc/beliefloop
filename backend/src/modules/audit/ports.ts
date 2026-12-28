@@ -1,4 +1,4 @@
-import type { Id, Timestamp, ValueOf } from "../../../contracts"
+import type { Id, Timestamp, ValueOf } from "@beliefloop/contracts"
 
 // What an Admin, an operator or a sign-in did, by name. Never rename one: it stands in the records. A change of the
 // settings has no name here, because `settings_changes` records it.

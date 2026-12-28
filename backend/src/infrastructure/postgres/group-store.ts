@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm"
 import type { GroupStore, GroupWithMembers } from "../../modules/members"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
-import { groupMembers, groups, members } from "./schema/members"
+import { groupMembers, groups, members } from "../../../db/core/schema/members"
 
 const NAME_UNIQUE = "groups_key_unique"
 

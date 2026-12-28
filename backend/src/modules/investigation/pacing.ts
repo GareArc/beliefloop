@@ -1,4 +1,4 @@
-import type { ExecutionContext, ModelUsage } from "../../../contracts"
+import type { ExecutionContext, ModelUsage } from "@beliefloop/contracts"
 
 // Why exploration ended before the model ended it.
 export type Limit = "calls" | "tokens" | "time" | "context" | "stalled"

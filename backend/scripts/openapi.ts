@@ -1,9 +1,9 @@
 import { z } from "zod"
 import { createDocument, type ZodOpenApiOperationObject, type ZodOpenApiPathsObject } from "zod-openapi"
-import * as core from "../contracts"
-import * as http from "../contracts/http"
-import type { ApiOperations, Exchange, Operation } from "../contracts/http"
-import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../contracts/http/examples"
+import * as core from "@beliefloop/contracts"
+import * as http from "@beliefloop/contracts/http"
+import type { ApiOperations, Exchange, Operation } from "@beliefloop/contracts/http"
+import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 // The groups of operations, in the order of the documents.
 export const API_GROUPS = {

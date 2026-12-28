@@ -2,7 +2,7 @@
 // capture it cites: what the bytes show, in the scope they cover, and nothing inferred across captures. No draft, query
 // or label comes from expectations.json. The relevance labels are this evaluation's own judgment, used only to score
 // what search returned. The implementation never sees them.
-import type { BeliefDraft } from "../../contracts"
+import type { BeliefDraft } from "@beliefloop/contracts"
 
 export type Observation = Omit<BeliefDraft, "basis" | "kind"> & { locator?: string; reason: string }
 

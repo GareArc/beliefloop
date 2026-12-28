@@ -6,7 +6,7 @@ import {
   OperationError,
   OperationErrorCode,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceRecorder } from "../../src/modules/trace"

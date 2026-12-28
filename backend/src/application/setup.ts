@@ -1,4 +1,4 @@
-import type { Id, Timestamp } from "../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -11,7 +11,7 @@ import {
   type SETUP_OPERATIONS,
   SetupStepId,
   type WorkspaceSetup,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { ModelReadiness } from "../modules/models"
 import type { People } from "./people"
 import { ACTIONS, type BeliefFacts, countsOf, type IntakeFacts, modelAction, modelOf, type OperationalRecords, type ProcessFacts, repositoryFacts, type RepositoryFacts, type WorkFacts } from "./status"

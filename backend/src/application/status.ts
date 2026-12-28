@@ -1,4 +1,4 @@
-import type { OperationErrorCode, Timestamp } from "../../contracts"
+import type { OperationErrorCode, Timestamp } from "@beliefloop/contracts"
 import {
   capabilitiesOf,
   type CAPABILITY_OPERATIONS,
@@ -9,7 +9,7 @@ import {
   type StatusReason,
   type SystemStatus,
   type WorkCounts,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { ModelReadiness, ModelRole } from "../modules/models"
 import { AccessStatus } from "../modules/sources"
 import type { BackgroundWork } from "../shared/config"

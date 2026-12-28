@@ -1,4 +1,4 @@
-import { parseLocator, type PreparedSource, type SourceRef } from "../../../contracts"
+import { parseLocator, type PreparedSource, type SourceRef } from "@beliefloop/contracts"
 
 const TEXT = "text/"
 const LINE_FEED = 10

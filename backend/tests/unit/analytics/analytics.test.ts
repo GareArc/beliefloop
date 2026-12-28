@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { OperationError, OperationErrorCode } from "../../../contracts"
-import { ANALYTICS_OPERATIONS } from "../../../contracts/http"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ANALYTICS_OPERATIONS } from "@beliefloop/contracts/http"
 import { type AnalyticsRecords, createAnalyticsHandlers } from "../../../src/application/analytics"
 
 const NOW = "2026-12-20T12:00:00.000Z"

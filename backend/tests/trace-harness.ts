@@ -1,4 +1,4 @@
-import { TraceEventName } from "../contracts"
+import { TraceEventName } from "@beliefloop/contracts"
 import { createTraceReader, createTraceRecorder, observationsIn, toJson, tracedCall, traceReads, type TraceStore } from "../src/modules/trace"
 import type { JudgmentSearchHarness, ReaderHarness } from "./conformance/trace"
 import { simulatedFacts } from "./doubles/canonical-facts"

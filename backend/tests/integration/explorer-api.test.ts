@@ -3,8 +3,8 @@
 // conclusion.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { type SQL, sql } from "drizzle-orm"
-import { ActorKind, type Basis, type BeliefRef, beliefKey, type Mutation } from "../../contracts"
-import { type ApiOperations, type BeliefImpact, type EvidenceGraph, type FindingSummary, findGraphProblem, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { ActorKind, type Basis, type BeliefRef, beliefKey, type Mutation } from "@beliefloop/contracts"
+import { type ApiOperations, type BeliefImpact, type EvidenceGraph, type FindingSummary, findGraphProblem, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"

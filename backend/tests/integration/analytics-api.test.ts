@@ -2,8 +2,8 @@
 // at chosen moments, the sign-in, the model and GitHub. Every expected number is counted here from the plain list of what
 // was written: days are named by the calendar of the platform and compared as text, and never by an edge of a bucket.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type Judgment, type TraceRef } from "../../contracts"
-import { ANALYTICS_OPERATIONS, type ApiOperations, type ModelUsageReport, type OperationResult, type TrendInterval, type UsageTotals } from "../../contracts/http"
+import { ActorKind, type Judgment, type TraceRef } from "@beliefloop/contracts"
+import { ANALYTICS_OPERATIONS, type ApiOperations, type ModelUsageReport, type OperationResult, type TrendInterval, type UsageTotals } from "@beliefloop/contracts/http"
 import { createAnalyticsRecords } from "../../src/infrastructure/postgres/analytics-records"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { ControlledClock } from "../clock"

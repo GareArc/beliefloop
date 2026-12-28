@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { SQL } from "bun"
-import { ActorKind, MutationStatus, OperationErrorCode } from "../../contracts"
+import { ActorKind, MutationStatus, OperationErrorCode } from "@beliefloop/contracts"
 import { migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-database"
 import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migrations"

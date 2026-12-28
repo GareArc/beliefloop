@@ -1,4 +1,4 @@
-import { type ApiOperations, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { type ApiOperations, type OperationResult, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { type Application, compose, type CompositionOptions } from "../../src/composition"
 import { ControlledClock } from "../clock"
 import { FakeGitHub } from "../github"

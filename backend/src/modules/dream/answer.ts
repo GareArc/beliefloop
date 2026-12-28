@@ -15,7 +15,7 @@ import {
   type SourceRef,
   Text,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Evidence, Key } from "../investigation"
 
 const Because = { NewVersion: "new_version", Stated: "stated", Contradicted: "contradicted", LostPremise: "lost_premise" } as const

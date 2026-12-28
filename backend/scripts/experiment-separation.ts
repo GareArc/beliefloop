@@ -3,7 +3,7 @@
 // economic allowance of every other arm of this kind and keeps time for its answers by the number of Seeds.
 //
 // Unlike the variants of phase 0.5, everything is charged to the allowance of the group, see experiment-allowance.ts.
-import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunActor, type RunAllowance } from "../contracts"
+import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunActor, type RunAllowance } from "@beliefloop/contracts"
 import { BUDGETS, type BudgetName, createGroupAllowance, type Used } from "./experiment-allowance"
 import { createCompact } from "./experiment-compact"
 import { type Ports, type Phase, seedsAskedFor, type Setting, sendAs, type Variant, VARIANTS } from "./experiment-variants"

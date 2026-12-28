@@ -1,5 +1,5 @@
-import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type TicketRecord } from "../../../contracts"
-import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance, ShortenedList } from "../../../contracts/http"
+import { AdmissionStatus, beliefKey, type Id, ReadStatus, refOf, resolutionSignal, type SourceRef, type TicketRecord } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type EXPLORER_OPERATIONS, type HandlerInput, type Handlers, IntakeState, NOT_SHOWN, type Provenance, ShortenedList } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { humanTaskIdOf, operationNamedBy, sourceIdOf } from "../../modules/ingestion"
 import type { CitedEvidence, Interaction } from "../../modules/interaction"

@@ -1,6 +1,6 @@
 import { foreignKey, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import { exactText, instant } from "../columns"
+import type { Id } from "@beliefloop/contracts"
+import { exactText, instant } from "../../columns"
 
 // The topic catalog. `key` is the normalized name, so equal names are one row. Which Tickets carry a Tag stands in the
 // Tickets, and whether it is active is counted from them. No row is updated.

@@ -1,4 +1,4 @@
-import { BeliefKind, Classification, type Id, OperationError, OperationErrorCode, ReviewDelivery, type Timestamp } from "../../../contracts"
+import { BeliefKind, Classification, type Id, OperationError, OperationErrorCode, ReviewDelivery, type Timestamp } from "@beliefloop/contracts"
 import {
   type ANALYTICS_OPERATIONS,
   type AnalyticsCoverage,
@@ -13,7 +13,7 @@ import {
   USAGE_EXCLUDES,
   USAGE_LINES,
   type UsageTotals,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { MeasuredCalls } from "../models"
 import type { People } from "../people"
 import { type Bounds, type Bucket, bucketsOf } from "./periods"

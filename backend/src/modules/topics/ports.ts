@@ -1,4 +1,4 @@
-import type { BeliefRef, Id, Timestamp } from "../../../contracts"
+import type { BeliefRef, Id, Timestamp } from "@beliefloop/contracts"
 
 // One entry of the catalog. `key` is its normalized name and unique. `name` is how it was first written.
 export type Tag = { id: Id; key: string; name: string; description: string; createdAt: Timestamp }

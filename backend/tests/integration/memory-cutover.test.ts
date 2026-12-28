@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type EmbeddingModel, OperationErrorCode, ProjectionStatus } from "../../contracts"
+import { type EmbeddingModel, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { spaceId } from "../../src/modules/memory"
 import { contentsOf } from "./canonical"

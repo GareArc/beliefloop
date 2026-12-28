@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type RunActor, type CapabilityDescriptor, type ExecutionContext, Id, type JsonValue, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunBudget, Text, type TextGateway, type ToolCall } from "../../../contracts"
+import { type RunActor, type CapabilityDescriptor, type ExecutionContext, Id, type JsonValue, type ModelGateway, type ModelMessage, ModelPurpose, OperationError, OperationErrorCode, type RunBudget, Text, type TextGateway, type ToolCall } from "@beliefloop/contracts"
 import { createCitationFilter, withoutCitations } from "./citations"
 import { createEvidence, type Evidence, type EvidencePorts, type Found } from "./evidence"
 import type { Citation, Said } from "./ports"

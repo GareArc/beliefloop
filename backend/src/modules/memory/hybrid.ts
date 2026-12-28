@@ -14,7 +14,7 @@ import {
   ProjectionStatus,
   SEARCH_LIMIT,
   SearchQuery,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { sameSpace } from "./documents"
 import { holds } from "./sync"
 import { type Fused, fuseRanks, inOrder, type Ranked } from "./fusion"

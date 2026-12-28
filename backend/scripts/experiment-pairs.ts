@@ -5,7 +5,7 @@
 //   bun scripts/experiment-pairs.ts join --answers <file> --map <map.json> --out <file>  Writes the judgments by case
 import { parseArgs } from "node:util"
 import { z } from "zod"
-import { TRACE_EVENT_DATA, TraceEventName } from "../contracts"
+import { TRACE_EVENT_DATA, TraceEventName } from "@beliefloop/contracts"
 import { CorpusIndex, loadCorpus, type RunRecord } from "../evals/investigator/evaluation"
 import { LocalLabel, LocalNote, pairsToJudge, wordingOf } from "./experiment-assistance"
 import { recordsIn, type ShownRecord } from "./experiment-variants"

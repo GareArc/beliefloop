@@ -2,8 +2,8 @@
 // PostgreSQL. SIMULATED: GitHub, the encoder, which hashes words, and the answers of the model. So this shows structure,
 // order and recovery, and says nothing about judgment.
 import { afterAll, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type Belief, BeliefState, beliefAsOf } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { ActorKind, type Belief, BeliefState, beliefAsOf } from "@beliefloop/contracts"
+import { API_OPERATIONS, type ApiOperations, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { CONCLUSIONS, DISCUSSION, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { systemClock } from "../../src/shared/clock"

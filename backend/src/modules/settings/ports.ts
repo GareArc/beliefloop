@@ -1,4 +1,4 @@
-import type { Id, JsonValue, Timestamp } from "../../../contracts"
+import type { Id, JsonValue, Timestamp } from "@beliefloop/contracts"
 
 // Who asked for a change: a member with a session, an operator at the command line of the server, or the server itself.
 export type SettingsActor = { kind: "member"; memberId: Id } | { kind: "operator" } | { kind: "server" }

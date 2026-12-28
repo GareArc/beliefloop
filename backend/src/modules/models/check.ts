@@ -1,4 +1,4 @@
-import type { ValueOf } from "../../../contracts"
+import type { ValueOf } from "@beliefloop/contracts"
 
 // What asking an endpoint for its list of models brought back. It costs nothing and runs no model.
 // - listed: the endpoint answered with a list. A provider that shows it to everybody has not looked at the key.

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { readFileSync } from "node:fs"
 import { gunzipSync } from "node:zlib"
-import { Belief, BeliefState, Commit, TRACE_EVENT_DATA, TraceEventName } from "../../contracts"
+import { Belief, BeliefState, Commit, TRACE_EVENT_DATA, TraceEventName } from "@beliefloop/contracts"
 import { presentTables, withoutRevisions } from "../../evals/recordings"
 
 type Tables = Parameters<typeof presentTables>[0]

@@ -18,7 +18,7 @@ import {
   SearchQuery,
   type SearchResult,
   type Watermark,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { type Clock, pause, systemClock } from "../../shared/clock"
 import { fuseRanks, inOrder } from "./fusion"
 import type { DisclosedProjection, SearchProjection } from "./ports"

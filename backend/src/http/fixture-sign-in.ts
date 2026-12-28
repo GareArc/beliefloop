@@ -14,8 +14,8 @@ import {
   SignInError,
   SIGN_IN_ERROR_PARAM,
   type SignInSettings,
-} from "../../contracts/http"
-import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+} from "@beliefloop/contracts/http"
+import { EXAMPLES, EXCHANGE_EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 import type { ApiOptions } from "./api"
 
 type Exchanges = ExchangeHandlers<typeof AUTH_EXCHANGES>

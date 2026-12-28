@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { TraceEvent } from "../../contracts"
+import type { TraceEvent } from "@beliefloop/contracts"
 import { auditUnit, CallOutcome, composeRequest, costOf, lossesOf, Observed, Phase, PriceList, similarity, total, Traversal, type UnitAudit } from "../../scripts/audit-investigation-units"
 import { checkIdentities, DEFAULT_VERSION, type ExpectationScore, Expected, Finding, loadCorpus, loadLabels, loadScenarios, Outcome, pairKeyOf, Rigor, runIdOf, type RunRecord, Trial } from "../../evals/investigator/evaluation"
 

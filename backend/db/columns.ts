@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm"
 import { customType } from "drizzle-orm/pg-core"
-import { isExactText, OperationError, OperationErrorCode } from "../../../contracts"
+import { isExactText, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 
 // PostgreSQL rejects NUL, and the driver silently replaces a lone surrogate. Use this for every text column. Not every
 // stored string has passed a schema that refuses such text.

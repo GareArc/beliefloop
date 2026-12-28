@@ -24,7 +24,7 @@ import {
   OperationErrorCode,
   type TextGateway,
   ToolCall,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { PaidCallGate } from "../../shared/paid-calls"
 import {
   type CallSlots,

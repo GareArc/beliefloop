@@ -2,7 +2,7 @@
 // proposal to the final disposition, and what the instructions say. Whether a model finds two things comparable and a
 // difference material is for `bun run eval:skeptic`.
 import { beforeEach, describe, expect, test } from "bun:test"
-import { type BeliefRef, evidenceOf, type ModelMessage } from "../../../contracts"
+import { type BeliefRef, evidenceOf, type ModelMessage } from "@beliefloop/contracts"
 import { REVIEW } from "../../../src/modules/investigation"
 import { admitLines, answering, answers, ask, calling, inference, investigationHarness, keyOf, plan, seedAnswer } from "../../investigation-harness"
 

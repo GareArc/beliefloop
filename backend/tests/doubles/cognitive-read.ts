@@ -20,7 +20,7 @@ import {
   type SearchResult,
   type SourceRef,
   type Watermark,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 const PROJECTION = "simulated-term-overlap"
 const POLL_MS = 1

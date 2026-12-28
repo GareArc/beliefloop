@@ -1,4 +1,4 @@
-import { type Belief, beliefKey, type BeliefRef, BeliefState, type CallScope, type CanonicalReader, type CognitiveRead, isAnswered, OperationError, OperationErrorCode, type ReadOutcome, ReadStatus, type SourceRef, type TicketRecord } from "../../../contracts"
+import { type Belief, beliefKey, type BeliefRef, BeliefState, type CallScope, type CanonicalReader, type CognitiveRead, isAnswered, OperationError, OperationErrorCode, type ReadOutcome, ReadStatus, type SourceRef, type TicketRecord } from "@beliefloop/contracts"
 import type { Citation, CitedRecord, PublishedTickets } from "./ports"
 
 export type EvidencePorts = { read: Pick<CognitiveRead, "search"> & CanonicalReader; tickets: PublishedTickets }

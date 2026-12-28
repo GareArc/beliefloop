@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, type ApiOperations, Destination, destinationOf, EntityKey, EntityKind, entityKey, EntityLink, type EntityRef, toLink } from "../../contracts/http"
-import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, type ApiOperations, Destination, destinationOf, EntityKey, EntityKind, entityKey, EntityLink, type EntityRef, toLink } from "@beliefloop/contracts/http"
+import { EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 const REFS: Record<EntityKind, EntityRef> = {
   ticket: { kind: "ticket", ticketId: "ticket-1" },

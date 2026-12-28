@@ -3,8 +3,8 @@
 // encoder and the answers of the model, which the functions below write. The later answer first names the asserted rule
 // only for the comparison, as a real one did, so the question has it only through the repair.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type BeliefRef, beliefKey, type EmbeddingModel, evidenceOf, type Judgment, type ModelMessage, ReadStatus, type Ticket } from "../../contracts"
-import type { JudgmentDetail, TicketTrace } from "../../contracts/http"
+import { ActorKind, type BeliefRef, beliefKey, type EmbeddingModel, evidenceOf, type Judgment, type ModelMessage, ReadStatus, type Ticket } from "@beliefloop/contracts"
+import type { JudgmentDetail, TicketTrace } from "@beliefloop/contracts/http"
 import { CONCLUSIONS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { systemClock } from "../../src/shared/clock"

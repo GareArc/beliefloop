@@ -1,6 +1,6 @@
 import type { SQL } from "bun"
 import { type BunSQLDatabase, drizzle } from "drizzle-orm/bun-sql"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { DatabaseError, driverCall, translateDatabaseError } from "./errors"
 
 const COMMITTED = "COMMIT"

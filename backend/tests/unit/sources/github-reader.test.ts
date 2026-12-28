@@ -1,6 +1,6 @@
 // The reader is real. GitHub is a SIMULATED local server.
 import { afterAll, beforeEach, expect, test } from "bun:test"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { createGitHubReader } from "../../../src/infrastructure/github/reader"
 import { AccessRefused, AccessStatus, RateLimited, TokenRefused } from "../../../src/modules/sources"
 

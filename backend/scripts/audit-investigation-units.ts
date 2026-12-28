@@ -3,7 +3,7 @@
 // Token counts are what the vendor reported. A share of a request is measured in characters, and tokens that are derived from
 // it are estimates. Costs are list prices applied to reported tokens, never a bill.
 import { z } from "zod"
-import { OperationErrorCode, type TraceEvent } from "../contracts"
+import { OperationErrorCode, type TraceEvent } from "@beliefloop/contracts"
 import { type Association, callsOf, type Evidence, Expected, type Expectation, type ExpectationScore, Finding, Outcome, type RecordedCall, Trial } from "../evals/investigator/evaluation"
 
 // ---- Model calls

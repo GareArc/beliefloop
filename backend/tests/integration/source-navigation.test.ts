@@ -1,7 +1,7 @@
 // From a pull request or a document to the Beliefs that cite it and back, and the comparison of two versions, over HTTP on
 // the composed application and PostgreSQL. SIMULATED: the model, GitHub and the sign-in.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, MutationStatus } from "../../contracts"
+import { ActorKind, MutationStatus } from "@beliefloop/contracts"
 import { FakeGitHub, fromScenario } from "../github"
 import { extracted } from "../ingestion-harness"
 import { SIMULATED_KEY } from "../simulated-services"

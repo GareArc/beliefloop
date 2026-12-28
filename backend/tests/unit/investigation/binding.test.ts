@@ -1,7 +1,7 @@
 // SIMULATED model: the tests write its answers. They check that what a question depends on is bound to this very question,
 // with the exact Belief and the read behind it, and what happens to an answer that leaves it out.
 import { beforeEach, describe, expect, test } from "bun:test"
-import { ActorKind, type BeliefRef, evidenceOf, type ModelMessage, MutationStatus, MutationType } from "../../../contracts"
+import { ActorKind, type BeliefRef, evidenceOf, type ModelMessage, MutationStatus, MutationType } from "@beliefloop/contracts"
 import { OUTCOME } from "../../../src/modules/investigation"
 import { Answer } from "../../../src/modules/investigation/answer"
 import { as } from "../../contract/examples"

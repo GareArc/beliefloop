@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type Investigator, type JudgmentOutput, type SeedResult, TraceEventName } from "../../contracts"
+import { type Investigator, type JudgmentOutput, type SeedResult, TraceEventName } from "@beliefloop/contracts"
 import { CorpusIndex, type Isolation, loadCorpus } from "../../evals/investigator/evaluation"
 import { configOf, investigateUnits, type UnitsOptions } from "../../scripts/eval-investigator-units"
 import { commitCorpus, type Corpus, indexCorpus, reduceCorpus } from "../../scripts/joint-corpus"

@@ -14,7 +14,7 @@ import {
   TraceEventName,
   type TraceRef,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { dataOf } from "./links"
 
 // How far one record came in a run. A search returned it, a read opened it, or the Basis of an output cites it.

@@ -2,8 +2,8 @@
 // GitHub is a SIMULATED FakeGitHub and the model a SIMULATED ScriptedModel, so nothing here proves extraction quality.
 import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, type BeliefRef, MutationStatus, OperationError, OperationErrorCode } from "../../contracts"
-import { SYNC_HISTORY, ActivityEvent, HttpMethod, INTAKE_OPERATIONS, type OperationInput, type OperationResult, type RepositoryView, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { ActorKind, type BeliefRef, MutationStatus, OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { SYNC_HISTORY, ActivityEvent, HttpMethod, INTAKE_OPERATIONS, type OperationInput, type OperationResult, type RepositoryView, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { DOCUMENTS } from "../../evals/development/scenario"
 import { createIntakeActivity, createIntakeService } from "../../src/application/intake"
 import { compose } from "../../src/composition"

@@ -4,7 +4,7 @@
 //
 // It is a soft admission budget: it refuses the next call once it is used up and never stops one that has started. So a group can
 // use more than its allowance, and equal allowances are no equal ceilings on what is spent.
-import type { ModelUsage, RunAllowance } from "../contracts"
+import type { ModelUsage, RunAllowance } from "@beliefloop/contracts"
 
 export const Counting = { Raw: "raw", Adjusted: "adjusted", Price: "price" } as const
 export type Counting = (typeof Counting)[keyof typeof Counting]

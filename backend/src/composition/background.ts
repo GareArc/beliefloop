@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode, ProjectionStatus } from "../../contracts"
+import { OperationError, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
 import type { Health } from "../application/runtime"
 import type { MemoryStorage } from "../infrastructure/postgres/memory-database"
 import type { Interaction } from "../modules/interaction"

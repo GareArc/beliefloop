@@ -1,5 +1,5 @@
-import { AUTH_EXCHANGES, type MemberRole, type Principal } from "../contracts/http"
-import { MEMBERS } from "../contracts/http/member-examples"
+import { AUTH_EXCHANGES, type MemberRole, type Principal } from "@beliefloop/contracts/http"
+import { MEMBERS } from "@beliefloop/contracts/http/examples"
 import { simulatedIdentity } from "../src/application/identity"
 import { type People, presetPeople } from "../src/application/people"
 import type { ApiOptions } from "../src/http/api"

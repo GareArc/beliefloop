@@ -1,11 +1,11 @@
 import { and, desc, eq, gte, inArray, lt, or, type SQL, sql } from "drizzle-orm"
-import type { Timestamp } from "../../../contracts"
+import type { Timestamp } from "@beliefloop/contracts"
 import type { AnyAction, AuditEvent, AuditOutcome, AuditQuery, AuditReader, AuditRecord, AuditStore } from "../../modules/audit"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { auditEvents } from "./schema/audit"
-import { settingsChanges } from "./schema/settings"
-import { workspaceSetups } from "./schema/workspace"
+import { auditEvents } from "../../../db/core/schema/audit"
+import { settingsChanges } from "../../../db/core/schema/settings"
+import { workspaceSetups } from "../../../db/core/schema/workspace"
 import type { Queries } from "./transaction"
 
 const targetOf = (target: AuditRecord["target"]) => ({ targetKind: target?.kind ?? null, targetId: target?.id ?? null })

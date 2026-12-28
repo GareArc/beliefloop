@@ -1,5 +1,5 @@
 import type { SQL } from "bun"
-import { OperationErrorCode } from "../../../contracts"
+import { OperationErrorCode } from "@beliefloop/contracts"
 import { DatabaseError } from "./errors"
 
 export const CLOSE_TIMEOUT_SECONDS = 5

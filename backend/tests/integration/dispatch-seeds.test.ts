@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, beliefKey, type BeliefRef, type Investigator, OperationError, OperationErrorCode, ReadStatus, SeedStatus } from "../../contracts"
+import { ActorKind, beliefKey, type BeliefRef, type Investigator, OperationError, OperationErrorCode, ReadStatus, SeedStatus } from "@beliefloop/contracts"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { readFeed, SeedOrigin } from "../../src/runtime/batches"
 import { admitEvidence, commitInternally, retire } from "../simulated-services"

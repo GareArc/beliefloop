@@ -20,7 +20,7 @@ import {
   type RunBudget,
   ReadStatus,
   type TraceEvent,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { type Capture, type Case, type CaseRun, type Finding, Proposer } from "../evals/skeptic/evaluation"
 import { createCandidateReviewer, createInvestigator, createSkeptic, REVIEW } from "../src/modules/investigation"
 import { createTraceReader, traceReads } from "../src/modules/trace"

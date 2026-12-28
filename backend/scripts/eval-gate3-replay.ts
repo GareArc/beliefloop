@@ -1,7 +1,7 @@
 // Reads the states of a repetition again with every model disabled, and compares what it finds with the records and with
 // the original input files. The databases must still exist.
 import { createHash } from "node:crypto"
-import { type Belief, beliefKey, type EmbeddingModel, JudgmentRecord, OperationError, OperationErrorCode, parseLocator, ReadStatus, refOf, TraceEventName } from "../contracts"
+import { type Belief, beliefKey, type EmbeddingModel, JudgmentRecord, OperationError, OperationErrorCode, parseLocator, ReadStatus, refOf, TraceEventName } from "@beliefloop/contracts"
 import type { ScenarioInputs } from "../evals/scenario"
 import { compose, type Settings } from "../src/composition"
 import { evidenceBehind, fingerprintOf, type StateRecord, urlsOf } from "./eval-gate3-run"

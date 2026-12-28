@@ -1,4 +1,4 @@
-import type { Timestamp } from "../../contracts"
+import type { Timestamp } from "@beliefloop/contracts"
 
 // How the records of several owners come together in one list. Each owner finds its own records and returns the first ones
 // in the order below. Whoever asked merges them, so the order has to be the same everywhere, in SQL too.

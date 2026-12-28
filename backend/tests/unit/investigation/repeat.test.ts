@@ -1,7 +1,7 @@
 // The comparison with open Tickets on the real questions and Tickets of the two runs of evals/duplicates. The answers
 // were recorded from the real model with the present guidance, so this checks what code makes of them, not the model.
 import { describe, expect, test } from "bun:test"
-import type { Ticket } from "../../../contracts"
+import type { Ticket } from "@beliefloop/contracts"
 import recorded from "../../../evals/duplicates/comparisons.json"
 import readings from "../../../evals/duplicates/readings-pr80.json"
 import first from "../../../evals/duplicates/runs/pr80-1.json"

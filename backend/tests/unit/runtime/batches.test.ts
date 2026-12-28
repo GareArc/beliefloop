@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, type Belief, beliefKey, type CommitFeedEntry, MutationType, refOf } from "../../../contracts"
+import { ActorKind, type Belief, beliefKey, type CommitFeedEntry, MutationType, refOf } from "@beliefloop/contracts"
 import { explorationTasks, type InvestigatingRole, partition, periodOf, readFeed, SeedOrigin, selectBatch, type WaitingSeed } from "../../../src/runtime/batches"
 import { as, belief, retired } from "../../contract/examples"
 

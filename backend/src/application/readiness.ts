@@ -1,4 +1,4 @@
-import { type Handlers, MemberRole, type NextAction, type NextActionCode, OperationalState, type Principal, type Readiness, type ReadinessAction, type ReadinessBlocker, type SETUP_OPERATIONS, SetupStepState, type SystemStatus, type WorkspaceSetup } from "../../contracts/http"
+import { type Handlers, MemberRole, type NextAction, type NextActionCode, OperationalState, type Principal, type Readiness, type ReadinessAction, type ReadinessBlocker, type SETUP_OPERATIONS, SetupStepState, type SystemStatus, type WorkspaceSetup } from "@beliefloop/contracts/http"
 import type { ModelReadiness } from "../modules/models"
 import type { createSetupService } from "./setup"
 import { ACTIONS, modelAction } from "./status"

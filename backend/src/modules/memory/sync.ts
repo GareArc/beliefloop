@@ -8,7 +8,7 @@ import {
   OperationError,
   OperationErrorCode,
   type Watermark,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { sameSpace, spaceId, toIndexed } from "./documents"
 import type { IndexChanges, IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
 

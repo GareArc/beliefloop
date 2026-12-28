@@ -2,8 +2,8 @@
 // PostgreSQL. SIMULATED: GitHub, the answers of the model, which this file writes, and the judgments of a person.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, type BeliefRef, beliefKey } from "../../contracts"
-import { type ApiOperations, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { ActorKind, type BeliefRef, beliefKey } from "@beliefloop/contracts"
+import { type ApiOperations, NOT_SHOWN, type OperationResult, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS, RULE_UPDATE } from "../../evals/development/scenario"
 import { type Application, compose } from "../../src/composition"
 import { type Clock, systemClock } from "../../src/shared/clock"

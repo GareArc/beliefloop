@@ -8,7 +8,7 @@ import {
   SeedStatus,
   TraceEventName,
   type TraceRecorder,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { createTraceRecorder } from "../../../src/modules/trace"
 import { createRunner } from "../../../src/runtime/runner"
 import { ControlledClock } from "../../clock"

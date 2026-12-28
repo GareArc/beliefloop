@@ -2,7 +2,7 @@ import { and, count, desc, eq } from "drizzle-orm"
 import type { SettingsRecord, SettingsStore, SettingsWrite } from "../../modules/settings"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { settings, settingsChanges } from "./schema/settings"
+import { settings, settingsChanges } from "../../../db/core/schema/settings"
 import type { Queries } from "./transaction"
 
 const add = (queries: Queries, record: SettingsRecord) => queries.insert(settingsChanges).values(record)

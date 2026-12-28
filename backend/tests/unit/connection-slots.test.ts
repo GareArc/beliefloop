@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, jest, spyOn, test } from "bun:test"
 import type { SQL } from "bun"
-import { OperationErrorCode } from "../../contracts"
+import { OperationErrorCode } from "@beliefloop/contracts"
 import { createConnectionSlots } from "../../src/infrastructure/postgres/connection-slots"
 
 // SIMULATED driver and clock, so that every step happens at a chosen moment.

@@ -14,7 +14,7 @@ import {
   ReadStatus,
   Text,
   type TraceEvent,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { DEFAULT_SETTINGS } from "../src/composition"
 import { createDream, MaintenanceResult, MaintenanceTrigger } from "../src/modules/dream"
 import { eventsOf, runnerOf, type World } from "./eval-world"

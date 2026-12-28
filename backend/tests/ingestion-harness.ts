@@ -1,4 +1,4 @@
-import type { CanonicalReader, Id, LifecycleManager, ModelGateway, TraceEvent } from "../contracts"
+import type { CanonicalReader, Id, LifecycleManager, ModelGateway, TraceEvent } from "@beliefloop/contracts"
 import { createIngestion, type IngestionPorts } from "../src/modules/ingestion"
 import { createTraceRecorder, type TraceStore } from "../src/modules/trace"
 import { createRunner } from "../src/runtime/runner"

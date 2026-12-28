@@ -1,4 +1,4 @@
-import { type CanonicalReader, type CommitFeed, type EmbeddingModel, OperationError, OperationErrorCode } from "../../../contracts"
+import { type CanonicalReader, type CommitFeed, type EmbeddingModel, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import { CLUSTER_CAPABILITY, createClusters } from "./clusters"
 import { createHybridProjection, LEXICAL_CAPABILITY, NEIGHBORS_CAPABILITY, SEMANTIC_CAPABILITY } from "./hybrid"

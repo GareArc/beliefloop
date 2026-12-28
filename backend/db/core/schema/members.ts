@@ -1,7 +1,7 @@
 import { foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import type { MemberRole } from "../../../modules/members"
-import { exactText, instant } from "../columns"
+import type { Id } from "@beliefloop/contracts"
+import type { MemberRole } from "../../../src/modules/members"
+import { exactText, instant } from "../../columns"
 
 // One account per Google identity. `issuer` and `subject` never change. No row is ever deleted, because records name
 // members. Preset members, whom a fixture, a replay or a demonstration uses without a sign-in, have no row.

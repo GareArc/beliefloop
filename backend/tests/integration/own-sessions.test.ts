@@ -2,7 +2,7 @@
 // Google and the people, and older rows of the audit.
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type MemberSession, SESSION_COOKIE } from "../../contracts/http"
+import { type MemberSession, SESSION_COOKIE } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
 import { SESSION_LIFETIME_MS } from "../../src/modules/sessions"
 import { ControlledClock } from "../clock"

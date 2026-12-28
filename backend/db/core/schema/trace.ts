@@ -1,7 +1,7 @@
 import { type SQL, sql } from "drizzle-orm"
 import { foreignKey, index, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { Id, JsonValue, TraceRef } from "../../../../contracts"
-import { exactText, instant, json, jsonb } from "../columns"
+import type { Id, JsonValue, TraceRef } from "@beliefloop/contracts"
+import { exactText, instant, json, jsonb } from "../../columns"
 
 // One attempt of the operation `task_id`. Every append locks this row, so `next_sequence` never repeats.
 export const traceRuns = pgTable(

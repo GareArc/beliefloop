@@ -1,10 +1,10 @@
 // Topic Lifecycle, the Interaction module, Lifecycle and PostgreSQL are real. A person wrote the findings and their topic
 // proposals, so these tests prove binding, promotion, counts and privacy, not which Topics a model would suggest.
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
-import { type Approved, type OutputPosition, OutputType, PublicationStatus, type TopicProposal } from "../../contracts"
+import { type Approved, type OutputPosition, OutputType, PublicationStatus, type TopicProposal } from "@beliefloop/contracts"
 import { createTopicSearch } from "../../src/application/topics"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
-import { tags } from "../../src/infrastructure/postgres/schema/topics"
+import { tags } from "../../db/core/schema/topics"
 import { ControlledClock } from "../clock"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"
 import { conclude, createFinding, emptyEverything, NOTIFIED, ON_THE_BOARD, publishedBy, type SimulatedFinding } from "./interaction-support"

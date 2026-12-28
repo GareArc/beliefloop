@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type Handlers, type NOTIFICATION_OPERATIONS, type SavedFilter, type SavedQuery } from "../../contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type NOTIFICATION_OPERATIONS, type SavedFilter, type SavedQuery } from "@beliefloop/contracts/http"
 import { type FilterResult, FilterStatus, MAX_FILTERS, type Personal } from "../modules/personal"
 
 type PersonalOperations = Pick<typeof NOTIFICATION_OPERATIONS, "getPreferences" | "updatePreferences" | "listSavedFilters" | "createSavedFilter" | "updateSavedFilter" | "deleteSavedFilter">

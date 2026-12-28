@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationError, OperationErrorCode, RunKind, type TextRequest } from "../../../contracts"
+import { ActorKind, OperationError, OperationErrorCode, RunKind, type TextRequest } from "@beliefloop/contracts"
 import { paidCallsPaused } from "../../../src/shared/paid-calls"
 import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
 import { CHARGED, ENVIRONMENT, execution, fakeVendor, models, SECRET, status, USAGE } from "./support"

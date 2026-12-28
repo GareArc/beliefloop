@@ -16,7 +16,7 @@ import {
   SeedStatus,
   Text,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Citation, Evidence, Key } from "./evidence"
 import { TopicChoices, type TopicShelf } from "./topics"
 

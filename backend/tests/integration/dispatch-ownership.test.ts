@@ -1,6 +1,6 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { type SQL, sql } from "drizzle-orm"
-import { ActorKind, type BeliefRef, type Investigator, type JsonValue, OperationErrorCode, type TraceEvent, TraceEventName } from "../../contracts"
+import { ActorKind, type BeliefRef, type Investigator, type JsonValue, OperationErrorCode, type TraceEvent, TraceEventName } from "@beliefloop/contracts"
 import { DEFAULT_SETTINGS } from "../../src/composition"
 import { runsLocally } from "../../src/infrastructure/models"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"

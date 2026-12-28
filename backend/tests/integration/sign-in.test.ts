@@ -2,9 +2,9 @@
 // tests/unit/sign-in.test.ts, and here is what depends on the composition and on stored sessions.
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { eq, like } from "drizzle-orm"
-import { type Session, SESSION_COOKIE } from "../../contracts/http"
+import { type Session, SESSION_COOKIE } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
-import { members as memberRows, memberSessions } from "../../src/infrastructure/postgres/schema/members"
+import { members as memberRows, memberSessions } from "../../db/core/schema/members"
 import { createSessionStore } from "../../src/infrastructure/postgres/session-store"
 import type { Members } from "../../src/modules/members"
 import { SESSION_LIFETIME_MS } from "../../src/modules/sessions"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { ActorKind, OperationErrorCode, type TraceEvent } from "../../contracts"
+import { ActorKind, OperationErrorCode, type TraceEvent } from "@beliefloop/contracts"
 import { breakDownUsage, type UsageLine } from "../../src/modules/trace"
 import { createHistory, modelCalls, recordPlannedRun, tokens } from "../conformance/trace"
 import { traceHarness } from "../trace-harness"

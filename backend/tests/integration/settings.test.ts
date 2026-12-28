@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:tes
 import { z } from "zod"
 import { createPaidCallControl } from "../../src/infrastructure/postgres/paid-call-gate"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
-import { paidCallControl, settings, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
+import { paidCallControl, settings, settingsChanges } from "../../db/core/schema/settings"
 import { createSettingsStore } from "../../src/infrastructure/postgres/settings-store"
 import { createVault } from "../../src/infrastructure/secrets"
 import { createSettings } from "../../src/modules/settings"

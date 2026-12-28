@@ -1,7 +1,7 @@
 // SIMULATED model throughout: these tests check what the Skeptic may record when it looks for conflicts, not how well a
 // model finds them.
 import { beforeEach, describe, expect, test } from "bun:test"
-import { type BeliefRef, evidenceOf, type ModelMessage, OperationErrorCode } from "../../../contracts"
+import { type BeliefRef, evidenceOf, type ModelMessage, OperationErrorCode } from "@beliefloop/contracts"
 import { createSkeptic, OUTCOME } from "../../../src/modules/investigation"
 import { as } from "../../contract/examples"
 import { simulatedExecution } from "../../doubles/execution"

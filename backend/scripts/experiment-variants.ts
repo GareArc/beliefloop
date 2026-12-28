@@ -20,7 +20,7 @@ import {
   type RunActor,
   type RunAllowance,
   type ToolCall,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { aroundSeeds, type LocalNote, linksByCode, pathsOf, renderAssistance, wordingOf } from "./experiment-assistance"
 import { createCompact } from "./experiment-compact"
 import { PLAIN_WRITE, plainAnswer, SHORT_INSTRUCTIONS } from "./experiment-prompts"

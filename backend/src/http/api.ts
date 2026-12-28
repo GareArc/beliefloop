@@ -1,6 +1,6 @@
 import { Hono } from "hono"
 import { parse as parseCookies, serialize } from "hono/utils/cookie"
-import { hasDuplicates, OperationError, OperationErrorCode } from "../../contracts"
+import { hasDuplicates, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import {
   AnswerKind,
   API_ERROR_STATUS,
@@ -30,7 +30,7 @@ import {
   REQUEST_HEADER,
   SIMULATED_MEMBER_HEADER,
   type StreamFailed,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { Log } from "../shared/log"
 import type { RequestScope } from "../shared/request-scope"
 import type { z } from "zod"

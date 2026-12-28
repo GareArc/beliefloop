@@ -3,8 +3,8 @@
 // tests prove what is found, counted, ordered and withheld, not how good the search for meaning is.
 import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type Approved, beliefKey, OutputType, type Ticket, type TopicProposal } from "../../contracts"
-import { type DISCOVERY_OPERATIONS, type DiscoveryHit, type EntityLink, EntityKind, type OperationResult, SearchCoverage } from "../../contracts/http"
+import { type Approved, beliefKey, OutputType, type Ticket, type TopicProposal } from "@beliefloop/contracts"
+import { type DISCOVERY_OPERATIONS, type DiscoveryHit, type EntityLink, EntityKind, type OperationResult, SearchCoverage } from "@beliefloop/contracts/http"
 import { CONCLUSIONS, DISCUSSION, DOCUMENTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { ControlledClock } from "../clock"

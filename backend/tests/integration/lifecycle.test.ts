@@ -12,7 +12,7 @@ import {
   OperationError,
   OperationErrorCode,
   ReadStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase, POOL_SIZE } from "../../src/infrastructure/postgres/database"
 import type { CognitiveCore } from "../conformance/cognitive-core"

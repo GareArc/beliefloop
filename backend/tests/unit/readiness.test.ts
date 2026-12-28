@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { type NextAction, PrerequisiteId, Readiness, ReadinessBlocker, STATUS_REASONS, type StatusReason, type SystemStatus } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { type NextAction, PrerequisiteId, Readiness, ReadinessBlocker, STATUS_REASONS, type StatusReason, type SystemStatus } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { type ReadinessFacts, readinessOf } from "../../src/application/readiness"
 import { ACTIONS, part } from "../../src/application/status"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"

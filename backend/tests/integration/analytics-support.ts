@@ -1,14 +1,14 @@
 // SIMULATED history for the analytics: rows as the owners of each table write them, at chosen moments, with the same facts
 // kept as plain lists. A test counts those lists on its own way and never with the code or the SQL that it checks.
 import { eq } from "drizzle-orm"
-import { ActorKind, type Basis, type BeliefKind, type Classification, type Id, type ReviewDelivery } from "../../contracts"
-import type { AnalyzedRole } from "../../contracts/http"
+import { ActorKind, type Basis, type BeliefKind, type Classification, type Id, type ReviewDelivery } from "@beliefloop/contracts"
+import type { AnalyzedRole } from "@beliefloop/contracts/http"
 import type { Database } from "../../src/infrastructure/postgres/database"
-import { beliefs, commits } from "../../src/infrastructure/postgres/schema/cognition"
-import { intakeDeliveries, intakeDocuments, intakeDocumentVersions, intakePullRequests, intakeRepositories } from "../../src/infrastructure/postgres/schema/intake"
-import { ticketResolutions, tickets } from "../../src/infrastructure/postgres/schema/interaction"
-import { tags } from "../../src/infrastructure/postgres/schema/topics"
-import { traceEvents, traceRuns } from "../../src/infrastructure/postgres/schema/trace"
+import { beliefs, commits } from "../../db/core/schema/cognition"
+import { intakeDeliveries, intakeDocuments, intakeDocumentVersions, intakePullRequests, intakeRepositories } from "../../db/core/schema/intake"
+import { ticketResolutions, tickets } from "../../db/core/schema/interaction"
+import { tags } from "../../db/core/schema/topics"
+import { traceEvents, traceRuns } from "../../db/core/schema/trace"
 
 type Settled = "admitted" | "empty" | "failed"
 export type TicketFact = { published: number; resolved: number | null; topics: Id[]; classification: Classification; delivery: ReviewDelivery }

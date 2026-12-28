@@ -31,7 +31,7 @@ import {
   TraceEventName,
   type TraceReader,
   type TraceRecorder,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../modules/trace"
 import { type Adjustable, present } from "../shared/adjustable"
 import type { Clock } from "../shared/clock"

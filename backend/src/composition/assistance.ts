@@ -1,4 +1,4 @@
-import { RunKind } from "../../contracts"
+import { RunKind } from "@beliefloop/contracts"
 import { createAssistantHandlers } from "../application/assistant"
 import { createAssistantStore } from "../infrastructure/postgres/assistant-store"
 import { FindingOrder, type Interaction } from "../modules/interaction"

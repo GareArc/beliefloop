@@ -1,4 +1,4 @@
-import { type Belief, beliefKey as keyOf, type BeliefRef, refOf, type Retirement, type Source, type SourceRef } from "../../contracts"
+import { type Belief, beliefKey as keyOf, type BeliefRef, refOf, type Retirement, type Source, type SourceRef } from "@beliefloop/contracts"
 import {
   ActivityType,
   ApiError,
@@ -26,8 +26,8 @@ import {
   type SettingsSummary,
   ProcessingState,
   toGraph,
-} from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+} from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { fixtureAudit } from "./fixture-audit"
 import { createFixtureAssistant } from "./fixture-assistant"
 import { createFixtureIntake } from "./fixture-intake"

@@ -6,7 +6,7 @@ import {
   ReadStatus,
   TOPIC_LIMITS,
   type TopicProposal,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { Tag, TaggedTicket, TaggedTickets, TopicStore } from "./ports"
 

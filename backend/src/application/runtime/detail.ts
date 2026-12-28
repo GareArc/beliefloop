@@ -1,4 +1,4 @@
-import { type BeliefRef, type Id, type OperationFailure, type Timestamp } from "../../../contracts"
+import { type BeliefRef, type Id, type OperationFailure, type Timestamp } from "@beliefloop/contracts"
 import {
   type EntityLink,
   EntityKind,
@@ -14,7 +14,7 @@ import {
   type TaskRecovery,
   toLink,
   type WaitingReason,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { ModelReadiness } from "../../modules/models"

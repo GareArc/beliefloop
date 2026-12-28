@@ -14,7 +14,7 @@ import {
   MutationStatus,
   type PreparedSource,
   ReadStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { as, batch, draft, prepared } from "../contract/examples"
 
 // Written out by hand, so that a change to the permission table in the contract has to be made twice.

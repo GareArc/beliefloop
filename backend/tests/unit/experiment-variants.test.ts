@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, ModelPurpose, type ModelUsage, OperationError, OperationErrorCode, type RunActor } from "../../contracts"
+import { type ExecutionContext, type GenerationRequest, type GenerationResult, type Investigator, type ModelGateway, ModelPurpose, type ModelUsage, OperationError, OperationErrorCode, type RunActor } from "@beliefloop/contracts"
 import { damage, linksByCode, LocalLabel, type LocalNote, pairsToJudge, pathsOf, renderAssistance } from "../../scripts/experiment-assistance"
 import { PLAIN_WRITE, plainAnswer, toSeedAnswer } from "../../scripts/experiment-prompts"
 import { rateAt } from "../../scripts/experiment-runs"

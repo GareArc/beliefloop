@@ -1,4 +1,4 @@
-import { type OperationFailure, OperationError, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName, type TraceRecorder } from "../../../contracts"
+import { type OperationFailure, OperationError, OperationErrorCode, TRACE_EVENT_DATA, TraceEventName, type TraceRecorder } from "@beliefloop/contracts"
 
 // The task of an answer. Whoever shows or counts the work of the server knows by it that this is the question of one member.
 export const ASSISTANT_TASK_PREFIX = "assistant/"

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { OperationErrorCode } from "../../../contracts"
+import { OperationErrorCode } from "@beliefloop/contracts"
 import { toSignal } from "../../../src/modules/sources/pull-request"
 import { fromScenario } from "../../github"
 

@@ -1,5 +1,5 @@
-import type { Timestamp } from "../../../contracts"
-import { TrendInterval } from "../../../contracts/http"
+import type { Timestamp } from "@beliefloop/contracts"
+import { TrendInterval } from "@beliefloop/contracts/http"
 
 export type Bounds = { from: Timestamp; to: Timestamp }
 export type Bucket = Bounds & {

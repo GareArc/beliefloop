@@ -1,4 +1,4 @@
-import type { Id, OperationErrorCode, Timestamp } from "../../../contracts"
+import type { Id, OperationErrorCode, Timestamp } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -15,7 +15,7 @@ import {
   type SystemStatus,
   type WaitingReason,
   WorkKind,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { ModelReadiness } from "../../modules/models"
 import { type Repository, StateConflict, type Sources } from "../../modules/sources"
 import type { BackgroundWork } from "../../shared/config"

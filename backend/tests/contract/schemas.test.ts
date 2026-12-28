@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import * as contracts from "../../contracts"
+import * as contracts from "@beliefloop/contracts"
 import { batch, belief, commit, draft, invocation, prepared, retired } from "./examples"
 
 const { MutationType } = contracts

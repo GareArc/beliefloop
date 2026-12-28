@@ -22,7 +22,7 @@ import {
   type RunBudget,
   type TraceEvent,
   TraceEventName,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { createCandidateReviewer, createInvestigator, createSkeptic, type InvestigatorPorts } from "../src/modules/investigation"
 import { as, draft, prepared } from "./contract/examples"
 import { SimulatedCore } from "./doubles/cognitive-core"

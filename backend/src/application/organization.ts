@@ -1,6 +1,6 @@
 import { z } from "zod"
-import type { Id } from "../../contracts"
-import { ApiError, ApiErrorCode, type GroupDetail, type Handlers, type ORGANIZATION_OPERATIONS, SettingsArea, type WorkspaceView } from "../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type GroupDetail, type Handlers, type ORGANIZATION_OPERATIONS, SettingsArea, type WorkspaceView } from "@beliefloop/contracts/http"
 import { type GroupResult, type Groups, GroupStatus, MembershipStatus } from "../modules/members"
 import type { CurrentSettings, Settings, SettingsChangeInput, SettingsService } from "../modules/settings"
 import { matcherOf } from "./matching"

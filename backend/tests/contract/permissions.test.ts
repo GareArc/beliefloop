@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { API_OPERATIONS, HttpMethod, isAllowed, PERMISSIONS } from "../../contracts/http"
+import { API_OPERATIONS, HttpMethod, isAllowed, PERMISSIONS } from "@beliefloop/contracts/http"
 
 // Who may call what, written out. A new operation fails here until somebody has decided about it.
 const DECIDED: Record<string, "member" | "admin"> = {

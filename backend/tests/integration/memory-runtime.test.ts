@@ -6,7 +6,7 @@ import {
   SearchResult,
   SeedStatus,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { traceReads } from "../../src/modules/trace"

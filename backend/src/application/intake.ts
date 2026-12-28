@@ -1,4 +1,4 @@
-import { BeliefState, type Id, OperationError, ReadStatus, refOf, type TicketReader } from "../../contracts"
+import { BeliefState, type Id, OperationError, ReadStatus, refOf, type TicketReader } from "@beliefloop/contracts"
 import {
   type ActivityEvent,
   ActivityType,
@@ -22,7 +22,7 @@ import {
   RepositoryAction,
   type RepositoryView,
   type SecretState,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import { PROVIDER_ACTORS } from "../modules/ingestion"
 import {
   type CollectedPullRequest,

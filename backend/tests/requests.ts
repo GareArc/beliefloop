@@ -1,5 +1,5 @@
-import { API_OPERATIONS, type ApiOperations } from "../contracts/http"
-import { EXAMPLES } from "../contracts/http/examples"
+import { API_OPERATIONS, type ApiOperations } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 // The request of the example of an operation.
 export function requestOf(name: keyof ApiOperations, base = "http://local"): Request {

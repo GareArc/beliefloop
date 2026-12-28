@@ -1,7 +1,7 @@
 import { pgTable, unique } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import type { SavedQuery } from "../../../../contracts/http"
-import { exactText, instant, jsonb } from "../columns"
+import type { Id } from "@beliefloop/contracts"
+import type { SavedQuery } from "@beliefloop/contracts/http"
+import { exactText, instant, jsonb } from "../../columns"
 
 // What a member set for themselves. Both are personal and change nothing that is shared. As in a Ticket, no foreign key,
 // because a preset member can be named.

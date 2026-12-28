@@ -10,7 +10,7 @@ import {
   type ReadOutcome,
   ReadStatus,
   type Source,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 const found = <T>(value: T | undefined): ReadOutcome<T> =>
   value === undefined ? { status: ReadStatus.NotFound } : { status: ReadStatus.Ok, value }

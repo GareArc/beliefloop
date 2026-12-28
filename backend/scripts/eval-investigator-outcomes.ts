@@ -9,7 +9,7 @@
 // without a call, if the key of the profile is not set.
 import { mkdir, readdir } from "node:fs/promises"
 import { parseArgs } from "node:util"
-import { ActorKind, OutputType, SeedStatus } from "../contracts"
+import { ActorKind, OutputType, SeedStatus } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { breakDownUsage } from "../src/modules/trace"
 import { decideOutcome, differenceOf, OutcomeCases, OutcomeExpectations, type OutcomeRun } from "./outcome-case"

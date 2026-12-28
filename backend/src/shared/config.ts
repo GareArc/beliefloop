@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { EmailDomain, type ValueOf } from "../../contracts"
+import { EmailDomain, type ValueOf } from "@beliefloop/contracts"
 
 // How much the server does with a paid model on its own, for development. What a person hands in is read in any case.
 // See docs/paid-work.md.

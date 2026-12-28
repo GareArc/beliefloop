@@ -1,5 +1,5 @@
 import { z } from "zod"
-import type { ModelUsage } from "../../../contracts"
+import type { ModelUsage } from "@beliefloop/contracts"
 
 const Usd = z.number().nonnegative()
 // US dollars for a million tokens, as an Admin entered them. `cachedInput` is null if the provider asks no other price for

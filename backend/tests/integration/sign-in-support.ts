@@ -1,4 +1,4 @@
-import { AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type Session, type SetupProgress, type SetupStatus } from "../../contracts/http"
+import { AUTH_EXCHANGES, type Exchange, type ExchangeResult, HttpMethod, type Session, type SetupProgress, type SetupStatus } from "@beliefloop/contracts/http"
 import { type Application, compose, type CompositionOptions } from "../../src/composition"
 import { loadAuthSettings } from "../../src/shared/config"
 import type { Clock } from "../../src/shared/clock"

@@ -10,7 +10,7 @@ import {
   type RunAllowance,
   SearchResult,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCognitiveInterface, createHybridProjection, createMemory, type ProjectionStore } from "../../src/modules/memory"
 import { draft, prepared } from "../contract/examples"
 import { createTraceRecorder, traceReads } from "../../src/modules/trace"

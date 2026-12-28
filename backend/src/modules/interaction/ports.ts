@@ -14,7 +14,7 @@ import type {
   TicketRecord,
   Timestamp,
   ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // By the time of publication, or the last resolved first and the open ones at the end.

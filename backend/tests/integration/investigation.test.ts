@@ -12,9 +12,9 @@ import {
   OperationError,
   OperationErrorCode,
   type OutputPosition,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { type Application, compose, type CognitiveServices, DEFAULT_SETTINGS, type Platform, type Settings } from "../../src/composition"
-import { candidates } from "../../src/infrastructure/postgres/schema/scheduling"
+import { candidates } from "../../db/core/schema/scheduling"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createInvestigator, OUTCOME } from "../../src/modules/investigation"
 import { ControlledClock } from "../clock"

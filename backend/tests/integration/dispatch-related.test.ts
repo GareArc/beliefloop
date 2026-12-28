@@ -11,7 +11,7 @@ import {
   type Resolution,
   SeedStatus,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { traceReads } from "../../src/modules/trace"
 import { SimulatedRead } from "../doubles/cognitive-read"
 import { approve, type Decide, recheck, RecordingTickets, suppress } from "../doubles/tickets"

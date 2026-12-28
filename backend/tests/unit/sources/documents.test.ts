@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { DOCUMENTS } from "../../../evals/development/scenario"
-import { OperationErrorCode } from "../../../contracts"
+import { OperationErrorCode } from "@beliefloop/contracts"
 import { type DocumentInput, SUPPORTED_DOCUMENTS } from "../../../src/modules/sources"
 import { previewDocument } from "../../../src/modules/sources/documents"
 

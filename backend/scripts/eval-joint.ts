@@ -23,7 +23,7 @@ import {
   OperationErrorCode,
   ProjectionStatus,
   ReadStatus,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { loadInputs } from "../evals/scenario"
 import { type Application, compose } from "../src/composition"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"

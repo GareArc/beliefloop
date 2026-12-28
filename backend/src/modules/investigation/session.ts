@@ -10,7 +10,7 @@ import {
   OperationError,
   OperationErrorCode,
   type TracedCognitiveRead,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { traceReads } from "../trace"
 import { createEvidence, type Key } from "./evidence"
 import { createPacing } from "./pacing"

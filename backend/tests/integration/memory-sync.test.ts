@@ -10,7 +10,7 @@ import {
   OperationErrorCode,
   ProjectionStatus,
   ReadStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createMemory } from "../../src/modules/memory"
 import { draft } from "../contract/examples"

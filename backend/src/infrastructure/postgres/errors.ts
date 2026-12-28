@@ -1,6 +1,6 @@
 import { SQL } from "bun"
 import { DrizzleQueryError } from "drizzle-orm"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 
 // `constraint` is the violated constraint, so that an adapter can tell an expected race from a bad write.
 export class DatabaseError extends OperationError {

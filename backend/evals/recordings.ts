@@ -1,4 +1,4 @@
-import { type Belief, BeliefState, MutationType, type Retirement, TraceEventName } from "../contracts"
+import { type Belief, BeliefState, MutationType, type Retirement, TraceEventName } from "@beliefloop/contracts"
 
 // Reads recordings of an EARLIER FORMAT, and nothing else does. In the recorded files a Belief had numbered revisions: a
 // reference named one, as `{belief_id, revision}` or `<id>@<number>`, and a retirement was a second revision with the same

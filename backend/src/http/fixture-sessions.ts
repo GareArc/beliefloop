@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type Handlers, type MemberSession, type SESSION_OPERATIONS } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type Handlers, type MemberSession, type SESSION_OPERATIONS } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 const OWN_SESSIONS = EXAMPLES.listSessions.response.items
 const OWN_SIGN_INS = EXAMPLES.listSignIns.response.items

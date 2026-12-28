@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode, type Timestamp } from "../../contracts"
+import { OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -10,7 +10,7 @@ import {
   type SecretState,
   type SyncAttempt,
   SyncOutcome,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import { AccessRefused, AccessStatus, COLLECTED_BRANCH, pullRequestDeliveryId, RateLimited, type Repository, type Sources, type SyncRecord, TokenRefused } from "../modules/sources"
 import { shownFailure } from "./failures"
 import { repositoryRefusal } from "./intake-state"

@@ -1,10 +1,10 @@
 import { sql } from "drizzle-orm"
 import { bigint, check, integer, pgTable } from "drizzle-orm/pg-core"
-import type { BeliefRef, Id, OperationFailure } from "../../../../contracts"
-import type { InvestigatingRole } from "../../../runtime/batches"
-import type { ReviewRound } from "../../../runtime/candidates"
-import type { DispatchState } from "../../../runtime/dispatch-store"
-import { exactText, instant, jsonb } from "../columns"
+import type { BeliefRef, Id, OperationFailure } from "@beliefloop/contracts"
+import type { InvestigatingRole } from "../../../src/runtime/batches"
+import type { ReviewRound } from "../../../src/runtime/candidates"
+import type { DispatchState } from "../../../src/runtime/dispatch-store"
+import { exactText, instant, jsonb } from "../../columns"
 
 // One row: the last commit that was read into the schedule. The first migration inserts it.
 export const dispatchCursor = pgTable(

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { API_OPERATIONS, capabilitiesOf, FEATURES, ImplementationStatus, type Operations } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, capabilitiesOf, FEATURES, ImplementationStatus, type Operations } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 const status = EXAMPLES.getStatus.response
 const featureOf = (role: "admin" | "member", id: string, at = status) => capabilitiesOf(at, { role }).features.find(feature => feature.id === id)!

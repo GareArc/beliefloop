@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationError, OperationErrorCode } from "../../../contracts"
+import { ActorKind, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { accepted, either, execution, fakeVendor, models, OUTSIDE_RUN, request, SECRET, slow, status } from "./support"
 
 const vendor = fakeVendor()

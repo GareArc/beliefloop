@@ -1,6 +1,6 @@
-import { OperationError, OperationErrorCode } from "../contracts"
-import { API_OPERATIONS, ApiErrorCode, AUTH_EXCHANGES, type Principal } from "../contracts/http"
-import openApi from "../openapi/openapi.json"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { API_OPERATIONS, ApiErrorCode, AUTH_EXCHANGES, type Principal } from "@beliefloop/contracts/http"
+import openApi from "@beliefloop/api/openapi.json"
 import { defineWorkspace } from "./application/organization"
 import { createAdministration } from "./composition/administration"
 import { createAssistance } from "./composition/assistance"
@@ -34,10 +34,10 @@ export {
   type Settings,
 } from "./composition/options"
 
-// These resolve for src/ and for the bundled dist/, which sit one level below the root.
+// These resolve for src/ and for the bundled dist/, which sit one level below the project.
 const ASSETS: Assets = {
-  migrations: new URL("../drizzle", import.meta.url),
-  memoryMigrations: new URL("../drizzle-memory", import.meta.url),
+  migrations: new URL("../db/core/migrations", import.meta.url),
+  memoryMigrations: new URL("../db/memory/migrations", import.meta.url),
   models: new URL("../models.yaml", import.meta.url),
   workspace: new URL("../workspace.yaml", import.meta.url),
 }

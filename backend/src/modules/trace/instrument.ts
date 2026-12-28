@@ -10,7 +10,7 @@ import {
   type TracedCognitiveRead,
   TraceEventName,
   type TraceRecorder,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 
 // Bytes never enter a trace. The SourceRef recorded beside them is enough to read them again. JSON has no NaN or infinity
 // and would hold null instead, so those are refused.

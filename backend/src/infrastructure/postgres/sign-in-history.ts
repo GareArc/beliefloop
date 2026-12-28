@@ -2,7 +2,7 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm"
 import type { SignInHistory } from "../../application/sessions"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { auditEvents } from "./schema/audit"
+import { auditEvents } from "../../../db/core/schema/audit"
 
 const SIGNED_IN = "session.signed_in"
 

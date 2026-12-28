@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { type Belief, BeliefKind, BeliefState } from "../../contracts"
+import { type Belief, BeliefKind, BeliefState } from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import type { BeliefCatalog } from "../../src/modules/cognitive-core"
 import { belief, prepared, retired } from "../contract/examples"

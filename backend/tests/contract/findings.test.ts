@@ -19,7 +19,7 @@ import {
   ticketContent,
   TraceEventName,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createFindings, type Findings, INTAKES, RESOLUTION } from "./findings"
 import { draft } from "./examples"
 

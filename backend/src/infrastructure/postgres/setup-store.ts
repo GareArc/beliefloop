@@ -2,7 +2,7 @@ import { eq, sql } from "drizzle-orm"
 import type { SetupStore } from "../../application/setup"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { memberOnboardings, workspaceSetups } from "./schema/workspace"
+import { memberOnboardings, workspaceSetups } from "../../../db/core/schema/workspace"
 
 export function createSetupStore({ db }: Pick<Database, "db">): SetupStore {
   const completion: SetupStore["completion"] = async workspaceId => {

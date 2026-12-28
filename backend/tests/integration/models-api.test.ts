@@ -1,13 +1,13 @@
 // The model settings over HTTP on the composed application and PostgreSQL. SIMULATED: two vendors that answer on
 // localhost and count what they are asked, the sign-in and GitHub. Each composed application stands for one process.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "../../contracts"
-import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "../../contracts/http"
+import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "@beliefloop/contracts"
+import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
-import { traceEvents } from "../../src/infrastructure/postgres/schema/trace"
-import { dispatches } from "../../src/infrastructure/postgres/schema/dispatch"
-import { settings, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
+import { traceEvents } from "../../db/core/schema/trace"
+import { dispatches } from "../../db/core/schema/dispatch"
+import { settings, settingsChanges } from "../../db/core/schema/settings"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { type Clock, systemClock } from "../../src/shared/clock"
 import { ControlledClock } from "../clock"

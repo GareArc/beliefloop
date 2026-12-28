@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { type Id, type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { type Id, type JsonValue, OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import type { SecretVault, SettingsAction, SettingsActor, SettingsStore, SettingsWrite, StoredSettings } from "./ports"

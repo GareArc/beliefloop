@@ -1,6 +1,6 @@
 import { z } from "zod"
-import { type Id, OperationError, OperationErrorCode } from "../../contracts"
-import { Access, ApiError, ApiErrorCode, AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, isAllowed, SESSION_COOKIE, SETUP_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "../../contracts/http"
+import { type Id, OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { Access, ApiError, ApiErrorCode, AUTH_EXCHANGES, Authentication, type CookieChange, type ExchangeResult, isAllowed, SESSION_COOKIE, SETUP_COOKIE, SIGN_IN_ERROR_PARAM, SignInError } from "@beliefloop/contracts/http"
 import { type Audit, AuditAction, AuditTarget } from "../modules/audit"
 import { type Members, register, registerAdmin } from "../modules/members"
 import type { Sessions } from "../modules/sessions"

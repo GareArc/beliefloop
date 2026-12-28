@@ -1,5 +1,5 @@
-import type { AssistantEvent, AssistantMessage, Conversation, ConversationSummary } from "../../contracts/http"
-import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import type { AssistantEvent, AssistantMessage, Conversation, ConversationSummary } from "@beliefloop/contracts/http"
+import { SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { compose } from "../../src/composition"
 import { type Clock, systemClock } from "../../src/shared/clock"
 import { FakeGitHub } from "../github"

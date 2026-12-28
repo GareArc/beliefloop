@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { type ExecutionContext, type GenerationRequest, type Investigator, type ModelGateway, ModelPurpose, OperationErrorCode, type RunActor, type RunAllowance, type TraceEvent } from "../../contracts"
+import { type ExecutionContext, type GenerationRequest, type Investigator, type ModelGateway, ModelPurpose, OperationErrorCode, type RunActor, type RunAllowance, type TraceEvent } from "@beliefloop/contracts"
 import { auditUnit, CallOutcome, Phase, type Price } from "../../scripts/audit-investigation-units"
 import { byPhase, failuresIn, NO_FAILURE, overspend, pathOf, PHASES, REFUSED, spentOn } from "../../scripts/experiment-accounting"
 import { separate, separationOf } from "../../scripts/experiment-separation"

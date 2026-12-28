@@ -8,7 +8,7 @@ import {
   OperationError,
   OperationErrorCode,
   type RecordedJudgment,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../modules/trace"
 import type { Clock } from "../shared/clock"
 import { candidatesOf, type CandidateStore } from "./candidates"

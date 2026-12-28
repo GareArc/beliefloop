@@ -19,8 +19,8 @@ import {
   TraceEventName,
   type TraceRef,
   type TraceResolution,
-} from "../../contracts"
-import { traceEvents } from "../../src/infrastructure/postgres/schema/trace"
+} from "@beliefloop/contracts"
+import { traceEvents } from "../../db/core/schema/trace"
 import { humanTaskIdOf } from "../../src/modules/ingestion"
 import { breakDownUsage, evidenceUses } from "../../src/modules/trace"
 import { as, draft, prepared } from "../contract/examples"

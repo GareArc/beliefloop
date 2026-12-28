@@ -1,7 +1,7 @@
 import * as oidc from "openid-client"
 import { z } from "zod"
 import { type GoogleClient, type IdentityProvider, IdentityProviderError, ProviderProblem } from "../../modules/sign-in"
-import { isExactText } from "../../../contracts"
+import { isExactText } from "@beliefloop/contracts"
 
 const GOOGLE_ISSUER = "https://accounts.google.com"
 const SCOPE = "openid email profile"

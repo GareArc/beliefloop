@@ -1,4 +1,4 @@
-import { ActorKind, type BeliefRef, type LifecycleManager, MutationStatus, MutationType } from "../contracts"
+import { ActorKind, type BeliefRef, type LifecycleManager, MutationStatus, MutationType } from "@beliefloop/contracts"
 import type { Capture } from "../evals/skeptic/evaluation"
 import { humanCapture } from "../src/modules/ingestion"
 

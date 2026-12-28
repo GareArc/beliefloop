@@ -1,11 +1,11 @@
 import { and, eq, isNull, sql } from "drizzle-orm"
-import type { Id, Timestamp } from "../../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 import type { Account, AccountsInTurn, MemberPolicy, MemberStore } from "../../modules/members"
 import type { SettingsStore } from "../../modules/settings"
 import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { members, memberSessions } from "./schema/members"
+import { members, memberSessions } from "../../../db/core/schema/members"
 import { readSettings } from "./settings-store"
 import type { Queries } from "./transaction"
 

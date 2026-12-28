@@ -13,7 +13,7 @@ import {
   type TicketRecord,
   type TraceEvent,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -27,7 +27,7 @@ import {
   type JudgmentSummary,
   type ModelUsageView,
   type RunView,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import { breakDownUsage, evidenceUses, type JudgmentEntry, observationsIn, type RunRecord, runRecord, type TraceCatalog, type TraceStore, type UsageCounter } from "../../modules/trace"

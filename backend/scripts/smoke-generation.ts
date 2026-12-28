@@ -1,7 +1,7 @@
 // Calls the default generation profile of models.yaml for real: a tool call, a structured answer and usage.
 // Costs two small model calls. Exits with 2, not with success, if the key is not set. Never runs in CI.
 import { z } from "zod"
-import { ActorKind, type ModelMessage, ModelPurpose, OperationError } from "../contracts"
+import { ActorKind, type ModelMessage, ModelPurpose, OperationError } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { SimulatedTrace, simulatedExecution } from "../tests/doubles/execution"
 

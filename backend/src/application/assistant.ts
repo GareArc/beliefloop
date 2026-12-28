@@ -1,5 +1,5 @@
-import { OperationErrorCode, type OperationFailure } from "../../contracts"
-import { ApiError, ApiErrorCode, type ApiFailure, type ASSISTANT_OPERATIONS, type AssistantAnswer, type AssistantEvent, type AssistantMessage, type Citation, type Conversation, type Handlers, toLink } from "../../contracts/http"
+import { OperationErrorCode, type OperationFailure } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type ApiFailure, type ASSISTANT_OPERATIONS, type AssistantAnswer, type AssistantEvent, type AssistantMessage, type Citation, type Conversation, type Handlers, toLink } from "@beliefloop/contracts/http"
 import { type Answer, type AnswerEvent, AnswerState, type Assistant, type Citation as RecordedCitation, type EndedAnswer, MAX_ANSWERS, MAX_MESSAGES, type Message, type Refusal, type Talk } from "../modules/assistant"
 
 type AssistantHandlers = Omit<Handlers<typeof ASSISTANT_OPERATIONS>, "listNextSteps" | "getDocumentGuide">

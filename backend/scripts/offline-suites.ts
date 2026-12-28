@@ -15,7 +15,7 @@ import {
   SeedStatus,
   type TraceEvent,
   TraceEventName,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { callsOf } from "../evals/investigator/evaluation"
 import { Cases, Expectations, Proposer, scoreArms, scoreDispositions } from "../evals/skeptic/evaluation"
 import { DEFAULT_SETTINGS } from "../src/composition"

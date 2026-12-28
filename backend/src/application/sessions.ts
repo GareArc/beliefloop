@@ -1,5 +1,5 @@
-import type { Id } from "../../contracts"
-import { ApiError, ApiErrorCode, type Handlers, type Principal, type SESSION_OPERATIONS, SignInError, type SignInRecord } from "../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type Handlers, type Principal, type SESSION_OPERATIONS, SignInError, type SignInRecord } from "@beliefloop/contracts/http"
 import type { Sessions } from "../modules/sessions"
 
 // Reads what the audit recorded about the sign-ins of one member. Whoever signs people in writes it.

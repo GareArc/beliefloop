@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ModelUsage } from "../../../contracts"
+import { ModelUsage } from "@beliefloop/contracts"
 
 const Count = z.int().nonnegative()
 const VendorUsage = z.object({

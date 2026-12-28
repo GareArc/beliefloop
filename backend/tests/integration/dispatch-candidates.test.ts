@@ -10,7 +10,7 @@ import {
   OperationError,
   OperationErrorCode,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"

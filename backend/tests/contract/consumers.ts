@@ -28,7 +28,7 @@ import {
   type SourceRef,
   type TraceReader,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall, traceReads } from "../doubles/execution"
 import { draft } from "./examples"
 

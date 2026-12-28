@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { ActorKind, type BeliefRef, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "../../contracts"
+import { ActorKind, type BeliefRef, OperationErrorCode, ReadStatus, SeedStatus, TraceEventName } from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"

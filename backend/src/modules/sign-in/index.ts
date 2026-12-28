@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { EmailDomain, type Id, type Timestamp } from "../../../contracts"
+import { EmailDomain, type Id, type Timestamp } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import { type Audit, AuditAction } from "../audit"
 import { domainOf, type MemberPolicy } from "../members"

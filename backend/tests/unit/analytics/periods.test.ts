@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { TrendInterval } from "../../../contracts/http"
+import { TrendInterval } from "@beliefloop/contracts/http"
 import { bucketsOf } from "../../../src/application/analytics/periods"
 
 const HOUR_MS = 3_600_000

@@ -1,7 +1,7 @@
 // SIMULATED model: the tests write its answers. They check that a question which rests on a change leads its reader to the
 // changed lines. That a reference is valid and that the evidence is complete are two things, so both are asserted.
 import { beforeEach, describe, expect, test } from "bun:test"
-import { ActorKind, type Basis, type BeliefDraft, type BeliefRef, beliefKey, evidenceOf, type ModelMessage, MutationStatus, MutationType, parseLocator, ReadStatus, type SourceRef } from "../../../contracts"
+import { ActorKind, type Basis, type BeliefDraft, type BeliefRef, beliefKey, evidenceOf, type ModelMessage, MutationStatus, MutationType, parseLocator, ReadStatus, type SourceRef } from "@beliefloop/contracts"
 import { DOCUMENTS, PULL_REQUESTS } from "../../../evals/development/scenario"
 import { changedLines } from "../../../src/modules/ingestion"
 import { OUTCOME, REVIEW } from "../../../src/modules/investigation"

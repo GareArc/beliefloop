@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type Handlers, type RUNTIME_OPERATIONS, type RuntimeSettings, RuntimeSettingsValues, SettingsArea } from "../../../contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type RUNTIME_OPERATIONS, type RuntimeSettings, RuntimeSettingsValues, SettingsArea } from "@beliefloop/contracts/http"
 import type { CurrentSettings, Settings, SettingsService } from "../../modules/settings"
 import type { BackgroundWork } from "../../shared/config"
 import { metaOf } from "../settings"

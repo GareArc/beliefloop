@@ -11,7 +11,7 @@ import {
   Text,
   TraceEventName,
   type TraceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { estimateCost, type ModelPrice } from "../../modules/models"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { PaidCallGate } from "../../shared/paid-calls"

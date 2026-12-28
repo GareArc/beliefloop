@@ -15,6 +15,6 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["contracts", "evals", "src", "tests", "scripts", "drizzle.config.ts"],
+  "include": ["src", "db", "tests", "scripts", "evals"],
   "exclude": ["tests/sdk"]
 }

@@ -32,7 +32,7 @@ import { changedSettings, dropState, type Plan, runRepetition, settingsFor, type
 import { type ReplayResult, scoreRepetition, usageOf } from "./eval-gate3-score"
 import { selftest } from "./eval-gate3-selftest"
 
-// The old locked inputs and labels, the loaders and the scorer, as git objects. Any change makes another evaluation, so a
+// Paths start at backend/. The old locked inputs and labels, the loaders and the scorer, as git objects. Any change makes another evaluation, so a
 // locked group then refuses to start.
 const PINNED = {
   "evals/publishing-defaults": "332eeb64216194e3cd99730abd646c3b57921c97",
@@ -83,7 +83,7 @@ async function requireLocked(sha: string | undefined) {
   if (!sha || code.sha !== sha) throw new Error(`The locked group runs only on the commit that --sha names, and this is ${code.sha}`)
   if (!code.isClean) throw new Error("The locked group runs only on a clean checkout")
   for (const [path, pinned] of Object.entries(PINNED)) {
-    if ((await git("rev-parse", `HEAD:${path}`)) !== pinned) throw new Error(`${path} is not what was locked`)
+    if ((await git("rev-parse", `HEAD:./${path}`)) !== pinned) throw new Error(`${path} is not what was locked`)
   }
 }
 

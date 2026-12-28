@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { hasDuplicates, Id, Text } from "../../contracts"
+import { hasDuplicates, Id, Text } from "@beliefloop/contracts"
 
 // The workspace of `workspace.yaml`. It is deployment configuration and is never stored. Its name applies until an Admin
 // gives another one. The preset members and their groups are for a fixture, a replay or a demonstration. In a deployment

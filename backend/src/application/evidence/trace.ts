@@ -11,8 +11,8 @@ import {
   type SourceRef,
   TraceEventName,
   type TraceRef,
-} from "../../../contracts"
-import { ApiError, ApiErrorCode, displayId, DisplayKind, type EvidenceNode, type ReuseView, type TicketTrace } from "../../../contracts/http"
+} from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, displayId, DisplayKind, type EvidenceNode, type ReuseView, type TicketTrace } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import { admittedBy, dataOf, observationsIn, reusesIn, runRecord, type TraceCatalog, type TraceStore } from "../../modules/trace"

@@ -29,7 +29,7 @@ import {
   OperationErrorCode,
   ProjectionStatus,
   SEARCH_LIMIT,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import {
   checkIdentities,
   CorpusIndex,

@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, gte, inArray, isNull, lte, notInArray, ne, sql } from "drizzle-orm"
-import { beliefKey, type BeliefRef, OperationError, OperationErrorCode, TraceEventName, type Watermark } from "../../../contracts"
+import { beliefKey, type BeliefRef, OperationError, OperationErrorCode, TraceEventName, type Watermark } from "@beliefloop/contracts"
 import type { TraceStore } from "../../modules/trace"
 import { explorationTasks, partition, periodOf, SeedOrigin, seedsLeft, selectBatch, type SeedAllowance, type WaitingSeed } from "../../runtime/batches"
 import { historyOf } from "../../runtime/budget"
@@ -8,8 +8,8 @@ import { DispatchState, type DispatchStore, type DispatchTask, TakeStatus, type 
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
 import { isCandidate } from "./candidate-store"
-import { dispatchCursor, dispatches } from "./schema/dispatch"
-import { candidates, seeds } from "./schema/scheduling"
+import { dispatchCursor, dispatches } from "../../../db/core/schema/dispatch"
+import { candidates, seeds } from "../../../db/core/schema/scheduling"
 import { createPostgresTraceStore } from "./trace-store"
 import type { Queries } from "./transaction"
 

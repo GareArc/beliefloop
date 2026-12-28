@@ -15,7 +15,7 @@ import {
   type ToolCall,
   TraceEventName,
   type VectorSpace,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { toJson } from "./execution"
 
 const MODEL = "simulated/scripted"

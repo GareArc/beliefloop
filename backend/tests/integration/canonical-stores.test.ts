@@ -8,7 +8,7 @@ import {
   OperationErrorCode,
   ReadStatus,
   type Source,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import type { WriteTransaction } from "../../src/modules/cognitive-core"

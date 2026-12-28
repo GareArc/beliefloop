@@ -1,4 +1,4 @@
-import { type Belief, type BeliefRef, beliefKey, refOf, type VectorSpace } from "../../../contracts"
+import { type Belief, type BeliefRef, beliefKey, refOf, type VectorSpace } from "@beliefloop/contracts"
 import type { IndexedBelief } from "./ports"
 
 // The text that lexical and semantic search compare. The four dimensions, nothing else: neither kind, state nor

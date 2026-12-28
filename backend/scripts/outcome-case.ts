@@ -1,6 +1,6 @@
 // One case of evals/investigator/outcomes.json: what the Investigator concludes about each Seed of one change.
 import { z } from "zod"
-import { type CognitiveRead, type ModelGateway, ReadStatus, type SeedResult, SeedStatus, type TraceEvent } from "../contracts"
+import { type CognitiveRead, type ModelGateway, ReadStatus, type SeedResult, SeedStatus, type TraceEvent } from "@beliefloop/contracts"
 import { type Capture, Cases } from "../evals/skeptic/evaluation"
 import { DEFAULT_SETTINGS } from "../src/composition"
 import { OUTCOME } from "../src/modules/investigation"

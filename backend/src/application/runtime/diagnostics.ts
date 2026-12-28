@@ -1,5 +1,5 @@
-import type { ProjectionProgress, Timestamp } from "../../../contracts"
-import { type RuntimeDiagnostics, type ScheduleEntry, ScheduleKind, type StatusReason } from "../../../contracts/http"
+import type { ProjectionProgress, Timestamp } from "@beliefloop/contracts"
+import { type RuntimeDiagnostics, type ScheduleEntry, ScheduleKind, type StatusReason } from "@beliefloop/contracts/http"
 import type { RuntimePolicies } from "./settings"
 
 type Started = { all: number; internal: number }

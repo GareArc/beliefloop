@@ -10,7 +10,7 @@
 // checks that the files each diff holds are exactly the pull request's changed-file inventory. `--dump` writes each
 // sample's trace events, with the model's raw answers, to a folder that must stay out of git.
 import { parseArgs } from "node:util"
-import { type AdmissionResult, AdmissionStatus, ReadStatus } from "../contracts"
+import { type AdmissionResult, AdmissionStatus, ReadStatus } from "@beliefloop/contracts"
 import { compose } from "../src/composition"
 import { createEmptyDatabase, memoryUrlOf } from "../tests/integration/support"
 import { wireIngestion } from "./ingestion"

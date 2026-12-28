@@ -2,7 +2,7 @@
 // a judgment that cites unread evidence or drops a seed before it reaches Trace. `bun run eval:investigator selftest`
 // covers the rest through the real application.
 import { expect, test } from "bun:test"
-import { type Belief, BeliefDraft, BeliefState, Judgment, type JudgmentOutput, type TraceEvent } from "../../contracts"
+import { type Belief, BeliefDraft, BeliefState, Judgment, type JudgmentOutput, type TraceEvent } from "@beliefloop/contracts"
 import {
   claimsAbsence,
   CorpusIndex,

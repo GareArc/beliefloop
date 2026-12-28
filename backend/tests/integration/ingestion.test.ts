@@ -15,7 +15,7 @@ import {
   Resolution,
   resolutionSignal,
   type Ticket,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createTraceReader } from "../../src/modules/trace"

@@ -2,8 +2,8 @@
 // are real. The sign-in is SIMULATED, and so are the models of the composed application at the end.
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import type { HumanSignal } from "../../contracts"
-import { SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import type { HumanSignal } from "@beliefloop/contracts"
+import { SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { ControlledClock } from "../clock"
 import { createFinding, emptyEverything, NOTIFIED, ON_THE_BOARD, publishedBy } from "./interaction-support"

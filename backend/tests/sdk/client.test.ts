@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { Socket } from "bun"
-import * as sdk from "../../openapi"
-import document from "../../openapi/openapi.json"
-import * as generated from "../../openapi/sdk"
-import { streamed } from "../../openapi/stream"
+import * as sdk from "../../../openapi"
+import document from "@beliefloop/api/openapi.json"
+import * as generated from "../../../openapi/sdk"
+import { streamed } from "../../../openapi/stream"
 
 // A client that knows nothing but the folder `openapi/`, against the server that a frontend develops with. It imports no
 // contract and no handler on purpose. Everything that the server answers is invented.

@@ -12,7 +12,7 @@ import {
   type ProjectionReadResult,
   ProjectionStatus,
   SEARCH_LIMIT,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { byContent } from "./documents"
 import type { DisclosedProjection, IndexedBelief, ProjectionStore } from "./ports"
 

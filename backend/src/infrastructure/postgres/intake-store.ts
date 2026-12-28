@@ -1,5 +1,5 @@
 import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm"
-import type { OperationFailure, Timestamp } from "../../../contracts"
+import type { OperationFailure, Timestamp } from "@beliefloop/contracts"
 import {
   AccessStatus,
   type ClaimedDelivery,
@@ -23,7 +23,7 @@ import {
 import type { Database } from "./database"
 import { translated } from "./errors"
 import { linesHolding, rankedSearch } from "./ranked-search"
-import { failureOccurrences } from "./schema/failures"
+import { failureOccurrences } from "../../../db/core/schema/failures"
 import {
   intakeDeliveries as deliveries,
   intakeDocuments as documents,
@@ -31,7 +31,7 @@ import {
   intakePullRequests as pullRequests,
   intakeRepositories as repositories,
   intakeSyncs as syncs,
-} from "./schema/intake"
+} from "../../../db/core/schema/intake"
 import type { Queries } from "./transaction"
 
 // Earlier than any pull request.

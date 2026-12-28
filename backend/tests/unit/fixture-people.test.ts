@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { beliefKey } from "../../contracts"
-import { API_OPERATIONS, type ApiOperations, type NotificationTarget, type OperationResult, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
+import { beliefKey } from "@beliefloop/contracts"
+import { API_OPERATIONS, type ApiOperations, type NotificationTarget, type OperationResult, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { simulatedApi } from "../identity"

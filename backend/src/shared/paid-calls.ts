@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 
 // Stands before every call that costs money, whoever asks for it: a person, a schedule, a retry or the next step of a run
 // that goes on. A pause that was acknowledged is never followed by a new call, in no process of this deployment.

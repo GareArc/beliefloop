@@ -14,7 +14,7 @@ import {
   SeedStatus,
   type TracedCognitiveRead,
   type TraceRef,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import {
   Absence,
   captureOf,

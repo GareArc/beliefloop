@@ -1,5 +1,5 @@
-import { type BeliefRef, type Id, type OperationFailure, resolutionSubmissionId, type Timestamp } from "../../../contracts"
-import { type RuntimeTask, RuntimeTaskKind, RuntimeTaskState, TaskOrigin, type WaitingReason } from "../../../contracts/http"
+import { type BeliefRef, type Id, type OperationFailure, resolutionSubmissionId, type Timestamp } from "@beliefloop/contracts"
+import { type RuntimeTask, RuntimeTaskKind, RuntimeTaskState, TaskOrigin, type WaitingReason } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { HandoffRecord, Interaction } from "../../modules/interaction"
 import { humanTaskIdOf } from "../../modules/ingestion"

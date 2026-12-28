@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type Handlers, type Notification, type NOTIFICATION_OPERATIONS, type NotificationCounts, NotificationKind, type NotificationPreferences, type Preferences, type SavedFilter } from "../../contracts/http"
-import { EXAMPLES, INBOXES } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type Handlers, type Notification, type NOTIFICATION_OPERATIONS, type NotificationCounts, NotificationKind, type NotificationPreferences, type Preferences, type SavedFilter } from "@beliefloop/contracts/http"
+import { EXAMPLES, INBOXES } from "@beliefloop/contracts/http/examples"
 
 type Personal = { inbox: Notification[]; inApp: NotificationPreferences["inApp"]; preferences: Preferences; filters: SavedFilter[] }
 

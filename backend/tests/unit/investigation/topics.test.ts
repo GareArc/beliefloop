@@ -1,7 +1,7 @@
 // SIMULATED model and catalog. These tests check what a role is shown of the topic catalog and which suggestions are
 // recorded, not whether a suggestion is a good one.
 import { beforeEach, expect, test } from "bun:test"
-import { type BeliefRef, Judgment, OutputType, type TopicProposal } from "../../../contracts"
+import { type BeliefRef, Judgment, OutputType, type TopicProposal } from "@beliefloop/contracts"
 import { OUTCOME, type TopicCatalog } from "../../../src/modules/investigation"
 import { normalizeName, type TopicEntry } from "../../../src/modules/topics"
 import { admitLines, answering, answers, ask, calling, inference, investigationHarness, keyOf, plan, seedAnswer } from "../../investigation-harness"

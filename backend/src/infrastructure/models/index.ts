@@ -1,4 +1,4 @@
-import type { RunKind, EmbeddingModel, ModelGateway, TextGateway } from "../../../contracts"
+import type { RunKind, EmbeddingModel, ModelGateway, TextGateway } from "@beliefloop/contracts"
 import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"

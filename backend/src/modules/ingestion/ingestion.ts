@@ -18,7 +18,7 @@ import {
   type PreparedSource,
   type Provider,
   type RunBudget,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { admit, recover } from "./admission"
 import { interpret } from "./interpreter"
 import { humanPlan, type ProviderPlan, pullRequestPlan, type PullRequestSignal, textPlan, type TextSignal } from "./providers"

@@ -11,7 +11,7 @@
 // Needs DATABASE_URL, MEMORY_DATABASE_URL and the key of the profile. Prints the admission result and the usage of its runs. Exits with 0 when
 // the signal was admitted or legitimately empty, and with 1 otherwise.
 import { parseArgs } from "node:util"
-import { type AdmissionResult, AdmissionStatus, type HumanSignal, type Id, type JsonValue, TraceEventName } from "../contracts"
+import { type AdmissionResult, AdmissionStatus, type HumanSignal, type Id, type JsonValue, TraceEventName } from "@beliefloop/contracts"
 import { type Application, compose } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import type { Ingestion } from "../src/modules/ingestion"

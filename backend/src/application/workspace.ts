@@ -9,7 +9,7 @@ import {
   ReadStatus,
   type SourceRef,
   type Timestamp,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -28,7 +28,7 @@ import {
   type ProcessingView,
   type TicketDetail,
   type WORKSPACE_OPERATIONS,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import {
   type CitedBelief,
   CommentStatus,

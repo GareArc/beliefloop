@@ -12,7 +12,7 @@ import {
   MutationType,
   SeedStatus,
   type TraceRef,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import type { CognitiveServices, Platform } from "../src/composition"
 import { traceReads } from "../src/modules/trace"
 import { as, draft, prepared } from "./contract/examples"

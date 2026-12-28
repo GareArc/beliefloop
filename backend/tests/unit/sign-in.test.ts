@@ -1,8 +1,8 @@
 // The sign-in over HTTP. The HTTP layer, the sign-in service, the sessions, their secrets and the OpenID Connect adapter
 // are real. The issuer is SIMULATED with real signatures, and accounts and stored sessions are held in memory.
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test"
-import { API_OPERATIONS, AUTH_EXCHANGES, type Principal, SESSION_COOKIE } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, AUTH_EXCHANGES, type Principal, SESSION_COOKIE } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { ATTEMPT_COOKIE, ATTEMPT_LIFETIME_MS, CALLBACK_PATH, createSignIn } from "../../src/application/sign-in"
 import { createApi } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"

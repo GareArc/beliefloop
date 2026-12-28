@@ -1,7 +1,7 @@
 // `/api/setup/readiness` from a fresh installation to the first Belief, on the composed application and PostgreSQL.
 // SIMULATED: Google and every person, the model and GitHub.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
-import type { Readiness } from "../../contracts/http"
+import type { Readiness } from "@beliefloop/contracts/http"
 import type { Application } from "../../src/composition"
 import { AccessRefused, AccessStatus } from "../../src/modules/sources"
 import { ControlledClock } from "../clock"

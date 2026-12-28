@@ -8,7 +8,7 @@ import type {
   SearchQuery,
   VectorSpace,
   Watermark,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 
 // One Belief as the index holds it. Derived from the canonical record and never written back.
 // `premises` are the Beliefs its basis cites, `sources` the IDs of the captures it cites.

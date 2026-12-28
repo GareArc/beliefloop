@@ -17,7 +17,7 @@ import {
   ReadStatus,
   type TracedCognitiveRead,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { createEvidence, type Evidence, type Key } from "../investigation"
 import { tracedCall, traceReads } from "../trace"
 import { DreamAnswer, type FragmentsOf, hasLostPremise, isActive, TARGET, toChanges } from "./answer"

@@ -1,5 +1,5 @@
-import type { ModelUsage } from "../../contracts"
-import { ApiError, ApiErrorCode, type Handlers, MAX_USAGE_DAYS, type MODEL_OPERATIONS, type ModelPrices as ModelPricesView, type ModelProviderCheck, type ModelSettings as ModelSettingsView, type ModelUsageLine, type Principal, USAGE_EXCLUDES } from "../../contracts/http"
+import type { ModelUsage } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type Handlers, MAX_USAGE_DAYS, type MODEL_OPERATIONS, type ModelPrices as ModelPricesView, type ModelProviderCheck, type ModelSettings as ModelSettingsView, type ModelUsageLine, type Principal, USAGE_EXCLUDES } from "@beliefloop/contracts/http"
 import { type EndpointChecker, MODEL_ROLES, type ModelSettings, type ModelState, notApproved } from "../modules/models"
 import { metaOf, secretOf } from "./settings"
 

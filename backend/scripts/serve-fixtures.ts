@@ -1,5 +1,5 @@
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "../contracts/http"
-import openApi from "../openapi/openapi.json"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode } from "@beliefloop/contracts/http"
+import openApi from "@beliefloop/api/openapi.json"
 import { simulatedIdentity } from "../src/application/identity"
 import type { People } from "../src/application/people"
 import { createApi } from "../src/http/api"

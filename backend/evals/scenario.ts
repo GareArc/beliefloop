@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { z } from "zod"
-import { Id, PreparedSource, Source, Text } from "../contracts"
+import { Id, PreparedSource, Source, Text } from "@beliefloop/contracts"
 
 const Manifest = z.array(Source.omit({ content_hash: true }).extend({ file: z.string().regex(/^[\w.-]+$/) }))
 const Replies = z.record(Id, Text)

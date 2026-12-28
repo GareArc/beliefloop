@@ -2,7 +2,7 @@
 // vendor of the model, which plays back what a test wrote, and the encoder. The gateway and everything else is real.
 import { afterAll, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type AssistantEvent, MODEL_OPERATIONS } from "../../contracts/http"
+import { type AssistantEvent, MODEL_OPERATIONS } from "@beliefloop/contracts/http"
 import { MODEL_ROLES } from "../../src/modules/models"
 import type { Clock } from "../../src/shared/clock"
 import { ControlledClock } from "../clock"

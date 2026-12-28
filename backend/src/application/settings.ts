@@ -1,4 +1,4 @@
-import { type Handlers, type SecretState, type SETTINGS_OPERATIONS, SettingsArea, type SettingsSummary } from "../../contracts/http"
+import { type Handlers, type SecretState, type SETTINGS_OPERATIONS, SettingsArea, type SettingsSummary } from "@beliefloop/contracts/http"
 import type { CurrentSettings, SecretReading, SettingsActor, SettingsService } from "../modules/settings"
 
 export const memberOfActor = (actor: SettingsActor | null) => (actor?.kind === "member" ? actor.memberId : null)

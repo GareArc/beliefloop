@@ -1,7 +1,7 @@
 // The texts and the answer form of the variants `short` and `plain`. They ask for the same decisions as the instructions of the
 // Investigator in src/modules/investigation/prompts.ts.
 import { z } from "zod"
-import { Confidence, ReviewDelivery } from "../contracts"
+import { Confidence, ReviewDelivery } from "@beliefloop/contracts"
 import { Comparison } from "../src/modules/investigation/answer"
 
 // A final answer needs no tools, so what is about searching is left out, and the rest is said once.

@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type Handlers, type SIGN_IN_OPERATIONS, type SignInSettings as SignInView } from "../../contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type SIGN_IN_OPERATIONS, type SignInSettings as SignInView } from "@beliefloop/contracts/http"
 import { type IdentityProvider, type OpenChange, readSignIn, REPLACEMENT_LIFETIME_MS, type SignInChanges, type SignInSettings } from "../modules/sign-in"
 import type { Clock } from "../shared/clock"
 import { testConnection } from "./connection-test"

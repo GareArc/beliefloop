@@ -10,7 +10,7 @@ import {
   type RunAllowance,
   SearchResult,
   SeedStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCognitiveInterface } from "../../src/modules/memory"
 import { createTraceRecorder, traceReads } from "../../src/modules/trace"
 import { createMemoryTraceStore } from "../contract/memory-trace-store"

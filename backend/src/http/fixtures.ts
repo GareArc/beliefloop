@@ -1,5 +1,5 @@
-import { AnswerKind, API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, type Handlers } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { AnswerKind, API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, type Handlers } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 async function* eventsOf<T>(events: T[]) {
   yield* events

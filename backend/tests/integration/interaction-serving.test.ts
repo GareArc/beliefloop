@@ -1,6 +1,6 @@
 // The application as the server runs it: resolutions are handed over in the background. The vendor is SIMULATED.
 import { expect, setDefaultTimeout, test } from "bun:test"
-import { AdmissionStatus, OperationErrorCode, ReadStatus } from "../../contracts"
+import { AdmissionStatus, OperationErrorCode, ReadStatus } from "@beliefloop/contracts"
 import { type Application, compose } from "../../src/composition"
 import type { Log } from "../../src/shared/log"
 import { ControlledClock } from "../clock"

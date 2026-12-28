@@ -1,7 +1,7 @@
 import { boolean, foreignKey, index, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { ActorRef, Id } from "../../../../contracts"
-import type { NoticeKind, NoticeTarget } from "../../../modules/notifications"
-import { exactText, instant, jsonb } from "../columns"
+import type { ActorRef, Id } from "@beliefloop/contracts"
+import type { NoticeKind, NoticeTarget } from "../../../src/modules/notifications"
+import { exactText, instant, jsonb } from "../../columns"
 
 // Something that was recorded elsewhere and has been told to whom it concerns. The row and its notifications are written
 // in one transaction, so an event without a row is still to be told, whatever was interrupted.

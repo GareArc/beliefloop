@@ -1,5 +1,5 @@
-import type { Id } from "../../contracts"
-import { ApiError, ApiErrorCode, type Handlers, type MEMBER_OPERATIONS, type Member, type MemberRow, MemberRole, MemberSort, MemberStatus, type Principal, type Profile } from "../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type Handlers, type MEMBER_OPERATIONS, type Member, type MemberRow, MemberRole, MemberSort, MemberStatus, type Principal, type Profile } from "@beliefloop/contracts/http"
 import { type Account, ChangeStatus, type Members } from "../modules/members"
 import { unauthenticated } from "./identity"
 import { matcherOf } from "./matching"

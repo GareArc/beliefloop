@@ -1,7 +1,7 @@
 import { bigint, boolean, foreignKey, index, integer, pgTable, primaryKey, unique } from "drizzle-orm/pg-core"
-import type { Id, OperationFailure } from "../../../../contracts"
-import type { AccessStatus, Backfill, DeliveryState, DocumentFormat } from "../../../modules/sources"
-import { exactText, instant, jsonb } from "../columns"
+import type { Id, OperationFailure } from "@beliefloop/contracts"
+import type { AccessStatus, Backfill, DeliveryState, DocumentFormat } from "../../../src/modules/sources"
+import { exactText, instant, jsonb } from "../../columns"
 
 // `next_sync_at` is when the listing may be read: when a sync is due, or when the lease of its present `claim` runs out.
 // Nothing of the repository is read before `paused_until`.

@@ -1,6 +1,6 @@
 import { afterAll } from "bun:test"
 import { z } from "zod"
-import { ActorKind, type ModelMessage, TraceEventName } from "../../../contracts"
+import { ActorKind, type ModelMessage, TraceEventName } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
 import { SimulatedTrace, simulatedExecution } from "../../doubles/execution"
 

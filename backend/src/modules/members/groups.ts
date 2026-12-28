@@ -1,4 +1,4 @@
-import type { Id } from "../../../contracts"
+import type { Id } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import { nameKey } from "../../shared/names"
 import { type Group, type GroupStore, type GroupWithMembers, MembershipStatus } from "./ports"

@@ -13,7 +13,7 @@ import {
   Text,
   Timestamp,
   type TraceRecorder,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 import { capture, identityOf, sha256 } from "./capture"
 import type { Interpretation, LineRule } from "./interpreter"

@@ -1,7 +1,7 @@
 // What the reasoning experiments need around a run: the money, the recorded exploration and the prepared judgments.
 import { appendFile } from "node:fs/promises"
 import { z } from "zod"
-import { ModelPurpose, TRACE_EVENT_DATA, TraceEventName } from "../contracts"
+import { ModelPurpose, TRACE_EVENT_DATA, TraceEventName } from "@beliefloop/contracts"
 import { type CorpusIndex, runIdOf, type Expectation, type RunRecord } from "../evals/investigator/evaluation"
 import { costOf, PriceList } from "./audit-investigation-units"
 import { damage, LocalNote, wordingOf } from "./experiment-assistance"

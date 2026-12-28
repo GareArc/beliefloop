@@ -10,7 +10,7 @@ import {
   OutputType,
   reviewTarget,
   type ValueOf,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 // Where a recorded question stands before anybody may see it. The four last ones are final.
 export const CandidateState = {

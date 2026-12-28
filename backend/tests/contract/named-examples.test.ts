@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
-import { AnswerKind, API_OPERATIONS, type ApiErrorCode, type ApiOperations, ApiFailure, errorsOf, eventText } from "../../contracts/http"
-import { NAMED_EXAMPLES } from "../../contracts/http/examples"
-import document from "../../openapi/openapi.json"
+import { AnswerKind, API_OPERATIONS, type ApiErrorCode, type ApiOperations, ApiFailure, errorsOf, eventText } from "@beliefloop/contracts/http"
+import { NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
+import document from "@beliefloop/api/openapi.json"
 
 type Media = { example?: unknown; examples?: Record<string, { value: unknown }> }
 type Documented = { operationId: string; responses: Record<string, { content: { "application/json": Media; "text/event-stream"?: Media } }> }

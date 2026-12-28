@@ -1,5 +1,5 @@
-import { OperationError, OperationErrorCode } from "../../contracts"
-import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type ExchangeResult, SETUP_COOKIE, type SetupProgress, SetupPurpose } from "../../contracts/http"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type ExchangeResult, SETUP_COOKIE, type SetupProgress, SetupPurpose } from "@beliefloop/contracts/http"
 import { type Audit, AuditAction } from "../modules/audit"
 import { domainOf } from "../modules/members"
 import { type Candidate, type GoogleClient, type IdentityProvider, type OpenChange, readSignIn, type SignInChanges, type SignInSettings } from "../modules/sign-in"

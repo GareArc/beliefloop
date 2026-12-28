@@ -1,9 +1,9 @@
 import { and, eq, sql } from "drizzle-orm"
-import type { SavedQuery } from "../../../contracts/http"
+import type { SavedQuery } from "@beliefloop/contracts/http"
 import type { PersonalStore, SavedFilter } from "../../modules/personal"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
-import { memberPreferences, savedFilters } from "./schema/personal"
+import { memberPreferences, savedFilters } from "../../../db/core/schema/personal"
 
 const NAME_UNIQUE = "saved_filters_name_unique"
 

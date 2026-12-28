@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { Access, API_OPERATIONS, HELPFUL_OPERATIONS, HttpMethod, OperationalState, STATUS_REASONS } from "../../contracts/http"
+import { Access, API_OPERATIONS, HELPFUL_OPERATIONS, HttpMethod, OperationalState, STATUS_REASONS } from "@beliefloop/contracts/http"
 import { ACTIONS } from "../../src/application/status"
 
 test("an action names an operation that exists and that the named person may call", () => {

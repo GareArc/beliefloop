@@ -1,5 +1,5 @@
-import type { Id } from "../../../contracts"
-import { type EVIDENCE_OPERATIONS, type EXPLORER_OPERATIONS, type Handlers, type LiveHandlers, SearchKind, type TopicSummary } from "../../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import { type EVIDENCE_OPERATIONS, type EXPLORER_OPERATIONS, type Handlers, type LiveHandlers, SearchKind, type TopicSummary } from "@beliefloop/contracts/http"
 import type { Interaction } from "../../modules/interaction"
 import type { TraceStore } from "../../modules/trace"
 import {

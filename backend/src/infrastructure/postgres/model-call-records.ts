@@ -1,12 +1,12 @@
 import { type SQL, sql } from "drizzle-orm"
-import type { ModelPurpose, ModelUsage, RunKind } from "../../../contracts"
-import { TraceEventName } from "../../../contracts"
+import type { ModelPurpose, ModelUsage, RunKind } from "@beliefloop/contracts"
+import { TraceEventName } from "@beliefloop/contracts"
 import type { Measured, MeasuredCalls, ModelCallRecords } from "../../application/models"
 import { LOCAL_MODEL_PREFIX } from "../../modules/models"
 import { REVIEW_TASK_PREFIX } from "../../runtime/candidates"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { traceEvents, traceRuns } from "./schema/trace"
+import { traceEvents, traceRuns } from "../../../db/core/schema/trace"
 
 const literal = (text: string) => sql.raw(`'${text.replaceAll("'", "''")}'`)
 export const isEvent = (event: SQL, name: TraceEventName) => sql`${event}.name = ${literal(name)}`

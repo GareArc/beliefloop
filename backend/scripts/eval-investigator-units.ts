@@ -1,7 +1,7 @@
 // Runs the units of one recorded run on copies of one prepared state, committed and indexed. With isolation `unit`, as for
 // solo Seeds, every unit gets a copy of its own, so nothing that an earlier unit commits, indexes or publishes can reach a
 // later one. With isolation `run`, the units follow each other on one copy, as in production.
-import { beliefKey, type BeliefRef, BeliefState, type EmbeddingModel, type Investigator, OperationError, ReadStatus } from "../contracts"
+import { beliefKey, type BeliefRef, BeliefState, type EmbeddingModel, type Investigator, OperationError, ReadStatus } from "@beliefloop/contracts"
 import type { Isolation, RunRecord } from "../evals/investigator/evaluation"
 import { type Application, compose, type Platform, type Settings } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"

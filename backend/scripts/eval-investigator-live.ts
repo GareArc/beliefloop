@@ -7,7 +7,7 @@
 //
 // Exits without a call: with 2 if the key of a profile is not set, and with 3 if the checkout has no Investigator.
 import { parseArgs } from "node:util"
-import { ActorKind, type AdmissionResult, AdmissionStatus, type BeliefRef, beliefKey, type CognitiveRead, type Investigator, type ModelGateway, OutputType, ReadStatus, SeedStatus } from "../contracts"
+import { ActorKind, type AdmissionResult, AdmissionStatus, type BeliefRef, beliefKey, type CognitiveRead, type Investigator, type ModelGateway, OutputType, ReadStatus, SeedStatus } from "@beliefloop/contracts"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { breakDownUsage } from "../src/modules/trace"

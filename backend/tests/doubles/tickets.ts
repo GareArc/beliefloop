@@ -29,7 +29,7 @@ import {
   type TicketRecord,
   TraceEventName,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { traceReads } from "./execution"
 
 const TIME = "2026-01-01T00:00:00.000Z"

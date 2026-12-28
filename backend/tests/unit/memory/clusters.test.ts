@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { CapabilityDescriptor } from "../../../contracts"
+import { CapabilityDescriptor } from "@beliefloop/contracts"
 import { CLUSTER_CAPABILITY, components, createClusters, type IndexedBelief, NEIGHBORS_CAPABILITY } from "../../../src/modules/memory"
 
 const belief = (id: string, links: { premises?: string[]; sources?: string[]; state?: IndexedBelief["state"] } = {}): IndexedBelief => ({

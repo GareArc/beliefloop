@@ -1,6 +1,6 @@
 import { SQL } from "bun"
 import { sql } from "drizzle-orm"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { CLOSE_TIMEOUT_SECONDS } from "./connection-slots"
 import { type Database, type DatabaseReadiness, migrateDatabase, openDatabase, probeDatabase } from "./database"
 import { translateDatabaseError } from "./errors"

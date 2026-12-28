@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type AUDIT_OPERATIONS, type Handlers } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type AUDIT_OPERATIONS, type Handlers } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 const AUDIT_EVENTS = EXAMPLES.listAuditEvents.response.items
 

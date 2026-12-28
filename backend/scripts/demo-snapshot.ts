@@ -1,5 +1,5 @@
 import { SQL } from "bun"
-import { TraceEventName } from "../contracts"
+import { TraceEventName } from "@beliefloop/contracts"
 import { DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
 import { migrateDatabase } from "../src/infrastructure/postgres/database"
 import { MIGRATIONS_FOLDER } from "../tests/integration/support"

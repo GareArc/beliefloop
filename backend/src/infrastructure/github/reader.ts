@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
 import { AccessRefused, AccessStatus, type GitHubAccount, type GitHubReader, RateLimited, type RemoteRepository, TokenReach, TokenRefused } from "../../modules/sources"
 
 const API = "https://api.github.com"

@@ -1,5 +1,5 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, beliefKey, type CommitFeedEntry, ReadStatus, SeedStatus } from "../../contracts"
+import { ActorKind, beliefKey, type CommitFeedEntry, ReadStatus, SeedStatus } from "@beliefloop/contracts"
 import { accepted, fakeVendor } from "../unit/models/support"
 import { admitEvidence, commitInternally } from "../simulated-services"
 import { arrange, type Arranged } from "./dispatch-support"

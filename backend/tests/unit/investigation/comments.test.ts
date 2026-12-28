@@ -1,7 +1,7 @@
 // SIMULATED model. A discussion whose conclusion does not repeat what a comment says: code decides which of its lines can
 // be evidence. Whether a claim repeats a comment in its own words is up to the model, and evals/skeptic looks at that.
 import { beforeEach, describe, expect, test } from "bun:test"
-import { ActorKind, type BeliefRef, type HumanSignal, type ModelMessage, MutationStatus, MutationType, type SourceRef } from "../../../contracts"
+import { ActorKind, type BeliefRef, type HumanSignal, type ModelMessage, MutationStatus, MutationType, type SourceRef } from "@beliefloop/contracts"
 import { CONCLUSIONS, DISCUSSION } from "../../../evals/development/scenario"
 import { confirmedLines, humanCapture, isConversation } from "../../../src/modules/ingestion"
 import { as, draft, prepared } from "../../contract/examples"

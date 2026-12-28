@@ -1,4 +1,4 @@
-import { ActorKind, type Classification, type JsonValue, type Ticket } from "../../../contracts"
+import { ActorKind, type Classification, type JsonValue, type Ticket } from "@beliefloop/contracts"
 import type { Evidence, Key } from "./evidence"
 import type { Retrieval } from "./retrieval"
 import type { TopicShelf } from "./topics"

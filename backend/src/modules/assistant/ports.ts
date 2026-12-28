@@ -1,4 +1,4 @@
-import type { RunActor, BeliefRef, ExecutionContext, Id, InvocationContext, OperationFailure, SourceRef, TicketRecord, Timestamp, ValueOf } from "../../../contracts"
+import type { RunActor, BeliefRef, ExecutionContext, Id, InvocationContext, OperationFailure, SourceRef, TicketRecord, Timestamp, ValueOf } from "@beliefloop/contracts"
 
 // What an answer can rest on: one published Ticket, one Belief, or a capture or some lines of it.
 export type CitedRecord = { kind: "ticket"; ticketId: Id } | { kind: "belief"; belief: BeliefRef } | { kind: "source"; source: SourceRef }

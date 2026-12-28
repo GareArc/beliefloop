@@ -8,7 +8,7 @@ import {
   SeedStatus,
   TraceEventName,
   TraceResolution,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import {
   createTraceReader,
   explain,

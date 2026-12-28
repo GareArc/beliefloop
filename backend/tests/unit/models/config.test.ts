@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, OperationErrorCode } from "../../../contracts"
+import { ActorKind, OperationErrorCode } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../../../src/infrastructure/models"
 import { ConfigurationError } from "../../../src/shared/config"
 import { accepted, ENVIRONMENT, execution, fakeVendor, models, request, SECRET } from "./support"

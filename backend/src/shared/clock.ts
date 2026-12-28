@@ -1,4 +1,4 @@
-import type { OperationError } from "../../contracts"
+import type { OperationError } from "@beliefloop/contracts"
 
 // The one source of time and of waiting for Runtime, Runner and the recorder, so that a test can control both.
 export interface Clock {

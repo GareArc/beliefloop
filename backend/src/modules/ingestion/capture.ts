@@ -1,4 +1,4 @@
-import { type ContentHash, type Id, type PreparedSource, type Source } from "../../../contracts"
+import { type ContentHash, type Id, type PreparedSource, type Source } from "@beliefloop/contracts"
 
 const encoder = new TextEncoder()
 

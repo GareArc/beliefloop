@@ -7,7 +7,7 @@
 // A reading is what a person or another assessor wrote about a question: see evals/duplicates/count.ts.
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
-import type { Belief, SourceRef } from "../contracts"
+import type { Belief, SourceRef } from "@beliefloop/contracts"
 import { citesBothSides, count, type Leaf, type Reading, wholeOnly } from "../evals/duplicates/count"
 import type { createRunReport } from "./run-report"
 

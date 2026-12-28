@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode, type Timestamp } from "../../../contracts"
+import { OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import {

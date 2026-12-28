@@ -13,7 +13,7 @@ import type {
   Source,
   SourceRef,
   Watermark,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 
 export interface BeliefStore {
   // The Belief as it is now, also if it is retired.

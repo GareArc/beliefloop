@@ -1,5 +1,5 @@
-import type { Id } from "../../contracts"
-import type { Directory, Member } from "../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import type { Directory, Member } from "@beliefloop/contracts/http"
 import { type Account, type Groups, type Members, nameOf } from "../modules/members"
 import type { Directory as Preset } from "../shared/workspace"
 

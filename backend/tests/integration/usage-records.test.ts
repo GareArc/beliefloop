@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { PgDialect } from "drizzle-orm/pg-core"
-import type { JsonValue } from "../../contracts"
+import type { JsonValue } from "@beliefloop/contracts"
 import { createAnalyticsRecords } from "../../src/infrastructure/postgres/analytics-records"
 import { createModelCallRecords, modelCallsIn } from "../../src/infrastructure/postgres/model-call-records"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"

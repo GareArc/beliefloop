@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { DISCOVERY_OPERATIONS, EntityKind, KindCoverage, SearchCoverage } from "../../contracts/http"
-import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { DISCOVERY_OPERATIONS, EntityKind, KindCoverage, SearchCoverage } from "@beliefloop/contracts/http"
+import { EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 type Result = typeof EXAMPLES.discover.response
 const named = NAMED_EXAMPLES.discover!.responses! as unknown as Record<string, { value: Result }>

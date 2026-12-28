@@ -6,7 +6,7 @@ import {
   OperationError,
   OperationErrorCode,
   VectorSpace,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import {
   byContent,
   type ChannelLimits,
@@ -21,7 +21,7 @@ import {
 } from "../../modules/memory"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { projectionDocuments as documents, projectionIndexes as indexes } from "./memory-schema/projection"
+import { projectionDocuments as documents, projectionIndexes as indexes } from "../../../db/memory/schema/projection"
 import type { Queries } from "./transaction"
 
 // Rows per insert statement, far below the parameter limit of PostgreSQL.

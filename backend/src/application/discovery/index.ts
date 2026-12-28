@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import {
   CoverageReason,
   CoverageState,
@@ -8,7 +8,7 @@ import {
   type Handlers,
   type KindCoverage,
   SearchMethod,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { Log } from "../../shared/log"
 import { compareRanked, type Ranked, RankOrder, Tier, wordsOf } from "../../shared/ranked"
 import { createFinders, excerptOf, type Filters, type FinderPorts, type Found, KNOWN_FILTERS } from "./finders"

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { ActorKind, type CognitiveRead, type ExecutionContext, ModelPurpose, OperationErrorCode, type RunBudget, TraceEventName } from "../../contracts"
+import { ActorKind, type CognitiveRead, type ExecutionContext, ModelPurpose, OperationErrorCode, type RunBudget, TraceEventName } from "@beliefloop/contracts"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { breakDownUsage, createTraceReader, findUnfinishedCalls, traceReads } from "../../src/modules/trace"
 import { as } from "../contract/examples"

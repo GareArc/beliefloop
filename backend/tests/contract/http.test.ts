@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { AnswerKind, API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, displayId, type Handlers, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { AnswerKind, API_OPERATIONS, ApiError, ApiErrorCode, type ApiOperations, displayId, type Handlers, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { createApi, notBuilt } from "../../src/http/api"
 import { fixtureHandlers } from "../../src/http/fixtures"
 import { exampleApi, principalOf } from "../identity"

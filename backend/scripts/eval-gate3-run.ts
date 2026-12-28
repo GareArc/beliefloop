@@ -26,11 +26,11 @@ import {
   type TraceEvent,
   TraceEventName,
   type TraceReuse,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import type { ScenarioInputs } from "../evals/scenario"
 import { type Application, compose, DEFAULT_SETTINGS, type Settings } from "../src/composition"
-import { candidates } from "../src/infrastructure/postgres/schema/scheduling"
-import { traceRuns } from "../src/infrastructure/postgres/schema/trace"
+import { candidates } from "../db/core/schema/scheduling"
+import { traceRuns } from "../db/core/schema/trace"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { CandidateState } from "../src/runtime/candidates"
 import { administer, memoryUrlOf } from "../tests/integration/support"

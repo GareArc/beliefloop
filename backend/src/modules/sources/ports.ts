@@ -6,7 +6,7 @@ import {
   type OperationFailure,
   type Timestamp,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { RankedQuery, RankedRows } from "../../shared/ranked"
 
 // The only branch that is collected.

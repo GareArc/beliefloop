@@ -1,5 +1,5 @@
 import { beforeEach, expect, mock, test } from "bun:test"
-import { OperationError, OperationErrorCode } from "../../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { createLocalEmbedding } from "../../../src/infrastructure/models/embedding"
 import { execution, OUTSIDE_RUN } from "./support"
 

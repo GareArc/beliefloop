@@ -8,8 +8,8 @@
 // restart, or in a replay, that everything still stands. Exits with 1 if a check failed. `not observed` is no failure and
 // no success: it names something that this run of the models did not bring up.
 import { parseArgs } from "node:util"
-import { beliefKey, type BeliefRef, BeliefState, refOf, type SourceRef } from "../contracts"
-import { API_OPERATIONS, type ApiOperations, ApiFailure, SIMULATED_MEMBER_HEADER, type OperationInput } from "../contracts/http"
+import { beliefKey, type BeliefRef, BeliefState, refOf, type SourceRef } from "@beliefloop/contracts"
+import { API_OPERATIONS, type ApiOperations, ApiFailure, SIMULATED_MEMBER_HEADER, type OperationInput } from "@beliefloop/contracts/http"
 import type { z } from "zod"
 import { DOCUMENTS, PULL_REQUESTS, RULE_UPDATE } from "../evals/development/scenario"
 import { withoutRevisions } from "../evals/recordings"

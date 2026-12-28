@@ -30,7 +30,7 @@ import {
   topicsOf,
   TraceEventName,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { SimulatedCore } from "../doubles/cognitive-core"
 import { SimulatedRead } from "../doubles/cognitive-read"
 import { SimulatedTrace, simulatedExecution, traceReads } from "../doubles/execution"

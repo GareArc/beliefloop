@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import type { GitHubReader, ListedPullRequest } from "../src/modules/sources"
 
 export type SquashCommit = { number: number; title: string; commit: string; mergedAt: string }

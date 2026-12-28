@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type Id, OperationError, OperationErrorCode } from "../../contracts"
+import { type Id, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -10,7 +10,7 @@ import {
   type GitHubTokenTest,
   type Handlers,
   SettingsArea,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { Log } from "../shared/log"
 import type { CurrentSettings, Settings, SettingsActor, SettingsService } from "../modules/settings"
 import { AccessRefused, type Sources } from "../modules/sources"

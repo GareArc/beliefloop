@@ -1,5 +1,5 @@
 import type { z } from "zod"
-import { type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "../../../contracts"
+import { type ModelMessage, ModelPurpose, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import type { Key } from "./evidence"
 import type { Limit } from "./pacing"
 import { situationPrompt } from "./prompts"

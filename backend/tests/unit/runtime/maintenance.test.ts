@@ -12,7 +12,7 @@ import {
   OperationError,
   OperationErrorCode,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Dream, MaintenanceOutcome } from "../../../src/modules/dream"
 import { createTraceRecorder } from "../../../src/modules/trace"
 import { createMaintenance, type MaintenancePolicy } from "../../../src/runtime/maintenance"

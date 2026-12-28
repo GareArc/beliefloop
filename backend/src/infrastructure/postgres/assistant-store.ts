@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, gt, inArray, lt, type SQL, sql } from "drizzle-orm"
-import type { Id } from "../../../contracts"
+import type { Id } from "@beliefloop/contracts"
 import { type Answer, type AnswerEnd, AnswerState, type AssistantStore, type ConversationRecord, type EndedAnswer, type Message } from "../../modules/assistant"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { assistantConversations as conversations, assistantMessages as messages } from "./schema/assistant"
+import { assistantConversations as conversations, assistantMessages as messages } from "../../../db/core/schema/assistant"
 import type { Queries } from "./transaction"
 
 type MessageRow = typeof messages.$inferSelect

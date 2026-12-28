@@ -12,8 +12,8 @@ import {
   type Principal,
   RepositoryAction,
   type RepositoryView,
-} from "../../contracts/http"
-import { EXAMPLES, INTAKE_FIXTURE, SYNCS, VISIBLE_REPOSITORIES } from "../../contracts/http/examples"
+} from "@beliefloop/contracts/http"
+import { EXAMPLES, INTAKE_FIXTURE, SYNCS, VISIBLE_REPOSITORIES } from "@beliefloop/contracts/http/examples"
 
 type RepositorySwitch = keyof typeof INTAKE_FIXTURE.switched
 type Path = { owner: string; name: string }

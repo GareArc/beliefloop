@@ -11,8 +11,8 @@ import type {
   Resolution,
   ReviewDelivery,
   TraceRef,
-} from "../../../../contracts"
-import { exactText, instant, json, jsonb } from "../columns"
+} from "@beliefloop/contracts"
+import { exactText, instant, json, jsonb } from "../../columns"
 
 // One published finding. A row is never updated. The candidate, which is an operation and an output position, has at
 // most one Ticket. As in Trace, nothing refers to a canonical table by a foreign key.

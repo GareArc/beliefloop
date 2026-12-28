@@ -2,11 +2,11 @@
 // SIMULATED: Google and every person, the model and GitHub.
 import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { AuditActionName, type AuditEvent, REQUEST_HEADER } from "../../contracts/http"
+import { AuditActionName, type AuditEvent, REQUEST_HEADER } from "@beliefloop/contracts/http"
 import { operatorSources } from "../../src/application/audit"
 import type { Application } from "../../src/composition"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
-import { auditEvents } from "../../src/infrastructure/postgres/schema/audit"
+import { auditEvents } from "../../db/core/schema/audit"
 import { REFUSALS_PER_MINUTE } from "../../src/modules/audit"
 import { parseSourcesCommand } from "../../src/sources-command"
 import { ControlledClock } from "../clock"

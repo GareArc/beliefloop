@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test"
 import type { z } from "zod"
-import { type ApiFailure, type ApiOperations, type AUTH_EXCHANGES, LAST_EVENTS } from "../../contracts/http"
-import type * as sdk from "../../openapi/sdk/index.js"
-import * as stream from "../../openapi/stream"
+import { type ApiFailure, type ApiOperations, type AUTH_EXCHANGES, LAST_EVENTS } from "@beliefloop/contracts/http"
+import type * as sdk from "../../../openapi/sdk/index.js"
+import * as stream from "../../../openapi/stream"
 
 // Checked by the compiler: the generated types say what the Zod contract says. That they are up to date is checked by
 // `bun run docs:api --check`.

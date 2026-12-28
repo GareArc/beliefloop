@@ -4,7 +4,7 @@
 //   so a retry inside a state is still asked for real.
 // - It counts the calls of each state without the help of Trace.
 import { createHash } from "node:crypto"
-import { ActorKind } from "../contracts"
+import { ActorKind } from "@beliefloop/contracts"
 
 type Profile = { adapter: string; baseUrl?: string } & Record<string, unknown>
 type ModelsFile = { profiles: Record<string, Profile>; generation: string; roles?: Record<string, string> } & Record<string, unknown>

@@ -17,7 +17,7 @@ import {
   type Ticket,
   ticketContent,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { createCandidateReviewer, REVIEW } from "../../../src/modules/investigation"
 import { as, draft } from "../../contract/examples"
 import { simulatedExecution } from "../../doubles/execution"

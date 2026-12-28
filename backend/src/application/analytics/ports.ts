@@ -1,5 +1,5 @@
-import type { BeliefKind, Classification, Id, ReviewDelivery, Timestamp } from "../../../contracts"
-import type { AnalyticsPart, AnalyzedRole, UsageSourceKind } from "../../../contracts/http"
+import type { BeliefKind, Classification, Id, ReviewDelivery, Timestamp } from "@beliefloop/contracts"
+import type { AnalyticsPart, AnalyzedRole, UsageSourceKind } from "@beliefloop/contracts/http"
 import type { MeasuredCalls } from "../models"
 import type { Bounds } from "./periods"
 

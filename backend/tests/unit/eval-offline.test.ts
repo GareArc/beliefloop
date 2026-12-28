@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect, spyOn, test } from "bun:test"
 import { mkdtemp, rm, symlink } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { type CognitiveRead, type ModelGateway, type ModelMessage, ReadStatus } from "../../contracts"
+import { type CognitiveRead, type ModelGateway, type ModelMessage, ReadStatus } from "@beliefloop/contracts"
 import cases from "../../evals/skeptic/cases.json"
 import { evaluate, Refused, summaryPath } from "../../scripts/eval-offline"
 import { scripted } from "../../scripts/offline-model"

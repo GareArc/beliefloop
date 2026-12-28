@@ -10,7 +10,7 @@ import {
   MutationType,
   type PreparedSource,
   ReadStatus,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import type { Application } from "../src/composition"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"
 

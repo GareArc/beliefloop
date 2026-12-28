@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type Id, ModelPurpose, OperationErrorCode, Text, type Ticket } from "../../../contracts"
+import { type Id, ModelPurpose, OperationErrorCode, Text, type Ticket } from "@beliefloop/contracts"
 import { COMPARE_INSTRUCTIONS, comparePrompt, type ComparedQuestion } from "./prompts"
 import { codeOf, isUnusable, type Session } from "./session"
 

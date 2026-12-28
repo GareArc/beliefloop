@@ -1,4 +1,4 @@
-import { type Belief, BeliefKind, type BeliefRef, beliefKey, type Id, refOf, type Source } from "../../../contracts"
+import { type Belief, BeliefKind, type BeliefRef, beliefKey, type Id, refOf, type Source } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -13,7 +13,7 @@ import {
   type Handlers,
   linksOf,
   toGraph,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import { admittedBy } from "../../modules/trace"

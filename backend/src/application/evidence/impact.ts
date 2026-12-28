@@ -1,5 +1,5 @@
-import { type Belief, type BeliefRef, beliefKey, type Id, refOf, type Ticket } from "../../../contracts"
-import { ApiError, ApiErrorCode, type BeliefImpact, type EXPLORER_OPERATIONS, FindingStatus, type FindingSummary, type Handlers, NOT_SHOWN, ShortenedList } from "../../../contracts/http"
+import { type Belief, type BeliefRef, beliefKey, type Id, refOf, type Ticket } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type BeliefImpact, type EXPLORER_OPERATIONS, FindingStatus, type FindingSummary, type Handlers, NOT_SHOWN, ShortenedList } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { CitedEvidence, Interaction } from "../../modules/interaction"
 import type { FindingViews } from "../findings"

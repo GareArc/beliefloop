@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm"
 import type { TopicStore } from "../../modules/topics"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { tagPins, tags } from "./schema/topics"
+import { tagPins, tags } from "../../../db/core/schema/topics"
 
 // The least pg_trgm word similarity that counts as resembling.
 const RESEMBLES = 0.3

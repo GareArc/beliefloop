@@ -9,7 +9,7 @@ import {
   type HumanSignal,
   type Id,
   ReadStatus,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { checkFixture, loadHumanFixtures, signalOf } from "../evals/ingestion/fixtures"
 import { loadInputs } from "../evals/scenario"
 import { compose } from "../src/composition"

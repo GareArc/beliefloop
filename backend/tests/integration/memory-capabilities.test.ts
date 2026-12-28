@@ -11,7 +11,7 @@ import {
   ProjectionReadResult,
   ProjectionStatus,
   type SearchResult,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createCognitiveInterface, MEMORY_CAPABILITIES } from "../../src/modules/memory"
 import { arrangeMemory, commit, ControlledEncoder, encoderA, encoderB, observe } from "./memory-support"
 import { draft } from "../contract/examples"

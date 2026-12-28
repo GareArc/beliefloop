@@ -1,9 +1,9 @@
 // The first setup, the recovery and the upgrade of an installation that held its sign-in in the environment.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { eq } from "drizzle-orm"
-import { SETUP_COOKIE } from "../../contracts/http"
-import { memberSessions, members as memberRows, signInChanges } from "../../src/infrastructure/postgres/schema/members"
-import { settings as settingsRows, settingsChanges } from "../../src/infrastructure/postgres/schema/settings"
+import { SETUP_COOKIE } from "@beliefloop/contracts/http"
+import { memberSessions, members as memberRows, signInChanges } from "../../db/core/schema/members"
+import { settings as settingsRows, settingsChanges } from "../../db/core/schema/settings"
 import type { Application, Readiness } from "../../src/composition"
 import { CODE_LIFETIME_MS, defineSignInSettings, SETUP_LIFETIME_MS } from "../../src/modules/sign-in"
 import { ControlledClock } from "../clock"

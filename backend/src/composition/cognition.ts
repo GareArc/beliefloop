@@ -1,5 +1,5 @@
-import { ActorKind, topicsOf } from "../../contracts"
-import { SYNC_HISTORY } from "../../contracts/http"
+import { ActorKind, topicsOf } from "@beliefloop/contracts"
+import { SYNC_HISTORY } from "@beliefloop/contracts/http"
 import { readGitHubToken } from "../application/github-settings"
 import { createGitHubReader } from "../infrastructure/github/reader"
 import { createIntakeStore } from "../infrastructure/postgres/intake-store"

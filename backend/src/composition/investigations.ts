@@ -1,4 +1,4 @@
-import { ActorKind, type BeliefRef, findSeedGaps, type Id, OperationError, OperationErrorCode, type ProjectionMonitor, ReadStatus } from "../../contracts"
+import { ActorKind, type BeliefRef, findSeedGaps, type Id, OperationError, OperationErrorCode, type ProjectionMonitor, ReadStatus } from "@beliefloop/contracts"
 import { runsLocally } from "../infrastructure/models"
 import { createCandidateStore } from "../infrastructure/postgres/candidate-store"
 import { createDispatchStore } from "../infrastructure/postgres/dispatch-store"

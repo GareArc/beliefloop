@@ -1,4 +1,4 @@
-import { beliefKey, type BeliefRef } from "../../../contracts"
+import { beliefKey, type BeliefRef } from "@beliefloop/contracts"
 
 // Reciprocal rank fusion. Raw scores of different channels are not comparable, so only ranks count.
 export const RRF_K = 60

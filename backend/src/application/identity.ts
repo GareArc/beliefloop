@@ -1,5 +1,5 @@
-import { OperationError, OperationErrorCode } from "../../contracts"
-import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type Principal, SESSION_COOKIE } from "../../contracts/http"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type AUTH_EXCHANGES, Authentication, type Cookies, type ExchangeHandlers, type Principal, SESSION_COOKIE } from "@beliefloop/contracts/http"
 import type { People } from "./people"
 
 // Who sent a request. Exactly one identity service is bound when the application is composed, and nothing changes it

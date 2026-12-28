@@ -2,7 +2,7 @@
 // several behaviors, and what code records from the proposal to the disposition. Whether a model follows it is for
 // `bun run eval:skeptic` and scripts/eval-investigator-outcomes.ts.
 import { beforeEach, expect, test } from "bun:test"
-import { type BeliefRef, evidenceOf, type ModelMessage } from "../../../contracts"
+import { type BeliefRef, evidenceOf, type ModelMessage } from "@beliefloop/contracts"
 import { INVESTIGATOR, REVIEWER, SKEPTIC } from "../../../src/modules/investigation/prompts"
 import { admitLines, answering, ask, investigationHarness, keyOf, plan, seedAnswer } from "../../investigation-harness"
 

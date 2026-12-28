@@ -10,7 +10,7 @@ import {
   type SeedResult,
   SeedStatus,
   type SourceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 import { Answer, checkAnswer, citationsIn, FiledAnswer, type Rejected, type Settled, unresolved } from "./answer"
 import type { Key } from "./evidence"

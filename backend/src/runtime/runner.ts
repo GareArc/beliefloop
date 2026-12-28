@@ -11,7 +11,7 @@ import {
   RunStatus,
   TraceEventName,
   type TraceRecorder,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { RecordedRun } from "../modules/trace"
 import { type Clock, within } from "../shared/clock"
 import type { Log } from "../shared/log"

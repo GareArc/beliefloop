@@ -13,7 +13,7 @@ import {
   type TracedCognitiveRead,
   TraceEventName,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { Application } from "../../src/composition"
 import { createCandidateStore } from "../../src/infrastructure/postgres/candidate-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"

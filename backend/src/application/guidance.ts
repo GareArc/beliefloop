@@ -1,5 +1,5 @@
-import type { Id } from "../../contracts"
-import { type ASSISTANT_OPERATIONS, type DocumentGuide, type Handlers, MemberRole, type NextAction, type NextStep, NextStepCode, type Onboarding, type Principal, type StepOperation, SetupStepId, SetupStepState, type WorkspaceSetup } from "../../contracts/http"
+import type { Id } from "@beliefloop/contracts"
+import { type ASSISTANT_OPERATIONS, type DocumentGuide, type Handlers, MemberRole, type NextAction, type NextStep, NextStepCode, type Onboarding, type Principal, type StepOperation, SetupStepId, SetupStepState, type WorkspaceSetup } from "@beliefloop/contracts/http"
 import type { createSetupService } from "./setup"
 
 export type GuidancePorts = {

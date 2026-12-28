@@ -1,5 +1,5 @@
 // What a development case runs on, so that the paid runners and the offline command share the code of the cases.
-import type { ActorKind, CanonicalReader, CognitiveRead, LifecycleManager, ModelGateway } from "../contracts"
+import type { ActorKind, CanonicalReader, CognitiveRead, LifecycleManager, ModelGateway } from "@beliefloop/contracts"
 import type { Application } from "../src/composition"
 import { createCanonicalStores } from "../src/infrastructure/postgres/canonical-stores"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"

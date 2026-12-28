@@ -15,7 +15,7 @@ import {
   type RecordedJudgment,
   ticketContent,
   TraceEventName,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { createCandidateReviewer, createSkeptic, REVIEW } from "../../src/modules/investigation"

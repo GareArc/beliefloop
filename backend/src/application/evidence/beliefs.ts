@@ -1,4 +1,4 @@
-import { type Belief, type BeliefRef, beliefKey, BeliefState, type CanonicalReader, type Id, parseLocator, ReadStatus, refOf, type Retirement, type SourceRef } from "../../../contracts"
+import { type Belief, type BeliefRef, beliefKey, BeliefState, type CanonicalReader, type Id, parseLocator, ReadStatus, refOf, type Retirement, type SourceRef } from "@beliefloop/contracts"
 import {
   ApiError,
   ApiErrorCode,
@@ -13,7 +13,7 @@ import {
   type Handlers,
   type Origin,
   type SourceFragment,
-} from "../../../contracts/http"
+} from "@beliefloop/contracts/http"
 import type { BeliefCatalog, CommitLog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { CaptureSubject, Sources } from "../../modules/sources"

@@ -5,12 +5,12 @@
 // nothing caps the second. Exits with 2, without a call, if the key of the profile is not set.
 //
 //   bun scripts/topics-cold-start.ts
-import { type InvocationContext, type JudgmentRecord, outputsOf, OutputType, topicsOf, type TraceEvent, TraceEventName } from "../contracts"
+import { type InvocationContext, type JudgmentRecord, outputsOf, OutputType, topicsOf, type TraceEvent, TraceEventName } from "@beliefloop/contracts"
 import { DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
 import { compose, DEFAULT_SETTINGS } from "../src/composition"
-import { candidates } from "../src/infrastructure/postgres/schema/scheduling"
-import { tags } from "../src/infrastructure/postgres/schema/topics"
-import { traceRuns } from "../src/infrastructure/postgres/schema/trace"
+import { candidates } from "../db/core/schema/scheduling"
+import { tags } from "../db/core/schema/topics"
+import { traceRuns } from "../db/core/schema/trace"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { breakDownUsage } from "../src/modules/trace"
 import { systemClock } from "../src/shared/clock"

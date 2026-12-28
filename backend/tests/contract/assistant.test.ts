@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { AnswerKind, ASSISTANT_OPERATIONS, type AssistantAnswer, type AssistantEvent, AssistantMessage, type Conversation, EvidenceRef, HttpMethod, LAST_EVENTS } from "../../contracts/http"
-import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { AnswerKind, ASSISTANT_OPERATIONS, type AssistantAnswer, type AssistantEvent, AssistantMessage, type Conversation, EvidenceRef, HttpMethod, LAST_EVENTS } from "@beliefloop/contracts/http"
+import { EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 type Named<T> = Record<string, { value: T }>
 const streams: [string, AssistantEvent[]][] = [

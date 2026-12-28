@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { type DocumentVersionView, INTAKE_OPERATIONS, PROCESSING_REASONS, type ProcessingReason, type PullRequestView, REPOSITORY_REASONS, type RepositoryAction, type RepositoryReason, type RepositoryView } from "../../contracts/http"
-import { EXAMPLES, INTAKE_FIXTURE, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { type DocumentVersionView, INTAKE_OPERATIONS, PROCESSING_REASONS, type ProcessingReason, type PullRequestView, REPOSITORY_REASONS, type RepositoryAction, type RepositoryReason, type RepositoryView } from "@beliefloop/contracts/http"
+import { EXAMPLES, INTAKE_FIXTURE, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { backfillOf, failureOf, processingStatus, repositoryActions, repositoryRefusal, repositoryStatus, retryActions, retryRefusal } from "../../src/application/intake-state"
 import type { Processing, Repository } from "../../src/modules/sources"
 

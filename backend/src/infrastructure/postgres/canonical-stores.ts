@@ -16,7 +16,7 @@ import {
   ReadStatus,
   type Source,
   type Watermark,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type {
   BeliefCatalog,
   BeliefCountsByKind,
@@ -30,7 +30,7 @@ import type {
 import { wordsOf } from "../../shared/ranked"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
-import { beliefs, beliefSpace, commits, sources } from "./schema/cognition"
+import { beliefs, beliefSpace, commits, sources } from "../../../db/core/schema/cognition"
 import { type Queries, transactionEnded } from "./transaction"
 
 // How a store runs its calls: every failure leaves translated, and a transaction also keeps track of them.

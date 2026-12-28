@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind } from "../../../contracts"
+import { ActorKind } from "@beliefloop/contracts"
 import { createEndpointPolicy, parseModelCatalog } from "../../../src/modules/models"
 import { type ModelOverrides, NO_OVERRIDES, selectModels } from "../../../src/modules/models/overrides"
 

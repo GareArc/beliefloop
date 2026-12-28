@@ -1,11 +1,11 @@
 import { eq } from "drizzle-orm"
-import type { Id, Timestamp } from "../../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 import { type Audit, AuditAction } from "../../modules/audit"
 import { type PaidCallGate, paidCallsPaused } from "../../shared/paid-calls"
 import { addAuditRecord } from "./audit-store"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { paidCallControl } from "./schema/settings"
+import { paidCallControl } from "../../../db/core/schema/settings"
 
 export type PaidCallState = { isPaused: boolean; changedAt: Timestamp | null; changedBy: Id | null; reason: string | null }
 export type PaidCallControl = PaidCallGate & {

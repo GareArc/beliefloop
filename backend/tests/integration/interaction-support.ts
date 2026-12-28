@@ -16,7 +16,7 @@ import {
   type Ticket,
   TraceEventName,
   type TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { CONCLUSIONS, DISCUSSION, DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"

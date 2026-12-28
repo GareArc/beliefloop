@@ -19,7 +19,7 @@ import {
   TraceEventName,
   type TraceRecorder,
   type TraceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { toJson } from "./instrument"
 import { NewTraceEvent, type TraceStore } from "./store"
 

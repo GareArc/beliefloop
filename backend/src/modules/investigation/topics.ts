@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { type ExecutionContext, TOPIC_LIMITS, TopicProposal } from "../../../contracts"
+import { type ExecutionContext, TOPIC_LIMITS, TopicProposal } from "@beliefloop/contracts"
 import { normalizeName, type TopicEntry, type Topics } from "../topics"
 import { tracedCall } from "../trace"
 import type { Key } from "./evidence"

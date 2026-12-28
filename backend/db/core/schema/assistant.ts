@@ -1,8 +1,8 @@
 import { sql } from "drizzle-orm"
 import { foreignKey, index, integer, pgTable, unique, uniqueIndex } from "drizzle-orm/pg-core"
-import type { Id, OperationFailure } from "../../../../contracts"
-import type { AnswerState, Citation } from "../../../modules/assistant"
-import { exactText, instant, jsonb } from "../columns"
+import type { Id, OperationFailure } from "@beliefloop/contracts"
+import type { AnswerState, Citation } from "../../../src/modules/assistant"
+import { exactText, instant, jsonb } from "../../columns"
 
 // The conversations of a member with the assistant. They are private and no Source. Deleting one deletes its messages.
 export const assistantConversations = pgTable(

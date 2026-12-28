@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm"
 import { bigint, index, integer, pgTable, primaryKey } from "drizzle-orm/pg-core"
-import type { BeliefRef, Id } from "../../../../contracts"
-import type { InvestigatingRole, SeedOrigin } from "../../../runtime/batches"
-import type { CandidateState } from "../../../runtime/candidates"
-import { exactText, instant, jsonb } from "../columns"
+import type { BeliefRef, Id } from "@beliefloop/contracts"
+import type { InvestigatingRole, SeedOrigin } from "../../../src/runtime/batches"
+import type { CandidateState } from "../../../src/runtime/candidates"
+import { exactText, instant, jsonb } from "../../columns"
 
 // One row per Seed and role: it waits until a task starts it, and then it is the record of what the start took from the
 // allowance of its period. Exploration adds a row that has started already.

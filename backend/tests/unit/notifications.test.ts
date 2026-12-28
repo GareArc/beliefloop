@@ -1,6 +1,6 @@
 // Who is told what, as pure rules. Nothing is stored here.
 import { describe, expect, test } from "bun:test"
-import type { AdmissionResult, DiscussionTurn, Resolution } from "../../contracts"
+import type { AdmissionResult, DiscussionTurn, Resolution } from "@beliefloop/contracts"
 import { type Background, type Choices, noticesOf, type Occurrence, type Recipient, shortened } from "../../src/modules/notifications"
 
 const AT = "2026-12-20T09:00:00.000Z"

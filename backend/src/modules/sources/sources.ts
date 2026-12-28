@@ -10,7 +10,7 @@ import {
   ReadStatus,
   type Source,
   Timestamp,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { type Clock, within } from "../../shared/clock"
 import type { Log } from "../../shared/log"
 import type { RankedRows } from "../../shared/ranked"

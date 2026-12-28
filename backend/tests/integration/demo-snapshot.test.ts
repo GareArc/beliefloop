@@ -1,7 +1,7 @@
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
 import { gunzipSync } from "node:zlib"
 import { SQL } from "bun"
-import { ActorKind, TraceEventName } from "../../contracts"
+import { ActorKind, TraceEventName } from "@beliefloop/contracts"
 import { presentTables } from "../../evals/recordings"
 import { checkSnapshot, readTables, restoreTables, type Snapshot } from "../../scripts/demo-snapshot"
 import { compose } from "../../src/composition"

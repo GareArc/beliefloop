@@ -9,8 +9,8 @@ import {
   type Conversation,
   type Handlers,
   LAST_EVENTS,
-} from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+} from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 type Answering = { answer: Extract<AssistantAnswer, { state: "running" }>; tell(event: AssistantEvent): void }
 type Talk = { owner: string; title: string | null; createdAt: string; updatedAt: string; messages: AssistantMessage[]; answering: Answering | null }

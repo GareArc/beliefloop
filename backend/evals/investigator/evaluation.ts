@@ -30,7 +30,7 @@ import {
   TraceEventName,
   TraceRef,
   type ValueOf,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 // ---- What the evaluation holds
 

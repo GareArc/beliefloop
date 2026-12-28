@@ -1,7 +1,7 @@
 // The committed models.yaml, the real gateway and the real Provider against a local HTTP server that plays the vendor.
 // The large inputs are artificial. No model is called.
 import { beforeEach, expect, test } from "bun:test"
-import { ActorKind, AdmissionStatus, OperationErrorCode } from "../../contracts"
+import { ActorKind, AdmissionStatus, OperationErrorCode } from "@beliefloop/contracts"
 import { createModels, parseModelConfig } from "../../src/infrastructure/models"
 import { createMemoryTraceStore } from "../contract/memory-trace-store"
 import { SimulatedCore } from "../doubles/cognitive-core"

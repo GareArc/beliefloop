@@ -15,7 +15,7 @@ import {
   OperationError,
   OperationErrorCode,
   ReadStatus,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { checkFixture, loadHumanFixtures, signalOf } from "../../evals/ingestion/fixtures"
 import { DEFAULT_INGESTION_BUDGET, humanCapture, humanTaskIdOf, PROVIDER_ACTORS } from "../../src/modules/ingestion"
 import {

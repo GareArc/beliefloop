@@ -6,8 +6,8 @@ import {
   MutationType,
   type TicketRecord,
   type Timestamp,
-} from "../../../contracts"
-import { type ActivityEvent, ActivityType, type EVIDENCE_OPERATIONS, type Handlers } from "../../../contracts/http"
+} from "@beliefloop/contracts"
+import { type ActivityEvent, ActivityType, type EVIDENCE_OPERATIONS, type Handlers } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import { MaintenanceResult, MaintenanceTrigger, maintenanceIn, type RecordedMaintenanceRun } from "../../modules/dream"
 import { FindingOrder, type FindingQuery, type Interaction } from "../../modules/interaction"

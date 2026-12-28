@@ -22,7 +22,7 @@ import {
   TraceEventName,
   type TraceRef,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 import { chooseChange } from "./answer"
 import type { Citation, Evidence, Key } from "./evidence"

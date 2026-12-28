@@ -1,8 +1,8 @@
 import { getTableName, sql } from "drizzle-orm"
-import { type Belief, type Commit, type CommitFeedEntry, MutationType, refOf } from "../../contracts"
+import { type Belief, type Commit, type CommitFeedEntry, MutationType, refOf } from "@beliefloop/contracts"
 import { createCanonicalStores } from "../../src/infrastructure/postgres/canonical-stores"
 import type { Database } from "../../src/infrastructure/postgres/database"
-import * as canonicalTables from "../../src/infrastructure/postgres/schema/cognition"
+import * as canonicalTables from "../../db/core/schema/cognition"
 import { type CognitiveCorePorts, createCognitiveCore } from "../../src/modules/cognitive-core"
 import { commit } from "../contract/examples"
 

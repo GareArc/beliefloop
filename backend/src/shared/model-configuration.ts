@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 
 // The startup configuration of a model profile, or the credentials it names, cannot work. Retrying does not help, and
 // every other call with this profile fails in the same way, so an operator has to correct it and restart. The message is

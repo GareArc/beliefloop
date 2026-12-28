@@ -15,7 +15,7 @@ import {
   type SourceRef,
   type TracedCognitiveRead,
   type TraceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { changedLines, confirmedLines, isConversation } from "../ingestion"
 
 // Short names that code hands out and the model selects from: S1 a Seed, B1 another Belief, D1 a captured source and F1

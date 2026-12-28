@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { EvidenceGraph, edgeId, EXPLORER_OPERATIONS, findGraphProblem, GapReason, type GraphNode, HttpMethod, linksOf, toGraph } from "../../contracts/http"
-import { EXAMPLES, NAMED_EXAMPLES } from "../../contracts/http/examples"
+import { EvidenceGraph, edgeId, EXPLORER_OPERATIONS, findGraphProblem, GapReason, type GraphNode, HttpMethod, linksOf, toGraph } from "@beliefloop/contracts/http"
+import { EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 type Named = { root: string; graph: EvidenceGraph }
 const named = (name: "getBeliefGraph" | "getTicketGraph") => Object.entries(NAMED_EXAMPLES[name]!.responses!).map(([example, { value }]) => [`${name}: ${example}`, value as Named] as const)

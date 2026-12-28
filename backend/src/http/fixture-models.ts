@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type Handlers, type MODEL_OPERATIONS, type ModelPrice, type ModelPrices, ModelRole, type ModelSettings } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type Handlers, type MODEL_OPERATIONS, type ModelPrice, type ModelPrices, ModelRole, type ModelSettings } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 // The model settings of the fixture server. What an Admin writes is visible afterwards, a stale version conflicts, and the
 // invented keys only count as set or not. The word `refuse` in a key makes a provider refuse it. The rules are simpler than

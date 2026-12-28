@@ -1,5 +1,5 @@
-import { type Id, OperationError, OperationErrorCode } from "../../contracts"
-import { ApiError, ApiErrorCode, type AUDIT_OPERATIONS, type AuditEvent as AuditEventView, type Handlers, type Principal } from "../../contracts/http"
+import { type Id, OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type AUDIT_OPERATIONS, type AuditEvent as AuditEventView, type Handlers, type Principal } from "@beliefloop/contracts/http"
 import { type Audit, AuditAction, type AuditConclusion, type AuditEntry, type AuditEvent, type AuditFailure, type AuditReader, AuditTarget } from "../modules/audit"
 import type { Groups } from "../modules/members"
 import type { SignInChanges } from "../modules/sign-in"

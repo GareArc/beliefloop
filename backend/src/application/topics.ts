@@ -1,5 +1,5 @@
-import { type Id, type ReadOutcome, ReadStatus } from "../../contracts"
-import { ApiError, ApiErrorCode, type Handlers, type TOPIC_OPERATIONS, type TopicSummary } from "../../contracts/http"
+import { type Id, type ReadOutcome, ReadStatus } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type Handlers, type TOPIC_OPERATIONS, type TopicSummary } from "@beliefloop/contracts/http"
 import type { Topics } from "../modules/topics"
 
 // A pending Topic is private, so it gets the same answer as one that does not exist.

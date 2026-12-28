@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type LiveHandlers, MemberRole, type Notification, type NOTIFICATION_OPERATIONS, type Principal } from "../../contracts/http"
+import { ApiError, ApiErrorCode, type LiveHandlers, MemberRole, type Notification, type NOTIFICATION_OPERATIONS, type Principal } from "@beliefloop/contracts/http"
 import type { Notifications, ShownNotice } from "../modules/notifications"
 
 // The role is that of this request, so what only an Admin may see is gone for somebody who is none any more.

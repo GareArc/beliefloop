@@ -19,7 +19,7 @@ import {
   type Ticket,
   type TraceEvent,
   TraceEventName,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import { checkWorld, ExpectedAction, type Expectations, Stage, type World } from "../evals/expectations"
 import { runsLocally } from "../src/infrastructure/models"
 import { breakDownUsage, type UsageLine } from "../src/modules/trace"

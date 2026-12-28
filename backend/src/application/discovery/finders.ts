@@ -1,5 +1,5 @@
-import { type Belief, beliefKey, type BeliefKind, type BeliefState, type Classification, type Id, refOf, type Timestamp } from "../../../contracts"
-import { type DiscoveryHit, EntityKind, type EntityLink, FindingStatus, toLink } from "../../../contracts/http"
+import { type Belief, beliefKey, type BeliefKind, type BeliefState, type Classification, type Id, refOf, type Timestamp } from "@beliefloop/contracts"
+import { type DiscoveryHit, EntityKind, type EntityLink, FindingStatus, toLink } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { Sources } from "../../modules/sources"

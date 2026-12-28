@@ -14,13 +14,13 @@ import {
   type Resolution,
   type Ticket,
   ticketContent,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { CONCLUSIONS, DISCUSSION } from "../../evals/development/scenario"
 import { beliefsIn } from "../../src/infrastructure/postgres/canonical-stores"
 import { type Database, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createInteractionStore } from "../../src/infrastructure/postgres/interaction-store"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
-import { ticketResolutions, tickets, ticketTurns } from "../../src/infrastructure/postgres/schema/interaction"
+import { ticketResolutions, tickets, ticketTurns } from "../../db/core/schema/interaction"
 import { CommentStatus, createInteraction, type InteractionPorts, type InteractionStore, ResolveStatus } from "../../src/modules/interaction"
 import { ControlledClock } from "../clock"
 import { ScriptedModel, type ScriptedStep } from "../doubles/model"

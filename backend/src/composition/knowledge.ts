@@ -1,4 +1,4 @@
-import { ExecutionMode } from "../../contracts/http"
+import { ExecutionMode } from "@beliefloop/contracts/http"
 import { createEvidenceHandlers } from "../application/evidence"
 import { createFindingViews } from "../application/findings"
 import type { IdentityService } from "../application/identity"

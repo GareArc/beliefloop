@@ -13,7 +13,7 @@ import {
   type PreparedSource,
   type Source,
   Text,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 
 // Bounds of one extraction of one whole capture. Nothing is split, clipped or summarized: an answer over a bound fails

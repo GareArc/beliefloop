@@ -1,8 +1,8 @@
 import { join } from "node:path"
 
 // The Core database's migrations, and the Memory database's own.
-export const CORE_MIGRATIONS = new URL("../drizzle", import.meta.url).pathname
-export const MEMORY_MIGRATIONS = new URL("../drizzle-memory", import.meta.url).pathname
+export const CORE_MIGRATIONS = new URL("../db/core/migrations", import.meta.url).pathname
+export const MEMORY_MIGRATIONS = new URL("../db/memory/migrations", import.meta.url).pathname
 const STATEMENT_BREAK = "--> statement-breakpoint"
 
 export type MigrationEntry = { idx: number; when: number; tag: string }

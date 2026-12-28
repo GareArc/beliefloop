@@ -31,7 +31,7 @@ import {
   type TicketRecord,
   Timestamp,
   type ValueOf,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import type { Clock } from "../../shared/clock"
 import type { RankedRows } from "../../shared/ranked"
 import { type Admission, guardPaidWork, type PaidWork, UNSUPERVISED } from "../../shared/paid-work"

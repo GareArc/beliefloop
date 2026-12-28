@@ -1,4 +1,4 @@
-import { TRACE_EVENT_DATA, type TraceEvent, type TraceEventData, TraceEventName } from "../../../contracts"
+import { TRACE_EVENT_DATA, type TraceEvent, type TraceEventData, TraceEventName } from "@beliefloop/contracts"
 
 export type RecordedCall = {
   start?: { event: TraceEvent; data: TraceEventData<typeof TraceEventName.CallStarted> }

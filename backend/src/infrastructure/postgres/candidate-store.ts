@@ -1,9 +1,9 @@
 import { and, eq } from "drizzle-orm"
-import type { Candidate } from "../../../contracts"
+import type { Candidate } from "@beliefloop/contracts"
 import { CandidateState, type CandidateStore } from "../../runtime/candidates"
 import type { Database } from "./database"
 import { translated } from "./errors"
-import { candidates } from "./schema/scheduling"
+import { candidates } from "../../../db/core/schema/scheduling"
 
 export const isCandidate = ({ operationId, output: { resultIndex, outputIndex } }: Candidate) =>
   and(eq(candidates.operationId, operationId), eq(candidates.resultIndex, resultIndex), eq(candidates.outputIndex, outputIndex))

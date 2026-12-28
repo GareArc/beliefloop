@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { API_OPERATIONS, type AssistantEvent, type Conversation, MODE_HEADER, SIMULATED_MEMBER_HEADER } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, type AssistantEvent, type Conversation, MODE_HEADER, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { createApi } from "../../src/http/api"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { exampleApi } from "../identity"

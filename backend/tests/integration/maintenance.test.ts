@@ -1,7 +1,7 @@
 // The whole path of a guidance update over PostgreSQL: Sources, Providers, Lifecycle, M3, Dream, Trace and the CLI are
 // real. The model vendor is a local server that plays back SIMULATED answers and the encoder hashes words.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type BeliefRef, type ModelMessage, MutationStatus, MutationType, ReadStatus, refOf } from "../../contracts"
+import { ActorKind, type BeliefRef, type ModelMessage, MutationStatus, MutationType, ReadStatus, refOf } from "@beliefloop/contracts"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
 import { maintenanceIn } from "../../src/modules/dream"

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { ActorKind, type Mutation, OperationError, OperationErrorCode, RunKind, type TicketRecord, TraceEventName } from "../../../contracts"
+import { ActorKind, type Mutation, OperationError, OperationErrorCode, RunKind, type TicketRecord, TraceEventName } from "@beliefloop/contracts"
 import { ANSWER_BUDGET, type AnswerPart, ASSISTANT_TASK_PREFIX, createAnswering, type PublishedTickets, READ_TOOLS, withoutContent } from "../../../src/modules/assistant"
 import { as, draft, prepared } from "../../contract/examples"
 import { SimulatedCore } from "../../doubles/cognitive-core"

@@ -1,6 +1,6 @@
 import { pgTable } from "drizzle-orm/pg-core"
-import type { Id } from "../../../../contracts"
-import { exactText, instant } from "../columns"
+import type { Id } from "@beliefloop/contracts"
+import { exactText, instant } from "../../columns"
 
 // A row says that the shared setup of this workspace is done. It is written once and never updated or deleted.
 export const workspaceSetups = pgTable("workspace_setups", {

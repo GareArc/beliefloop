@@ -1,4 +1,4 @@
-import type { Id, ModelPurpose, ModelUsage, RunUsage, TraceEvent } from "../../../contracts"
+import type { Id, ModelPurpose, ModelUsage, RunUsage, TraceEvent } from "@beliefloop/contracts"
 import { joinCalls, type RecordedCall } from "./calls"
 
 // `known` adds up what was reported. `unknownCalls` says how many calls reported nothing, so a gap never looks like zero.

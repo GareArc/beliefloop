@@ -8,7 +8,7 @@
 // hold the raw answers of the model. Exits with 2, without a call, if the key of the profile is not set.
 import { mkdir, readdir } from "node:fs/promises"
 import { parseArgs } from "node:util"
-import type { EmbeddingModel } from "../contracts"
+import type { EmbeddingModel } from "@beliefloop/contracts"
 import { compose } from "../src/composition"
 import { createModels, parseModelConfig } from "../src/infrastructure/models"
 import { breakDownUsage } from "../src/modules/trace"

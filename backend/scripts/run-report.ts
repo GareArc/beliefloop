@@ -14,10 +14,10 @@ import {
   type Ticket,
   type TraceEvent,
   TraceEventName,
-} from "../contracts"
+} from "@beliefloop/contracts"
 import type { Application } from "../src/composition"
-import { candidates, seeds } from "../src/infrastructure/postgres/schema/scheduling"
-import { traceRuns } from "../src/infrastructure/postgres/schema/trace"
+import { candidates, seeds } from "../db/core/schema/scheduling"
+import { traceRuns } from "../db/core/schema/trace"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { breakDownUsage } from "../src/modules/trace"
 

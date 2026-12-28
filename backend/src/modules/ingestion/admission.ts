@@ -13,7 +13,7 @@ import {
   type PreparedIngestion,
   type PreparedSource,
   ReadStatus,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 
 export type AdmissionPorts = {

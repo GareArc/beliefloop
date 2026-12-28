@@ -1,4 +1,4 @@
-import { ActorKind, type ActorRef, AdmissionStatus, type BeliefRef, type Id, ReviewDelivery } from "../../../contracts"
+import { ActorKind, type ActorRef, AdmissionStatus, type BeliefRef, type Id, ReviewDelivery } from "@beliefloop/contracts"
 import { type Choices, Notice, NoticeKind, type NoticeTarget, type Occurrence, type Recipient } from "./ports"
 
 // The kinds that only an Admin may see, when they are made and whenever they are read.

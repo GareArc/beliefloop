@@ -1,6 +1,6 @@
 // A state that the provider refused, or that never ended, gives no result. This file finds such states and takes them
 // out of a score. The scorer itself knows nothing about it.
-import { TraceEventName } from "../contracts"
+import { TraceEventName } from "@beliefloop/contracts"
 import { type Branch, type StateRecord, WORLDS } from "./eval-gate3-run"
 import type { Check, RepetitionScore } from "./eval-gate3-score"
 

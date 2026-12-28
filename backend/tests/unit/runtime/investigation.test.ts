@@ -15,7 +15,7 @@ import {
   ReadStatus,
   SeedStatus,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { runsLocally } from "../../../src/infrastructure/models"
 import { createTraceRecorder, tracedCall } from "../../../src/modules/trace"
 import type { NewCandidate } from "../../../src/runtime/candidates"

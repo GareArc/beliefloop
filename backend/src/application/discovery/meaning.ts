@@ -1,5 +1,5 @@
-import { type CognitiveRead, type CommitFeed, type Id, OperationError, OperationErrorCode, ProjectionStatus } from "../../../contracts"
-import { CoverageReason } from "../../../contracts/http"
+import { type CognitiveRead, type CommitFeed, type Id, OperationError, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
+import { CoverageReason } from "@beliefloop/contracts/http"
 import { SEMANTIC } from "../../modules/memory"
 import { type Clock, within } from "../../shared/clock"
 

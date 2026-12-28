@@ -10,7 +10,7 @@ const FIRST_PARENT = "00000000-0000-0000-0000-000000000000"
 const DATABASES: [name: string, schemaFiles: string, folder: string, byHand: RegExp[]][] = [
   [
     "Core",
-    "src/infrastructure/postgres/schema/*.ts",
+    "db/core/schema/*.ts",
     CORE_MIGRATIONS,
     [
       /^CREATE EXTENSION IF NOT EXISTS pg_trgm;$/,
@@ -23,7 +23,7 @@ const DATABASES: [name: string, schemaFiles: string, folder: string, byHand: Reg
   ],
   [
     "Memory",
-    "src/infrastructure/postgres/memory-schema/*.ts",
+    "db/memory/schema/*.ts",
     MEMORY_MIGRATIONS,
     [/^CREATE EXTENSION IF NOT EXISTS vector;$/, /^CREATE EXTENSION IF NOT EXISTS pg_trgm;$/],
   ],

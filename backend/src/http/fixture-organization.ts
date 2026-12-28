@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type Group, type Handlers, type MEMBER_OPERATIONS, type Member, MemberRole, type MemberRow, type ORGANIZATION_OPERATIONS, type Principal, type Profile, type WorkspaceView } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type Group, type Handlers, type MEMBER_OPERATIONS, type Member, MemberRole, type MemberRow, type ORGANIZATION_OPERATIONS, type Principal, type Profile, type WorkspaceView } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 
 const { Conflict, Forbidden, NotFound } = ApiErrorCode
 const conflict = (message: string) => new ApiError(Conflict, message)

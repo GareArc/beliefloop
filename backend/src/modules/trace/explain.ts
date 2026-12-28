@@ -13,7 +13,7 @@ import {
   type SourceRef,
   TraceEventName,
   type TraceResolution,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { dataOf, findMissingLinks, type MissingLink, productionOf } from "./links"
 
 export type Explanation = {

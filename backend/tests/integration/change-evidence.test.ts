@@ -2,8 +2,8 @@
 // services that a normal start binds. SIMULATED: the encoder and the answers of the model, which the functions below write.
 // They cite what the recorded question pr80-1-35 cited: the pull request as a whole, and no line of it.
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind, type Basis, type BeliefDraft, type BeliefRef, type EmbeddingModel, evidenceOf, type ModelMessage, ReadStatus, type SourceRef, type Ticket } from "../../contracts"
-import type { SourceFragment, TicketTrace } from "../../contracts/http"
+import { ActorKind, type Basis, type BeliefDraft, type BeliefRef, type EmbeddingModel, evidenceOf, type ModelMessage, ReadStatus, type SourceRef, type Ticket } from "@beliefloop/contracts"
+import type { SourceFragment, TicketTrace } from "@beliefloop/contracts/http"
 import { DOCUMENTS, PULL_REQUESTS } from "../../evals/development/scenario"
 import { type Application, compose, DEFAULT_SETTINGS } from "../../src/composition"
 import { systemClock } from "../../src/shared/clock"

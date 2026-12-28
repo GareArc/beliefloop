@@ -1,4 +1,4 @@
-import type { Id, Timestamp } from "../../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 import type { AuditRecord } from "../audit"
 import type { AccountsInTurn } from "../members"
 import type { StoredSession } from "../sessions"

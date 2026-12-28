@@ -13,7 +13,7 @@ import {
   type PreparedSource,
   type Retirement,
   type Source,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { contentHash } from "../doubles/cognitive-core"
 
 const NOW = "2026-01-05T09:00:00.000Z"

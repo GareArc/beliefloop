@@ -1,4 +1,4 @@
-import { JudgmentRecord, OperationError, OperationErrorCode, ReadStatus, type TraceReader } from "../../../contracts"
+import { JudgmentRecord, OperationError, OperationErrorCode, ReadStatus, type TraceReader } from "@beliefloop/contracts"
 import { resolveTrace, type TraceReaderPorts } from "./resolve"
 import { usageOf } from "./usage"
 

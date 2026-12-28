@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { Directory, MEMBER_OPERATIONS, Profile } from "../../contracts/http"
+import { Directory, MEMBER_OPERATIONS, Profile } from "@beliefloop/contracts/http"
 import { createMemberHandlers } from "../../src/application/members"
 import { memberPeople, presetPeople } from "../../src/application/people"
 import type { Account } from "../../src/modules/members"

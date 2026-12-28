@@ -1,4 +1,4 @@
-import type { ModelMessage } from "../contracts"
+import type { ModelMessage } from "@beliefloop/contracts"
 import { CONCLUSIONS, DOCUMENTS, PULL_REQUESTS } from "../evals/development/scenario"
 import { extracted } from "./ingestion-harness"
 import { TWO_DEFAULTS } from "./integration/interaction-support"

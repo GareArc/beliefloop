@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ActorKind, RunKind, Text } from "../../../contracts"
+import { ActorKind, RunKind, Text } from "@beliefloop/contracts"
 import { EndpointUrl } from "../../shared/config"
 import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
 import { ModelPrices } from "./prices"

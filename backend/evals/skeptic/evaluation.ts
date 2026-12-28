@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { BeliefKind, Decision, Text } from "../../contracts"
+import { BeliefKind, Decision, Text } from "@beliefloop/contracts"
 
 // Cases and scoring of the Skeptic evaluation. DEVELOPMENT MATERIAL: see README.md.
 

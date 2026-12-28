@@ -1,6 +1,6 @@
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
-import { type Approved, createsOf, type Investigator, MutationStatus, ReadStatus } from "../../contracts"
+import { type Approved, createsOf, type Investigator, MutationStatus, ReadStatus } from "@beliefloop/contracts"
 import { DEFAULT_SETTINGS } from "../../src/composition"
 import { createDispatchStore } from "../../src/infrastructure/postgres/dispatch-store"
 import { DispatchState, type Settlement } from "../../src/runtime/dispatch-store"
@@ -455,7 +455,7 @@ describe("a process", () => {
     const { code, output } = await app.exit("SIGTERM")
     expect(code).toBe(0)
     expect(output).toContain(`"event":"stopped"`)
-    const compose = Bun.YAML.parse(await Bun.file("compose.yaml").text()) as any
+    const compose = Bun.YAML.parse(await Bun.file(new URL("../../../compose.yaml", import.meta.url)).text()) as any
     expect(compose.services.app.stop_grace_period).toBe(`${DOCKER_GRACE_SECONDS}s`)
     expect(performance.now() - begun).toBeLessThan(DOCKER_GRACE_SECONDS * 1000)
     proxy.stop()

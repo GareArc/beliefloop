@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { ModelPurpose, OperationErrorCode } from "../../../contracts"
+import { ModelPurpose, OperationErrorCode } from "@beliefloop/contracts"
 import { tracedCall } from "../trace"
 import { finalSize } from "./judge"
 import { planPrompt } from "./prompts"

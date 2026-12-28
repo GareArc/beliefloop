@@ -1,4 +1,4 @@
-import { ActorKind, type BeliefRef, type Id, type OperationFailure, type Timestamp } from "../../contracts"
+import { ActorKind, type BeliefRef, type Id, type OperationFailure, type Timestamp } from "@beliefloop/contracts"
 import { MaintenanceTrigger, maintenanceIn, type RecordedMaintenanceRun } from "../modules/dream"
 import type { Sources, VersionKey } from "../modules/sources"
 import { type RunRecord, runRecord, type TraceCatalog } from "../modules/trace"

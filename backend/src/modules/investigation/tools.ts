@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { BeliefRef, type CapabilityDescriptor, type JsonSchema, type JsonValue, SearchQuery } from "../../../contracts"
+import { BeliefRef, type CapabilityDescriptor, type JsonSchema, type JsonValue, SearchQuery } from "@beliefloop/contracts"
 import type { Evidence, Key } from "./evidence"
 
 // The stable Cognitive Interface operations, which exist in every run.

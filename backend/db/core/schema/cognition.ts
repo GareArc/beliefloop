@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm"
 import { bigint, check, foreignKey, index, integer, pgTable, unique } from "drizzle-orm/pg-core"
-import type { ActorKind, Basis, BeliefKind, Confidence, Id } from "../../../../contracts"
-import { bytes, exactText, instant, jsonb } from "../columns"
+import type { ActorKind, Basis, BeliefKind, Confidence, Id } from "@beliefloop/contracts"
+import { bytes, exactText, instant, jsonb } from "../../columns"
 
 // One row. Every writer locks it first, so commits happen in watermark order. The baseline migration inserts it.
 export const beliefSpace = pgTable(

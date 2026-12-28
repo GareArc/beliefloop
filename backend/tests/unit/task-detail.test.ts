@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import type { RuntimeTask } from "../../contracts/http"
-import { EXAMPLES } from "../../contracts/http/examples"
+import type { RuntimeTask } from "@beliefloop/contracts/http"
+import { EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { recoveryOf } from "../../src/application/runtime/detail"
 import { nextSampleAt } from "../../src/application/runtime/diagnostics"
 import type { ModelReadiness } from "../../src/modules/models"

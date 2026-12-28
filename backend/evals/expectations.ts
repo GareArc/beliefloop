@@ -17,7 +17,7 @@ import {
   type TraceEvent,
   TraceEventName,
   type ValueOf,
-} from "../contracts"
+} from "@beliefloop/contracts"
 
 export const ExpectedAction = { Ask: "ask", NoQuestion: "no_question", Unknown: "unknown" } as const
 export type ExpectedAction = ValueOf<typeof ExpectedAction>

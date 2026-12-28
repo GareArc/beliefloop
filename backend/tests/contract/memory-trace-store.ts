@@ -1,4 +1,4 @@
-import { type Id, OperationError, OperationErrorCode, TraceEventName, type TraceRef } from "../../contracts"
+import { type Id, OperationError, OperationErrorCode, TraceEventName, type TraceRef } from "@beliefloop/contracts"
 import type { NewTraceEvent, StoredRun, TraceRun, TraceStore } from "../../src/modules/trace"
 
 // SIMULATED. Keeps the rules of the store in memory. It proves nothing about durability or about several processes.

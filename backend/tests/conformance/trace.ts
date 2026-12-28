@@ -44,7 +44,7 @@ import {
   type TraceRecorder,
   type TraceRef,
   type TraceResolution,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { as, draft, prepared } from "../contract/examples"
 import { DamagedFacts, type Facts, simulatedFacts } from "../doubles/canonical-facts"
 import { SimulatedCore } from "../doubles/cognitive-core"

@@ -12,7 +12,7 @@ import {
   type Timestamp,
   TraceEvent,
   type TraceRef,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 
 // `taskId` is the operation that this run is one attempt of.
 export type TraceRun = { runId: Id; taskId: Id }

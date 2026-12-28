@@ -7,7 +7,7 @@ import {
   OperationErrorCode,
   type RunScope,
   type VectorSpace,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import {
   callOnce,
   type CallSlots,

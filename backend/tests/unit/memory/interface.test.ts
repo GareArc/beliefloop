@@ -7,7 +7,7 @@ import {
   OperationErrorCode,
   type ProjectionReadResult,
   type SearchQuery,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { createCognitiveInterface, type DisclosedProjection, type SearchProjection } from "../../../src/modules/memory"
 import { as, batch, draft, prepared } from "../../contract/examples"
 import { SimulatedCore } from "../../doubles/cognitive-core"

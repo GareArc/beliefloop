@@ -1,4 +1,4 @@
-import type { OperationFailure, Timestamp } from "../../contracts"
+import type { OperationFailure, Timestamp } from "@beliefloop/contracts"
 import {
   Access,
   BackfillState,
@@ -14,7 +14,7 @@ import {
   type RepositoryReason,
   type RepositoryStatus,
   type RepositoryView,
-} from "../../contracts/http"
+} from "@beliefloop/contracts/http"
 import { AccessRefused, AccessStatus, DeliveryState, type Processing, type Repository } from "../modules/sources"
 
 // What a repository, a pull request or a document version does now, and what a person can do with it. The views and the

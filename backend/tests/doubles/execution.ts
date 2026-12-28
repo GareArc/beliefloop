@@ -32,7 +32,7 @@ import {
   type TraceReader,
   type TraceRecorder,
   TraceRef,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 

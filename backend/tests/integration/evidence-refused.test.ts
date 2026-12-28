@@ -1,7 +1,7 @@
 // What the public judgment says about an answer that M4 did not accept. SIMULATED: the model answers are written here.
 // The Investigator itself runs, so a change of its wording that the views no longer recognise fails this test.
 import { expect, setDefaultTimeout, test } from "bun:test"
-import { ActorKind } from "../../contracts"
+import { ActorKind } from "@beliefloop/contracts"
 import { compose } from "../../src/composition"
 import { draft, prepared } from "../contract/examples"
 import { SIMULATED_KEY, simulatedModels } from "../simulated-services"

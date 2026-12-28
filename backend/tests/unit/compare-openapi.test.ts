@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import document from "../../openapi/openapi.json"
+import document from "@beliefloop/api/openapi.json"
 import { compareDocuments, type Document } from "../../scripts/compare-openapi"
 
 const answer = (schema: object) => ({ 200: { content: { "application/json": { schema } } } })

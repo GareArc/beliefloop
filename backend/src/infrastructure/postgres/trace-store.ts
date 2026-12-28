@@ -1,10 +1,10 @@
 import { and, asc, desc, eq, inArray, isNotNull, min, or, sql } from "drizzle-orm"
 import { alias } from "drizzle-orm/pg-core"
-import { type ActorRef, type Id, OperationError, OperationErrorCode, type TraceEvent, TraceEventName, type TraceRef } from "../../../contracts"
+import { type ActorRef, type Id, OperationError, OperationErrorCode, type TraceEvent, TraceEventName, type TraceRef } from "@beliefloop/contracts"
 import type { NewTraceEvent, TraceCatalog, TraceRun, TraceStore } from "../../modules/trace"
 import type { Database } from "./database"
 import { DatabaseError, translated } from "./errors"
-import { ONE_DECISION_PER_OPERATION, traceEvents, traceRuns } from "./schema/trace"
+import { ONE_DECISION_PER_OPERATION, traceEvents, traceRuns } from "../../../db/core/schema/trace"
 
 const EVENT = {
   runId: traceEvents.runId,

@@ -18,7 +18,7 @@ import {
   ProjectionStatus,
   type SearchQuery,
   type VectorSpace,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import { createMemory, type MemoryPorts, type SearchProjection } from "../../src/modules/memory"
 import { as, draft, prepared } from "../contract/examples"

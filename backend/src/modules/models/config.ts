@@ -1,5 +1,5 @@
 import { z } from "zod"
-import { RunKind, Text } from "../../../contracts"
+import { RunKind, Text } from "@beliefloop/contracts"
 import { ConfigurationError, EndpointUrl } from "../../shared/config"
 import { LOCAL_MODELS, type LocalModelName } from "./local-models"
 

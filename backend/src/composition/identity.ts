@@ -1,4 +1,4 @@
-import { OperationError, OperationErrorCode } from "../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { type IdentityService, simulatedIdentity, unconfiguredIdentity } from "../application/identity"
 import { memberPeople, type People, presetPeople } from "../application/people"
 import { CALLBACK_PATH, createSignIn } from "../application/sign-in"

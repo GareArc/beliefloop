@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { OperationError, OperationErrorCode } from "../../contracts"
-import { ApiError, ApiErrorCode, AuditActionName, AuditActorKind, type AuditEvent, AuditOutcomeName, AuditTargetKind } from "../../contracts/http"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, AuditActionName, AuditActorKind, type AuditEvent, AuditOutcomeName, AuditTargetKind } from "@beliefloop/contracts/http"
 import { audited, explain } from "../../src/application/audit"
 import { createFixtureWorkspace } from "../../src/http/fixture-workspace"
 import { type AnyAction, type AnyTarget, AuditAction, type AuditActor, type AuditEntry, type AuditOutcome, AuditTarget, RecordedElsewhere, REFUSALS_PER_MINUTE } from "../../src/modules/audit"

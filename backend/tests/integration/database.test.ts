@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test"
 import type { SQL } from "bun"
 import { sql } from "drizzle-orm"
-import { OperationErrorCode } from "../../contracts"
+import { OperationErrorCode } from "@beliefloop/contracts"
 import { createConnectionSlots } from "../../src/infrastructure/postgres/connection-slots"
 import { type Database, openDatabase, POOL_SIZE } from "../../src/infrastructure/postgres/database"
 import { translated } from "../../src/infrastructure/postgres/errors"

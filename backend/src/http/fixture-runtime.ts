@@ -1,5 +1,5 @@
-import { ApiError, ApiErrorCode, type Handlers, type PaidCalls, type RUNTIME_OPERATIONS, type RuntimeSettings, type STATUS_OPERATIONS } from "../../contracts/http"
-import { countTasks, detailOfTask, EXAMPLES, pausedTasks, RUNTIME_FIXTURE } from "../../contracts/http/examples"
+import { ApiError, ApiErrorCode, type Handlers, type PaidCalls, type RUNTIME_OPERATIONS, type RuntimeSettings, type STATUS_OPERATIONS } from "@beliefloop/contracts/http"
+import { countTasks, detailOfTask, EXAMPLES, pausedTasks, RUNTIME_FIXTURE } from "@beliefloop/contracts/http/examples"
 
 type FixtureRuntime = Handlers<typeof RUNTIME_OPERATIONS> & Handlers<typeof STATUS_OPERATIONS>
 

@@ -13,7 +13,7 @@ import type {
   TicketPublisher,
   TicketReader,
   TraceReader,
-} from "../../contracts"
+} from "@beliefloop/contracts"
 import type { IdentityService } from "../application/identity"
 import type { WorkspacePorts } from "../application/workspace"
 import type { GoogleOptions } from "../infrastructure/google/identity-provider"

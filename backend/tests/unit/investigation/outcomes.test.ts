@@ -1,7 +1,7 @@
 // SIMULATED model and search. These tests check which outcome of a Seed follows from an answer: covered, unresolved or
 // aligned. Whether a real model gives the right answer is measured by scripts/eval-investigator-outcomes.ts.
 import { beforeEach, expect, test } from "bun:test"
-import { type BeliefRef, createsOf, ReadStatus } from "../../../contracts"
+import { type BeliefRef, createsOf, ReadStatus } from "@beliefloop/contracts"
 import { OUTCOME, RETRIEVE } from "../../../src/modules/investigation"
 import outcomes from "../../../evals/investigator/outcomes.json"
 import expectations from "../../../evals/investigator/outcomes-expectations.json"

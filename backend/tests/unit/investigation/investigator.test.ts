@@ -11,7 +11,7 @@ import {
   OperationError,
   OperationErrorCode,
   ProjectionStatus,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { OUTCOME, PLAN, RETRIEVE } from "../../../src/modules/investigation"
 import { as, draft } from "../../contract/examples"
 import {

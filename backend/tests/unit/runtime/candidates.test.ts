@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import type { BeliefRef } from "../../../contracts"
+import type { BeliefRef } from "@beliefloop/contracts"
 import { independentOf } from "../../../src/runtime/candidates"
 
 const ref = (belief_id: string): BeliefRef => ({ belief_id })

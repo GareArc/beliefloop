@@ -1,6 +1,6 @@
 // Run by dispatch-recovery.test.ts and paused-work.test.ts as a process of its own: the real CLI with SIMULATED cognitive services. It can kill
 // itself at one boundary of an attempt, its clock can run ahead, and its Investigator can ignore a stop.
-import { ActorKind, OperationError, OperationErrorCode, type PublicationResult, TraceEventName, type ValueOf } from "../../contracts"
+import { ActorKind, OperationError, OperationErrorCode, type PublicationResult, TraceEventName, type ValueOf } from "@beliefloop/contracts"
 import { DEFAULT_SETTINGS, type Platform } from "../../src/composition"
 import { runCli } from "../../src/cli"
 import { createGitHubReader } from "../../src/infrastructure/github/reader"

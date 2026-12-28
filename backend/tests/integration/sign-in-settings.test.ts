@@ -2,7 +2,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { eq } from "drizzle-orm"
 import type { Application } from "../../src/composition"
-import { members as memberRows, memberSessions } from "../../src/infrastructure/postgres/schema/members"
+import { members as memberRows, memberSessions } from "../../db/core/schema/members"
 import { REPLACEMENT_LIFETIME_MS } from "../../src/modules/sign-in"
 import { ControlledClock } from "../clock"
 import { CLIENT, createInstallation, errorOf, type Google, type Installation, NEXT, ORIGIN, replaceBy, setUp, startGoogle, Visitor } from "./sign-in-support"

@@ -11,7 +11,7 @@ import {
   type Timestamp,
   type TraceEvent,
   TraceEventName,
-} from "../../../contracts"
+} from "@beliefloop/contracts"
 import { joinCalls } from "./calls"
 import { dataOf } from "./links"
 

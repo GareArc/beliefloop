@@ -2,7 +2,7 @@
 // and leaves out what is empty. Code rebuilds the answer that the Investigator checks. It moves decisions, it never
 // makes one: it reads no key out of a text, adopts no record that is only mentioned, and drops nothing without a word.
 import { z } from "zod"
-import { type GenerationRequest, Confidence, ReviewDelivery } from "../contracts"
+import { type GenerationRequest, Confidence, ReviewDelivery } from "@beliefloop/contracts"
 import { Comparison } from "../src/modules/investigation/answer"
 
 // What a record did for the Seed. The model chooses one of them, and the sentence only spells out its choice.

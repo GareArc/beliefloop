@@ -1,4 +1,4 @@
-import type { Id, Timestamp } from "../../../contracts"
+import type { Id, Timestamp } from "@beliefloop/contracts"
 
 // Null follows the browser.
 export type Preferences = { language: string | null; timeZone: string | null }

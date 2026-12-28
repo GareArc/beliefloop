@@ -1,5 +1,5 @@
-import { ActorKind, type Belief, type BeliefRef, beliefKey, type Id, OutputType, ReadStatus, refOf, SeedStatus, type SourceRef, type Timestamp } from "../../../contracts"
-import { ApiError, ApiErrorCode, type DISCOVERY_OPERATIONS, EntityKind, type EntityLink, type Handlers, type RelatedEntities, RelationType } from "../../../contracts/http"
+import { ActorKind, type Belief, type BeliefRef, beliefKey, type Id, OutputType, ReadStatus, refOf, SeedStatus, type SourceRef, type Timestamp } from "@beliefloop/contracts"
+import { ApiError, ApiErrorCode, type DISCOVERY_OPERATIONS, EntityKind, type EntityLink, type Handlers, type RelatedEntities, RelationType } from "@beliefloop/contracts/http"
 import type { BeliefCatalog } from "../../modules/cognitive-core"
 import type { Interaction } from "../../modules/interaction"
 import type { Sources } from "../../modules/sources"

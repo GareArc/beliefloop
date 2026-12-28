@@ -3,11 +3,11 @@ import { type Database, migrateDatabase, openDatabase } from "../../src/infrastr
 
 const COMPOSE_URL = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.TEST_DB_PORT ?? 54321}/beliefloop`
 export const ADMIN_URL = process.env.TEST_DATABASE_URL ?? COMPOSE_URL
-const REPOSITORY_ROOT = new URL("../..", import.meta.url).pathname
+const PROJECT_ROOT = new URL("../..", import.meta.url).pathname
 const START_TIMEOUT_MS = 15_000
 
-export const MIGRATIONS_FOLDER = new URL("../../drizzle", import.meta.url).pathname
-export const MEMORY_MIGRATIONS_FOLDER = new URL("../../drizzle-memory", import.meta.url).pathname
+export const MIGRATIONS_FOLDER = new URL("../../db/core/migrations", import.meta.url).pathname
+export const MEMORY_MIGRATIONS_FOLDER = new URL("../../db/memory/migrations", import.meta.url).pathname
 
 export async function administer(statement: string, url = ADMIN_URL): Promise<void> {
   const client = new SQL(url, { max: 1 })
@@ -85,7 +85,7 @@ export function spawnApp(environment: Record<string, string | undefined>, comman
     Object.entries({ PATH: process.env.PATH ?? "", PORT: "0", ...SIGN_IN_ENVIRONMENT, ...memory, ...environment }).filter(([, value]) => value !== undefined),
   ) as Record<string, string>
   const child = Bun.spawn([process.execPath, ...command], {
-    cwd: REPOSITORY_ROOT,
+    cwd: PROJECT_ROOT,
     env,
     stdout: "pipe",
     stderr: "pipe",

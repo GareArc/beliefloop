@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import { eq, sql } from "drizzle-orm"
 import { pgTable } from "drizzle-orm/pg-core"
-import { OperationErrorCode } from "../../contracts"
-import { bytes, exactText, instant, json, jsonb } from "../../src/infrastructure/postgres/columns"
+import { OperationErrorCode } from "@beliefloop/contracts"
+import { bytes, exactText, instant, json, jsonb } from "../../db/columns"
 import { createMigratedDatabase } from "./support"
 
 const samples = pgTable("samples", {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { z } from "zod"
-import { ActorKind, type ExecutionContext, OperationError, OperationErrorCode, TraceEventName } from "../../../contracts"
+import { ActorKind, type ExecutionContext, OperationError, OperationErrorCode, TraceEventName } from "@beliefloop/contracts"
 import { CallSlots } from "../../../src/infrastructure/models/calls"
 import { accepted, completion, CHARGED, either, execution, fakeVendor, models, OUTSIDE_RUN, request, slow, status, USAGE } from "./support"
 

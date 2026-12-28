@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test"
-import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MODE_HEADER } from "../../contracts/http"
-import { EXAMPLES, EXCHANGE_EXAMPLES } from "../../contracts/http/examples"
+import { API_OPERATIONS, AUTH_EXCHANGES, ExecutionMode, MODE_HEADER } from "@beliefloop/contracts/http"
+import { EXAMPLES, EXCHANGE_EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { simulatedIdentity } from "../../src/application/identity"
 import type { People } from "../../src/application/people"
 import { createApi } from "../../src/http/api"

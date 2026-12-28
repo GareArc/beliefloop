@@ -1,7 +1,7 @@
 import { bigint, boolean, index, integer, pgTable } from "drizzle-orm/pg-core"
-import type { Id, JsonValue } from "../../../../contracts"
-import type { SettingsAction, SettingsActor, SettingsOutcome } from "../../../modules/settings"
-import { exactText, instant, jsonb } from "../columns"
+import type { Id, JsonValue } from "@beliefloop/contracts"
+import type { SettingsAction, SettingsActor, SettingsOutcome } from "../../../src/modules/settings"
+import { exactText, instant, jsonb } from "../../columns"
 
 // The present settings of one area. `secrets` holds sealed texts by name, whose key is not in the database. No row means
 // that nothing was ever stored, and no row is ever deleted: a cleared value has to stay cleared.

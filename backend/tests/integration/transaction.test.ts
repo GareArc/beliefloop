@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { SQL } from "bun"
 import { sql } from "drizzle-orm"
-import { OperationError, OperationErrorCode } from "../../contracts"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { type Database, openDatabase, POOL_SIZE } from "../../src/infrastructure/postgres/database"
 import { DatabaseError, translated } from "../../src/infrastructure/postgres/errors"
 import { type Queries, runTransaction } from "../../src/infrastructure/postgres/transaction"
