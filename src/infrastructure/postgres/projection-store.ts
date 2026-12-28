@@ -8,6 +8,7 @@ import {
   VectorSpace,
 } from "../../../contracts"
 import {
+  byContent,
   type ChannelLimits,
   type IndexedBelief,
   type IndexedDocument,
@@ -137,12 +138,17 @@ async function findActive(queries: Queries, id?: Id): Promise<StoredIndex | null
   return row && row.checkpoint !== null ? toIndex(row) : null
 }
 
+// Equal scores are common: trigram similarity is 1 for every text that holds the query. The limit cuts here, so the order of
+// ties decides which candidates exist for everything after it. It is the rule of `byContent`. The database sorts bytes,
+// because the order of its default collation depends on the installation.
+const TIES = [sql`${documents.text} collate "C"`, sql`${documents.sourceIds} collate "C"`, documents.beliefId]
+
 async function scored(queries: Queries, score: SQL, where: SQL, limit: number): Promise<Scored[]> {
   const rows = await queries
     .select({ beliefId: documents.beliefId, score: sql<number>`(${score})::float8` })
     .from(documents)
     .where(where)
-    .orderBy(sql`2 desc`, documents.beliefId)
+    .orderBy(sql`2 desc`, ...TIES)
     .limit(limit)
   return rows.map(({ beliefId, score }) => ({ ref: { belief_id: beliefId }, score: Number(score) }))
 }
@@ -166,7 +172,7 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
   const rows = await queries.select(columns).from(documents).where(and(inIndex, stateFilter(limits), linked))
   const candidates = rows.map(toBelief)
 
-  const found = new Map<Id, Neighbor & { order: number }>()
+  const found = new Map<Id, Neighbor & { order: number; candidate: IndexedBelief }>()
   from.forEach((via, position) => {
     const start = starts.find(row => row.beliefId === via.belief_id)
     if (!start) return
@@ -176,11 +182,11 @@ async function findNeighbors(queries: Queries, indexId: Id, from: BeliefRef[], l
       if (!relation) continue
       const order = position * RELATION_ORDER.length + RELATION_ORDER.indexOf(relation)
       const known = found.get(candidate.ref.belief_id)
-      if (!known || order < known.order) found.set(candidate.ref.belief_id, { ref: candidate.ref, via, relation, order })
+      if (!known || order < known.order) found.set(candidate.ref.belief_id, { ref: candidate.ref, via, relation, order, candidate })
     }
   })
   const neighbors = [...found.values()]
-    .sort((a, b) => a.order - b.order || a.ref.belief_id.localeCompare(b.ref.belief_id))
+    .sort((a, b) => a.order - b.order || byContent(a.candidate, b.candidate))
     .slice(0, limits.limit)
     .map(({ ref, via, relation }) => ({ ref, via, relation }))
   return { neighbors, matched: true }

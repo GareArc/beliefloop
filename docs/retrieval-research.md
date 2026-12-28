@@ -29,7 +29,7 @@ The work is meant to disprove its own design where it can. A negative result is 
 - Report n, mean, median, minimum, maximum, standard deviation, P95 and raw counts with denominators, per category as well as in total. Report runs that broke or were cut off.
 - Regression criteria are written down and committed before the runs that confirm a result.
 - Cost per model with version, provider, price source and date, cached and uncached input apart, retries and extra calls included, and embeddings listed even though they run locally. Standard and promotional prices stay apart. An invoice and a list price are different numbers.
-- Arms are compared only within one batch, and every batch has its own control. The same recorded searches can return other records in another batch, because equal scores are sorted by random IDs.
+- Arms are compared only within one batch, and every batch has its own control. The model, the provider and the hour differ between batches. Before equal scores had a [stable order](architecture.md#hybrid-memory-projection), the same recorded searches could also return other records in another batch.
 - Say which resources of the arms were equal: observed cost, limit of money, tokens, calls or time. "Same budget" without one of these words says nothing. Report results also by scenario and without the scenario that gained most.
 - A run that the harness itself stopped, by a spending cap or a full database, says nothing about its arm. Set it aside for every arm, say so, and run the cell again.
 - Synthetic data may show time and scale. It never supports a claim about the quality of judgments.

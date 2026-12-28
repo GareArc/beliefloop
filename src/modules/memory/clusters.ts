@@ -13,6 +13,7 @@ import {
   ProjectionStatus,
   SEARCH_LIMIT,
 } from "../../../contracts"
+import { byContent } from "./documents"
 import type { DisclosedProjection, IndexedBelief, ProjectionStore } from "./ports"
 
 export const CLUSTER = "memory.cluster"
@@ -125,8 +126,9 @@ export function components(beliefs: IndexedBelief[]) {
     for (const premise of belief.premises) if (present.has(premise.belief_id)) join(node, `b:${premise.belief_id}`)
     for (const source of belief.sources) join(node, `s:${source}`)
   }
-  // Number clusters in order of their first member, so the labels do not depend on map order.
-  const sorted = [...active].sort((a, b) => a.ref.belief_id.localeCompare(b.ref.belief_id))
+  // Number clusters in order of their first member, so the labels do not depend on map order. A limit cuts the members in
+  // this order too.
+  const sorted = active.toSorted(byContent)
   const numbers = new Map<string, number>()
   const clusterOf = new Map<string, number>()
   const members = new Map<number, BeliefRef[]>()

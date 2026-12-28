@@ -1,5 +1,5 @@
 export { CLUSTER, CLUSTER_CAPABILITY, type Clusters, components, createClusters } from "./clusters"
-export { indexedText, sameSpace, spaceId, toIndexed } from "./documents"
+export { byContent, indexedText, sameSpace, spaceId, toIndexed } from "./documents"
 export { type Fused, fuseRanks, inOrder, type Ranked, RRF_K } from "./fusion"
 export {
   createHybridProjection,
