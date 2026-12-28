@@ -1,7 +1,7 @@
 import { z } from "zod"
 import { ActorKind, RunKind, Text } from "../../../contracts"
 import { EndpointUrl } from "../../shared/config"
-import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, type ModelCatalog, type ModelProvider } from "./config"
+import { DEFAULT_MAX_REQUEST_BYTES, type GenerationProfile, isCli, type ModelCatalog, type ModelProvider } from "./config"
 import { ModelPrices } from "./prices"
 
 // The roles that call a model. The Distiller is deferred, and a person or an agent calls none.
@@ -51,11 +51,21 @@ export function selectModels({ config, profiles: builtIn, providers: known }: Mo
   const profiles = new Map<string, { profile: GenerationProfile; origin: ProfileOrigin }>()
   const orphans: ModelSelection["orphans"] = []
   for (const [name, profile] of builtIn) {
+    if (isCli(profile)) {
+      profiles.set(name, { profile, origin: "built_in" })
+      continue
+    }
     const { baseUrl } = providers.get(profile.provider)!
     profiles.set(name, { profile: { ...profile, baseUrl }, origin: "built_in" })
   }
   for (const [name, { provider: of, model, maxRequestBytes }] of Object.entries(overrides.profiles)) {
-    const base = of === null ? builtIn.get(name) : [...builtIn.values()].find(({ provider }) => provider === of)
+    const base = of === null ? builtIn.get(name) : [...builtIn.values()].find(profile => !isCli(profile) && profile.provider === of)
+    if (base && isCli(base)) {
+      // It was changed while it still named an address. That says nothing about a tool on this server.
+      profiles.delete(name)
+      orphans.push({ name, problem: "models.yaml now runs this profile with a command-line tool, which only the operator can change. Remove the earlier change" })
+      continue
+    }
     if (!base) {
       orphans.push({ name, problem: of === null ? "models.yaml has no such profile any more" : `models.yaml has no profile of the provider "${of}" any more` })
       continue

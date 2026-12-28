@@ -35,9 +35,14 @@ import {
   type ModelCall,
   paidFetch,
   type Reply,
+  stopReason,
   throwIfStopped,
 } from "./calls"
-import { Adapter, type GenerationProfile, type ModelSettings } from "../../modules/models"
+import { Adapter, type CliProfile, type GenerationBinding, type GenerationProfile, isCli, type ModelSettings, type RemoteGenerationProfile } from "../../modules/models"
+import { ModelConfigurationError } from "../../shared/model-configuration"
+import type { CliAnswer, CliModels } from "./cli"
+import { Finish, type TurnEnd } from "./cli/driver"
+import { readAnswer, readToolSchemas, toInstructions, toPrompt, toTextInstructions } from "./cli/envelope"
 import { normalizeUsage } from "./usage"
 
 type AssistantMessage = Extract<ModelMessage, { role: "assistant" }>
@@ -57,28 +62,41 @@ const ProviderState = z.strictObject({
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
-export type BoundGeneration = Pick<Awaited<ReturnType<ModelSettings["generation"]>>, "profile" | "apiKey" | "priceOf">
+export type BoundGeneration = GenerationBinding & Pick<Awaited<ReturnType<ModelSettings["generation"]>>, "priceOf">
+// How each kind of model answers one kind of request.
+type Ways<V> = {
+  remote(model: SdkModel, profile: RemoteGenerationProfile, prepared: Prepared): Promise<Reply<V>>
+  // The profile is checked by then.
+  cli(cli: CliModels, profile: CliProfile, prepared: Prepared): Promise<Reply<V>>
+}
 
-// `bound` says what to call and with which key, and is asked again for every physical call.
-export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate): ModelGateway & TextGateway {
+// `bound` says what to call and with which key, and is asked again for every physical call. Without `cli` no command-line tool
+// answers here.
+export function createGenerationGateway(bound: () => Promise<BoundGeneration>, slots: CallSlots, gate: PaidCallGate, cli: CliModels | null = null): ModelGateway & TextGateway {
   // The one way in which a request of either kind becomes physical calls.
   async function call<T, V>(
     operation: string,
     request: GenerationRequest<T>,
     { trace, signal, allowance }: ExecutionContext<RunActor>,
-    ask: (model: SdkModel, profile: GenerationProfile, prepared: Prepared) => Promise<Reply<V>>,
+    ways: Ways<V>,
     isRead?: () => boolean,
   ) {
     throwIfStopped(signal)
     // What is wrong with the request or the settings is told before the call waits for a slot.
     prepare(request, (await bound()).profile)
     const next = async (): Promise<ModelCall<V>> => {
-      const { profile, apiKey, priceOf } = await bound()
+      const binding = await bound()
+      const { profile, priceOf } = binding
       const prepared = prepare(request, profile)
-      const model = createModel(profile, apiKey, gate)
-      const send = () => ask(model, profile, prepared)
+      const send = binding.apiKey === null ? await admitted(binding.profile, prepared) : () => ways.remote(createModel(binding.profile, binding.apiKey, gate), binding.profile, prepared)
       const call = { operation, provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
       return { ...call, purpose: request.purpose ?? null, send, readUsage: normalizeUsage, isRead, trace, signal, allowance, gate, priceOf }
+    }
+    // What is wrong with the tool is told before the call costs a place in the budget.
+    async function admitted(profile: CliProfile, prepared: Prepared) {
+      if (!cli) throw new ModelConfigurationError("No command-line tool can be used here", { profile: profile.name, provider: profile.provider, model: profile.model })
+      await cli.admit(profile, signal)
+      return () => ways.cli(cli, profile, prepared)
     }
     const { value, charge, trace: ended } = await callWithRetries(slots, signal, next)
     return { value, usage: charge.usage, trace: ended! }
@@ -86,7 +104,10 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
 
   return {
     async generate<T>(request: GenerationRequest<T>, context: ExecutionContext<RunActor>): Promise<GenerationResult<T>> {
-      const { value, ...recorded } = await call("model.generate", request, context, (model, profile, prepared) => ask(model, profile, request, prepared, context.signal))
+      const { value, ...recorded } = await call("model.generate", request, context, {
+        remote: (model, profile, prepared) => ask(model, profile, request, prepared, context.signal),
+        cli: (tools, profile, prepared) => askCli(tools, profile, request, prepared, gate, context.signal),
+      })
       return { ...value, ...recorded }
     },
 
@@ -98,13 +119,16 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, s
       }
       const { maxOutputTokens } = request
       const asked: GenerationRequest<string> = { ...request, tools: [], output: z.string() }
-      const { value: text, ...recorded } = await call("model.stream", asked, context, (model, profile, prepared) => write(model, profile, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell), () => isRead)
+      const { value: text, ...recorded } = await call("model.stream", asked, context, {
+        remote: (model, profile, prepared) => write(model, profile, { ...prepared, instructions: request.instructions, maxOutputTokens }, context.signal, tell),
+        cli: (tools, profile) => writeCli(tools, profile, request, gate, context.signal, tell),
+      }, () => isRead)
       return { text, ...recorded }
     },
   }
 }
 
-function createModel(profile: GenerationProfile, apiKey: string, gate: PaidCallGate): SdkModel {
+function createModel(profile: RemoteGenerationProfile, apiKey: string, gate: PaidCallGate): SdkModel {
   const fetch = paidFetch(gate)
   if (profile.adapter === Adapter.DeepSeek) {
     return createDeepSeek({ apiKey, baseURL: profile.baseUrl, fetch })(profile.model)
@@ -128,6 +152,12 @@ function prepare<T>(request: GenerationRequest<T>, profile: GenerationProfile): 
   const size = sentSize(request, outputSchema)
   if (size > profile.maxRequestBytes) {
     throw invalid(`The request has ${size} bytes and the profile allows ${profile.maxRequestBytes}`)
+  }
+  if (isCli(profile)) {
+    readToolSchemas(tools)
+    // Without a schema of its own, a text is asked for in fewer words than this.
+    const asText = Buffer.byteLength(toInstructions(instructions, messages, tools, outputSchema)) + Buffer.byteLength(toPrompt(messages))
+    if (asText > profile.maxRequestBytes) throw invalid(`The request has ${asText} bytes and the profile allows ${profile.maxRequestBytes}`)
   }
   const traced = messages.map(message => ({ ...message, providerState: undefined }))
   const input = { instructions, messages: traced, tools, outputSchema, maxOutputTokens }
@@ -188,7 +218,7 @@ function toSdkAssistant({ content, toolCalls, providerState }: AssistantMessage)
 
 async function ask<T>(
   model: SdkModel,
-  profile: GenerationProfile,
+  profile: RemoteGenerationProfile,
   { instructions, tools, output, maxOutputTokens }: GenerationRequest<T>,
   { messages, outputSchema }: Prepared,
   abortSignal: AbortSignal,
@@ -231,10 +261,48 @@ async function ask<T>(
   }
 }
 
+async function askCli<T>(cli: CliModels, profile: CliProfile, { instructions, messages, tools, output, maxOutputTokens }: GenerationRequest<T>, { outputSchema }: Prepared, gate: PaidCallGate, signal: AbortSignal): Promise<Reply<Answer<T>>> {
+  const turn = { instructions: toInstructions(instructions, messages, tools, outputSchema), prompt: toPrompt(messages), maxOutputTokens, onText: () => {} }
+  const answer = await cli.ask(profile, turn, gate, signal)
+  return replyOf(answer, profile, signal, ({ text }) => {
+    const proposal = readAnswer(text, readToolSchemas(tools))
+    if (proposal.type === "output") return readOutput(proposal.output, output)
+    const { content, toolCalls } = proposal
+    return { value: { type: "tool_calls", message: { role: "assistant", content, toolCalls } } }
+  })
+}
+
+async function writeCli(cli: CliModels, profile: CliProfile, { instructions, messages, maxOutputTokens }: Omit<GenerationRequest<never>, "tools" | "output">, gate: PaidCallGate, signal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
+  const pass = (piece: string) => {
+    // A piece that was still on its way when somebody stopped the call.
+    throwIfStopped(signal)
+    onText(piece)
+  }
+  const answer = await cli.ask(profile, { instructions: toTextInstructions(instructions, messages), prompt: toPrompt(messages), maxOutputTokens, onText: pass }, gate, signal)
+  return replyOf(answer, profile, signal, ({ text }) => (text.trim() === "" ? malformed("The answer is empty") : { value: text }))
+}
+
+// No failure of a tool is worth another try: nobody can tell whether the first one reached the vendor.
+function replyOf<V>({ end, model, usage, unbooked }: CliAnswer, profile: CliProfile, signal: AbortSignal, read: (end: TurnEnd) => { value: V } | { failure: Failure }): Reply<V> {
+  const told = { charge: { model: chargedModel(profile, model), usage }, unbooked }
+  if (signal.aborted) return { ...told, output: null, failure: { error: stopReason(signal), transient: false } }
+  if (end instanceof OperationError) return { ...told, output: null, failure: { error: end, transient: false } }
+  const { finish, text } = end
+  const output = { finishReason: finish, content: text }
+  if (finish === Finish.Truncated) return { ...told, output, ...reject(...REJECTED.length!) }
+  if (finish === Finish.Refused) return { ...told, output, ...reject(...REJECTED["content-filter"]!) }
+  try {
+    return { ...told, output, ...read(end) }
+  } catch (error) {
+    if (!(error instanceof OperationError)) throw error
+    return { ...told, output, failure: { error, transient: false } }
+  }
+}
+
 type Writing = Pick<Prepared, "messages"> & Pick<GenerationRequest<string>, "instructions" | "maxOutputTokens">
 
 // Hands every piece on as it comes. An answer that breaks off keeps nothing here: what was read stays with the reader.
-async function write(model: SdkModel, profile: GenerationProfile, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
+async function write(model: SdkModel, profile: RemoteGenerationProfile, { instructions, messages, maxOutputTokens }: Writing, abortSignal: AbortSignal, onText: (piece: string) => void): Promise<Reply<string>> {
   const { stream } = streamText({
     model,
     instructions,
@@ -312,6 +380,10 @@ function read<T>(answer: SdkAnswer, schema: z.ZodType<T>): { value: Answer<T> } 
   } catch {
     return malformed("The answer is not JSON")
   }
+  return readOutput(json, schema)
+}
+
+function readOutput<T>(json: unknown, schema: z.ZodType<T>): { value: Answer<T> } | { failure: Failure } {
   try {
     const parsed = schema.safeParse(json)
     if (!parsed.success) return malformed("The answer does not match the output schema")

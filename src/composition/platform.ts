@@ -3,10 +3,11 @@ import { explain } from "../application/audit"
 import { defineGitHubCredential, importGitHubToken } from "../application/github-settings"
 import { createRuntimeSettings } from "../application/runtime"
 import { createRequestScope } from "../infrastructure/http/request-scope"
-import { createModelsFrom } from "../infrastructure/models"
+import { createCliModels, createModelsFrom } from "../infrastructure/models"
 import { createAuditReader, createAuditStore } from "../infrastructure/postgres/audit-store"
 import { createCanonicalStores } from "../infrastructure/postgres/canonical-stores"
 import { migrateDatabase, openDatabase } from "../infrastructure/postgres/database"
+import { isSingleUser } from "../infrastructure/postgres/member-store"
 import { createMemoryStorage } from "../infrastructure/postgres/memory-database"
 import { createPaidCallControl } from "../infrastructure/postgres/paid-call-gate"
 import { createProjectionStore } from "../infrastructure/postgres/projection-store"
@@ -65,13 +66,17 @@ export async function createPlatform(config: Config, options: CompositionOptions
   if (takenOver === "not_stored") log("github_token_not_stored", { missing: "SETTINGS_ENCRYPTION_KEY" })
   if (takenOver === "present" && process.env.GITHUB_TOKEN?.trim()) log("environment_ignored", { area: "github", variables: ["GITHUB_TOKEN"], note: "The settings hold the token. Change it there" })
   const paidCalls = createPaidCallControl(database, audit)
-  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, canStoreKeys: Boolean(config.settingsKey), log })
+  const cliModels = createCliModels({ isSingleUser: () => isSingleUser(database) })
+  const modelSettings = createModelSettings({ catalog: modelCatalog, settings: settingsService, environment: process.env, endpoints: config.modelEndpoints, canStoreKeys: Boolean(config.settingsKey), checkInstallation: cliModels.problemOf, log })
   await modelSettings.importEnvironment()
   const { problems } = await modelSettings.readiness()
   const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const { embedding, concurrentCalls } = modelCatalog.config
-  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls)
+  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls, cliModels)
   if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
+  for (const problem of problems) {
+    if (problem.code === "installation_unavailable") log("command_line_model_unavailable", { role: problem.role, installation: problem.installation, reason: problem.reason })
+  }
   // Each role has a model and a key of its own, so each kind of work goes by those of the role that it calls.
   const paidWorkOf = (role: ModelRole): PaidWork => ({
     isPaused: async () => (await paidCalls.state()).isPaused,

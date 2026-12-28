@@ -47,6 +47,12 @@ export async function takeTurn(queries: Queries, policyOf: PolicyOf): Promise<Ac
   }
 }
 
+// Whether nobody but one person can work here. Before the first sign-in there is nobody at all.
+export async function isSingleUser({ db }: Pick<Database, "db">): Promise<boolean> {
+  const rows = await translated(() => db.select({ id: members.id }).from(members).where(isNull(members.disabledAt)).limit(2))
+  return rows.length < 2
+}
+
 export function createMemberStore({ db, transaction }: Pick<Database, "db" | "transaction">, policyOf: PolicyOf): MemberStore {
   return {
     inTurn: work => transaction(async queries => work(await takeTurn(queries, policyOf))),

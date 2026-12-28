@@ -45,7 +45,9 @@
     "demo:replay": "bun run build:web && bun scripts/demo.ts replay",
     "demo:walk": "bun scripts/demo-walk.ts",
     "smoke:embedding": "bun scripts/smoke-embedding.ts",
-    "smoke:generation": "bun scripts/smoke-generation.ts"
+    "smoke:generation": "bun scripts/smoke-generation.ts",
+    "smoke:cli": "bun scripts/smoke-cli.ts",
+    "smoke:cli-image": "scripts/smoke-cli-image.sh"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "3.0.102",

@@ -6,6 +6,12 @@ profiles:
   # they may send 1 MiB instead of the default 256 KiB. See docs/architecture.md#model-profiles for the choice.
   extraction: { adapter: deepseek, model: deepseek-flash, keyEnv: DEEPSEEK_API_KEY, maxRequestBytes: 1048576 }
   local: { adapter: transformers, model: Xenova/multilingual-e5-small }
+  # A command-line tool in this image, with a login of its own instead of a key. It works only while the workspace has one
+  # active member. Read docs/cli-models.md first, then name the profile below under `roles`, or let an Admin assign it.
+  # claude: { adapter: cli, driver: claude-code, model: claude-sonnet-5-6 }
+# Where the image keeps these tools and their logins. An entry that no profile uses does nothing.
+installations:
+  claude-code: { driver: claude-code, executable: /opt/beliefloop/claude-code/claude, home: /var/lib/beliefloop/claude-code }
 generation: standard
 embedding: local
 roles:

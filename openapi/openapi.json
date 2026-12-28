@@ -36153,14 +36153,15 @@
                     "enum": [
                       "key_missing",
                       "profile_missing",
-                      "address_not_approved"
+                      "address_not_approved",
+                      "installation_unavailable"
                     ]
                   },
                   {
                     "type": "null"
                   }
                 ],
-                "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works"
+                "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. `installation_unavailable`: the profile runs a command-line tool on the server that is missing, not signed in, or not allowed here. Only the operator can correct that. Null does not say that the key works"
               }
             },
             "required": [
@@ -36265,14 +36266,15 @@
                 "enum": [
                   "key_missing",
                   "profile_missing",
-                  "address_not_approved"
+                  "address_not_approved",
+                  "installation_unavailable"
                 ]
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works"
+            "description": "Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. `installation_unavailable`: the profile runs a command-line tool on the server that is missing, not signed in, or not allowed here. Only the operator can correct that. Null does not say that the key works"
           }
         },
         "required": [
@@ -36301,6 +36303,7 @@
             "description": "`built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it"
           },
           "provider": {
+            "description": "One of `providers`. If it is none of them, it names a command-line tool on the server. An Admin can assign such a profile and not change it",
             "$ref": "#/components/schemas/Text"
           },
           "model": {
@@ -36574,7 +36577,7 @@
             "items": {
               "$ref": "#/components/schemas/Text"
             },
-            "description": "The models of the present profiles that have no price. What they cost is unknown, and not 0"
+            "description": "The models of the present profiles that have no price. What they cost is unknown, and not 0. A model of a command-line tool on the server is not listed, because its account pays no price for each token. What its calls cost stays unknown too"
           }
         },
         "required": [

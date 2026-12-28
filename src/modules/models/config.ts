@@ -1,6 +1,7 @@
 import { z } from "zod"
 import { RunKind, Text } from "../../../contracts"
 import { ConfigurationError, EndpointUrl } from "../../shared/config"
+import { CliDriver, CliInstallation, REFUSED_DRIVERS } from "./cli"
 import { LOCAL_MODELS, type LocalModelName } from "./local-models"
 
 export const DEFAULT_MAX_REQUEST_BYTES = 256 * 1024
@@ -10,6 +11,7 @@ export const Adapter = {
   DeepSeek: "deepseek",
   OpenAICompatible: "openai-compatible",
   Transformers: "transformers",
+  Cli: "cli",
 } as const
 
 const maxRequestBytes = z.int().positive().default(DEFAULT_MAX_REQUEST_BYTES)
@@ -29,11 +31,15 @@ const openAICompatible = {
 // False declares a model without tool calling, so that a request with tools fails before any call.
 const tools = z.boolean().default(true)
 
-const GenerationProfile = z.discriminatedUnion("adapter", [
+// The profiles that send a request to an address, with a key.
+const RemoteGenerationProfile = z.discriminatedUnion("adapter", [
   // Another name is only needed for a second address, such as that of a proxy.
   z.strictObject({ ...remote, adapter: z.literal(Adapter.DeepSeek), provider: ProviderName.default(Adapter.DeepSeek), baseUrl: EndpointUrl.optional(), tools }),
   z.strictObject({ ...openAICompatible, tools }),
 ])
+// `installation` names an entry of `installations`, by default the one with the name of the driver.
+const CliProfile = z.strictObject({ adapter: z.literal(Adapter.Cli), driver: z.enum(CliDriver), model: Text, installation: ProviderName.optional(), maxRequestBytes })
+const GenerationProfile = z.discriminatedUnion("adapter", [...RemoteGenerationProfile.options, CliProfile])
 const EmbeddingProfile = z.discriminatedUnion("adapter", [
   z.strictObject({ ...openAICompatible, dimensions: z.int().positive() }),
   z.strictObject({
@@ -45,6 +51,7 @@ const EmbeddingProfile = z.discriminatedUnion("adapter", [
 
 const Selection = z.strictObject({
   profiles: z.record(z.string(), z.unknown()),
+  installations: z.record(ProviderName, CliInstallation).default({}),
   generation: Text,
   embedding: Text,
   roles: z.partialRecord(z.enum(RunKind), Text).default({}),
@@ -52,10 +59,28 @@ const Selection = z.strictObject({
 })
 
 type Named<T> = T & { name: string }
-export type GenerationProfile = Named<z.infer<typeof GenerationProfile>>
+export type RemoteGenerationProfile = Named<z.infer<typeof RemoteGenerationProfile>>
+// `provider` is the name of the installation, so usage tells two accounts apart. The tools of a request go into its text.
+export type CliProfile = Named<Omit<z.infer<typeof CliProfile>, "installation"> & { provider: string; installation: CliInstallation; tools: true }>
+export type GenerationProfile = RemoteGenerationProfile | CliProfile
+export const isCli = (profile: { adapter: string }): profile is CliProfile => profile.adapter === Adapter.Cli
 export type EmbeddingProfile = Named<z.infer<typeof EmbeddingProfile>>
 export type RemoteEmbeddingProfile = Extract<EmbeddingProfile, { adapter: typeof Adapter.OpenAICompatible }>
 export type LocalEmbeddingProfile = Extract<EmbeddingProfile, { adapter: typeof Adapter.Transformers }>
+
+const problemIn = (subject: string, problem: string) => new ConfigurationError(`Invalid model configuration: ${subject}: ${problem}`)
+
+// The profile with the installation that it names, or the rule that it breaks.
+function resolve(name: string, profile: z.infer<typeof GenerationProfile>, { installations }: z.infer<typeof Selection>): GenerationProfile | string {
+  if (profile.adapter !== Adapter.Cli) return { ...profile, name }
+  const { driver, installation: provider = driver } = profile
+  const refusal = REFUSED_DRIVERS[driver]
+  if (refusal) return `the driver "${driver}" cannot be used. ${refusal}`
+  const installation = Object.hasOwn(installations, provider) ? installations[provider]! : null
+  if (!installation) return `installations has no "${provider}"`
+  if (installation.driver !== driver) return `the installation "${provider}" is for the driver "${installation.driver}"`
+  return { ...profile, name, provider, installation, tools: true }
+}
 
 export type ModelConfig = {
   generation: GenerationProfile
@@ -64,21 +89,30 @@ export type ModelConfig = {
   concurrentCalls: number
 }
 
+// Where the operator put the command-line tools, for the commands that sign them in.
+export const parseInstallations = (yaml: string): Record<string, CliInstallation> => readSelection(yaml).installations
+
 const readSelection = (yaml: string) => parse(Selection, "models", parseYaml(yaml))
 
 // Validates the selected profiles only. Diagnostics name the setting and the rule it broke, never its value.
 export function parseModelConfig(yaml: string): ModelConfig {
   const selection = readSelection(yaml)
-  const select = <T extends object>(schema: z.ZodType<T>, purpose: string, name: string): Named<T> => {
+  const read = <T extends object>(schema: z.ZodType<T>, purpose: string, name: string): Named<T> => {
     if (!Object.hasOwn(selection.profiles, name)) {
       throw new ConfigurationError(`Invalid model configuration: ${purpose} selects the unknown profile "${name}"`)
     }
     return { ...parse(schema, `${purpose} profile "${name}"`, selection.profiles[name]), name }
   }
-  const roles = Object.entries(selection.roles).map(([role, name]) => [role, select(GenerationProfile, role, name)])
+  const select = (purpose: string, name: string): GenerationProfile => {
+    const { name: _, ...profile } = read(GenerationProfile, purpose, name)
+    const resolved = resolve(name, profile, selection)
+    if (typeof resolved === "string") throw problemIn(`${purpose} profile "${name}"`, resolved)
+    return resolved
+  }
+  const roles = Object.entries(selection.roles).map(([role, name]) => [role, select(role, name)])
   return {
-    generation: select(GenerationProfile, "generation", selection.generation),
-    embedding: select(EmbeddingProfile, "embedding", selection.embedding),
+    generation: select("generation", selection.generation),
+    embedding: read(EmbeddingProfile, "embedding", selection.embedding),
     roles: Object.fromEntries(roles),
     concurrentCalls: selection.concurrentCalls,
   }
@@ -88,7 +122,7 @@ export function parseModelConfig(yaml: string): ModelConfig {
 const DEEPSEEK_URL = "https://api.deepseek.com"
 
 // One endpoint with one credential.
-export type ModelProvider = { name: string; adapter: GenerationProfile["adapter"]; baseUrl: string; variables: string[] }
+export type ModelProvider = { name: string; adapter: RemoteGenerationProfile["adapter"]; baseUrl: string; variables: string[] }
 
 // Everything that models.yaml offers: what applies unless somebody changed it, and what an Admin can choose from.
 export type ModelCatalog = {
@@ -117,8 +151,16 @@ export function parseModelCatalog(yaml: string): ModelCatalog {
   const providers = new Map<string, ModelProvider>()
   const unusable: ModelCatalog["unusable"] = []
 
+  const installed = new Set<string>()
+  const TAKEN = "is the name of an address and of an installation. Rename one of them"
   function register(profile: GenerationProfile | RemoteEmbeddingProfile): string | null {
+    if (isCli(profile)) {
+      if (providers.has(profile.provider)) return `profile "${profile.name}": "${profile.provider}" ${TAKEN}`
+      installed.add(profile.provider)
+      return null
+    }
     const { provider: name, adapter, keyEnv, baseUrl = DEEPSEEK_URL } = profile
+    if (installed.has(name)) return `profile "${profile.name}": "${name}" ${TAKEN}`
     const known = providers.get(name)
     if (!known) providers.set(name, { name, adapter, baseUrl, variables: [keyEnv] })
     else if (known.adapter !== adapter || addressOf(known.baseUrl) !== addressOf(baseUrl)) return `profile "${profile.name}": its provider "${name}" already stands for another endpoint. Give it a name of its own`
@@ -132,12 +174,14 @@ export function parseModelCatalog(yaml: string): ModelCatalog {
     if (problem) throw new ConfigurationError(`Invalid model configuration: ${problem}`)
     if (profile !== config.embedding) profiles.set(profile.name, profile as GenerationProfile)
   }
-  for (const [name, value] of Object.entries(readSelection(yaml).profiles)) {
+  const selection = readSelection(yaml)
+  for (const [name, value] of Object.entries(selection.profiles)) {
     if (profiles.has(name) || name === config.embedding.name || EmbeddingProfile.safeParse(value).success) continue
     const parsed = GenerationProfile.safeParse(value)
-    const problem = parsed.success ? register({ ...parsed.data, name }) : problemsOf(parsed.error)
+    const profile = parsed.success ? resolve(name, parsed.data, selection) : problemsOf(parsed.error)
+    const problem = typeof profile === "string" ? profile : register(profile)
     if (problem) unusable.push({ name, problem })
-    else profiles.set(name, { ...parsed.data!, name })
+    else profiles.set(name, profile as GenerationProfile)
   }
   return { config, profiles, providers, unusable }
 }
@@ -153,7 +197,7 @@ function parseYaml(yaml: string): unknown {
 function parse<T>(schema: z.ZodType<T>, subject: string, value: unknown): T {
   const parsed = schema.safeParse(value)
   if (parsed.success) return parsed.data
-  throw new ConfigurationError(`Invalid model configuration: ${subject}: ${problemsOf(parsed.error)}`)
+  throw problemIn(subject, problemsOf(parsed.error))
 }
 
 const problemsOf = ({ issues }: z.ZodError) => issues.map(({ path, message }) => [path.join("."), message].filter(Boolean).join(" ")).join("; ")

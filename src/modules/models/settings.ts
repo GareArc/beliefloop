@@ -3,7 +3,7 @@ import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { ExecutionConfiguration } from "../../shared/paid-work"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
-import { Adapter, addressOf, createEndpointPolicy, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
+import { Adapter, addressOf, type CliProfile, createEndpointPolicy, isCli, type ModelCatalog, type RemoteEmbeddingProfile, type RemoteGenerationProfile } from "./config"
 import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
 import type { ModelPrice, ModelPrices } from "./prices"
 
@@ -13,7 +13,7 @@ import type { ModelPrice, ModelPrices } from "./prices"
 // While no version is stored, the environment gives the keys, as it always did. The first start with an encryption key takes
 // them over, and from then on the environment counts for nothing.
 
-type Keyed = Pick<GenerationProfile | RemoteEmbeddingProfile, "name" | "provider" | "model" | "keyEnv">
+type Keyed = Pick<RemoteGenerationProfile | RemoteEmbeddingProfile, "name" | "provider" | "model" | "keyEnv">
 
 export type ModelState = {
   current: CurrentSettings<ModelOverrides>
@@ -32,11 +32,21 @@ export type ModelState = {
 // - key_missing: `variable` names the environment variable, which counts only while nothing was stored.
 // - profile_missing: the role names a profile that this version does not have.
 // - address_not_approved: the stored address of its provider is not approved any more, so nothing is sent there.
-export type ModelProblem = { role: ModelRole | null; code: "key_missing"; provider: string; variable: string } | { role: ModelRole; code: "profile_missing" | "address_not_approved" }
+// - installation_unavailable: the command-line tool of its profile cannot answer now. `reason` is a fixed text for the operator.
+export type ModelProblem =
+  | { role: ModelRole | null; code: "key_missing"; provider: string; variable: string }
+  | { role: ModelRole; code: "profile_missing" | "address_not_approved" }
+  | { role: ModelRole; code: "installation_unavailable"; installation: string; reason: string }
+
+// Says why an installed tool cannot answer calls at present, or null. It asks no model.
+export type InstallationCheck = (profile: CliProfile) => Promise<string | null>
 
 // What is wrong with the settings as they are, before any call. `version` and `changedAt` are about every change, also one of a
 // price. Whoever stopped after a refusal asks `configurationOf` instead.
 export type ModelReadiness = { version: number; changedAt: Timestamp | null; canStoreKeys: boolean; problems: ModelProblem[] }
+
+// What a call of a role is made with.
+export type GenerationBinding = { profile: RemoteGenerationProfile; apiKey: string } | { profile: CliProfile; apiKey: null }
 
 type Credentials = Record<string, SecretChange | undefined>
 // Merged into what applies: a part that is left out stays, and null brings the built-in value back.
@@ -60,6 +70,8 @@ export type ModelSettingsPorts = {
   // Whether the server has a key to seal secrets with. Without one nothing can be changed: a stored version would cut off
   // the keys of the environment, and nobody could store others.
   canStoreKeys: boolean
+  // Left out where no command-line tool may be used. Then a profile that names one has a problem.
+  checkInstallation?: InstallationCheck
   log: Log
 }
 
@@ -71,11 +83,12 @@ const ADDED_NAME = /^[a-z][a-z0-9-]{0,39}$/
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 export const keyMissing = ({ name, provider, model, keyEnv }: Keyed, isStored = false) =>
   new ModelConfigurationError(isStored ? `No key is stored for the provider "${provider}"` : `${keyEnv} is not set`, { profile: name, provider, model })
+const OPERATOR_ONLY = "runs a command-line tool on the server, so only the operator can change it, in models.yaml"
 export const notApproved = (provider: string) =>
   `The address of "${provider}" is not approved for this deployment. Use the one in models.yaml, or ask the operator to add it to MODEL_ENDPOINT_ALLOWLIST`
 const without = <T>(record: Record<string, T>, name: string) => Object.fromEntries(Object.entries(record).filter(([key]) => key !== name))
 
-export function createModelSettings({ catalog, settings, environment, endpoints, canStoreKeys, log }: ModelSettingsPorts) {
+export function createModelSettings({ catalog, settings, environment, endpoints, canStoreKeys, checkInstallation = async () => "It cannot be used here", log }: ModelSettingsPorts) {
   const store = settings.define({ area: AREA, values: ModelOverrides, defaults: NO_OVERRIDES })
   const { config, profiles: builtIn, providers } = catalog
   const policy = createEndpointPolicy(catalog, endpoints)
@@ -85,7 +98,8 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
   }))
   const embedding = config.embedding.adapter === Adapter.OpenAICompatible ? config.embedding : null
 
-  function stateOf(current: CurrentSettings<ModelOverrides>): ModelState {
+  // `faults` holds the reason for each installation that cannot answer, by its name.
+  function stateOf(current: CurrentSettings<ModelOverrides>, faults: ReadonlyMap<string, string> = new Map()): ModelState {
     const selection = selectModels(catalog, current.values)
     const keyOf = ({ provider, keyEnv }: Keyed) => (current.version === 0 ? inEnvironment.get(keyEnv) : current.secrets[provider]) ?? null
     const missing = <R extends ModelRole | null>(role: R, { provider, keyEnv }: Keyed) => ({ role, code: "key_missing" as const, provider, variable: keyEnv })
@@ -101,6 +115,10 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       problemOf(role) {
         const { profile } = selection.roleOf(role)
         if (!profile) return { role, code: "profile_missing" }
+        if (isCli(profile)) {
+          const reason = faults.get(profile.provider)
+          return reason === undefined ? null : { role, code: "installation_unavailable", installation: profile.provider, reason }
+        }
         if (!policy.isApproved(selection.providers.get(profile.provider)!.baseUrl)) return { role, code: "address_not_approved" }
         return keyOf(profile) === null ? missing(role, profile) : null
       },
@@ -108,6 +126,17 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     }
   }
   const read = async () => stateOf(await store.current())
+  // The same state with what is wrong with the tools that its roles use. A deployment without such a profile starts none.
+  async function inspected(state: ModelState): Promise<ModelState> {
+    const used = new Map(MODEL_ROLES.flatMap(role => {
+      const { profile } = state.selection.roleOf(role)
+      return profile && isCli(profile) ? [[profile.provider, profile] as const] : []
+    }))
+    if (used.size === 0) return state
+    const found = await Promise.all([...used].map(async ([name, profile]) => [name, await checkInstallation(profile)] as const))
+    return stateOf(state.current, new Map(found.flatMap(([name, reason]) => (reason === null ? [] : [[name, reason] as const]))))
+  }
+  const inspectedOrNull = async (state: ModelState | null) => state && inspected(state)
 
   function merged(values: ModelOverrides, patch: ModelPatch): ModelOverrides {
     const next = { ...values }
@@ -125,11 +154,13 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       const before = Object.hasOwn(next.profiles, name) ? next.profiles[name]! : { provider: null, model: null, maxRequestBytes: null }
       const { provider = before.provider, model = before.model, maxRequestBytes = before.maxRequestBytes } = change
       const isAdded = provider !== null
+      const own = builtIn.get(name)
+      if (own && isCli(own)) throw invalid(`The profile "${name}" ${OPERATOR_ONLY}`)
       if (isAdded && builtIn.has(name)) throw invalid(`models.yaml has the profile "${name}", so its provider cannot be changed. Add a profile with another name`)
       if (!isAdded && !builtIn.has(name)) throw invalid(`There is no profile "${name}". Name a provider and a model to add it`)
       if (isAdded && !ADDED_NAME.test(name)) throw invalid(`"${name}" cannot name a profile. Use lowercase letters, digits and hyphens, at most 40`)
       if (isAdded && model === null) throw invalid(`The profile "${name}" needs a model`)
-      if (isAdded && !providers.has(provider)) throw invalid(`There is no provider "${provider}"`)
+      if (isAdded) checkProvider(provider)
       next.profiles = without(next.profiles, name)
       if (isAdded || model !== null || maxRequestBytes !== null) next.profiles = { ...next.profiles, [name]: { provider, model, maxRequestBytes } }
     }
@@ -140,7 +171,9 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     return next
   }
 
+  const installations = new Set([...builtIn.values()].filter(isCli).map(({ provider }) => provider))
   function checkProvider(name: string): void {
+    if (installations.has(name)) throw invalid(`"${name}" ${OPERATOR_ONLY}. It has no address, no key and no price here`)
     if (!providers.has(name)) throw invalid(`There is no provider "${name}"`)
   }
 
@@ -199,7 +232,7 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     catalog,
     policy,
     canStoreKeys,
-    current: read,
+    current: async () => inspected(await read()),
 
     async update(request: Change, patch: ModelPatch): Promise<ModelState | null> {
       const before = await open()
@@ -213,16 +246,17 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
         // It may name what is gone meanwhile. Then the conflict is what the person has to know.
         if (!isStale) throw error
       }
-      return change(request, { values, secrets: credentials }, before, after => {
+      const changed = await change(request, { values, secrets: credentials }, before, after => {
         checkSelection(after)
         checkAddresses(before, after, credentials, name => patch.providers?.[name]?.keepKey === true)
       })
+      return inspectedOrNull(changed)
     },
 
     // Also while the rest of the settings is broken, so that a leaked key can be replaced at any time.
     async setCredential(request: Change, provider: string, credential: SecretChange): Promise<ModelState | null> {
       const before = await open()
-      return change(request, { secrets: { [provider]: credential } }, before, () => {})
+      return inspectedOrNull(await change(request, { secrets: { [provider]: credential } }, before, () => {}))
     },
 
     // Null removes a price. What was called before keeps the estimate that was recorded with it.
@@ -245,11 +279,11 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     // has none to bring back.
     async reset(request: Change, { keepKeys }: { keepKeys: boolean }): Promise<ModelState | null> {
       const before = await open()
-      return change(request, { values: { ...NO_OVERRIDES, prices: before.current.values.prices }, action: "reset" }, before, after => checkAddresses(before, after, {}, () => keepKeys))
+      return inspectedOrNull(await change(request, { values: { ...NO_OVERRIDES, prices: before.current.values.prices }, action: "reset" }, before, after => checkAddresses(before, after, {}, () => keepKeys)))
     },
 
     async readiness(): Promise<ModelReadiness> {
-      const state = await read()
+      const state = await inspected(await read())
       const problems = [...MODEL_ROLES.map(state.problemOf), state.embeddingProblem()].filter(problem => problem !== null)
       return { version: state.current.version, changedAt: state.current.updatedAt, canStoreKeys, problems }
     },
@@ -267,16 +301,19 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     },
 
     // What the next call of the role uses. Rejects with what is missing.
-    async generation(role: RunKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
+    // A command-line tool has no key here. Whoever starts it checks it right before.
+    async generation(role: RunKind): Promise<GenerationBinding & { concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
       const { current, selection, keyOf, priceOf } = await read()
       const { name, profile } = selection.roleOf(role)
       if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })
+      const { concurrentCalls } = selection
+      if (isCli(profile)) return { profile, apiKey: null, concurrentCalls, priceOf: () => null }
       // Also a stored address: the approval may have ended since.
       const { provider, model } = profile
       if (!policy.isApproved(selection.providers.get(provider)!.baseUrl)) throw new ModelConfigurationError(notApproved(provider), { profile: name, provider, model })
       const apiKey = keyOf(profile)
       if (apiKey === null) throw keyMissing(profile, current.version > 0)
-      return { profile, apiKey, concurrentCalls: selection.concurrentCalls, priceOf }
+      return { profile, apiKey, concurrentCalls, priceOf }
     },
     // The model and the address of the embedding are fixed while the process runs. Only its key can change.
     async embedding(profile: RemoteEmbeddingProfile): Promise<{ apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {

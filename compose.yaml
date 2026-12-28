@@ -18,7 +18,12 @@ services:
       retries: 30
 
   app:
-    build: .
+    build:
+      context: .
+      # bundled, or api for an image without the command-line tools. See docs/cli-models.md
+      target: ${APP_TARGET:-bundled}
+    # Ends what a command-line tool leaves behind.
+    init: true
     stop_grace_period: 20s
     environment:
       DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
@@ -45,6 +50,9 @@ services:
       BACKGROUND_WORK: ${BACKGROUND_WORK:-full}
     ports:
       - "127.0.0.1:${PORT:-3000}:3000"
+    volumes:
+      # The logins of the command-line tools, and nothing else.
+      - cli-accounts:/var/lib/beliefloop
     depends_on:
       db:
         condition: service_healthy
@@ -56,3 +64,4 @@ services:
 
 volumes:
   db-data:
+  cli-accounts:

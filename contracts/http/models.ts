@@ -34,9 +34,11 @@ export const ModelProblem = {
   ProfileMissing: "profile_missing",
   // The operator does not approve the stored address of the provider any more. Nothing is sent there.
   AddressNotApproved: "address_not_approved",
+  // The profile runs a command-line tool on the server, and that tool cannot answer now.
+  InstallationUnavailable: "installation_unavailable",
 } as const
 export type ModelProblem = ValueOf<typeof ModelProblem>
-const Problem = z.enum(ModelProblem).nullable().describe("Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. Null does not say that the key works")
+const Problem = z.enum(ModelProblem).nullable().describe("Why no call can be made. `key_missing`: the provider has no key. `profile_missing`: the assigned profile does not exist any more. `address_not_approved`: the operator does not approve the address of the provider any more. `installation_unavailable`: the profile runs a command-line tool on the server that is missing, not signed in, or not allowed here. Only the operator can correct that. Null does not say that the key works")
 
 export const ModelProviderView = z.strictObject({
   name: Text,
@@ -53,7 +55,7 @@ export type ModelProfileOrigin = ValueOf<typeof ModelProfileOrigin>
 export const ModelProfileView = z.strictObject({
   name: Text,
   origin: z.enum(ModelProfileOrigin).describe("`built_in`: as in models.yaml. `changed`: from models.yaml, and an Admin changed a value. `added`: an Admin added it"),
-  provider: Text,
+  provider: Text.describe("One of `providers`. If it is none of them, it names a command-line tool on the server. An Admin can assign such a profile and not change it"),
   model: Text,
   maxRequestBytes: Count.describe("A larger request is refused before it is sent"),
   builtIn: z.strictObject({ model: Text, maxRequestBytes: Count }).nullable().describe("The values in models.yaml. Null for an added profile"),
@@ -204,7 +206,7 @@ export const ModelPrices = z.strictObject({
   ...settingsMeta,
   canChange: z.boolean().describe("As in `getModelSettings`"),
   prices: z.array(z.strictObject({ model: PricedModel, ...ModelPrice.shape })).describe("By name. Each call is estimated once, by the price of the moment in which it is made"),
-  unpriced: z.array(Text).describe("The models of the present profiles that have no price. What they cost is unknown, and not 0"),
+  unpriced: z.array(Text).describe("The models of the present profiles that have no price. What they cost is unknown, and not 0. A model of a command-line tool on the server is not listed, because its account pays no price for each token. What its calls cost stays unknown too"),
 })
 export type ModelPrices = z.infer<typeof ModelPrices>
 
