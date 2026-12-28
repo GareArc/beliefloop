@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { ActorKind } from "@beliefloop/contracts"
-import { createEndpointPolicy, parseModelCatalog } from "../../../src/modules/models"
+import { parseModelCatalog } from "../../../src/infrastructure/models"
+import { createEndpointPolicy } from "../../../src/modules/models"
 import { type ModelOverrides, NO_OVERRIDES, selectModels } from "../../../src/modules/models/overrides"
 
 const acme = { adapter: "openai-compatible", provider: "acme", baseUrl: "https://models.example.com/v1", model: "acme-medium", keyEnv: "ACME_KEY" }

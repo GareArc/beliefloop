@@ -1,12 +1,17 @@
 import type { RunKind, EmbeddingModel, ModelGateway, TextGateway } from "@beliefloop/contracts"
-import { Adapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelConfig, type ModelSettings, type RemoteEmbeddingProfile } from "../../modules/models"
+import { EmbeddingAdapter, type EmbeddingProfile, type GenerationProfile, keyMissing, type ModelCatalog, type ModelConfig, type ModelSettings, parseModelCatalog as parseCatalog, parseModelConfig as parseConfig, type RemoteEmbeddingProfile } from "../../modules/models"
 import { OPEN_GATE, type PaidCallGate } from "../../shared/paid-calls"
 import { CallSlots } from "./calls"
 import { createLocalEmbedding, createRemoteEmbedding } from "./embedding"
 import { createGenerationGateway } from "./generation"
+import { type ProviderRegistry, PROVIDERS } from "./providers"
 
-export { type ModelConfig, parseModelConfig, runsLocally } from "../../modules/models"
+export { type ModelConfig, runsLocally } from "../../modules/models"
 export { createEndpointChecker } from "./check"
+export { createProviderRegistry, type GenerationProvider, type ProviderRegistry, PROVIDERS } from "./providers"
+
+export const parseModelConfig = (yaml: string, providers: ProviderRegistry = PROVIDERS): ModelConfig => parseConfig(yaml, providers)
+export const parseModelCatalog = (yaml: string, providers: ProviderRegistry = PROVIDERS): ModelCatalog => parseCatalog(yaml, providers)
 
 export type Models = {
   // The model of the role. A gateway stays valid: with settings that can change, each call uses the committed ones.
@@ -19,13 +24,13 @@ export type Models = {
 }
 
 // Says what to call and with which key, at the moment of a call. Rejects with ModelConfigurationError if something is missing.
-export type ModelSource = Pick<ModelSettings, "generation" | "embedding">
+export type ModelSource = Pick<ModelSettings, "resolve" | "embedding">
 
 // The models of one fixed configuration, with the keys that the environment holds now. It has no prices, so its calls record
 // no estimate.
-export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE): Models {
+export function createModels(config: ModelConfig, environment: Record<string, string | undefined>, gate: PaidCallGate = OPEN_GATE, providers: ProviderRegistry = PROVIDERS): Models {
   const { generation, roles, embedding, concurrentCalls } = config
-  const remote = embedding.adapter === Adapter.OpenAICompatible ? [embedding] : []
+  const remote = embedding.adapter === EmbeddingAdapter.OpenAICompatible ? [embedding] : []
   const variables = [generation, ...Object.values(roles), ...remote].map(({ keyEnv }) => keyEnv)
   const keys = new Map(variables.map(name => [name, environment[name]?.trim() || null]))
   const withKey = <P extends GenerationProfile | RemoteEmbeddingProfile>(profile: P) => {
@@ -34,11 +39,11 @@ export function createModels(config: ModelConfig, environment: Record<string, st
     return { profile, apiKey, concurrentCalls, priceOf: () => null }
   }
   const source: ModelSource = {
-    generation: async role => withKey(roles[role] ?? generation),
+    resolve: async role => withKey(roles[role] ?? generation),
     embedding: async profile => withKey(profile),
   }
   const missingSecrets = [...keys].flatMap(([name, key]) => (key ? [] : [name]))
-  return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate)
+  return createModelsFrom(source, { embedding, concurrentCalls, missingSecrets }, gate, providers)
 }
 
 // The models that `source` names at each call. The embedding profile is fixed.
@@ -46,6 +51,7 @@ export function createModelsFrom(
   source: ModelSource,
   { embedding, concurrentCalls, missingSecrets }: { embedding: EmbeddingProfile; concurrentCalls: number; missingSecrets: string[] },
   gate: PaidCallGate,
+  providers: ProviderRegistry,
 ): Models {
   const slots = new CallSlots(concurrentCalls)
   const sized = <T extends { concurrentCalls: number }>(bound: T): T => {
@@ -53,10 +59,10 @@ export function createModelsFrom(
     return bound
   }
   const { model, close } = createEmbedding()
-  return { generation: role => createGenerationGateway(async () => sized(await source.generation(role)), slots, gate), embedding: model, missingSecrets, close }
+  return { generation: role => createGenerationGateway(async () => sized(await source.resolve(role)), providers, slots, gate), embedding: model, missingSecrets, close }
 
   function createEmbedding(): { model: EmbeddingModel; close(): Promise<void> } {
-    if (embedding.adapter === Adapter.Transformers) {
+    if (embedding.adapter === EmbeddingAdapter.Transformers) {
       const model = createLocalEmbedding(embedding)
       return { model, close: () => model.close() }
     }

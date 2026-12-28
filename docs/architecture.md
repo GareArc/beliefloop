@@ -368,7 +368,7 @@ M7 wraps individual AI SDK calls. The role supplies instructions, schemas, allow
 
 ### Model profiles
 
-Model names in examples are defaults. Resolve named profiles once in the composition root and inject narrow generation or embedding capabilities. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No new registry, routing service or model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
+[Model platform](model-platform.md) has the parts, the order in which a role finds its model, and how to add a provider. The providers are one explicit list that the composition root hands in. Model names in examples are defaults. The composition root injects narrow generation or embedding capabilities, and a named profile is resolved for each call. Keep two independent defaults (generation and embedding) and optional per-role generation overrides. No routing service and no model fields on Belief. M3 owns vector compatibility. M7 owns clients, credential resolution, limits and usage. Roles own their Harness.
 
 [models.yaml](../backend/models.yaml) holds the catalog and its defaults. An Admin overrides profiles, roles, addresses and keys [at run time](#how-it-is-built), except for the embedding, whose change needs a new index. An address has to stand in models.yaml or in `MODEL_ENDPOINT_ALLOWLIST`, which only the operator sets. This example shows every adapter:
 
@@ -390,7 +390,7 @@ roles:
 
 - Activate only selected profiles. Omit the override to use the default. Switch embedding independently to a compatible local or authorized API backend. A new wire protocol needs an adapter. A model name alone does not imply API access.
 - Validate active profiles before use. An invalid configuration stops startup. A missing key does not: what needs it rejects every call with `misconfigured`, and the rest works. Check tool calling and structured outputs for Investigator, vector dimensions and finite values for embeddings. Fail the affected capability explicitly on unsupported settings. Never silently downgrade or send local content to a remote fallback. Provider clients do not follow redirects, because a redirect could take the content to another host.
-- Bind the selected profile for the run. Resolve secrets only on the server. Never include keys in prompts, client config, logs or Trace. Use the provider-qualified model identity for accounting. Capture actual model revision when available. Record embedding usage as reported, without inventing missing counts.
+- Bind the selected profile for each physical call. Resolve secrets only on the server. Never include keys in prompts, client config, logs or Trace. Use the provider-qualified model identity for accounting. Capture actual model revision when available. Record embedding usage as reported, without inventing missing counts.
 
 ### Metering
 

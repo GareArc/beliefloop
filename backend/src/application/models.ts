@@ -123,8 +123,10 @@ export function createModelHandlers({ models, checker, records, isCharged, now }
       const stored = state.credentialOf(provider)
       const apiKey = body.key ?? stored
       const key = body.key !== undefined ? "proposed" : stored === null ? "none" : "stored"
-      const { outcome, httpStatus, lists } = apiKey === null ? { outcome: "key_missing" as const, httpStatus: null, lists: () => null } : await checker.check({ baseUrl, apiKey })
-      return { provider, baseUrl, key, outcome, httpStatus, profiles: profiles.map(({ name, model }) => ({ name, model, isListed: lists(model) })) }
+      const { adapter } = builtInProviders.get(provider)!
+      const { outcome, httpStatus, models: listed } = apiKey === null ? { outcome: "key_missing" as const, httpStatus: null, models: null } : await checker.check({ adapter, baseUrl, apiKey })
+      const names = listed && new Set(listed.map(({ id }) => id))
+      return { provider, baseUrl, key, outcome, httpStatus, profiles: profiles.map(({ name, model }) => ({ name, model, isListed: names && names.has(model) })) }
     },
 
     getModelPrices: async () => pricesOf(await models.current()),

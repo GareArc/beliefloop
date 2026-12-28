@@ -4,7 +4,6 @@ import {
   type JsonValue,
   type ModelAttempt,
   type ModelCharge,
-  type ModelUsage,
   OperationError,
   OperationErrorCode,
   type RunScope,
@@ -24,6 +23,9 @@ const HTTP_OK = 200
 // `transient` means that the same request may work a moment later, or after the wait that the provider asked for.
 export type Failure = { error: OperationError; transient: boolean; retryAfterMs?: number }
 
+// What a vendor says about one call. The cost is left out unless the vendor names it.
+export type ReportedUsage = Pick<ModelCharge, "usage" | "reportedCost">
+
 // What one physical call brought back. A rejected answer keeps its output and its charge.
 export type Reply<T> = { output: JsonValue; charge: ModelCharge } & ({ value: T } | { failure: Failure })
 
@@ -35,7 +37,7 @@ export type ModelCall<T> = Pick<ModelAttempt, "model" | "profile" | "purpose"> &
   input: JsonValue
   send: () => Promise<Reply<T>>
   // Reads the `usage` field of an answer that the SDK rejected.
-  readUsage: (vendorUsage: unknown) => ModelUsage | null
+  readUsage: (vendorUsage: unknown) => ReportedUsage
   // Whether somebody has read a part of the answer already. Then no other attempt may follow.
   isRead?: () => boolean
   // The price of the model that answered, as it is when the call starts. Left out if nobody can know one.
@@ -148,7 +150,7 @@ export async function callOnce<T>(
     const { usage, model: reported } = rejectedBody(error)
     return {
       output: null,
-      charge: { model: chargedModel(call, reported), usage: call.readUsage(usage) },
+      charge: { model: chargedModel(call, reported), ...call.readUsage(usage) },
       failure: classify(error, call.signal),
     }
   })

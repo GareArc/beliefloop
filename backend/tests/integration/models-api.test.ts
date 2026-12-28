@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeEach, describe, expect, setDefaultTimeout, t
 import { ActorKind, type ExecutionContext, ModelPurpose, type RunBudget, TraceEventName } from "@beliefloop/contracts"
 import { type Capabilities, type ModelPrices, type ModelProviderCheck, type ModelSettings, type ModelUsageReport, SIMULATED_MEMBER_HEADER, type SystemStatus } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
+import type { CompositionOptions } from "../../src/composition/options"
+import { createProviderRegistry, PROVIDERS } from "../../src/infrastructure/models"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { traceEvents } from "../../db/core/schema/trace"
 import { dispatches } from "../../db/core/schema/dispatch"
@@ -15,6 +17,7 @@ import { as, draft, prepared } from "../contract/examples"
 import { SimulatedTrace, simulatedExecution } from "../doubles/execution"
 import { FakeGitHub } from "../github"
 import { SIMULATED_IDENTITY } from "../identity"
+import { mockProvider } from "../mock-provider"
 import { traceHarness } from "../trace-harness"
 import { request } from "../unit/models/support"
 import { historian } from "./evidence-support"
@@ -85,10 +88,10 @@ afterEach(async () => {
 })
 
 const clock = new ControlledClock(Date.parse("2026-12-20T09:00:00.000Z"))
-async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own = clock as Clock, modelEndpoints = undefined as string[] | undefined } = {}) {
+async function start({ settingsKey = SETTINGS_KEY as string | null, clock: own = clock as Clock, modelEndpoints = undefined as string[] | undefined, own: options = {} as Partial<CompositionOptions> } = {}) {
   const app = await compose(
     { databaseUrl: database.url, memoryDatabaseUrl: memoryUrlOf(database.url), settingsKey, modelEndpoints, host: "127.0.0.1", port: 0 },
-    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), clock: own, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: MODELS, backgroundWork: "full" },
+    { identity: SIMULATED_IDENTITY, log: (...entry) => void logged.push(entry), clock: own, github: new FakeGitHub([]), encoder: encoderA(), modelConfig: MODELS, backgroundWork: "full", ...options },
   )
   open.push(app)
   async function send(method: string, path: string, body?: object, member = "alex") {
@@ -185,6 +188,24 @@ describe("a change of the models", () => {
       { model: "deepseek/deepseek-flash", profile: "standard" },
     ])
     await close()
+  })
+
+  test("a provider that the composition root registers is chosen, called, tested and recorded like any other", async () => {
+    const mock = mockProvider()
+    const own = {
+      modelProviders: createProviderRegistry([...PROVIDERS.values(), mock.provider]),
+      modelConfig: MODELS.replace("  local:", `  studio: { adapter: mock, provider: studio, model: mock-1, keyEnv: ${VARIABLES[1]} }\n  local:`),
+    }
+    const first = await start({ own })
+    const changed = await first.update({ expectedVersion: 1, generation: "studio", credentials: { studio: replace("sk-mock") } })
+    expect(providerIn(changed, "studio")).toMatchObject({ adapter: "mock", credential: { isSet: true } })
+    expect(roleIn(changed, "dream")).toMatchObject({ source: "default", provider: "studio", model: "mock-1", problem: null })
+    // It offers no list, so nothing was asked and nothing is claimed.
+    expect(await first.check("studio")).toMatchObject({ outcome: "no_list", httpStatus: null })
+    for (const process of [first, await start({ own })]) expect(await process.ask(ActorKind.Dream)).toMatchObject({ output: { answer: "yes" } })
+    expect(mock.calls).toEqual(Array(2).fill({ provider: "studio", baseUrl: "https://mock.example.com", apiKey: "sk-mock", model: "mock-1" }))
+    expect(deepseek.calls).toEqual([])
+    expect(answers.join()).not.toContain("sk-mock")
   })
 
   test("a stale version conflicts, and of two Admins one wins", async () => {

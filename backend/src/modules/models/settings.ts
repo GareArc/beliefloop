@@ -3,7 +3,7 @@ import type { Log } from "../../shared/log"
 import { ModelConfigurationError } from "../../shared/model-configuration"
 import type { ExecutionConfiguration } from "../../shared/paid-work"
 import type { CurrentSettings, SecretChange, SettingsActor, SettingsService } from "../settings"
-import { Adapter, addressOf, createEndpointPolicy, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
+import { addressOf, createEndpointPolicy, EmbeddingAdapter, type GenerationProfile, type ModelCatalog, type RemoteEmbeddingProfile } from "./config"
 import { MODEL_ROLES, ModelOverrides, type ModelRole, type ModelSelection, NO_OVERRIDES, selectModels } from "./overrides"
 import type { ModelPrice, ModelPrices } from "./prices"
 
@@ -84,7 +84,7 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
     const value = environment[name]?.trim()
     return value ? [[name, value] as const] : []
   }))
-  const embedding = config.embedding.adapter === Adapter.OpenAICompatible ? config.embedding : null
+  const embedding = config.embedding.adapter === EmbeddingAdapter.OpenAICompatible ? config.embedding : null
 
   function stateOf(current: CurrentSettings<ModelOverrides>): ModelState {
     const selection = selectModels(catalog, current.values)
@@ -267,8 +267,8 @@ export function createModelSettings({ catalog, settings, environment, endpoints,
       return { version: current.version, effective: JSON.stringify([profile && { ...profile, name: null }, key]) }
     },
 
-    // What the next call of the role uses. Rejects with what is missing.
-    async generation(role: RunKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
+    // What the next call of the role uses: the provider, the model and the key. Rejects with what is missing.
+    async resolve(role: RunKind): Promise<{ profile: GenerationProfile; apiKey: string; concurrentCalls: number; priceOf: ModelState["priceOf"] }> {
       const { current, selection, keyOf, priceOf } = await read()
       const { name, profile } = selection.roleOf(role)
       if (!profile) throw new ModelConfigurationError(`The role ${role} names the profile "${name}", and there is none`, { profile: name, provider: "none", model: "none" })

@@ -3,7 +3,7 @@ import { explain } from "../application/audit"
 import { defineGitHubCredential, importGitHubToken } from "../application/github-settings"
 import { createRuntimeSettings } from "../application/runtime"
 import { createRequestScope } from "../infrastructure/http/request-scope"
-import { createModelsFrom } from "../infrastructure/models"
+import { createModelsFrom, parseModelCatalog, PROVIDERS } from "../infrastructure/models"
 import { createAuditReader, createAuditStore } from "../infrastructure/postgres/audit-store"
 import { createCanonicalStores } from "../infrastructure/postgres/canonical-stores"
 import { migrateDatabase, openDatabase } from "../infrastructure/postgres/database"
@@ -16,7 +16,7 @@ import { createVault } from "../infrastructure/secrets"
 import { createAudit } from "../modules/audit"
 import { createCognitiveCore } from "../modules/cognitive-core"
 import { createMemory } from "../modules/memory"
-import { createModelSettings, type ModelRole, parseModelCatalog } from "../modules/models"
+import { createModelSettings, type ModelRole } from "../modules/models"
 import { createSettings } from "../modules/settings"
 import { DEFAULT_SOURCES_POLICY } from "../modules/sources"
 import { systemClock } from "../shared/clock"
@@ -33,8 +33,8 @@ export type Assets = { migrations: URL; memoryMigrations: URL; models: URL; work
 // migrate, or nothing starts. The Memory database is created if its server lacks it. If it cannot be prepared, the
 // application still starts without it, says so, and the projection sync tries again.
 export async function createPlatform(config: Config, options: CompositionOptions, assets: Assets) {
-  const { log, clock = systemClock, settings = DEFAULT_SETTINGS } = options
-  const modelCatalog = parseModelCatalog(options.modelConfig ?? (await Bun.file(assets.models).text()))
+  const { log, clock = systemClock, settings = DEFAULT_SETTINGS, modelProviders = PROVIDERS } = options
+  const modelCatalog = parseModelCatalog(options.modelConfig ?? (await Bun.file(assets.models).text()), modelProviders)
   const directory = toDirectory(Bun.YAML.parse(options.workspaceConfig ?? (await Bun.file(assets.workspace).text())))
   await migrateDatabase(config.databaseUrl, fileURLToPath(assets.migrations))
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
@@ -70,7 +70,7 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const { problems } = await modelSettings.readiness()
   const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.variable] : [])))]
   const { embedding, concurrentCalls } = modelCatalog.config
-  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls)
+  const models = createModelsFrom(modelSettings, { embedding, concurrentCalls, missingSecrets }, paidCalls, modelProviders)
   if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
   // Each role has a model and a key of its own, so each kind of work goes by those of the role that it calls.
   const paidWorkOf = (role: ModelRole): PaidWork => ({
@@ -83,7 +83,7 @@ export async function createPlatform(config: Config, options: CompositionOptions
     encoder: options.encoder ?? models.embedding,
     clock,
   })
-  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelSettings, models, paidWorkOf, memory }
+  return { log, clock, settings, directory, database, memoryStorage, stores, traces, core, vault, requests, audit, auditReader: createAuditReader(database), settingsService, runtimeSettings, gitHubCredential, paidCalls, modelProviders, modelSettings, models, paidWorkOf, memory }
 }
 // What the other parts take from it. Each one names the fields that it needs.
 export type Foundation = Awaited<ReturnType<typeof createPlatform>>

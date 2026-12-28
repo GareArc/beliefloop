@@ -20,6 +20,8 @@ const PRODUCT_STORE =
 const MODULE_ENTRY = /^src\/modules\/[\w-]+(\/index)?$/
 // A file of the folder itself, or the entry of a capability that has a folder of its own.
 const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/
+const MODEL_VENDORS = /^src\/infrastructure\/models\/providers\//
+const ADAPTER_PATHS = [/^contracts(\/http)?$/, /^(src\/(shared|infrastructure|runtime)|db)\//, MODULE_ENTRY]
 
 // `types` can only be imported as types: the shape that an adapter has to answer in, and no code.
 type Zone = { files: RegExp; paths: (RegExp | "own folder")[]; types?: RegExp; packages: RegExp }
@@ -44,8 +46,12 @@ const ZONES: Zone[] = [
     paths: [/^contracts$/, /^src\/(shared|runtime)\//, COGNITIVE_ENTRY, new RegExp(`^${COGNITIVE_STORE}$`)],
     packages: /^(bun|drizzle-orm(\/.+)?)$/,
   },
+  // What is particular about a vendor of models. It knows the definitions of the platform and nothing of the gateway, the
+  // settings or a role, so that a vendor can be added or removed alone.
+  { files: MODEL_VENDORS, paths: [/^contracts$/, /^src\/modules\/models$/, MODEL_VENDORS], packages: /^(zod|ai|@ai-sdk\/.+)$/ },
   // An adapter answers the ports that modules, Runtime and services declare. It decides nothing that they decide.
-  { files: /^(src\/infrastructure|db)\//, paths: [/^contracts(\/http)?$/, /^(src\/(shared|infrastructure|runtime)|db)\//, MODULE_ENTRY], types: SERVICE_ENTRY, packages: /./ },
+  { files: /^src\/infrastructure\/models\//, paths: ADAPTER_PATHS, packages: /^(?!@ai-sdk\/)/ },
+  { files: /^(src\/infrastructure|db)\//, paths: ADAPTER_PATHS, types: SERVICE_ENTRY, packages: /^(?!ai$|@ai-sdk\/)/ },
   // The only place that knows everything, and it knows it by its entries.
   {
     files: /^src\/composition(\.ts|\/)/,
@@ -99,6 +105,13 @@ test.each([
   ["src/modules/investigator/prompt.ts", `import { loadExpectations } from "../../../evals/expectations"`],
   ["tests/doubles/model.ts", `import { loadExpectations } from "../../evals/expectations"`],
   ["tests/doubles/model.ts", `export * from "../../src/infrastructure/models/gateway"`],
+  ["src/modules/dream/dream.ts", `import { createDeepSeek } from "@ai-sdk/deepseek"`],
+  ["src/modules/dream/dream.ts", `import { createModelSettings } from "../models"`],
+  ["src/application/models.ts", `import { PROVIDERS } from "../infrastructure/models"`],
+  ["src/infrastructure/models/generation.ts", `import { createDeepSeek } from "@ai-sdk/deepseek"`],
+  ["src/infrastructure/postgres/settings-store.ts", `import { generateText } from "ai"`],
+  ["src/infrastructure/models/providers/deepseek.ts", `import { callOnce } from "../calls"`],
+  ["src/infrastructure/models/providers/deepseek.ts", `import { createSettings } from "../../../modules/settings"`],
   ["src/http/api.ts", `import { createMemory } from "../modules/memory"`],
   ["src/application/evidence.ts", `import { Hono } from "hono"`],
   ["src/modules/memory/index.ts", `import { Session } from "@beliefloop/contracts/http"`],
@@ -201,4 +214,14 @@ test("no part of the server imports itself in a circle", async () => {
   const graph = new Map<string, string[]>()
   for (const { file, at } of all) graph.set(file, runtimeImports(file, await Bun.file(join(at, file)).text(), files))
   expect(cyclesIn(graph)).toEqual([])
+})
+
+// One protocol has the name of a vendor, and a profile can name it. The contracts name vendors in examples alone.
+const VENDOR = /deepseek|openrouter|qwen|dashscope|openai(?!-?compatible)/i
+test("no vendor of models is named outside of its own definition", async () => {
+  const named = []
+  for (const { file, at } of filesOf("src")) {
+    if (file.startsWith("src/") && !MODEL_VENDORS.test(file) && VENDOR.test(await Bun.file(join(at, file)).text())) named.push(file)
+  }
+  expect(named).toEqual([])
 })
