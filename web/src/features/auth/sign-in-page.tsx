@@ -114,7 +114,6 @@ export function SignInPage({ sessionExpired = false }: { sessionExpired?: boolea
               <span>Sign in with Google</span>
               <ArrowRight aria-hidden="true" className="size-4" />
             </Button>
-            <p className="text-center text-xs text-muted-foreground">Sessions are stored in an HTTP-only cookie on this origin.</p>
           </div>
         </section>
       </div>

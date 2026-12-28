@@ -1,4 +1,5 @@
 import { cva, type VariantProps } from "class-variance-authority"
+import { Slot } from "radix-ui"
 import type { ButtonHTMLAttributes } from "react"
 import { cn } from "@/lib/utils"
 
@@ -28,9 +29,15 @@ export const buttonVariants = cva(
   },
 )
 
-export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants>
+export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
+  VariantProps<typeof buttonVariants> & {
+    asChild?: boolean
+  }
 
-export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {
+export function Button({ className, variant, size, asChild = false, type = "button", ...props }: ButtonProps) {
+  if (asChild) {
+    return <Slot.Root data-slot="button" className={cn(buttonVariants({ variant, size }), className)} {...props} />
+  }
   // oxlint-disable-next-line react/button-has-type -- `type` defaults to "button" and is typed as ButtonHTMLAttributes["type"]
   return <button type={type} data-slot="button" className={cn(buttonVariants({ variant, size }), className)} {...props} />
 }

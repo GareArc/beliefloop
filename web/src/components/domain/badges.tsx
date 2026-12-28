@@ -137,7 +137,7 @@ const PROCESSING_META: Record<ProcessingState, { label: string; icon: LucideIcon
     className: "text-purple bg-[color-mix(in_srgb,var(--purple)_11%,transparent)]",
   },
   admitted: {
-    label: "Admitted",
+    label: "Recorded",
     icon: CircleCheck,
     className: "text-green bg-[color-mix(in_srgb,var(--green)_11%,transparent)]",
   },

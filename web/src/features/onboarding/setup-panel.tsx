@@ -6,6 +6,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Progress } from "@/components/ui/progress"
 import { ACTION_BY_LABELS, NEXT_ACTION_LABELS, routeForOperation } from "@/features/shell/status-translations"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -21,8 +22,8 @@ function summarizeWork(counts: WorkCounts): string {
   const parts: string[] = []
   if (counts.running > 0) parts.push(`${counts.running} running`)
   if (counts.waiting > 0) parts.push(`${counts.waiting} waiting`)
-  if (counts.admitted > 0) parts.push(`${counts.admitted} admitted`)
-  if (counts.empty > 0) parts.push(`${counts.empty} empty`)
+  if (counts.admitted > 0) parts.push(`${counts.admitted} recorded`)
+  if (counts.empty > 0) parts.push(`${counts.empty} no beliefs`)
   if (counts.failed > 0) parts.push(`${counts.failed} failed`)
   return parts.length > 0 ? parts.join(" · ") : "None yet"
 }
@@ -77,11 +78,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
 
             {setup && (
               <div className="flex items-center gap-3">
-                <div aria-hidden="true" className="grid flex-1 grid-cols-4 gap-1.5">
-                  {[0, 1, 2, 3].map(idx => (
-                    <span key={idx} className={cn("block h-1 rounded-full transition-colors", idx < doneCount ? "bg-primary" : "bg-hover")} />
-                  ))}
-                </div>
+                <Progress value={doneCount} max={4} segments={4} label="Workspace setup progress" valueText={`${doneCount} of 4 steps done`} />
                 <span className="text-xs tabular-nums text-muted-foreground">{doneCount} / 4 steps done</span>
               </div>
             )}
@@ -108,9 +105,9 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   state={setup.steps.guidance.state}
                   summary={
                     setup.steps.guidance.guidanceDocuments > 0
-                      ? `${setup.steps.guidance.guidanceDocuments} guidance document(s) · ${setup.steps.guidance.documents} total document(s).`
+                      ? `${setup.steps.guidance.guidanceDocuments} guidance ${setup.steps.guidance.guidanceDocuments === 1 ? "document" : "documents"} · ${setup.steps.guidance.documents} total.`
                       : setup.steps.guidance.documents > 0
-                        ? `${setup.steps.guidance.documents} document(s) uploaded, none marked as guidance yet. Recommended for stronger comparisons, or skip for now.`
+                        ? `${setup.steps.guidance.documents} ${setup.steps.guidance.documents === 1 ? "document" : "documents"} uploaded, none marked as guidance yet. Recommended for stronger comparisons, or skip for now.`
                         : "A document stating agreed team rules gives later findings a baseline to compare against. Recommended, and optional—you can skip and add one later."
                   }
                   needs={setup.steps.guidance.needs}
@@ -153,7 +150,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   state={setup.steps.knowledge.state}
                   summary={
                     setup.steps.knowledge.activeBeliefs > 0 || setup.steps.knowledge.retiredBeliefs > 0
-                      ? `${setup.steps.knowledge.activeBeliefs} active Belief(s), ${setup.steps.knowledge.retiredBeliefs} retired.`
+                      ? `${setup.steps.knowledge.activeBeliefs} active ${setup.steps.knowledge.activeBeliefs === 1 ? "Belief" : "Beliefs"}, ${setup.steps.knowledge.retiredBeliefs} retired.`
                       : "Beliefs appear automatically once submitted documents or pull requests are read."
                   }
                   needs={setup.steps.knowledge.needs}
@@ -269,8 +266,10 @@ function SetupStepRow({
           <div className="flex flex-wrap items-center gap-2">
             <Icon className="size-4 text-muted-foreground" />
             <strong className="text-sm font-semibold text-foreground">{title}</strong>
-            {recommended && <Badge variant="purple">Recommended · optional</Badge>}
-            <Badge variant={isDone ? "success" : isBlocked ? "warning" : isRunning ? "purple" : "neutral"}>{STEP_STATE_LABEL[state]}</Badge>
+            {recommended && <span className="text-xs font-medium text-purple">Recommended · optional</span>}
+            <Badge variant={isDone ? "success" : isBlocked ? "warning" : isRunning ? "purple" : "neutral"} className="ml-auto">
+              {STEP_STATE_LABEL[state]}
+            </Badge>
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">{summary}</p>
         </div>
@@ -284,12 +283,12 @@ function SetupStepRow({
             const label = NEXT_ACTION_LABELS[need.code]
             const key = `${need.code}:${need.by}:${need.operation ?? ""}`
             return canFollow && route ? (
-              <Link key={key} to={route}>
-                <Button size="sm" variant={idx === 0 ? "outline" : "ghost"}>
+              <Button key={key} size="sm" variant={idx === 0 ? "outline" : "ghost"} asChild>
+                <Link to={route}>
                   {label}
                   <ArrowRight aria-hidden="true" className="size-3.5" />
-                </Button>
-              </Link>
+                </Link>
+              </Button>
             ) : (
               <span key={key} className="inline-flex items-center gap-1.5 rounded-[6px] bg-inset px-2.5 py-1 text-xs text-secondary-text">
                 <span className="font-medium text-foreground">{ACTION_BY_LABELS[need.by]}:</span>

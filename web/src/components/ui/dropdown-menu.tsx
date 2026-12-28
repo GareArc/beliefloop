@@ -1,20 +1,31 @@
 import { Check, type LucideIcon } from "lucide-react"
 import { DropdownMenu as RadixDropdown } from "radix-ui"
 import type { ReactNode } from "react"
+import { Tooltip } from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 export type DropdownProps = {
   trigger: ReactNode
+  triggerTooltip?: string
+  triggerTooltipSide?: "top" | "right" | "bottom" | "left"
   children: ReactNode
   align?: "start" | "center" | "end"
   side?: "top" | "right" | "bottom" | "left"
   className?: string
 }
 
-export function Dropdown({ trigger, children, align = "start", side = "bottom", className }: DropdownProps) {
+export function Dropdown({ trigger, triggerTooltip, triggerTooltipSide = "top", children, align = "start", side = "bottom", className }: DropdownProps) {
+  const triggerNode = <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
+
   return (
     <RadixDropdown.Root modal={false}>
-      <RadixDropdown.Trigger asChild>{trigger}</RadixDropdown.Trigger>
+      {triggerTooltip ? (
+        <Tooltip content={triggerTooltip} side={triggerTooltipSide}>
+          {triggerNode}
+        </Tooltip>
+      ) : (
+        triggerNode
+      )}
       <RadixDropdown.Portal>
         <RadixDropdown.Content
           data-slot="dropdown-menu-content"
@@ -40,26 +51,72 @@ export type DropdownItemProps = {
   active?: boolean
   danger?: boolean
   disabled?: boolean
+  asChild?: boolean
   onSelect?: () => void
   children: ReactNode
 }
 
-export function DropdownItem({ icon: Icon, iconClassName, active = false, danger = false, disabled = false, onSelect, children }: DropdownItemProps) {
+const ITEM_CLASS =
+  "flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 outline-none select-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[highlighted]:bg-hover"
+
+export function DropdownItem({
+  icon: Icon,
+  iconClassName,
+  active = false,
+  danger = false,
+  disabled = false,
+  asChild = false,
+  onSelect,
+  children,
+}: DropdownItemProps) {
+  if (asChild) {
+    return (
+      <RadixDropdown.Item asChild disabled={disabled} onSelect={onSelect} className={cn(ITEM_CLASS, danger && "text-destructive")}>
+        {children}
+      </RadixDropdown.Item>
+    )
+  }
+
   return (
-    <RadixDropdown.Item
-      disabled={disabled}
-      onSelect={onSelect}
-      className={cn(
-        "flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 outline-none select-none data-[disabled]:cursor-default data-[disabled]:opacity-50 data-[highlighted]:bg-hover",
-        danger && "text-destructive",
-      )}
-    >
+    <RadixDropdown.Item disabled={disabled} onSelect={onSelect} className={cn(ITEM_CLASS, danger && "text-destructive")}>
       {Icon && (
         <Icon aria-hidden="true" className={cn("size-4 flex-none text-muted-foreground", danger && "text-destructive", iconClassName)} strokeWidth={1.8} />
       )}
       <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
       {active && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
     </RadixDropdown.Item>
+  )
+}
+
+export function DropdownRadioGroup({ value, onValueChange, children }: { value: string; onValueChange: (value: string) => void; children: ReactNode }) {
+  return (
+    <RadixDropdown.RadioGroup value={value} onValueChange={onValueChange}>
+      {children}
+    </RadixDropdown.RadioGroup>
+  )
+}
+
+export function DropdownRadioItem({
+  value,
+  icon: Icon,
+  iconClassName,
+  disabled = false,
+  children,
+}: {
+  value: string
+  icon?: LucideIcon
+  iconClassName?: string
+  disabled?: boolean
+  children: ReactNode
+}) {
+  return (
+    <RadixDropdown.RadioItem value={value} disabled={disabled} className={ITEM_CLASS}>
+      {Icon && <Icon aria-hidden="true" className={cn("size-4 flex-none text-muted-foreground", iconClassName)} strokeWidth={1.8} />}
+      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      <RadixDropdown.ItemIndicator className="flex-none text-purple">
+        <Check aria-hidden="true" className="size-4" strokeWidth={2} />
+      </RadixDropdown.ItemIndicator>
+    </RadixDropdown.RadioItem>
   )
 }
 

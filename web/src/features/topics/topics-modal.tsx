@@ -7,6 +7,7 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Toggle } from "@/components/ui/toggle-group"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -22,11 +23,7 @@ function TopicRow({ topic, isPending, onSelect, onTogglePin }: { topic: TopicSum
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex items-center gap-2">
             <strong className="truncate text-sm font-semibold text-foreground">{topic.name}</strong>
-            {topic.unreadPriority > 0 && (
-              <span className="flex-none rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-purple tabular-nums">
-                {topic.unreadPriority} unread
-              </span>
-            )}
+            {topic.unreadPriority > 0 && <span className="flex-none text-xs font-medium text-purple tabular-nums">· {topic.unreadPriority} unread</span>}
           </span>
           {topic.description && <span className="line-clamp-1 text-xs text-secondary-text">{topic.description}</span>}
           <span className="text-xs text-muted-foreground tabular-nums">
@@ -47,23 +44,18 @@ function TopicRow({ topic, isPending, onSelect, onTogglePin }: { topic: TopicSum
         </span>
       </button>
 
-      <Button
-        size="sm"
-        variant={topic.isPinned ? "secondary" : "ghost"}
-        aria-pressed={topic.isPinned}
-        disabled={isPending}
-        onClick={onTogglePin}
-        className={cn("flex-none", !topic.isPinned && "text-secondary-text")}
-      >
-        {isPending ? (
-          <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-        ) : topic.isPinned ? (
-          <PinOff aria-hidden="true" className="size-3.5" />
-        ) : (
-          <Pin aria-hidden="true" className="size-3.5" />
-        )}
-        <span>{topic.isPinned ? "Unpin" : "Pin"}</span>
-      </Button>
+      <Toggle pressed={topic.isPinned} onPressedChange={onTogglePin} disabled={isPending} asChild>
+        <Button size="sm" variant={topic.isPinned ? "secondary" : "ghost"} className={cn("flex-none", !topic.isPinned && "text-secondary-text")}>
+          {isPending ? (
+            <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
+          ) : topic.isPinned ? (
+            <PinOff aria-hidden="true" className="size-3.5" />
+          ) : (
+            <Pin aria-hidden="true" className="size-3.5" />
+          )}
+          <span>{topic.isPinned ? "Unpin" : "Pin"}</span>
+        </Button>
+      </Toggle>
     </div>
   )
 }
@@ -116,9 +108,9 @@ export function TopicsModal() {
       open={open}
       onOpenChange={handleOpenChange}
       title={
-        <span className="inline-flex items-center gap-2">
+        <span className="inline-flex items-baseline gap-2">
           <span>All topics</span>
-          {total !== undefined && <span className="rounded-full bg-inset px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{total}</span>}
+          {total !== undefined && <span className="text-xs font-normal text-muted-foreground tabular-nums">{total}</span>}
         </span>
       }
       description="Browse active topics, pin favorites to the sidebar, or filter findings by topic."

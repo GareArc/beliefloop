@@ -5,9 +5,10 @@ import { hasCode } from "@/api/client"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { MemberAvatar } from "@/components/domain/member-avatar"
+import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useShell } from "@/features/shell/workbench-layout"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -39,7 +40,7 @@ function MemberRow({
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <strong className="truncate text-sm font-semibold text-foreground">{member.name}</strong>
-          {isSelf && <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-medium text-purple">You</span>}
+          {isSelf && <span className="text-xs font-medium text-purple">You</span>}
           {!member.isActive && <span className="rounded-full bg-conflict-soft px-2 py-0.5 text-[11px] font-semibold text-conflict">Disabled</span>}
         </div>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
@@ -56,16 +57,15 @@ function MemberRow({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <select
-          aria-label={`Role for ${member.name}`}
-          value={member.role}
-          disabled={isPending}
-          onChange={event => onChangeRole(event.target.value as MemberRole)}
-          className="cursor-pointer rounded-[var(--radius)] border border-hairline bg-background px-2.5 py-1.5 text-xs font-medium text-foreground outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <option value={MemberRole.Admin}>Admin</option>
-          <option value={MemberRole.Member}>Member</option>
-        </select>
+        <Select value={member.role} disabled={isPending} onValueChange={value => onChangeRole(value as MemberRole)}>
+          <SelectTrigger aria-label={`Role for ${member.name}`} variant="outline" size="sm" className="w-[104px]">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value={MemberRole.Admin}>Admin</SelectItem>
+            <SelectItem value={MemberRole.Member}>Member</SelectItem>
+          </SelectContent>
+        </Select>
 
         {member.isActive ? (
           <Button size="sm" variant="ghost" disabled={isPending} onClick={onToggleActive} className="text-secondary-text hover:text-destructive">
@@ -153,7 +153,7 @@ export function MembersWorkspace() {
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Members</h1>
         {directoryQuery.data && (
-          <span className="rounded-full bg-inset px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+          <span className="text-xs text-muted-foreground tabular-nums">
             {activeCount} active · {adminCount} {adminCount === 1 ? "Admin" : "Admins"}
           </span>
         )}
@@ -164,10 +164,7 @@ export function MembersWorkspace() {
           {isSimulated && (
             <div className="flex items-start gap-2.5 rounded-[10px] border border-hairline bg-inset px-4 py-3 text-xs text-secondary-text">
               <Info aria-hidden="true" className="mt-0.5 size-4 flex-none text-purple" />
-              <span>
-                This server is using simulated members. Role and account status changes require real Google sign-in accounts and will return an unsupported
-                error here.
-              </span>
+              <span>Preview mode uses simulated members. Role and account status changes are only available with Google sign-in accounts.</span>
             </div>
           )}
 
@@ -240,37 +237,26 @@ export function MembersWorkspace() {
         </div>
       </div>
 
-      {/* Confirm disable modal */}
-      <Modal
+      {/* Confirm disable dialog */}
+      <ConfirmDialog
         open={Boolean(confirmDisable)}
         onOpenChange={open => !open && setConfirmDisable(null)}
         title={confirmDisable ? `Disable ${confirmDisable.name}?` : "Disable account?"}
-        description="Confirm disabling this member account."
-        modalStyle="compact"
-      >
-        <ModalBody className="space-y-2">
-          <p className="text-sm leading-relaxed text-secondary-text">
+        description={
+          <>
             Disabling <strong>{confirmDisable?.name}</strong> immediately signs them out and prevents future access until reactivated. Their past comments,
             resolutions, and attributions remain intact.
-          </p>
-        </ModalBody>
-        <ModalFooter>
-          <Button type="button" variant="outline" onClick={() => setConfirmDisable(null)}>
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={updateMutation.isPending || !confirmDisable}
-            onClick={() => {
-              if (!confirmDisable) return
-              runUpdate(confirmDisable, { isActive: false }, `Disabled ${confirmDisable.name}`)
-            }}
-          >
-            {updateMutation.isPending ? "Disabling..." : "Disable account"}
-          </Button>
-        </ModalFooter>
-      </Modal>
+          </>
+        }
+        confirmLabel={updateMutation.isPending ? "Disabling..." : "Disable account"}
+        destructive
+        pending={updateMutation.isPending}
+        confirmDisabled={!confirmDisable}
+        onConfirm={() => {
+          if (!confirmDisable) return
+          runUpdate(confirmDisable, { isActive: false }, `Disabled ${confirmDisable.name}`)
+        }}
+      />
     </div>
   )
 }

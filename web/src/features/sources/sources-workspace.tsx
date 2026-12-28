@@ -2,6 +2,7 @@ import { Permission } from "@contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import { FileText, GitPullRequest, Lock } from "lucide-react"
 import { useApiQuery, useViewer } from "@/api/hooks"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useShell } from "@/features/shell/workbench-layout"
 import { DocumentsPanel } from "@/features/sources/documents-panel"
 import { RepositoriesPanel } from "@/features/sources/repositories-panel"
@@ -41,57 +42,25 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
       </header>
 
       {/* Subbar tabs */}
-      <div className="flex flex-none items-center border-b border-hairline-subtle px-5">
-        <div role="tablist" aria-label="Data source categories" className="-mb-px flex items-center gap-1 overflow-x-auto">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "github"}
-            onClick={() => setTab("github")}
-            className={cn(
-              "inline-flex flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]",
-              activeTab === "github" ? "border-purple font-semibold text-purple" : "border-transparent text-secondary-text hover:text-foreground",
-            )}
-          >
+      <Tabs value={activeTab} onValueChange={next => setTab(next as SourcesTab)} className="flex flex-none items-center border-b border-hairline-subtle px-5">
+        <TabsList aria-label="Data source categories">
+          <TabsTrigger value="github">
             <GitPullRequest aria-hidden="true" className="size-4" />
             <span>GitHub pull requests</span>
             {repoCount !== undefined && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 text-[11px] tabular-nums",
-                  activeTab === "github" ? "bg-accent text-purple" : "bg-inset text-muted-foreground",
-                )}
-              >
-                {repoCount}
-              </span>
+              <span className={cn("text-xs font-normal tabular-nums", activeTab === "github" ? "text-purple/80" : "text-muted-foreground")}>{repoCount}</span>
             )}
-          </button>
+          </TabsTrigger>
 
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "documents"}
-            onClick={() => setTab("documents")}
-            className={cn(
-              "inline-flex flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]",
-              activeTab === "documents" ? "border-purple font-semibold text-purple" : "border-transparent text-secondary-text hover:text-foreground",
-            )}
-          >
+          <TabsTrigger value="documents">
             <FileText aria-hidden="true" className="size-4" />
             <span>Team documents</span>
             {docCount !== undefined && (
-              <span
-                className={cn(
-                  "rounded-full px-1.5 py-0.2 text-[11px] tabular-nums",
-                  activeTab === "documents" ? "bg-accent text-purple" : "bg-inset text-muted-foreground",
-                )}
-              >
-                {docCount}
-              </span>
+              <span className={cn("text-xs font-normal tabular-nums", activeTab === "documents" ? "text-purple/80" : "text-muted-foreground")}>{docCount}</span>
             )}
-          </button>
-        </div>
-      </div>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* Main scroll body */}
       <div className="bl-scroll min-h-0 flex-1 overflow-y-auto">

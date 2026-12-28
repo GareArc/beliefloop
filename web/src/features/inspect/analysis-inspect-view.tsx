@@ -7,6 +7,7 @@ import { ActorLabel } from "@/components/domain/actor-label"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { ClassificationBadge, DeliveryBadge, KindBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { SourceLinkChip } from "@/features/findings/evidence-tree"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -47,8 +48,8 @@ function EvidenceRecordRow({
             {label}
           </button>
           {summary && <KindBadge kind={summary.kind} pill />}
-          {summary?.state === "retired" && <span className="rounded-[4px] bg-accent px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">Retired</span>}
-          {unknownSeed && <span className="text-[11px] text-muted-foreground">· Seed: unknown</span>}
+          {summary?.state === "retired" && <span className="text-[11px] font-medium text-muted-foreground">· Retired</span>}
+          {unknownSeed && <span className="text-[11px] text-muted-foreground">· Trigger item not recorded</span>}
         </div>
         <p className="text-[0.8125rem] leading-snug text-foreground">{summary?.claim ?? "Record unavailable."}</p>
       </div>
@@ -59,7 +60,7 @@ function EvidenceRecordRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline-subtle py-2 last:border-b-0">
       <SourceLinkChip sourceRef={sref} location={sourceLocationById.get(sref.source_id)} />
-      {unknownSeed && <span className="text-[11px] text-muted-foreground">Seed: unknown</span>}
+      {unknownSeed && <span className="text-[11px] text-muted-foreground">Trigger item not recorded</span>}
     </div>
   )
 }
@@ -158,26 +159,21 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
         <h2 className="text-base font-semibold leading-snug text-foreground">{summary.headline ?? summary.operationId}</h2>
 
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-[0.8125rem]">
-          <dt className="text-muted-foreground">Actor</dt>
+          <dt className="text-muted-foreground">Performed by</dt>
           <dd>
             <ActorLabel actor={summary.actor} size="xs" />
           </dd>
-          <dt className="text-muted-foreground">Scope</dt>
+          <dt className="text-muted-foreground">Summary</dt>
           <dd className="tabular-nums text-foreground">
-            {summary.seeds} seed(s) · {summary.inferences} inference(s) · {summary.ticketIds.length} finding(s)
+            {summary.seeds} {summary.seeds === 1 ? "item" : "items"} checked · {summary.inferences} {summary.inferences === 1 ? "inference" : "inferences"} ·{" "}
+            {summary.ticketIds.length} {summary.ticketIds.length === 1 ? "finding" : "findings"}
           </dd>
-          {causes.length > 0 && (
-            <>
-              <dt className="text-muted-foreground">Triggered by</dt>
-              <dd className="break-all font-mono text-xs text-secondary-text">{causes.join(", ")}</dd>
-            </>
-          )}
         </dl>
       </section>
 
-      {/* 2. Per-seed results */}
+      {/* 2. Per-item results */}
       <section className="flex flex-col gap-2.5 border-b border-hairline pb-4">
-        <h3 className="text-sm font-semibold text-foreground">Seed results ({results.length})</h3>
+        <h3 className="text-sm font-semibold text-foreground">Checked items ({results.length})</h3>
         <div className="flex flex-col gap-2.5">
           {results.map(res => {
             const seedKey = beliefKey(res.seed)
@@ -246,9 +242,7 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
                   <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
                     <Info aria-hidden="true" className="size-3.5 flex-none" />
                     <span>
-                      {res.assessment === "aligned"
-                        ? "Recorded as aligned with an active asserted rule."
-                        : "No finding or inference output recorded for this seed."}
+                      {res.assessment === "aligned" ? "Recorded as aligned with an active asserted rule." : "No finding or inference recorded for this item."}
                     </span>
                   </p>
                 )}
@@ -365,16 +359,28 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
       )}
 
       {/* 5. Collapsible Technical Details (runs, projections, searches, model usage with known + unknownCalls) */}
-      <details className="group rounded-[8px] border border-hairline-subtle bg-inset">
-        <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-[8px] px-3 py-2 text-xs font-semibold text-secondary-text transition-colors hover:bg-hover hover:text-foreground">
-          <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform group-open:rotate-90" />
-          <span>Technical details</span>
-          <span className="ml-auto font-normal text-muted-foreground">
-            {runs.length} run(s) · {allUsage.length} usage row(s)
-          </span>
-        </summary>
+      <Collapsible className="rounded-[8px] border border-hairline-subtle bg-inset">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-[8px] px-3 py-2 text-left text-xs font-semibold text-secondary-text transition-colors hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+          >
+            <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150" />
+            <span>Technical details</span>
+            <span className="ml-auto font-normal text-muted-foreground">
+              {runs.length} {runs.length === 1 ? "run" : "runs"} · {allUsage.length} {allUsage.length === 1 ? "usage entry" : "usage entries"}
+            </span>
+          </button>
+        </CollapsibleTrigger>
 
-        <div className="flex flex-col gap-4 border-t border-hairline-subtle px-3 pt-3 pb-4 text-xs">
+        <CollapsibleContent className="flex flex-col gap-4 border-t border-hairline-subtle px-3 pt-3 pb-4 text-xs">
+          {causes.length > 0 && (
+            <div className="space-y-1 border-b border-hairline-subtle pb-3">
+              <p className="font-medium text-muted-foreground">Trigger operations</p>
+              <p className="break-all font-mono text-secondary-text">{causes.join(", ")}</p>
+            </div>
+          )}
+
           {/* Runs & projections */}
           {runs.map(run => (
             <div key={run.runId} className="space-y-2 border-b border-hairline-subtle pb-3 last:border-b-0 last:pb-0">
@@ -463,8 +469,8 @@ export function AnalysisInspectView({ operationId }: { operationId: string }) {
               )}
             </div>
           ))}
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

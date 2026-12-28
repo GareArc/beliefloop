@@ -7,6 +7,7 @@ import { ActorLabel } from "@/components/domain/actor-label"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { BeliefStateBadge, ConfidenceBadge, DeliveryBadge, KindBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
+import { Tooltip } from "@/components/ui/tooltip"
 import { SourceLinkChip } from "@/features/findings/evidence-tree"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
@@ -140,15 +141,16 @@ export function BeliefDetailView({
 
       {/* Top identity strip */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <button
-          type="button"
-          title={`Copy ${exactLabel}`}
-          onClick={() => void handleCopyId(exactLabel)}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] py-0.5 pr-1.5 font-mono text-[0.8125rem] font-semibold text-foreground transition-colors hover:bg-hover"
-        >
-          <span>{exactLabel}</span>
-          <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
-        </button>
+        <Tooltip content={`Copy ${exactLabel}`}>
+          <button
+            type="button"
+            onClick={() => void handleCopyId(exactLabel)}
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] py-0.5 pr-1.5 font-mono text-[0.8125rem] font-semibold text-foreground transition-colors hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          >
+            <span>{exactLabel}</span>
+            <Copy aria-hidden="true" className="size-3 text-muted-foreground" />
+          </button>
+        </Tooltip>
         <span aria-hidden="true" className="text-muted-foreground/55">
           ·
         </span>

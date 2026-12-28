@@ -30,6 +30,8 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { EmptyState } from "@/components/ui/empty-state"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { useShell } from "@/features/shell/workbench-layout"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -100,7 +102,7 @@ function getActivityOutcomeStyle(outcome: string): OutcomeStyle {
     case "published":
       return { label: "Published", icon: LayoutList, className: "bg-accent text-purple" }
     case "admitted":
-      return { label: "Admitted", icon: CircleCheck, className: "bg-match-soft text-green" }
+      return { label: "Recorded", icon: CircleCheck, className: "bg-match-soft text-green" }
     case "pending":
       return { label: "Processing", icon: Clock3, className: "bg-accent text-purple" }
     case "empty":
@@ -194,18 +196,13 @@ function JudgmentCard({
             : "border-hairline",
       )}
     >
-      {/* Top status & identity bar */}
+      {/* Top status & identity bar — keep a single primary outcome pill */}
       <div className="flex flex-wrap items-center gap-2">
         <OutcomePill style={outcome} />
-        {summary.aligned > 0 && outcome.tone !== "aligned" && (
-          <OutcomePill style={{ label: `${summary.aligned} aligned`, icon: CircleCheck, className: "bg-match-soft text-green" }} />
-        )}
         {summary.unresolved > 0 && outcome.tone !== "unresolved" && (
-          <OutcomePill style={{ label: `${summary.unresolved} unresolved`, icon: AlertTriangle, className: "bg-difference-soft text-warning" }} />
-        )}
-        {summary.inferences > 0 && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--inferred)_12%,transparent)] px-2 py-0.5 text-[11px] font-medium text-inferred">
-            {summary.inferences} {summary.inferences === 1 ? "inference" : "inferences"}
+          <span className="inline-flex items-center gap-1 text-xs font-medium text-warning">
+            <AlertTriangle aria-hidden="true" className="size-3.5" />
+            <span>{summary.unresolved} unresolved</span>
           </span>
         )}
         <span className="ml-auto flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -232,8 +229,26 @@ function JudgmentCard({
             ·
           </span>
           <span className="tabular-nums">
-            {summary.seeds} {summary.seeds === 1 ? "seed checked" : "seeds checked"}
+            {summary.seeds} {summary.seeds === 1 ? "item checked" : "items checked"}
           </span>
+          {summary.aligned > 0 && outcome.tone !== "aligned" && (
+            <>
+              <span aria-hidden="true" className="opacity-55">
+                ·
+              </span>
+              <span className="font-medium text-green tabular-nums">{summary.aligned} aligned</span>
+            </>
+          )}
+          {summary.inferences > 0 && (
+            <>
+              <span aria-hidden="true" className="opacity-55">
+                ·
+              </span>
+              <span className="text-inferred tabular-nums">
+                {summary.inferences} {summary.inferences === 1 ? "inference" : "inferences"}
+              </span>
+            </>
+          )}
           {outcome.tone === "none" && (
             <>
               <span aria-hidden="true" className="opacity-55">
@@ -326,14 +341,14 @@ function ActivityRow({
           <p className="text-sm leading-snug font-medium text-foreground">{event.headline}</p>
         )}
 
-        {/* Linked references */}
+        {/* Linked references — lightweight inline links instead of bordered chips */}
         {(event.judgmentId || event.ticketIds.length > 0 || event.beliefs.length > 0 || event.intake) && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs">
             {event.judgmentId && (
               <button
                 type="button"
                 onClick={() => onInspectAnalysis(event.judgmentId!, event.ticketIds[0])}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 text-xs font-medium text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-secondary-text underline-offset-2 hover:text-purple hover:underline"
               >
                 <Clock3 aria-hidden="true" className="size-3 text-icon" />
                 <span>Analysis</span>
@@ -345,7 +360,7 @@ function ActivityRow({
                 key={ticketId}
                 type="button"
                 onClick={() => onOpenFinding(ticketId)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 font-mono text-[11px] font-medium text-purple transition-colors hover:border-hairline-strong hover:bg-accent"
+                className="inline-flex cursor-pointer items-center gap-1 font-mono text-[11px] font-medium text-purple underline-offset-2 hover:underline"
               >
                 <span>{displayId("F", ticketId)}</span>
                 <ArrowRight aria-hidden="true" className="size-3" />
@@ -356,16 +371,16 @@ function ActivityRow({
                 key={beliefKey(ref)}
                 type="button"
                 onClick={() => onInspectBelief(ref)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 font-mono text-[11px] font-medium text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
+                className="inline-flex cursor-pointer items-center font-mono text-[11px] font-medium text-secondary-text underline-offset-2 hover:text-purple hover:underline"
               >
-                <span>{displayId("B", ref.belief_id)}</span>
+                {displayId("B", ref.belief_id)}
               </button>
             ))}
             {event.intake && (
               <button
                 type="button"
                 onClick={() => onOpenSources(intakeTab)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-[5px] border border-hairline bg-background px-2 py-0.5 text-xs font-medium text-secondary-text transition-colors hover:border-hairline-strong hover:text-foreground"
+                className="inline-flex cursor-pointer items-center gap-1 font-medium text-secondary-text underline-offset-2 hover:text-purple hover:underline"
               >
                 {"repository" in event.intake ? (
                   <>
@@ -483,63 +498,45 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
       <header className="flex h-[var(--bar)] flex-none items-center gap-2 border-b border-hairline-subtle px-5">
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Activity</h1>
-        {totalActivityCount !== undefined && (
-          <span className="rounded-full bg-inset px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">{totalActivityCount}</span>
-        )}
+        {totalActivityCount !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{totalActivityCount}</span>}
       </header>
 
       {/* Subbar tabs */}
       <div className="flex flex-none flex-wrap items-center gap-2 border-b border-hairline-subtle px-5">
-        <div role="tablist" aria-label="Filter activity by category" className="-mb-px flex items-center gap-1 overflow-x-auto">
-          {ACTIVITY_TABS.map(tab => {
-            const selected = activeTab === tab.id
-            const count = countForTab(tab.id)
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setTab(tab.id)}
-                className={cn(
-                  "inline-flex flex-none cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)]",
-                  selected ? "border-purple font-semibold text-purple" : "border-transparent text-secondary-text hover:text-foreground",
-                )}
-              >
-                <span>{tab.label}</span>
-                {count !== undefined && (
-                  <span
-                    className={cn("rounded-full px-1.5 py-0.2 text-[11px] tabular-nums", selected ? "bg-accent text-purple" : "bg-inset text-muted-foreground")}
-                  >
-                    {count}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+        <Tabs value={activeTab} onValueChange={next => setTab(next as ActivityTab)}>
+          <TabsList aria-label="Filter activity by category">
+            {ACTIVITY_TABS.map(tab => {
+              const selected = activeTab === tab.id
+              const count = countForTab(tab.id)
+              return (
+                <TabsTrigger key={tab.id} value={tab.id}>
+                  <span>{tab.label}</span>
+                  {count !== undefined && (
+                    <span className={cn("text-xs font-normal tabular-nums", selected ? "text-purple/80" : "text-muted-foreground")}>{count}</span>
+                  )}
+                </TabsTrigger>
+              )
+            })}
+          </TabsList>
+        </Tabs>
 
         {/* Outcome filter pills when viewing Judgments */}
         {isJudgments && (
-          <div className="ml-auto flex items-center gap-1 py-1.5" role="group" aria-label="Filter judgments by outcome">
-            {JUDGMENT_OUTCOME_FILTERS.map(filter => {
-              const active = outcomeFilter === filter.id
-              return (
-                <button
-                  key={filter.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setOutcomeFilter(filter.id)}
-                  className={cn(
-                    "cursor-pointer rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-                    active ? "bg-accent text-purple" : "text-secondary-text hover:bg-hover hover:text-foreground",
-                  )}
-                >
-                  {filter.label}
-                </button>
-              )
-            })}
-          </div>
+          <ToggleGroup
+            type="single"
+            value={outcomeFilter}
+            onValueChange={next => {
+              if (next) setOutcomeFilter(next as JudgmentOutcomeFilter)
+            }}
+            aria-label="Filter judgments by outcome"
+            className="ml-auto py-1.5"
+          >
+            {JUDGMENT_OUTCOME_FILTERS.map(filter => (
+              <ToggleGroupItem key={filter.id} value={filter.id} variant="pill">
+                {filter.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
         )}
       </div>
 

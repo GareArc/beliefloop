@@ -1,4 +1,5 @@
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react"
+import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
@@ -40,10 +41,10 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="text-[0.8125rem] font-medium text-foreground">
+      <Label htmlFor={htmlFor}>
         {label}
         {required && <span className="text-destructive"> *</span>}
-      </label>
+      </Label>
       {children}
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>

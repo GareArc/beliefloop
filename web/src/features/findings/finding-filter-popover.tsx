@@ -1,9 +1,13 @@
 import { Classification, ReviewDelivery } from "@contracts"
 import { FindingStatus } from "@contracts/http"
 import { BellOff, BellRing, Calendar, CircleCheck, CircleHelp, EqualNot, Hash, ListFilter, Mail, MailOpen, MessageSquare, UserRound, X } from "lucide-react"
-import { Popover } from "radix-ui"
 import { useState } from "react"
 import { useApiQuery, useViewer } from "@/api/hooks"
+import { Label } from "@/components/ui/label"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Toggle, ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import { Tooltip } from "@/components/ui/tooltip"
 import {
   CLASSIFICATION_LABELS,
   countActiveFilterDimensions,
@@ -13,36 +17,7 @@ import {
 } from "@/features/findings/finding-filters"
 import { cn } from "@/lib/utils"
 
-function OptionPill({
-  selected,
-  icon: Icon,
-  iconClassName,
-  label,
-  onClick,
-}: {
-  selected: boolean
-  icon?: React.ComponentType<{ className?: string }>
-  iconClassName?: string
-  label: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onClick}
-      className={cn(
-        "inline-flex min-h-7 cursor-pointer items-center gap-1.5 rounded-[6px] border px-2.5 py-1 text-xs whitespace-nowrap transition-colors duration-150",
-        selected
-          ? "border-[color-mix(in_srgb,var(--primary)_40%,transparent)] bg-selected font-semibold text-purple"
-          : "border-hairline bg-background font-normal text-secondary-text hover:border-hairline-strong hover:bg-hover hover:text-foreground",
-      )}
-    >
-      {Icon && <Icon className={cn("size-3.5 flex-none", selected ? "text-purple" : (iconClassName ?? "text-muted-foreground"))} />}
-      <span>{label}</span>
-    </button>
-  )
-}
+const ANY_PARTICIPANT = "__any__"
 
 export function FindingFilterPopover({
   filters,
@@ -63,181 +38,197 @@ export function FindingFilterPopover({
   ]
 
   return (
-    <Popover.Root open={open} onOpenChange={setOpen}>
-      <Popover.Trigger asChild>
-        <button
-          type="button"
-          aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : "Filters"}
-          title="Filter findings"
-          className={cn(
-            "inline-flex h-[30px] flex-none cursor-pointer items-center justify-center gap-1.5 rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-            activeCount > 0 ? "bg-selected px-2 text-purple hover:bg-accent" : "w-[30px] text-muted-foreground hover:bg-hover hover:text-foreground",
-          )}
-        >
-          <ListFilter aria-hidden="true" className="size-4" strokeWidth={1.8} />
-          {activeCount > 0 && <span className="text-xs font-semibold tabular-nums">{activeCount}</span>}
-        </button>
-      </Popover.Trigger>
-
-      <Popover.Portal>
-        <Popover.Content
-          align="end"
-          sideOffset={6}
-          collisionPadding={10}
-          className="z-120 flex max-h-[min(520px,calc(100dvh-100px))] w-[min(340px,calc(100vw-16px))] flex-col overflow-hidden rounded-[10px] border border-hairline bg-card text-foreground shadow-[var(--shadow-float)] animate-[bl-appear_var(--motion)_ease-out]"
-        >
-          <div className="flex min-h-9 flex-none items-center justify-between border-b border-hairline-subtle px-3 py-2">
-            <span className="text-xs font-semibold text-secondary-text">Filter findings</span>
-            {activeCount > 0 && (
-              <button
-                type="button"
-                onClick={onClearDimensions}
-                className="cursor-pointer rounded-[5px] px-1.5 py-0.5 text-xs font-medium text-purple hover:bg-hover"
-              >
-                Reset
-              </button>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Tooltip content="Filter findings">
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={activeCount > 0 ? `Filters (${activeCount} active)` : "Filters"}
+            className={cn(
+              "inline-flex h-[30px] flex-none cursor-pointer items-center justify-center gap-1.5 rounded-[6px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+              activeCount > 0 ? "bg-selected px-2 text-purple hover:bg-accent" : "w-[30px] text-muted-foreground hover:bg-hover hover:text-foreground",
             )}
+          >
+            <ListFilter aria-hidden="true" className="size-4" strokeWidth={1.8} />
+            {activeCount > 0 && <span className="text-xs font-semibold tabular-nums">{activeCount}</span>}
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+
+      <PopoverContent align="end" className="flex max-h-[min(520px,calc(100dvh-100px))] w-[min(340px,calc(100vw-16px))] flex-col">
+        <div className="flex min-h-9 flex-none items-center justify-between border-b border-hairline-subtle px-3 py-2">
+          <span className="text-xs font-semibold text-secondary-text">Filter findings</span>
+          {activeCount > 0 && (
+            <button
+              type="button"
+              onClick={onClearDimensions}
+              className="cursor-pointer rounded-[5px] px-1.5 py-0.5 text-xs font-medium text-purple hover:bg-hover"
+            >
+              Reset
+            </button>
+          )}
+        </div>
+
+        <div className="bl-scroll flex flex-1 flex-col gap-3.5 overflow-y-auto p-3">
+          {/* Delivery */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Delivery</div>
+            <ToggleGroup
+              type="single"
+              aria-label="Filter by delivery"
+              value={filters.delivery ?? ""}
+              onValueChange={next => onChange({ delivery: (next || undefined) as ReviewDelivery | undefined })}
+              className="gap-1.5"
+            >
+              <ToggleGroupItem value={ReviewDelivery.Notify} variant="outline">
+                <BellRing aria-hidden="true" className={cn("size-3.5 flex-none", filters.delivery === ReviewDelivery.Notify ? "text-purple" : "text-purple")} />
+                <span>Priority</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value={ReviewDelivery.Board} variant="outline">
+                <BellOff
+                  aria-hidden="true"
+                  className={cn("size-3.5 flex-none", filters.delivery === ReviewDelivery.Board ? "text-purple" : "text-muted-foreground")}
+                />
+                <span>Ordinary</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
           </div>
 
-          <div className="bl-scroll flex flex-1 flex-col gap-3.5 overflow-y-auto p-3">
-            {/* Delivery */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-muted-foreground">Delivery</div>
-              <div className="flex flex-wrap gap-1.5">
-                <OptionPill
-                  selected={filters.delivery === ReviewDelivery.Notify}
-                  icon={BellRing}
-                  iconClassName="text-purple"
-                  label="Priority"
-                  onClick={() => onChange({ delivery: filters.delivery === ReviewDelivery.Notify ? undefined : ReviewDelivery.Notify })}
+          {/* Classification */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Classification</div>
+            <ToggleGroup
+              type="single"
+              aria-label="Filter by classification"
+              value={filters.classification ?? ""}
+              onValueChange={next => onChange({ classification: (next || undefined) as Classification | undefined })}
+              className="gap-1.5"
+            >
+              <ToggleGroupItem value={Classification.Difference} variant="outline">
+                <EqualNot
+                  aria-hidden="true"
+                  className={cn("size-3.5 flex-none", filters.classification === Classification.Difference ? "text-purple" : "text-difference")}
                 />
-                <OptionPill
-                  selected={filters.delivery === ReviewDelivery.Board}
-                  icon={BellOff}
-                  label="Ordinary"
-                  onClick={() => onChange({ delivery: filters.delivery === ReviewDelivery.Board ? undefined : ReviewDelivery.Board })}
-                />
-              </div>
-            </div>
+                <span>Difference</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value={Classification.OpenQuestion} variant="outline">
+                <CircleHelp aria-hidden="true" className="size-3.5 flex-none text-purple" />
+                <span>Open question</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
 
-            {/* Classification */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-muted-foreground">Classification</div>
-              <div className="flex flex-wrap gap-1.5">
-                <OptionPill
-                  selected={filters.classification === Classification.Difference}
-                  icon={EqualNot}
-                  iconClassName="text-difference"
-                  label="Difference"
-                  onClick={() => onChange({ classification: filters.classification === Classification.Difference ? undefined : Classification.Difference })}
+          {/* Status */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Status</div>
+            <ToggleGroup
+              type="single"
+              aria-label="Filter by status"
+              value={filters.status ?? ""}
+              onValueChange={next => onChange({ status: (next || undefined) as FindingStatus | undefined })}
+              className="gap-1.5"
+            >
+              <ToggleGroupItem value={FindingStatus.Open} variant="outline">
+                <MessageSquare
+                  aria-hidden="true"
+                  className={cn("size-3.5 flex-none", filters.status === FindingStatus.Open ? "text-purple" : "text-muted-foreground")}
                 />
-                <OptionPill
-                  selected={filters.classification === Classification.OpenQuestion}
-                  icon={CircleHelp}
-                  iconClassName="text-purple"
-                  label="Open question"
-                  onClick={() => onChange({ classification: filters.classification === Classification.OpenQuestion ? undefined : Classification.OpenQuestion })}
+                <span>Open</span>
+              </ToggleGroupItem>
+              <ToggleGroupItem value={FindingStatus.Resolved} variant="outline">
+                <CircleCheck
+                  aria-hidden="true"
+                  className={cn("size-3.5 flex-none", filters.status === FindingStatus.Resolved ? "text-purple" : "text-green")}
                 />
-              </div>
-            </div>
+                <span>Resolved</span>
+              </ToggleGroupItem>
+            </ToggleGroup>
+          </div>
 
-            {/* Status */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-muted-foreground">Status</div>
-              <div className="flex flex-wrap gap-1.5">
-                <OptionPill
-                  selected={filters.status === FindingStatus.Open}
-                  icon={MessageSquare}
-                  label="Open"
-                  onClick={() => onChange({ status: filters.status === FindingStatus.Open ? undefined : FindingStatus.Open })}
-                />
-                <OptionPill
-                  selected={filters.status === FindingStatus.Resolved}
-                  icon={CircleCheck}
-                  iconClassName="text-green"
-                  label="Resolved"
-                  onClick={() => onChange({ status: filters.status === FindingStatus.Resolved ? undefined : FindingStatus.Resolved })}
-                />
-              </div>
+          {/* Read state & Untagged */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Read state & topics</div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <ToggleGroup
+                type="single"
+                aria-label="Filter by read state"
+                value={filters.unread === true ? "unread" : filters.unread === false ? "read" : ""}
+                onValueChange={next => onChange({ unread: next === "unread" ? true : next === "read" ? false : undefined })}
+                className="gap-1.5"
+              >
+                <ToggleGroupItem value="unread" variant="outline">
+                  <Mail aria-hidden="true" className="size-3.5 flex-none text-purple" />
+                  <span>Unread</span>
+                </ToggleGroupItem>
+                <ToggleGroupItem value="read" variant="outline">
+                  <MailOpen aria-hidden="true" className={cn("size-3.5 flex-none", filters.unread === false ? "text-purple" : "text-muted-foreground")} />
+                  <span>Read</span>
+                </ToggleGroupItem>
+              </ToggleGroup>
+              <Toggle
+                variant="outline"
+                pressed={Boolean(filters.untagged)}
+                onPressedChange={pressed => onChange({ untagged: pressed ? true : undefined, topic: pressed ? undefined : filters.topic })}
+              >
+                <Hash aria-hidden="true" className={cn("size-3.5 flex-none", filters.untagged ? "text-purple" : "text-muted-foreground")} />
+                <span>No topic</span>
+              </Toggle>
             </div>
+          </div>
 
-            {/* Read state & Untagged */}
+          {/* Participant (active + disabled + historical) */}
+          {allPeople.length > 0 && (
             <div className="space-y-1.5">
-              <div className="text-xs font-medium text-muted-foreground">Read state & topics</div>
-              <div className="flex flex-wrap gap-1.5">
-                <OptionPill
-                  selected={filters.unread === true}
-                  icon={Mail}
-                  iconClassName="text-purple"
-                  label="Unread"
-                  onClick={() => onChange({ unread: filters.unread === true ? undefined : true })}
-                />
-                <OptionPill
-                  selected={filters.unread === false}
-                  icon={MailOpen}
-                  label="Read"
-                  onClick={() => onChange({ unread: filters.unread === false ? undefined : false })}
-                />
-                <OptionPill
-                  selected={Boolean(filters.untagged)}
-                  icon={Hash}
-                  label="No topic"
-                  onClick={() => onChange({ untagged: filters.untagged ? undefined : true, topic: filters.untagged ? filters.topic : undefined })}
-                />
-              </div>
-            </div>
-
-            {/* Participant (active + disabled + historical) */}
-            {allPeople.length > 0 && (
-              <div className="space-y-1.5">
-                <label htmlFor="filter-participant" className="block text-xs font-medium text-muted-foreground">
-                  Participant
-                </label>
-                <select
-                  id="filter-participant"
-                  value={filters.participant ?? ""}
-                  onChange={event => onChange({ participant: event.target.value || undefined })}
-                  className="w-full rounded-[var(--radius)] bg-input px-2.5 py-1.5 text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
-                >
-                  <option value="">Any person</option>
+              <Label htmlFor="filter-participant" className="block text-xs text-muted-foreground">
+                Participant
+              </Label>
+              <Select
+                value={filters.participant ?? ANY_PARTICIPANT}
+                onValueChange={next => onChange({ participant: next === ANY_PARTICIPANT ? undefined : next })}
+              >
+                <SelectTrigger id="filter-participant" variant="filled" size="sm">
+                  <SelectValue placeholder="Any person" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY_PARTICIPANT}>Any person</SelectItem>
                   {allPeople.map(person => (
-                    <option key={person.id} value={person.id}>
+                    <SelectItem key={person.id} value={person.id}>
                       {person.name}
                       {person.meta ? ` (${person.meta})` : ""}
-                    </option>
+                    </SelectItem>
                   ))}
-                </select>
-              </div>
-            )}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
-            {/* Published date range */}
-            <div className="space-y-1.5">
-              <div className="text-xs font-medium text-muted-foreground">Published date (UTC)</div>
-              <div className="grid grid-cols-2 gap-2">
-                <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
-                  <span>From</span>
-                  <input
-                    type="date"
-                    value={filters.fromDate}
-                    onChange={event => onChange({ fromDate: event.target.value })}
-                    className="w-full rounded-[var(--radius)] bg-input px-2 py-1 text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
-                  <span>To</span>
-                  <input
-                    type="date"
-                    value={filters.toDate}
-                    onChange={event => onChange({ toDate: event.target.value })}
-                    className="w-full rounded-[var(--radius)] bg-input px-2 py-1 text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
-                  />
-                </label>
-              </div>
+          {/* Published date range */}
+          <div className="space-y-1.5">
+            <div className="text-xs font-medium text-muted-foreground">Published date (UTC)</div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                <span>From</span>
+                <input
+                  type="date"
+                  value={filters.fromDate}
+                  onChange={event => onChange({ fromDate: event.target.value })}
+                  className="w-full rounded-[var(--radius)] bg-input px-2 py-1 text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                <span>To</span>
+                <input
+                  type="date"
+                  value={filters.toDate}
+                  onChange={event => onChange({ toDate: event.target.value })}
+                  className="w-full rounded-[var(--radius)] bg-input px-2 py-1 text-xs text-foreground outline-none focus-visible:outline-2 focus-visible:outline-[var(--focus)]"
+                />
+              </label>
             </div>
           </div>
-        </Popover.Content>
-      </Popover.Portal>
-    </Popover.Root>
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 

@@ -21,7 +21,7 @@ export const REPOSITORY_REASON_LABELS: Record<RepositoryReason, string> = {
 }
 
 export const PROCESSING_REASON_LABELS: Record<ProcessingReason, string> = {
-  admitted: "Admitted",
+  admitted: "Recorded",
   empty: "No new beliefs",
   failed: "Failed",
   processing: "Reading now",
@@ -74,7 +74,7 @@ export function AdmittedPanel({
   if (!hasAnything) {
     return (
       <div className="rounded-[8px] border border-hairline-subtle bg-inset px-3.5 py-3 text-xs text-muted-foreground">
-        Nothing has been admitted from this record yet.
+        No records have been extracted from this source yet.
       </div>
     )
   }
@@ -102,10 +102,10 @@ export function AdmittedPanel({
         </section>
       )}
 
-      {/* Admitted Beliefs */}
+      {/* Extracted Beliefs */}
       {admitted.beliefs.length > 0 && (
         <section className="space-y-2">
-          <h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Admitted Beliefs ({admitted.beliefs.length})</h4>
+          <h4 className="text-xs font-semibold tracking-[0.02em] text-muted-foreground uppercase">Extracted Beliefs ({admitted.beliefs.length})</h4>
           <div className="flex flex-col gap-1.5">
             {admitted.beliefs.map(item => {
               const kindMeta = BELIEF_KIND_META[item.kind as BeliefKind]
@@ -134,7 +134,14 @@ export function AdmittedPanel({
                           <span className="font-mono text-[11px]">{item.locators.join(", ")}</span>
                         </>
                       )}
-                      {!item.isActive && <span className="rounded bg-inset px-1.5 py-0.5 text-[10px] font-medium text-retired">Retired since</span>}
+                      {!item.isActive && (
+                        <>
+                          <span aria-hidden="true" className="opacity-55">
+                            ·
+                          </span>
+                          <span className="font-medium text-retired">Retired since</span>
+                        </>
+                      )}
                     </span>
                   </span>
                 </button>
@@ -161,12 +168,7 @@ export function AdmittedPanel({
               >
                 <span className="flex-none font-mono text-xs font-medium text-purple">{finding.displayId}</span>
                 <span className="min-w-0 flex-1 truncate text-sm text-foreground">{finding.question}</span>
-                <span
-                  className={cn(
-                    "inline-flex flex-none items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
-                    finding.isResolved ? "bg-match-soft text-green" : "bg-accent text-purple",
-                  )}
-                >
+                <span className={cn("inline-flex flex-none items-center gap-1 text-xs font-medium", finding.isResolved ? "text-green" : "text-purple")}>
                   {finding.isResolved && <CheckCircle2 aria-hidden="true" className="size-3" />}
                   <span>{finding.isResolved ? "Resolved" : "Open"}</span>
                 </span>
