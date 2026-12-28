@@ -38,6 +38,8 @@ await signOut({ client, body: {} })
 void (async () => {
   const { data } = await getTicket({ client, path: { ticketId: "1" }, throwOnError: true })
   equal<typeof data, TicketDetail>(true)
+  const { data: events } = await askAssistant({ client, path: { conversationId: "1" }, body: { text: "Is there a limit?" }, throwOnError: true })
+  equal<typeof events, AsyncGenerator<AssistantEvent, void, undefined>>(true)
 })().catch(() => undefined)
 
 const wrong = () => [

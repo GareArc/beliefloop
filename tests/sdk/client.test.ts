@@ -151,6 +151,7 @@ const HEAD = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nTransfer-Enc
 const chunk = (text: string) => `${Buffer.byteLength(text).toString(16)}\r\n${text}\r\n`
 const delta = (text: string) => `event: delta\ndata: ${JSON.stringify({ type: "delta", text })}\n\n`
 
+type Events = AsyncGenerator<sdk.AssistantEvent, void, undefined>
 describe("a streamed answer", () => {
   const question = { path: { conversationId: "conversation-1" }, body: { text: "Is there a limit?" } }
   const ask = async (baseUrl: string, signal?: AbortSignal) => (await sdk.askAssistant({ client: clientOf(baseUrl, { Cookie: "beliefloop_session=s" }), ...question, signal })).data!
@@ -170,6 +171,10 @@ describe("a streamed answer", () => {
       async (origin, { requests }) => {
         const { data, error, response } = await sdk.askAssistant({ client: clientOf(origin), ...question })
         expect([data, error!.error.code, response!.status, requests.length]).toEqual([undefined, "unauthenticated", 401, 1])
+        const refusal = { error: { code: "unauthenticated" } }
+        await expect(sdk.askAssistant({ client: clientOf(origin), ...question, throwOnError: true })).rejects.toMatchObject(refusal)
+        await expect(sdk.askAssistant({ client: sdk.createClient({ baseUrl: origin, throwOnError: true }), ...question })).rejects.toMatchObject(refusal)
+        expect(requests.length).toBe(3)
       },
       socket => socket.write(`HTTP/1.1 401 Unauthorized\r\nContent-Type: application/json\r\nContent-Length: ${body.length}\r\n\r\n${body}`),
     )
@@ -233,12 +238,22 @@ describe("a streamed answer", () => {
   })
 
   // Without a socket, because the `fetch` of Bun 1.3 keeps the connection of a cancelled body. Browsers and Node close it.
-  test("a caller who leaves cancels the body", async () => {
+  test.each([
+    ["in the loop", async (events: Events) => { for await (const _ of events) break }],
+    ["before the first event", async (events: Events) => void (await events.return())],
+    ["while the next event is awaited", async (events: Events) => {
+      await events.next()
+      const next = events.next()
+      await events.return()
+      expect(await next).toEqual({ done: true, value: undefined })
+    }],
+  ])("a caller who leaves %s cancels the body", async (_, leave) => {
     let isCancelled = false
     const body = new ReadableStream({ start: controller => controller.enqueue(new TextEncoder().encode(delta("a"))), cancel: () => void (isCancelled = true) })
     const client = sdk.createClient({ fetch: (async () => new Response(body, { headers: { "Content-Type": "text/event-stream" } })) as unknown as typeof fetch, baseUrl: "http://local" })
     const { data } = await sdk.askAssistant({ client, ...question })
-    for await (const _ of data!) break
+    await leave(data!)
     expect(isCancelled).toBe(true)
+    expect(await data!.next()).toEqual({ done: true, value: undefined })
   })
 })
