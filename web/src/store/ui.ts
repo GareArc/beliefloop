@@ -1,6 +1,7 @@
 import type { BeliefRef, SourceRef } from "@beliefloop/contracts"
 import { create } from "zustand"
 import { persist } from "zustand/middleware"
+import type { Locale } from "@/i18n/catalog"
 
 export type ThemeMode = "light" | "dark"
 
@@ -24,6 +25,7 @@ export type ToastItem = {
 
 type UiState = {
   theme: ThemeMode
+  locale: Locale | null
   sidebarCollapsed: boolean
   mobileNavOpen: boolean
   setupBannerDismissed: boolean
@@ -32,6 +34,7 @@ type UiState = {
   toast: ToastItem | null
   setTheme: (theme: ThemeMode) => void
   toggleTheme: () => void
+  setLocale: (locale: Locale | null) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   toggleSidebarCollapsed: () => void
   setMobileNavOpen: (open: boolean) => void
@@ -53,11 +56,18 @@ function applyThemeToDom(theme: ThemeMode): void {
   }
 }
 
+function applyLocaleToDom(locale: Locale | null): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = locale ?? "en"
+  }
+}
+
 // Pure client-side UI preferences and transient overlay state. Never caches domain data.
 export const useUiStore = create<UiState>()(
   persist(
     (set, get) => ({
       theme: "light",
+      locale: null,
       sidebarCollapsed: false,
       mobileNavOpen: false,
       setupBannerDismissed: false,
@@ -72,6 +82,10 @@ export const useUiStore = create<UiState>()(
         const next: ThemeMode = get().theme === "dark" ? "light" : "dark"
         applyThemeToDom(next)
         set({ theme: next })
+      },
+      setLocale: locale => {
+        applyLocaleToDom(locale)
+        set({ locale })
       },
       setSidebarCollapsed: sidebarCollapsed => set({ sidebarCollapsed }),
       toggleSidebarCollapsed: () => set(state => ({ sidebarCollapsed: !state.sidebarCollapsed })),
@@ -89,10 +103,14 @@ export const useUiStore = create<UiState>()(
       name: "beliefloop.ui",
       partialize: state => ({
         theme: state.theme,
+        locale: state.locale,
         sidebarCollapsed: state.sidebarCollapsed,
       }),
       onRehydrateStorage: () => state => {
-        if (state) applyThemeToDom(state.theme)
+        if (state) {
+          applyThemeToDom(state.theme)
+          applyLocaleToDom(state.locale)
+        }
       },
     },
   ),

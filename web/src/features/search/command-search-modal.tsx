@@ -79,7 +79,7 @@ export function CommandSearchModal() {
   }
 
   const quickNavRows = useMemo<CommandRow[]>(() => {
-    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/setup") => () => {
+    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/workspace-setup") => () => {
       closeAndReset()
       void navigate({ to })
     }
@@ -142,7 +142,7 @@ export function CommandSearchModal() {
         title: "Workspace setup",
         caption: "Review shared workspace setup steps",
         icon: <Compass className="size-4 text-icon" />,
-        run: go("/setup"),
+        run: go("/workspace-setup"),
       })
     }
     return items

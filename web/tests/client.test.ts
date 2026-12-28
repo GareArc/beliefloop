@@ -19,7 +19,7 @@ type Call = (input?: object, options?: Options) => Promise<unknown>
 vi.stubGlobal("location", { origin: "http://local" })
 const client = await import("@/api/client")
 const { uniqueBy } = await import("@/api/hooks")
-const { eventsOf, signOut } = client
+const { activateSignInSettingsUrl, authSetup, eventsOf, signOut, startSetupSignInUrl } = client
 const api = client.api as unknown as Record<keyof ApiOperations, Call>
 
 const NAMES = Object.keys(API_OPERATIONS) as (keyof ApiOperations)[]
@@ -187,4 +187,34 @@ describe("an answer that arrives in events", () => {
 
 test("keeps the first of two rows with one ID", () => {
   expect(uniqueBy(["a1", "b1", "a2", "c1"], row => row[0]!)).toEqual(["a1", "b1", "c1"])
+})
+
+test("authSetup exchanges validate responses and format navigation URLs", async () => {
+  expect(startSetupSignInUrl("/workspace-setup")).toBe("/api/auth/setup/google?returnTo=%2Fworkspace-setup")
+  expect(activateSignInSettingsUrl("/settings/sign-in")).toBe("/api/auth/google/activation?returnTo=%2Fsettings%2Fsign-in")
+
+  answer = () =>
+    Response.json({
+      authentication: "google",
+      initialized: false,
+      codeRedeemed: false,
+      callbackUrl: "https://beliefloop.example.com/api/auth/google/callback",
+      problems: [],
+    })
+  expect(await authSetup.getStatus()).toMatchObject({ initialized: false, codeRedeemed: false })
+
+  answer = () =>
+    Response.json({
+      purpose: "bootstrap",
+      expiresAt: "2026-12-20T10:25:00.000Z",
+      signIn: null,
+    })
+  expect(await authSetup.redeemCode({ code: "abc" })).toMatchObject({ purpose: "bootstrap", signIn: null })
+  expect(seen.at(-1)!.headers.get("Content-Type")).toBe("application/json")
+
+  answer = () => Response.json({ error: { code: "forbidden", message: "Bad code", retryable: false } }, { status: 403 })
+  await expect(authSetup.redeemCode({ code: "bad" })).rejects.toMatchObject({ status: 403, code: "forbidden" })
+
+  answer = () => Response.json({ broken: true })
+  await expect(authSetup.getStatus()).rejects.toMatchObject({ code: "contract" })
 })

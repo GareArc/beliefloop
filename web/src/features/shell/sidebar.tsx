@@ -37,6 +37,7 @@ import {
 import { Progress } from "@/components/ui/progress"
 import { ToolButton, Tooltip } from "@/components/ui/tooltip"
 import { SystemStatusPill } from "@/features/shell/system-status-bar"
+import { type Locale, SUPPORTED_LOCALES, useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -68,6 +69,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
 
   const theme = useUiStore(state => state.theme)
   const setTheme = useUiStore(state => state.setTheme)
+  const { locale, setLocale, t } = useI18n()
   const toggleSidebarCollapsed = useUiStore(state => state.toggleSidebarCollapsed)
   const setMobileNavOpen = useUiStore(state => state.setMobileNavOpen)
   const setActiveModal = useUiStore(state => state.setActiveModal)
@@ -192,10 +194,10 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           )}
           {(canManageWorkspace || session.setupCompletedAt === null) && (
             <DropdownItem asChild onSelect={closeMobile}>
-              <Link to="/setup">
+              <Link to="/workspace-setup">
                 <Compass aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
                 <span className="flex min-w-0 flex-1 items-center gap-2">Workspace setup</span>
-                {isRouteActive(pathname, "/setup") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+                {isRouteActive(pathname, "/workspace-setup") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
               </Link>
             </DropdownItem>
           )}
@@ -365,7 +367,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
       <div className="flex-none bg-sidebar px-2.5 pt-2">
         {session.setupCompletedAt === null && canManageWorkspace && (
           <Link
-            to="/setup"
+            to="/workspace-setup"
             onClick={closeMobile}
             className="mb-1.5 flex w-full flex-col gap-2 rounded-[8px] bg-navhover px-3 py-2.5 text-left text-foreground transition-colors hover:bg-selected"
           >
@@ -398,6 +400,15 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
             </DropdownItem>
             <DropdownSeparator />
             <DropdownSwitchItem icon={Moon} label="Dark mode" checked={theme === "dark"} onCheckedChange={dark => setTheme(dark ? "dark" : "light")} />
+            <DropdownSeparator />
+            <DropdownLabel>{t("common.language")}</DropdownLabel>
+            <DropdownRadioGroup value={locale} onValueChange={next => setLocale(next as Locale)}>
+              {SUPPORTED_LOCALES.map(code => (
+                <DropdownRadioItem key={code} value={code}>
+                  {t(code === "en" ? "common.language.en" : "common.language.zh-CN")}
+                </DropdownRadioItem>
+              ))}
+            </DropdownRadioGroup>
           </Dropdown>
 
           <SystemStatusPill side="top" align="start" onNavigate={closeMobile} />
