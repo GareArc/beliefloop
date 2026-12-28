@@ -51,7 +51,7 @@ A model that is **known** to lack one of these is refused for the task. If nobod
 
 ### A model that is ready is no permission to pay
 
-Storing a key, choosing a model and allowing paid work are three steps. The change that makes the **first** model usable also pauses paid calls with the reason `waiting_for_start`, so nothing that was imported before is sent. An Admin starts the work with `resumePaidCalls`. A reset that makes the first model usable does the same, and so does the key of a remote embedding while no role has a model. Only an Admin ends this pause, also when the change that caused it was then refused. This happens again when the only key was cleared and another is stored.
+Storing a key, choosing a model and allowing paid work are three steps. A change that makes a model usable while no role has one, such as the **first** one, also pauses paid calls with the reason `waiting_for_start`, so nothing that was imported before is sent. An Admin starts the work with `resumePaidCalls`. A reset that makes the first model usable does the same, and so does the key of a remote embedding while no role has a model. Only an Admin ends this pause, also when the change that caused it was then refused. This happens again when the only key was cleared and another is stored.
 
 - Changing or adding a model later neither starts nor ends a pause. Work that was running goes on with the new model.
 - A key in the environment of a new installation is the operator's decision. It is taken over at the first start as before, without a pause.

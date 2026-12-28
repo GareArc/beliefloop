@@ -638,6 +638,9 @@ describe("the addresses that a key and a prompt may go to", () => {
     expect(await later.status()).toMatchObject({ model: { reason: "model_rejected", action: { operation: "updateModelSettings" } }, documents: { reason: "nothing_added" } })
     expect(await later.investigation()).toMatchObject({ reason: "model_rejected", isConfigured: false, component: { reason: "model_rejected" } })
     await later.reset({ expectedVersion: 2, keepKeys: true })
+    // No role had a usable model, so the one that has it now waits for an Admin.
+    await expect(later.ask()).rejects.toMatchObject({ code: "paused" })
+    expect((await later.send("POST", "/api/runtime/paid-calls/resume", {})).status).toBe(200)
     await later.ask()
     expect([custom.calls.length, deepseek.calls.length]).toEqual([1, 1])
     expect(await later.investigation()).toMatchObject({ reason: "nothing_left", isConfigured: true })
