@@ -16,6 +16,9 @@ import type { ProcessOptions } from "./dispatch-process"
 import { spawnApp } from "./spawn-app"
 import { createMigratedDatabase, SIGN_IN_ENVIRONMENT } from "./support"
 
+// Nobody calls this. It tells `bun test --changed` what the process depends on, which a type alone does not.
+export const spawned = () => import("./dispatch-process")
+
 setDefaultTimeout(15_000)
 
 const vendor = fakeVendor()

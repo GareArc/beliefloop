@@ -62,7 +62,9 @@ jobs:
               - 'backend/db/**'
               - 'backend/scripts/{build,serve-fixtures}.ts'
               - 'backend/src/{main,cli,composition}.ts'
-              - 'backend/src/{composition,http,shared}/**'
+              - 'backend/src/{composition,http,shared,application,runtime,infrastructure/postgres}/**'
+              - 'backend/src/modules/{members,audit}/**'
+              - 'backend/tests/identity.ts'
             unknown:
               - '**'
               - '!{web,backend,contracts,openapi,docs,tests,assets,.agents,.claude}/**'

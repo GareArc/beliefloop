@@ -17,6 +17,9 @@ import { fillQueue } from "./queue-support"
 import { spawnApp } from "./spawn-app"
 import { createEmptyDatabase, memoryUrlOf } from "./support"
 
+// Nobody calls this. It tells `bun test --changed` what the process depends on, which a type alone does not.
+export const spawned = () => import("./dispatch-process")
+
 setDefaultTimeout(90_000)
 process.env[SIMULATED_KEY] = "sk-simulated"
 
