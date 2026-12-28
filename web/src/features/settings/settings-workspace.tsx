@@ -9,6 +9,7 @@ import { ModelsSettingsSection } from "@/features/settings/models-settings-secti
 import { RuntimeSettingsSection } from "@/features/settings/runtime-settings-section"
 import { computeSectionAttention, SETTINGS_SECTIONS, type SettingsSection } from "@/features/settings/settings-helpers"
 import { AdminAccessRequired } from "@/features/settings/settings-shared"
+import { SignInSettingsSection } from "@/features/settings/sign-in-settings-section"
 import { WorkspaceSettingsSection } from "@/features/settings/workspace-settings-section"
 import { useShell } from "@/features/shell/workbench-layout"
 
@@ -68,13 +69,9 @@ export function SettingsWorkspace({ activeSection }: { activeSection: SettingsSe
         <div className="mx-auto w-full max-w-3xl px-6 py-6 pb-16">
           {activeSection === "models" && <ModelsSettingsSection />}
           {activeSection === "github" && <GitHubSettingsSection />}
+          {activeSection === "sign-in" && <SignInSettingsSection />}
           {activeSection === "runtime" && <RuntimeSettingsSection />}
           {activeSection === "workspace" && <WorkspaceSettingsSection />}
-          {activeSection === "sign-in" && (
-            <div className="rounded-[10px] border border-hairline bg-card p-6 text-sm text-secondary-text">
-              Sign-in settings will be enabled in the next stacked PR.
-            </div>
-          )}
         </div>
       </div>
     </div>
