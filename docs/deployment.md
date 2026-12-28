@@ -95,9 +95,9 @@ Nobody creates a Ticket or edits a Belief by hand.
 2. adds one or more repositories,
 3. completes the setup. One document, one readable repository or existing knowledge is enough, and nothing has to be read before. It happens once for the workspace and says nothing about how good or complete the knowledge is. Later members only get their personal welcome.
 
-**Model.** `GET /api/settings/models` lists providers, profiles and roles. `testModelProvider` asks a provider for its list of models, which is free, and `setModelCredential` stores a key. The next call uses it, in every process. `resetModelSettings` goes back to [models.yaml](../models.yaml) and keeps the keys. The embedding model cannot be changed at run time, because the index holds its vectors.
+**Model.** `GET /api/settings/models` lists providers, profiles and roles. `testModelProvider` asks a provider for its list of models, which is free, and `setModelCredential` stores a key. The next call uses it, in every process. `resetModelSettings` goes back to [models.yaml](../backend/models.yaml) and keeps the keys. The embedding model cannot be changed at run time, because the index holds its vectors.
 
-**Addresses of models.** Keys and prompts go to the addresses in [models.yaml](../models.yaml), which work without a setting, and to those that you list in `MODEL_ENDPOINT_ALLOWLIST`:
+**Addresses of models.** Keys and prompts go to the addresses in [models.yaml](../backend/models.yaml), which work without a setting, and to those that you list in `MODEL_ENDPOINT_ALLOWLIST`:
 
 ```
 MODEL_ENDPOINT_ALLOWLIST=https://models.example.com/v1,https://eu.models.example.com/v1
@@ -187,4 +187,4 @@ location.href = "/api/auth/setup/google?returnTo=/harness"
   server: { port: 5173, proxy: { "/api": { target: "http://127.0.0.1:3000", changeOrigin: true } } }
   ```
 
-- **Without Google:** `bun run dev:fixtures` serves every operation with invented data and simulated members. See the [frontend handoff](frontend-handoff.md).
+- **Without Google:** `bun run dev:fixtures` in `backend/` serves every operation with invented data and simulated members. See the [frontend handoff](frontend-handoff.md).

@@ -1,6 +1,6 @@
 # Pull Request Provider on public pull requests
 
-Real-model check of the Pull Request Provider in [M2](../../docs/modules.md#m2-ingestion) on three merged pull requests of [langgenius/dify](https://github.com/langgenius/dify), which is public under a modified Apache-2.0 license. This folder is separate from the shared publishing-defaults benchmark.
+Real-model check of the Pull Request Provider in [M2](../../../docs/modules.md#m2-ingestion) on three merged pull requests of [langgenius/dify](https://github.com/langgenius/dify), which is public under a modified Apache-2.0 license. This folder is separate from the shared publishing-defaults benchmark.
 
 Run it with `bun run eval:provider-dify [sample-id …]`. It needs `docker compose up -d --wait db` and the key of the generation profile, exits with 2 without the key, and makes at most 4 calls per sample. It admits each sample on a database of its own and prints every admitted Belief with the exact bytes its locators cite, the profile and actual model of each call, the problems that led to a repair, and the usage. It judges nothing itself.
 

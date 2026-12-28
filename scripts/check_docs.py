@@ -25,6 +25,8 @@ SKIPPED_DIRS = {".git", ".claude", "node_modules", ".venv"}
 EXTERNAL_PREFIXES = ("http://", "https://", "mailto:", "#")
 LINK_PATTERN = re.compile(r"\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 HTML_REF_PATTERN = re.compile(r"<(?:a|img|source)\b[^>]*?\b(?:href|src|srcset)=\"([^\"]+)\"")
+# A locked input of an evaluation. A change of it, even of a link in its README, would make another evaluation.
+FROZEN_DIR = ROOT / "backend" / "evals" / "publishing-defaults"
 FENCE_PATTERN = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 INLINE_CODE_PATTERN = re.compile(r"`[^`\n]*`")
 FRONTMATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
@@ -32,7 +34,7 @@ FRONTMATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 def markdown_files():
     for path in ROOT.rglob("*.md"):
-        if not SKIPPED_DIRS.intersection(path.relative_to(ROOT).parts):
+        if not SKIPPED_DIRS.intersection(path.relative_to(ROOT).parts) and FROZEN_DIR not in path.parents:
             yield path
 
 

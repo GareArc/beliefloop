@@ -23,7 +23,7 @@ To see what a change to the code does without a key, use the [offline evaluation
 
 ## Versions
 
-The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1`, `2`, the default, or `3`, and every report names the version. Version 3 only adds cases to version 2, for the [retrieval research](../../docs/retrieval-research.md). It is not the default, so that new cases do not change the numbers of earlier comparisons. Version 2 changes this and nothing else:
+The four JSON files above are version 1. They are frozen, and the unit test checks their hashes, because all recorded scores rest on them. Corrections and new cases go to `v2/`. `run` and `score` take `--version 1`, `2`, the default, or `3`, and every report names the version. Version 3 only adds cases to version 2, for the [retrieval research](../../../docs/retrieval-research.md). It is not the default, so that new cases do not change the numbers of earlier comparisons. Version 2 changes this and nothing else:
 
 | Case | Version 1 | Version 2 |
 |---|---|---|

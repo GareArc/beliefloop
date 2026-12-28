@@ -13,7 +13,7 @@ The schemas there are the contract. The server checks every request and every an
 - An error is `{ "error": { "code", "message", "retryable" } }`: `invalid_input` (400), `unauthenticated` (401), `forbidden` (403), `not_found` (404), `conflict` (409), `unsupported` (422), `not_implemented` (501), `unavailable` (503), `internal` (500). After a `conflict`, fetch the record again. After `unauthenticated`, offer the sign-in.
 - Every answer of a live server has `X-Request-Id`. The audit log names what the request did with the same ID.
 - `mode` of `GET /api/session` is `live`, `replay` or `fixture`. Show the last two visibly.
-- `bun run dev:fixtures` serves these examples without a database or a sign-in. `bun run start` serves the real ones.
+- In `backend/`, `bun run dev:fixtures` serves these examples without a database or a sign-in. `bun run start` serves the real ones.
 
 ## Sign-in
 

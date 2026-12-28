@@ -1,6 +1,6 @@
 # Baseline of the Investigator, 27 December 2026
 
-What an investigation spends, on what, and how far its evidence gets, before anything is optimized. The rules of the [retrieval research](../../../docs/retrieval-research.md) apply.
+What an investigation spends, on what, and how far its evidence gets, before anything is optimized. The rules of the [retrieval research](../../../../docs/retrieval-research.md) apply.
 
 **In short.** Reasoning tokens are 73% of the cost, all input together 14%. Every direct question was found. Chains of two and three steps were found when a unit held one or two Seeds and the records state each step. In units of four and six Seeds they mostly were not, although the same Seeds mostly found them alone, at about 1.3 times the cost. That comparison is small and was added afterwards. Three of 66 final answers were cut off after they had spent the whole output allowance on reasoning. A reader found no expectation that was missed by a proven error of reasoning. Less input, fewer planning calls or a local judge would each touch a small part of this.
 
@@ -56,7 +56,7 @@ flowchart TD
   classDef search fill:#bbf7d0,stroke:#15803d,color:#111827
 ```
 
-The search itself is code. It embeds the query locally, asks the semantic and the lexical channel, fuses both by rank and adds neighbours of the five best hits. Each answer names the projection, its checkpoint and its readiness. The [final review](../../../docs/architecture.md#skeptic-policy) of a question before publication and the comparison with open Tickets run after the investigation and are not part of these numbers.
+The search itself is code. It embeds the query locally, asks the semantic and the lexical channel, fuses both by rank and adds neighbours of the five best hits. Each answer names the projection, its checkpoint and its readiness. The [final review](../../../../docs/architecture.md#skeptic-policy) of a question before publication and the comparison with open Tickets run after the investigation and are not part of these numbers.
 
 **Already optimized.** One planning call for all Seeds, the best hits opened by code, a record shown once per conversation, limitations told once, a fresh context instead of the whole conversation after a limit, two calls reserved for the answer and its repair, repair of the rejected Seeds only, evidence bound by code instead of another call, and an unchanged prefix that the provider can cache.
 
@@ -89,7 +89,7 @@ The search itself is code. It embeds the query locally, asks the semantic and th
 | Core free of retrieval terms | Holds. No Belief, Judgment or Ticket field names a query, rank, score or cost | [entity.test.ts](../../../tests/contract/entity.test.ts), [boundaries.test.ts](../../../tests/contract/boundaries.test.ts) |
 | Harness names no projection, channel or optional capability | Holds | [investigation-generic.test.ts](../../../tests/contract/investigation-generic.test.ts) |
 | Retrieval cannot write | Holds. The Harness gets a read port, and only Lifecycle commits | [boundaries.test.ts](../../../tests/contract/boundaries.test.ts) |
-| Projections can be rebuilt and report readiness | Holds. Every search answer says which projection contributed at which checkpoint | [projection contract](../../../docs/architecture.md#cognitive-read-contract) |
+| Projections can be rebuilt and report readiness | Holds. Every search answer says which projection contributed at which checkpoint | [projection contract](../../../../docs/architecture.md#cognitive-read-contract) |
 | A hit is no evidence | Holds. Citations are checked against exact reads of the run | [judgment.test.ts](../../../tests/contract/judgment.test.ts) |
 | A limit is visible as a limit | Holds in the trace, as `limit` of `investigation.outcome`. **Weak in the result**: an answer that was given after a limit has the termination `answered`, and only the trace tells it apart | [investigator.ts](../../../src/modules/investigation/investigator.ts) |
 | The audit reads and never changes a run | Holds. It reads recorded files, and nothing imports it | [audit-investigation.ts](../../../scripts/audit-investigation.ts) |

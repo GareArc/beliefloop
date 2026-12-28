@@ -1,6 +1,6 @@
 # Granularity, budget and reasoning of the Investigator, 27 December 2026
 
-How much generative reasoning can be saved by smaller questions, code, better organized evidence and cheap local judgments, without losing quality? The rules of the [retrieval research](../../../docs/retrieval-research.md) apply. Nothing here is active in the product: every variant lives in `scripts/`, and `src/` and `contracts/` are unchanged.
+How much generative reasoning can be saved by smaller questions, code, better organized evidence and cheap local judgments, without losing quality? The rules of the [retrieval research](../../../../docs/retrieval-research.md) apply. Nothing here is active in the product: every variant lives in `scripts/`, and `src/` and `contracts/` are unchanged.
 
 ## In short
 

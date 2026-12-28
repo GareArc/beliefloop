@@ -1,6 +1,6 @@
 # Cognitive tracer bullets
 
-These synthetic pilots informed the [Investigator design](../docs/architecture.md#investigator). They predate the repository implementation. They do not certify [product acceptance](../docs/modules.md#shared-integration-proof). Counts below are observations from external prototypes. Raw runs, model weights and executable benchmarks are outside this repository.
+These synthetic pilots informed the [Investigator design](../../docs/architecture.md#investigator). They predate the repository implementation. They do not certify [product acceptance](../../docs/modules.md#shared-integration-proof). Counts below are observations from external prototypes. Raw runs, model weights and executable benchmarks are outside this repository.
 
 ## What changed our design
 
@@ -34,4 +34,4 @@ External snapshot prototype using the previous 10,000 synthetic records (9,900 t
 | Six retrieved records | 6 | 6,351 | 29/30 | 25/30 |
 | Same records plus two Briefs | 6 | 12,804 | 26/30 | 24/30 |
 
-Same 30 synthetic observations, five per call. Character TF-IDF ranked records and Briefs independently. Strict scoring requires all expected references and no out-of-pool citations. Across all Briefs, the union of citations covered every required ID for only 3 of 24 evidence-bearing observations. All three action flips were regressions. A single run cannot isolate distraction from model variance. This tests downstream judgment, not Provider extraction, incremental refresh or real-world performance. Keep [Distiller](../docs/architecture.md#distiller) optional.
+Same 30 synthetic observations, five per call. Character TF-IDF ranked records and Briefs independently. Strict scoring requires all expected references and no out-of-pool citations. Across all Briefs, the union of citations covered every required ID for only 3 of 24 evidence-bearing observations. All three action flips were regressions. A single run cannot isolate distraction from model variance. This tests downstream judgment, not Provider extraction, incremental refresh or real-world performance. Keep [Distiller](../../docs/architecture.md#distiller) optional.

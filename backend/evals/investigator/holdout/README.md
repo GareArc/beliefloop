@@ -1,6 +1,6 @@
 # Private evaluation sets
 
-The validation set and the final holdout are not in this repository. Whoever builds or tunes a variant must not read them, and this page says nothing about their content. The [protocol](../../../docs/retrieval-research.md#protocol-of-the-private-sets) says who may.
+The validation set and the final holdout are not in this repository. Whoever builds or tunes a variant must not read them, and this page says nothing about their content. The [protocol](../../../../docs/retrieval-research.md#protocol-of-the-private-sets) says who may.
 
 An agent that was given no variant and no result of an experiment wrote both sets on 27 December 2026. [manifest.json](manifest.json) is its public description: the number of cases, their categories and a hash of every file. It was published before the first run.
 

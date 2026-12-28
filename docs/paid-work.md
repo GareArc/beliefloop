@@ -1,6 +1,6 @@
 # What costs money, and how to limit it
 
-A running server with a model key calls a paid model on its own. This page lists every place, its default limits and the switches for development. An Admin changes most of the limits with `updateRuntimeSettings`. The defaults stand in [options.ts](../src/composition/options.ts). Embeddings and clusters are computed locally and cost nothing.
+A running server with a model key calls a paid model on its own. This page lists every place, its default limits and the switches for development. An Admin changes most of the limits with `updateRuntimeSettings`. The defaults stand in [options.ts](../backend/src/composition/options.ts). Embeddings and clusters are computed locally and cost nothing.
 
 ## Switches
 
@@ -14,7 +14,7 @@ A running server with a model key calls a paid model on its own. This page lists
 | `BACKGROUND_WORK=full` | The default |
 | Disable a repository, `PATCH /api/integrations/github/repositories/:owner/:name` with `{"enabled": false}` or `bun run start sources disable <owner/name>` | Nothing more is collected from it |
 
-Set `BACKGROUND_WORK` in the shell or in `.env`, for `bun run start`, `bun run demo:start` and Compose. `GET /api/status` says which one runs, and the log has `background_work_limited` when it is not `full`. `BACKGROUND_WORK` is the upper bound of the operator, and the settings can only allow less. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
+Set `BACKGROUND_WORK` in the shell or in `.env`, for Compose and, in `backend/`, `bun run start` and `bun run demo:start`. `GET /api/status` says which one runs, and the log has `background_work_limited` when it is not `full`. `BACKGROUND_WORK` is the upper bound of the operator, and the settings can only allow less. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
 
 With `off` you can still do single steps by hand: `bun run start investigate`, `bun run start drain` and `bun run start maintain`. A drain works off everything that waits, so choose `reduced` with it. What waited while the setting was `off` starts with the next start on `full` or `reduced`, within the hourly allowance. What was dispatched under `reduced` is not offered to the Skeptic later.
 
@@ -45,7 +45,7 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 
 ## What it comes to
 
-The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD in one run, and 163 calls and 0.21 USD in a later one. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. `GET /api/settings/models/usage` gives an Admin the totals by model and role for up to 31 days. It leaves out the private reviews and says so.
+The hourly allowance bounds the investigations and not the whole bill: at 10 Seeds per unit it allows about 200 calls per hour. Seeds that arrive one by one cost more per Seed. The [demo run](../backend/evals/demo/README.md#runs-with-real-models), one story with a document in two versions and two pull requests, took 255 calls and about 0.73 USD in one run, and 163 calls and 0.21 USD in a later one. `runs[].usage` of `GET /api/judgments/:operationId` shows the calls and tokens of an analysis by model. `GET /api/settings/models/usage` gives an Admin the totals by model and role for up to 31 days. It leaves out the private reviews and says so.
 
 `GET /api/analytics/usage` splits the same calls by time, role, model, profile, task and source. Work that several sources caused is told as shared and never divided. A cost is an estimate and no bill. It exists only for a model whose price an Admin entered with `PATCH /api/settings/models/prices`, and it is computed once, when the call is made. A later price changes no earlier estimate. Without a price or without reported tokens the cost is unknown, and a model that runs on the server costs 0. No limit depends on a price.
 

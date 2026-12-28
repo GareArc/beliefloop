@@ -44,7 +44,7 @@ In r3 the three worlds started from identical databases, found the same, and got
 ## Causes
 
 - **No Ticket for the feedback (4 checks).** Two different obstacles led to it. In r1 the Investigator asked about the difference, and the final review suppressed the question as unsupported, because no recorded rule was departed from. In r3 the Investigator took the two sides for different scopes and proposed nothing, so there was nothing to review. The duplicate check took part in neither.
-- **`case-discover`.** The Investigator asked as expected in both. The final review suppressed every such question, 2 in r1 and 1 in r3, for the reason above. This is the documented [review policy](../../docs/architecture.md#skeptic-policy), and whether it stays is a decision for the owner.
+- **`case-discover`.** The Investigator asked as expected in both. The final review suppressed every such question, 2 in r1 and 1 in r3, for the reason above. This is the documented [review policy](../../../docs/architecture.md#skeptic-policy), and whether it stays is a decision for the owner.
 - **`case-missing-observation`.** Every Seed ended as covered. What could not be established stands in the text of the results, and not in the status `unresolved`, which the check needs. Nobody was asked, which is right.
 - **B, adoption and decision.** One cause for both: the missing reference described above. The code does not notice a rule that a question names without citing it.
 

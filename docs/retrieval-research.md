@@ -2,7 +2,7 @@
 
 **Question.** Can a growing Belief Space find relevant records and paths of several steps by computation and cheap local judgments, so that a generative model is only needed where the whole situation has to be weighed?
 
-This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../evals/investigator/baseline/README.md), [granularity, budget and reasoning](../evals/investigator/reasoning/README.md) and [exploring, answering and one allowance for both](../evals/investigator/separation/README.md).
+This page holds what stays true from one experiment to the next: the rules, the method, the data and how they are kept apart. The phases, their order and their state are in [issue #130](https://github.com/GareArc/beliefloop/issues/130). Results are in dated reports beside their data, the [baseline](../backend/evals/investigator/baseline/README.md), [granularity, budget and reasoning](../backend/evals/investigator/reasoning/README.md) and [exploring, answering and one allowance for both](../backend/evals/investigator/separation/README.md).
 
 The work is meant to disprove its own design where it can. A negative result is a result, and the simplest variant that keeps quality wins.
 
@@ -14,7 +14,7 @@ The work is meant to disprove its own design where it can. A negative result is 
 |---|---|
 | Cognitive core | No field, state or type for retrieval, ranking, cost or an optimization in `Belief`, `Judgment`, `Ticket` or another shared contract. A trace records what a step did, and that is enough |
 | Projections | Rebuildable, each with its own checkpoint and readiness. None creates, merges or retires a Belief |
-| Harness | Learns at runtime what a run offers. It names no provider, index, algorithm or optional capability. [investigation-generic.test.ts](../tests/contract/investigation-generic.test.ts) checks this |
+| Harness | Learns at runtime what a run offers. It names no provider, index, algorithm or optional capability. [investigation-generic.test.ts](../backend/tests/contract/investigation-generic.test.ts) checks this |
 | Local judge | Jev is the first candidate behind a private port of the module that uses it. The port speaks of questions, candidates and probabilities. No vendor type leaves its adapter, and there is no general AI framework |
 | Reduction | Order, defer or leave out with a record, and always with a way back. No score of a local judge removes a candidate for good |
 | Evidence | A hit is a candidate. Only a canonical read is evidence. An inferred link is no recorded relation, a missing hit proves nothing, and a stale projection stays visible |
@@ -36,7 +36,7 @@ The work is meant to disprove its own design where it can. A negative result is 
 - Synthetic data may show time and scale. It never supports a claim about the quality of judgments.
 - Every experiment ends with an audit of the boundaries above, by test where a test can do it.
 
-**Identity of a run.** A repetition counts within one batch, so “run 1” of two batches are two runs. `runIdOf` in [evaluation.ts](../evals/investigator/evaluation.ts) names a run by batch, configuration and place, and the audit refuses two records of the same name. Only runs that were planned as an experiment are paired: `--experiment` and `--arm` record it, and `--first-repeat` continues one. Older runs have no experiment and are never paired afterwards.
+**Identity of a run.** A repetition counts within one batch, so “run 1” of two batches are two runs. `runIdOf` in [evaluation.ts](../backend/evals/investigator/evaluation.ts) names a run by batch, configuration and place, and the audit refuses two records of the same name. Only runs that were planned as an experiment are paired: `--experiment` and `--arm` record it, and `--first-repeat` continues one. Older runs have no experiment and are never paired afterwards.
 
 **What a failure may be called.** Three layers, never mixed:
 
@@ -57,12 +57,12 @@ An expectation that was not met is no proof of wrong reasoning. Raising a hypoth
 | Validation | Written by an independent author, kept outside the repository | The evaluator | Aggregates only, to choose between variants. It wears out with every look |
 | Final holdout | The same, a separate set | The evaluator | Once, after the criteria and the variants are committed |
 
-[suite.json](../evals/investigator/suite.json) sorts the public cases and names those whose label is open. An open label is reported and is no hard gate. The [label review](../evals/investigator/label-review.md) says why. The reserved Gate 3 captures belong to none of these splits and stay closed. Real internal material needs its own approval, and so does sending any material to a new provider.
+[suite.json](../backend/evals/investigator/suite.json) sorts the public cases and names those whose label is open. An open label is reported and is no hard gate. The [label review](../backend/evals/investigator/label-review.md) says why. The reserved Gate 3 captures belong to none of these splits and stay closed. Real internal material needs its own approval, and so does sending any material to a new provider.
 
 ### Protocol of the private sets
 
 1. **Author.** Somebody who does not design the variants writes cases, records and labels, without knowing the variants. The sets cover direct questions, paths, counterevidence, ambiguity, missing facts and several Seeds, and copy no known failure.
-2. **Freeze.** Before the first run the author publishes a [manifest](../evals/investigator/holdout/README.md): number of cases, categories and a hash of each file, and nothing about their content.
+2. **Freeze.** Before the first run the author publishes a [manifest](../backend/evals/investigator/holdout/README.md): number of cases, categories and a hash of each file, and nothing about their content.
 3. **Commit first.** Variants, criteria and number of runs are committed before a set is opened.
 4. **Run.** The evaluator runs them with `--cases <folder>` and returns aggregates: outcomes by category, tokens, cost. No text, no topic, no single case.
 5. **Do not iterate.** A variant that was changed after the final holdout needs a new holdout. A case that somebody explained to the designer moves to the development split.

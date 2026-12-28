@@ -1,6 +1,6 @@
 # Exploring, answering and one allowance for both, 27 December 2026
 
-Phase 0.6 asked two things. Does the Investigator find more if exploring and the final answer are separate steps (hypothesis A)? Does a compact, explicit form of the answer save reasoning without a weaker contract (hypothesis B)? The rules of the [retrieval research](../../../docs/retrieval-research.md) apply. Every variant lives in `scripts/`. `src/` and `contracts/` are unchanged, and nothing here is active in the product. [Corrected on 28 December](#corrections-of-28-december): which calls failed, and what the money allowance guarantees.
+Phase 0.6 asked two things. Does the Investigator find more if exploring and the final answer are separate steps (hypothesis A)? Does a compact, explicit form of the answer save reasoning without a weaker contract (hypothesis B)? The rules of the [retrieval research](../../../../docs/retrieval-research.md) apply. Every variant lives in `scripts/`. `src/` and `contracts/` are unchanged, and nothing here is active in the product. [Corrected on 28 December](#corrections-of-28-december): which calls failed, and what the money allowance guarantees.
 
 ## In short
 
@@ -87,7 +87,7 @@ The cap of 10 USD on the whole experiment is something else again: it stopped ba
 
 **Cases.** 12 new scenarios of 12 families with 55 Seeds and 32 labelled expectations (15 ask, 11 none, 6 uncertain), harder than those of phase 0.5. Four more try to confuse references. All were invented by an agent before any run. **No person has confirmed a label.** They are [committed](cases/development/NOTES.md), so they are no holdout. The unseen cases are of another agent and private.
 
-**Settings.** `deepseek-flash`, off-peak hours of one Sunday, 13:21 to 14:59 UTC, local embeddings, the [stable search order](../../../docs/architecture.md#hybrid-memory-projection) in every arm. Two runs of each case and arm, where the research asks for three: the money went into more cases and arms. Two runs of the same arm in two batches show the noise: `together@product` passed 46 of 64 in one and 42 in the other. Differences of less than about five passes mean nothing here.
+**Settings.** `deepseek-flash`, off-peak hours of one Sunday, 13:21 to 14:59 UTC, local embeddings, the [stable search order](../../../../docs/architecture.md#hybrid-memory-projection) in every arm. Two runs of each case and arm, where the research asks for three: the money went into more cases and arms. Two runs of the same arm in two batches show the noise: `together@product` passed 46 of 64 in one and 42 in the other. Differences of less than about five passes mean nothing here.
 
 ## A. Separation, at the limits of the product
 

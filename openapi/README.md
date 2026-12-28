@@ -62,13 +62,13 @@ The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only def
 
 Nobody has to think of it:
 
-1. **On a commit.** A [hook](../.githooks/pre-commit) regenerates everything whenever a commit changes the contract, and adds it to that commit. `bun install` turns it on, unless you have a `core.hooksPath` of your own.
+1. **On a commit.** A [hook](../.githooks/pre-commit) regenerates everything whenever a commit changes the contract, and adds it to that commit. `bun install` in `backend/` turns it on, unless you have a `core.hooksPath` of your own.
 2. **On a pull request.** A [workflow](../.github/workflows/api-contract.yml) regenerates it again and commits a difference to the branch. This covers a rebase, a merge and a machine without the hook. Pull before you go on if it did.
-3. **As a last check,** `bun run check` fails while a file is out of date, also in CI.
+3. **As a last check,** `bun run check` in `backend/` fails while a file is out of date, also in CI.
 
-**A merge conflict in these files:** resolve the contract only, and commit whatever stands in the generated files. They are written anew. `bun run docs:api` does it by hand.
+**A merge conflict in these files:** resolve the contract only, and commit whatever stands in the generated files. They are written anew. `bun install && bun run docs:api` in `backend/` does it by hand.
 
-[The web client](../web/src/api/client.ts) sends its requests with this SDK too. This folder is a package of its own so that a client needs nothing else of the repository, and because the generator needs TypeScript 6 to run while the repository uses 7. The SDK compiles with both. `overrides` in [package.json](../package.json) replaces three dependencies of the generator that have known vulnerabilities. Remove each one as soon as the generator asks for a repaired version.
+[The web client](../web/src/api/client.ts) sends its requests with this SDK too. This folder is a package of its own so that a client needs nothing else of the repository, and because the generator needs TypeScript 6 to run while the projects use 7. To use it you need no generator: `web/` links the folder and installs nothing of it. The backend owns the generation, so it installs the generator, and its lockfile holds the version. The SDK compiles with both. `overrides` in [its package.json](../backend/package.json) replaces three dependencies of the generator that have known vulnerabilities. Remove each one as soon as the generator asks for a repaired version.
 
 **What the files cannot say.** Rules that compare fields, such as "a retired Belief names its reason", are checked by the server only.
 
