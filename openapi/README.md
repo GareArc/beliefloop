@@ -68,7 +68,7 @@ Nobody has to think of it:
 
 **A merge conflict in these files:** resolve the contract only, and commit whatever stands in the generated files. They are written anew. `bun run docs:api` does it by hand.
 
-This folder is a package of its own so that a client needs nothing else of the repository, and because the generator needs TypeScript 6 to run while the repository uses 7. The SDK compiles with both. `overrides` in [package.json](../package.json) replaces three dependencies of the generator that have known vulnerabilities. Remove each one as soon as the generator asks for a repaired version.
+[The web client](../web/src/api/client.ts) sends its requests with this SDK too. This folder is a package of its own so that a client needs nothing else of the repository, and because the generator needs TypeScript 6 to run while the repository uses 7. The SDK compiles with both. `overrides` in [package.json](../package.json) replaces three dependencies of the generator that have known vulnerabilities. Remove each one as soon as the generator asks for a repaired version.
 
 **What the files cannot say.** Rules that compare fields, such as "a retired Belief names its reason", are checked by the server only.
 

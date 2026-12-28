@@ -1,6 +1,6 @@
 # Binding the screens to the API
 
-For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript SDK](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
+For the team that builds the product screens. The API and its generated contract are the boundary. [api.md](api.md) lists every operation with an example. A frontend outside of this repository uses the [generated TypeScript SDK](../openapi/README.md) or `GET /api/openapi.json`. Inside of it, `web/src/api` has a typed client and hooks, so a screen needs no route, no schema and no `fetch`. They send each request with the same SDK and check each answer against the contract, which the SDK does not. So a screen never imports the SDK itself. [Issue #37](https://github.com/GareArc/beliefloop/issues/37) holds the review of the prototype.
 
 ## Operation readiness
 
