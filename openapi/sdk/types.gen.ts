@@ -79,7 +79,7 @@ export type UpdateModelSettings = {
     providers?: {
         [key: string]: {
             /**
-             * One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back
+             * One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back
              */
             baseUrl: string | null;
             /**
@@ -1722,7 +1722,7 @@ export type SignInSettings = {
     /**
      * False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again
      */
-    canBeChanged: boolean;
+    canChange: boolean;
     /**
      * What waits to be activated, and is not in use
      */
@@ -1782,6 +1782,10 @@ export type ModelSettings = {
         problem: Text;
     }>;
     providers: Array<ModelProviderView>;
+    /**
+     * Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets
+     */
+    approvedBaseUrls: Array<Text>;
     /**
      * The model behind the search. It cannot be changed while the server runs, because the index would hold vectors that nothing can compare
      */
@@ -2525,9 +2529,13 @@ export type RuntimeSettings = {
      */
     updatedBy: Id | null;
     /**
-     * What was set, or the defaults of the product
+     * What was set, or the defaults
      */
     values: RuntimeSettingsValues;
+    /**
+     * What a reset brings back
+     */
+    defaults: RuntimeSettingsValues;
     /**
      * BACKGROUND_WORK of the deployment, the upper bound of everything that is set here. `reduced`: one role looks for findings, at most 20 Beliefs per hour, and nothing is looked at again without a reason. `off`: nothing looks for findings. `unknown`: this server does no work on its own, as in a replay
      */
@@ -3859,6 +3867,10 @@ export type GitHubSettings = {
      * The member who changed it last. Null if it was the server or an operator at its command line
      */
     updatedBy: Id | null;
+    /**
+     * False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the token, and a new one answers `unavailable`. Clearing it works
+     */
+    canChange: boolean;
     /**
      * Without a token that can be read, only public repositories are read, with a small rate limit
      */
@@ -7072,7 +7084,7 @@ export type TestModelProviderData = {
          */
         key?: string;
         /**
-         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost
+         * An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost
          */
         baseUrl?: string;
     };

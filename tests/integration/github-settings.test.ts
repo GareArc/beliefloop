@@ -88,7 +88,7 @@ afterEach(async () => {
 
 test("GITHUB_TOKEN is taken over once, the next request of every process uses what was committed, and a cleared token never comes back", async () => {
   const one = await start(FIRST)
-  expect(await one.body(SETTINGS)).toMatchObject({ version: 1, origin: "environment", updatedBy: null, token: { isSet: true, isReadable: true } })
+  expect(await one.body(SETTINGS)).toMatchObject({ version: 1, origin: "environment", updatedBy: null, canChange: true, token: { isSet: true, isReadable: true } })
   expect((await one.body("/api/integrations/capabilities")).github.hasToken).toBe(true)
   expect((await one.add("example/private")).body).toMatchObject({ access: { status: "authorized" } })
   expect(tokensOf("private")).toEqual([FIRST])
@@ -248,7 +248,7 @@ test("only an Admin sees, tests or changes the credential", async () => {
 
 test("without a key for secrets the environment applies, none can be stored, and it can still be cleared for good", async () => {
   const { patch, body, add } = await start(FIRST, { settingsKey: null })
-  expect(await body(SETTINGS)).toMatchObject({ version: 0, origin: "environment", token: { isSet: true } })
+  expect(await body(SETTINGS)).toMatchObject({ version: 0, origin: "environment", canChange: false, token: { isSet: true } })
   expect(JSON.stringify(logged)).toContain("github_token_not_stored")
   expect((await add("example/private")).body.access.status).toBe("authorized")
   expect(await patch(0, replace(SECOND))).toMatchObject({ status: 503, body: { error: { code: "unavailable", message: expect.stringContaining("SETTINGS_ENCRYPTION_KEY") } } })

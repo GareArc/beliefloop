@@ -7691,7 +7691,7 @@
                         "isReadable": true
                       },
                       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-                      "canBeChanged": true,
+                      "canChange": true,
                       "prepared": null
                     }
                   },
@@ -7709,7 +7709,7 @@
                         "isReadable": true
                       },
                       "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-                      "canBeChanged": true,
+                      "canChange": true,
                       "prepared": {
                         "clientId": "123456789012-next.apps.googleusercontent.com",
                         "allowedDomain": "example.com",
@@ -7819,7 +7819,7 @@
                     "isReadable": true
                   },
                   "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-                  "canBeChanged": true,
+                  "canChange": true,
                   "prepared": {
                     "clientId": "123456789012-next.apps.googleusercontent.com",
                     "allowedDomain": "example.com",
@@ -8023,7 +8023,7 @@
                     "isReadable": true
                   },
                   "callbackUrl": "https://beliefloop.example.com/api/auth/google/callback",
-                  "canBeChanged": true,
+                  "canChange": true,
                   "prepared": null
                 },
                 "schema": {
@@ -8206,6 +8206,10 @@
                           }
                         }
                       ],
+                      "approvedBaseUrls": [
+                        "https://api.deepseek.com",
+                        "https://models.example.com/v1"
+                      ],
                       "embedding": {
                         "profile": "local",
                         "provider": null,
@@ -8352,6 +8356,10 @@
                           }
                         }
                       ],
+                      "approvedBaseUrls": [
+                        "https://api.deepseek.com",
+                        "https://models.example.com/v1"
+                      ],
                       "embedding": {
                         "profile": "local",
                         "provider": null,
@@ -8486,6 +8494,10 @@
                             "isReadable": true
                           }
                         }
+                      ],
+                      "approvedBaseUrls": [
+                        "https://api.deepseek.com",
+                        "https://models.example.com/v1"
                       ],
                       "embedding": {
                         "profile": "local",
@@ -8683,6 +8695,10 @@
                         "isReadable": true
                       }
                     }
+                  ],
+                  "approvedBaseUrls": [
+                    "https://api.deepseek.com",
+                    "https://models.example.com/v1"
                   ],
                   "embedding": {
                     "profile": "local",
@@ -8990,6 +9006,10 @@
                       }
                     }
                   ],
+                  "approvedBaseUrls": [
+                    "https://api.deepseek.com",
+                    "https://models.example.com/v1"
+                  ],
                   "embedding": {
                     "profile": "local",
                     "provider": null,
@@ -9071,7 +9091,7 @@
                     "maxLength": 4096
                   },
                   "baseUrl": {
-                    "description": "An address to try, only together with `key`, so that the stored key goes nowhere new. One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost",
+                    "description": "An address to try, only together with `key`, so that the stored key goes nowhere new. One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost",
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 2048
@@ -9349,6 +9369,10 @@
                         "isReadable": true
                       }
                     }
+                  ],
+                  "approvedBaseUrls": [
+                    "https://api.deepseek.com",
+                    "https://models.example.com/v1"
                   ],
                   "embedding": {
                     "profile": "local",
@@ -10395,9 +10419,9 @@
                           "kind": "documents",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": {
                             "pending": 0,
@@ -10413,9 +10437,9 @@
                           "kind": "pull_requests",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": {
                             "pending": 0,
@@ -10431,9 +10455,9 @@
                           "kind": "conclusions",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": {
                             "pending": 0,
@@ -10449,9 +10473,9 @@
                           "kind": "investigation",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": {
                             "pending": 0,
@@ -10467,9 +10491,9 @@
                           "kind": "review",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": null,
                           "lastSuccessAt": null,
@@ -10481,9 +10505,9 @@
                           "kind": "maintenance",
                           "state": "unconfigured",
                           "action": {
-                            "code": "set_model_key",
-                            "by": "operator",
-                            "operation": null
+                            "code": "store_model_key",
+                            "by": "admin",
+                            "operation": "setModelCredential"
                           },
                           "counts": {
                             "pending": 0,
@@ -12148,6 +12172,36 @@
                           "modelCalls": 4
                         }
                       },
+                      "defaults": {
+                        "collection": {
+                          "everyMinutes": 5
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 200,
+                          "inferredBeliefsPerHour": 80,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": true,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": true,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": true,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      },
                       "backgroundWork": "full",
                       "effective": {
                         "collection": {
@@ -12196,6 +12250,36 @@
                           "isEnabled": true,
                           "beliefsPerHour": 100,
                           "inferredBeliefsPerHour": 40,
+                          "modelCalls": 10
+                        },
+                        "challenge": {
+                          "isEnabled": true,
+                          "modelCalls": 8
+                        },
+                        "exploration": {
+                          "isEnabled": true,
+                          "everyHours": 6,
+                          "beliefs": 5
+                        },
+                        "review": {
+                          "modelCalls": 6
+                        },
+                        "maintenance": {
+                          "checksGuidance": true,
+                          "takesSamples": true,
+                          "everyHours": 6,
+                          "beliefs": 5,
+                          "modelCalls": 4
+                        }
+                      },
+                      "defaults": {
+                        "collection": {
+                          "everyMinutes": 5
+                        },
+                        "investigation": {
+                          "isEnabled": true,
+                          "beliefsPerHour": 200,
+                          "inferredBeliefsPerHour": 80,
                           "modelCalls": 10
                         },
                         "challenge": {
@@ -12383,6 +12467,36 @@
                       "modelCalls": 4
                     }
                   },
+                  "defaults": {
+                    "collection": {
+                      "everyMinutes": 5
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 200,
+                      "inferredBeliefsPerHour": 80,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  },
                   "backgroundWork": "full",
                   "effective": {
                     "collection": {
@@ -12509,6 +12623,36 @@
                   "updatedAt": "2026-12-20T09:20:00.000Z",
                   "updatedBy": "alex",
                   "values": {
+                    "collection": {
+                      "everyMinutes": 5
+                    },
+                    "investigation": {
+                      "isEnabled": true,
+                      "beliefsPerHour": 200,
+                      "inferredBeliefsPerHour": 80,
+                      "modelCalls": 10
+                    },
+                    "challenge": {
+                      "isEnabled": true,
+                      "modelCalls": 8
+                    },
+                    "exploration": {
+                      "isEnabled": true,
+                      "everyHours": 6,
+                      "beliefs": 5
+                    },
+                    "review": {
+                      "modelCalls": 6
+                    },
+                    "maintenance": {
+                      "checksGuidance": true,
+                      "takesSamples": true,
+                      "everyHours": 6,
+                      "beliefs": 5,
+                      "modelCalls": 4
+                    }
+                  },
+                  "defaults": {
                     "collection": {
                       "everyMinutes": 5
                     },
@@ -28521,6 +28665,7 @@
                       "origin": "environment",
                       "updatedAt": "2026-12-20T09:00:00.000Z",
                       "updatedBy": null,
+                      "canChange": true,
                       "token": {
                         "isSet": true,
                         "isReadable": true
@@ -28534,8 +28679,23 @@
                       "origin": "default",
                       "updatedAt": null,
                       "updatedBy": null,
+                      "canChange": true,
                       "token": {
                         "isSet": false,
+                        "isReadable": true
+                      }
+                    }
+                  },
+                  "environment_only": {
+                    "summary": "A server without SETTINGS_ENCRYPTION_KEY. The environment gives the token, and no other one can be stored",
+                    "value": {
+                      "version": 0,
+                      "origin": "environment",
+                      "updatedAt": null,
+                      "updatedBy": null,
+                      "canChange": false,
+                      "token": {
+                        "isSet": true,
                         "isReadable": true
                       }
                     }
@@ -28547,6 +28707,7 @@
                       "origin": "stored",
                       "updatedAt": "2026-12-20T09:40:00.000Z",
                       "updatedBy": "alex",
+                      "canChange": true,
                       "token": {
                         "isSet": false,
                         "isReadable": false
@@ -28634,6 +28795,7 @@
                       "origin": "stored",
                       "updatedAt": "2026-12-20T09:40:00.000Z",
                       "updatedBy": "alex",
+                      "canChange": true,
                       "token": {
                         "isSet": true,
                         "isReadable": true
@@ -28647,6 +28809,7 @@
                       "origin": "stored",
                       "updatedAt": "2026-12-20T09:40:00.000Z",
                       "updatedBy": "alex",
+                      "canChange": true,
                       "token": {
                         "isSet": false,
                         "isReadable": true
@@ -28876,6 +29039,7 @@
                   "origin": "stored",
                   "updatedAt": "2026-12-20T09:40:00.000Z",
                   "updatedBy": "alex",
+                  "canChange": true,
                   "token": {
                     "isSet": true,
                     "isReadable": true
@@ -29755,7 +29919,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "One of the addresses in models.yaml or in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back"
+                  "description": "One of `approvedBaseUrls`. Any other one answers `invalid_input`, also localhost. Null brings the value of models.yaml back"
                 },
                 "keepKey": {
                   "description": "Confirms that the stored key may be sent to the new address. Without it and without a new key in the same change, a change of the address answers `invalid_input`",
@@ -35961,7 +36125,7 @@
             "format": "uri",
             "description": "Has to be registered as a redirect URI of the client at Google"
           },
-          "canBeChanged": {
+          "canChange": {
             "type": "boolean",
             "description": "False if the server has no key to store a secret with: an operator sets SETTINGS_ENCRYPTION_KEY and starts it again"
           },
@@ -35986,7 +36150,7 @@
           "allowedDomain",
           "clientSecret",
           "callbackUrl",
-          "canBeChanged",
+          "canChange",
           "prepared"
         ],
         "additionalProperties": false
@@ -36126,6 +36290,13 @@
               "$ref": "#/components/schemas/ModelProviderView"
             }
           },
+          "approvedBaseUrls": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Text"
+            },
+            "description": "Every address that a provider can have: those in models.yaml and in MODEL_ENDPOINT_ALLOWLIST, which only the operator sets"
+          },
           "embedding": {
             "type": "object",
             "properties": {
@@ -36205,6 +36376,7 @@
           "profiles",
           "unusableProfiles",
           "providers",
+          "approvedBaseUrls",
           "embedding",
           "concurrentCalls"
         ],
@@ -38576,7 +38748,11 @@
             "description": "The member who changed it last. Null if it was the server or an operator at its command line"
           },
           "values": {
-            "description": "What was set, or the defaults of the product",
+            "description": "What was set, or the defaults",
+            "$ref": "#/components/schemas/RuntimeSettingsValues"
+          },
+          "defaults": {
+            "description": "What a reset brings back",
             "$ref": "#/components/schemas/RuntimeSettingsValues"
           },
           "backgroundWork": {
@@ -38600,6 +38776,7 @@
           "updatedAt",
           "updatedBy",
           "values",
+          "defaults",
           "backgroundWork",
           "effective"
         ],
@@ -42761,6 +42938,10 @@
             ],
             "description": "The member who changed it last. Null if it was the server or an operator at its command line"
           },
+          "canChange": {
+            "type": "boolean",
+            "description": "False if the server has no SETTINGS_ENCRYPTION_KEY. Then the environment gives the token, and a new one answers `unavailable`. Clearing it works"
+          },
           "token": {
             "description": "Without a token that can be read, only public repositories are read, with a small rate limit",
             "$ref": "#/components/schemas/SecretState"
@@ -42771,6 +42952,7 @@
           "origin",
           "updatedAt",
           "updatedBy",
+          "canChange",
           "token"
         ],
         "additionalProperties": false

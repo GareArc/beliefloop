@@ -301,7 +301,7 @@ describe("the keys", () => {
     delete process.env[VARIABLES[0]]
     const started = await start()
     expect((await started.status()).model).toMatchObject({ isConfigured: false, providersWithoutKey: ["deepseek"] })
-    await expect(started.ask()).rejects.toMatchObject({ code: "misconfigured" })
+    await expect(started.ask()).rejects.toMatchObject({ code: "misconfigured", message: 'No key is stored for the provider "deepseek"' })
     await started.credential("deepseek", { expectedVersion: 0, credential: replace(NEW_KEY) })
     expect((await started.status()).model).toMatchObject({ isConfigured: true, providersWithoutKey: [], reason: "never_called" })
     await started.ask()
@@ -580,7 +580,8 @@ describe("the addresses that a key and a prompt may go to", () => {
       expect(answers[2]!.body.error.message).toContain("MODEL_ENDPOINT_ALLOWLIST")
     }
     expect([custom.lists, custom.calls, deepseek.lists, deepseek.calls]).toEqual([[], [], [], []])
-    expect((await process.read()).version).toBe(1)
+    const { version, approvedBaseUrls } = await process.read()
+    expect([version, approvedBaseUrls]).toEqual([1, [acme.url, deepseek.url].toSorted()])
     // The addresses in models.yaml need no approval.
     expect(await process.check("deepseek")).toMatchObject({ outcome: "listed" })
     await process.ask()
@@ -589,7 +590,10 @@ describe("the addresses that a key and a prompt may go to", () => {
 
   test("an approved one works, and once the approval ended nothing goes there until an Admin chooses another", async () => {
     // Another spelling of the same address.
-    const process = await start({ modelEndpoints: [`${custom.url.replace("http://", "HTTP://")}/`] })
+    const spelled = `${custom.url.replace("http://", "HTTP://")}/`
+    const process = await start({ modelEndpoints: [spelled, `${deepseek.url}/`] })
+    // Each address once, and the built-in one as models.yaml spells it.
+    expect((await process.read()).approvedBaseUrls).toEqual([spelled, acme.url, deepseek.url].toSorted())
     expect(await process.check("deepseek", { key: ENV_KEY, baseUrl: custom.url })).toMatchObject({ outcome: "listed", baseUrl: custom.url })
     // The approval is no confirmation that the stored key may go there.
     expect((await process.send("PATCH", PATH, { expectedVersion: 1, providers: { deepseek: { baseUrl: custom.url } } })).status).toBe(400)

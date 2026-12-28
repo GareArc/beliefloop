@@ -16,7 +16,7 @@ const present: SignInSettings = {
   allowedDomain: "example.com",
   clientSecret: { isSet: true, isReadable: true },
   callbackUrl: CALLBACK,
-  canBeChanged: true,
+  canChange: true,
   prepared: null,
 }
 const prepared: SignInSettings = {

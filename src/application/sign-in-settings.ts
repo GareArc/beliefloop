@@ -32,7 +32,7 @@ export function createSignInSettingsHandlers(ports: SignInSettingsPorts | null):
   async function view(prepared?: SignInView["prepared"]): Promise<SignInView> {
     const [current, change] = [await settings.current(), prepared === undefined && changes ? await changes.prepared() : null]
     const { clientId, allowedDomain } = current.values
-    return { ...metaOf(current), clientId, allowedDomain, clientSecret: secretOf(current, "clientSecret"), callbackUrl, canBeChanged: changes !== null, prepared: prepared ?? (change && preparedOf(change)) }
+    return { ...metaOf(current), clientId, allowedDomain, clientSecret: secretOf(current, "clientSecret"), callbackUrl, canChange: changes !== null, prepared: prepared ?? (change && preparedOf(change)) }
   }
 
   return {
