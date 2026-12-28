@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test"
 import type { z } from "zod"
-import type { ApiFailure, ApiOperations, AUTH_EXCHANGES } from "../../contracts/http"
+import { type ApiFailure, type ApiOperations, type AUTH_EXCHANGES, LAST_EVENTS } from "../../contracts/http"
 import type * as sdk from "../../openapi/sdk/index.js"
+import * as stream from "../../openapi/stream"
 
 // Checked by the compiler: the generated types say what the Zod contract says. That they are up to date is checked by
 // `bun run docs:api --check`.
@@ -48,4 +49,8 @@ test("the types of the SDK agree with the contract in both directions", () => {
   const refusals: [Fits<AllRefusals, GeneratedRefusals>, Fits<GeneratedRefusals, AllRefusals>] = [true, true]
   const known: [Loosened] extends [never] ? true : false = true
   expect([requests, answers, refusals, known]).toEqual([[true, true], [true, true], [true, true], true])
+})
+
+test("the SDK ends a stream with the events that the contract names", () => {
+  expect(stream.LAST_EVENTS).toEqual(LAST_EVENTS)
 })

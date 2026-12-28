@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test"
 import type { Socket } from "bun"
 import * as sdk from "../../openapi"
 import document from "../../openapi/openapi.json"
+import * as generated from "../../openapi/sdk"
+import { streamed } from "../../openapi/stream"
 
 // A client that knows nothing but the folder `openapi/`, against the server that a frontend develops with. It imports no
 // contract and no handler on purpose. Everything that the server answers is invented.
@@ -74,8 +76,9 @@ test("the documented request of every operation is answered, and a planned one l
   }
 }, 30_000)
 
-// Each operation but the streamed one, which has tests of its own. The four steps that only redirect a browser are no calls.
-const called = own.filter(({ operationId }) => operationId !== "askAssistant")
+const isStream = ({ responses }: Documented) => "text/event-stream" in ((responses["200"] as { content?: object } | undefined)?.content ?? {})
+// Each operation but a streamed one, which has tests of its own. The four steps that only redirect a browser are no calls.
+const called = own.filter(operation => !isStream(operation))
 test("the function of every operation sends what the document says", async () => {
   type Sent = { path: string; query: object; body: unknown; method: string }
   const sent: Sent[] = []
@@ -153,6 +156,26 @@ const delta = (text: string) => `event: delta\ndata: ${JSON.stringify({ type: "d
 
 type Events = AsyncGenerator<sdk.AssistantEvent, void, undefined>
 describe("a streamed answer", () => {
+  test("no function of the package is one that sends its request again after a lost connection", () => {
+    const functionOf = (from: object, name: string) => (from as Record<string, unknown>)[name]
+    const names = operations.filter(isStream).map(({ operationId }) => operationId)
+    expect(names).toContain("askAssistant")
+    expect(names.filter(name => functionOf(sdk, name) === functionOf(generated, name))).toEqual([])
+  })
+
+  test("works for a read as for a write", async () => {
+    type Watched = { type: "progress"; percent: number } | { type: "completed" }
+    const watch = streamed<{ url: "/api/watch" }, { 200: Watched }, { 404: { error: { code: string } } }>(options => (options.client ?? sdk.client).sse.get({ url: "/api/watch", ...options }))
+    const sent: string[] = []
+    const answer = async (request: Request) => {
+      sent.push(`${request.method} ${new URL(request.url).pathname}`)
+      return new Response('data: {"type":"progress","percent":5}\n\ndata: {"type":"completed"}\n\n', { headers: { "Content-Type": "text/event-stream" } })
+    }
+    const { data } = await watch({ client: sdk.createClient({ baseUrl: "http://local", fetch: answer as typeof fetch }) })
+    expect(await Array.fromAsync(data!)).toEqual([{ type: "progress", percent: 5 }, { type: "completed" }])
+    expect(sent).toEqual(["GET /api/watch"])
+  })
+
   const question = { path: { conversationId: "conversation-1" }, body: { text: "Is there a limit?" } }
   const ask = async (baseUrl: string, signal?: AbortSignal) => (await sdk.askAssistant({ client: clientOf(baseUrl, { Cookie: "beliefloop_session=s" }), ...question, signal })).data!
 

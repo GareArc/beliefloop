@@ -32,7 +32,7 @@ else console.log(ticket?.finding.question)
 
 The types are not checked while the program runs. Code in `web/` uses the [typed client](../docs/frontend-handoff.md#hooks), which also checks each answer against the schemas.
 
-**The answer of the assistant is a stream.** `askAssistant` asks once and hands out each event as it arrives. Leave the loop or abort `signal` to stop reading: the answer is still written and stored. If the connection breaks, the loop throws. Then read the conversation and do not ask again, because a question costs money.
+**An operation that answers with server-sent events** sends its request once and hands out each event as it arrives. So far this is `askAssistant`. Leave the loop or abort `signal` to stop reading: the answer is still written and stored. If the connection breaks, the loop throws. Then read the conversation and do not ask again, because a question costs money.
 
 ```ts
 import { askAssistant, createClient } from "@beliefloop/api"
@@ -58,7 +58,7 @@ export const useOpenFindings = () =>
 
 ## How it stays up to date
 
-The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. [zod-openapi](https://github.com/samchungy/zod-openapi) turns them into the document, and [Hey API](https://heyapi.dev) turns the document into `sdk/`. **Do not edit `openapi.json` or `sdk/`.** What is written by hand is `index.ts`, the [settings of the generator](openapi-ts.config.ts) and [ask-assistant.ts](ask-assistant.ts), because the generated stream asks again after a lost connection and drops the reason of a refusal.
+The Zod schemas in [contracts/http](../contracts/http/index.ts) are the only definition. [zod-openapi](https://github.com/samchungy/zod-openapi) turns them into the document, and [Hey API](https://heyapi.dev) turns the document into `sdk/`. **Do not edit `openapi.json` or `sdk/`.** What is written by hand is `index.ts`, the [settings of the generator](openapi-ts.config.ts) and [stream.ts](stream.ts), because a generated stream sends its request again after a lost connection and drops the reason of a refusal. A new operation that answers with events needs one line in `index.ts`, and a test fails without it.
 
 Nobody has to think of it:
 
