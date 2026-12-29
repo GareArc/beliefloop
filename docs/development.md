@@ -46,6 +46,7 @@ docker compose up --detach --wait db && bun run dev       # the real server. It 
 | Command | |
 |---|---|
 | `bun run dev`, `bun run start`, `bun run build` | Server with and without a restart on changes, production build in `backend/dist` |
+| `bun setup` | Code for the first setup of a server that runs from source. In Docker: `docker compose exec app beliefloop setup` |
 | `bun run typecheck`, `bun run test` | Types, unit, contract and SDK tests. `bun run test --changed` runs those that your uncommitted changes can break, `--changed=main` those of your branch |
 | `bun run test:integration` | On a database of its own, never on the data of a deployment. Takes `--changed` too |
 | `bun run check` | Everything that needs no database, as in CI |

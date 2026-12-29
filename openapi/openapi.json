@@ -33033,7 +33033,7 @@
               "acknowledge_welcome",
               "recover_sign_in"
             ],
-            "description": "As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server"
+            "description": "As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `beliefloop setup --recover` on the server"
           },
           "by": {
             "type": "string",

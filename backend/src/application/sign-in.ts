@@ -42,8 +42,8 @@ export const ATTEMPT_LIFETIME_MS = 10 * 60_000
 const ATTEMPT_PATH = "/api/auth/google"
 export const CALLBACK_PATH = AUTH_EXCHANGES.completeSignIn.path
 
-const UNREADABLE = "The stored client secret of Google cannot be read with this SETTINGS_ENCRYPTION_KEY. Set the key that stored it and start again, or run `setup-code --recover` at the command line of the server"
-const NO_ADMIN = "No active account of the allowed domain is an Admin. Run `setup-code --recover` at the command line of the server"
+const UNREADABLE = "The stored client secret of Google cannot be read with this SETTINGS_ENCRYPTION_KEY. Set the key that stored it and start again, or run `beliefloop setup --recover` on the server"
+const NO_ADMIN = "No active account of the allowed domain is an Admin. Run `beliefloop setup --recover` on the server"
 
 const identityIn = ({ issuer, subject, email: written, name, avatarUrl }: ProvenClaims) => {
   const email = written.toLowerCase()

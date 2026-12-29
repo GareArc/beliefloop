@@ -164,7 +164,7 @@ async function fresh(): Promise<void> {
   await configuration()
 }
 
-const setupCode = async (...options: string[]) => (await compose("exec", "-T", "app", "bun", "dist/main.js", "setup-code", ...options)).match(/^Setup code: (\S+)$/m)![1]!
+const setupCode = async (...options: string[]) => (await compose("exec", "-T", "app", "beliefloop", "setup", ...options)).match(/^Setup code: (\S+)$/m)![1]!
 const replaceBy = (value: string) => ({ action: "replace" as const, value })
 const staged = (allowedDomain: string, adminEmail: string) => ({ clientId: ACCEPTANCE.clientId, clientSecret: replaceBy(ACCEPTANCE.clientSecret), allowedDomain, adminEmail })
 

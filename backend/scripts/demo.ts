@@ -21,7 +21,7 @@ import { logToConsole } from "../src/shared/log"
 import { checkSnapshot, readTables, restoreTables, type Snapshot } from "./demo-snapshot"
 import { type DemoPullRequest, serveGitHubDouble } from "./github-double"
 import { configOf, createOwn, dropOwn, existsOwn, urlOf } from "./own-database"
-import { DEFAULT_MODELS } from "../src/infrastructure/models"
+import { createModels, DEFAULT_MODELS } from "../src/infrastructure/models"
 
 const PENDING = 2
 const DEMO = "beliefloop_demo"
@@ -43,6 +43,12 @@ const settings = {
 
 async function start() {
   const isNew = !(await existsOwn(DEMO))
+  // A demo that ran before can have its key in the settings.
+  const { missingSecrets } = createModels(DEFAULT_MODELS, process.env)
+  if (missingSecrets.length > 0 && (isNew || !process.env.SETTINGS_ENCRYPTION_KEY)) {
+    console.log(`PENDING: the demo needs ${missingSecrets.join(", ")}. \`bun run demo:replay\` works without one.`)
+    process.exit(PENDING)
+  }
   if (isNew) await createOwn(DEMO)
   const { databaseUrl, memoryDatabaseUrl } = configOf(DEMO)
   Object.assign(process.env, { DATABASE_URL: databaseUrl, MEMORY_DATABASE_URL: memoryDatabaseUrl, HOST: "127.0.0.1", PORT: String(PORT) })
@@ -53,12 +59,6 @@ async function start() {
     settings,
     github: createGitHubReader({ apiUrl: double.url.origin }),
     session: { mode: ExecutionMode.Live, note: `Development demo with real models. The documents, the people and GitHub are invented. A question waits ${QUIET_SECONDS} seconds for its review instead of 10 minutes.` },
-    log(event, fields) {
-      logToConsole(event, fields)
-      if (event !== "missing_secrets") return
-      console.log("PENDING: the demo needs the key above. `bun run demo:replay` works without one.")
-      process.exit(PENDING)
-    },
   })
 }
 

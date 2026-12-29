@@ -68,7 +68,7 @@ It binds the client at Google, the domain and the first Admin. Two ways lead the
 
 **With the environment.** Set the four variables of the sign-in in `.env` before the first start. They are taken over, and the person of `BOOTSTRAP_ADMIN_EMAIL` signs in at `PUBLIC_BASE_URL` and becomes the Admin. Remove the variables afterwards. This is the simple way until the screen of the setup exists.
 
-**With a code, over the API.** `docker compose exec app bun dist/main.js setup-code` prints a code that works once, for half an hour. In one browser: `redeemSetupCode`, `saveSetupSignIn`, `testSetupSignIn`, then open `/api/auth/setup/google` and sign in as the first Admin. Nothing is in use before that sign-in succeeded, and only the named, verified address finishes it. The [operations](api.md#sign-in) wait for their screen at `/setup`. A second code ends the first one, and an installation that is set up accepts none.
+**With a code, over the API.** `docker compose exec app beliefloop setup` prints a code that works once, for half an hour. In one browser: `redeemSetupCode`, `saveSetupSignIn`, `testSetupSignIn`, then open `/api/auth/setup/google` and sign in as the first Admin. Nothing is in use before that sign-in succeeded, and only the named, verified address finishes it. The [operations](api.md#sign-in) wait for their screen at `/setup`. A second code ends the first one, and an installation that is set up accepts none.
 
 Until the product screens exist, use `/harness`, or navigate to `/api/auth/google/login?returnTo=/harness`. Check in `GET /api/session` that `member.role` is `admin`.
 
@@ -107,7 +107,7 @@ An entry is one exact base URL with its path. There are no patterns, and a query
 
 **Pause.** `pausePaidCalls` stops every paid model call, also those of a job that runs, and outlasts a restart. Inputs are still accepted and wait. `resumePaidCalls` goes on where it stopped. See [paid work](paid-work.md).
 
-**Repositories.** Only pull requests that are merged into `main` are collected, and only from the moment the repository is added. Bring in earlier ones with a backfill and a start date. There is no picker: enter `owner/name`. For private ones the server needs a fine-grained token with read access to *Pull requests*. An Admin tests and stores it with `testGitHubSettings` and `updateGitHubSettings`. The next request uses it, and repositories that were refused are read again. The CLI can do it too: `docker compose exec app bun dist/main.js sources` lists the commands. Archiving hides a repository and stops its collection, and everything that it brought in stays. If a repository was renamed on GitHub, do not add its new name beside the old one: its pull requests could be read twice.
+**Repositories.** Only pull requests that are merged into `main` are collected, and only from the moment the repository is added. Bring in earlier ones with a backfill and a start date. There is no picker: enter `owner/name`. For private ones the server needs a fine-grained token with read access to *Pull requests*. An Admin tests and stores it with `testGitHubSettings` and `updateGitHubSettings`. The next request uses it, and repositories that were refused are read again. The CLI can do it too: `docker compose exec app beliefloop sources` lists the commands. Archiving hides a repository and stops its collection, and everything that it brought in stays. If a repository was renamed on GitHub, do not add its new name beside the old one: its pull requests could be read twice.
 
 ## 7. If something does not work
 
@@ -164,7 +164,7 @@ Nothing is ever deleted automatically. To delete all data for good, run `docker 
 **Nobody can sign in, or the only Admin cannot be reached.** Whoever runs the server creates a recovery code. It cannot be created over HTTP:
 
 ```sh
-docker compose exec app bun dist/main.js setup-code --recover
+docker compose exec app beliefloop setup --recover
 ```
 
 Then the steps of the [first setup](#5-first-setup) with a code, with the client, the domain and the address of the person who takes over. That person becomes an Admin with the sign-in that ends the recovery. The present sign-in stays in use until then. The new Admin then disables the old account or makes it a Member. Until a screen exists, these steps need requests from the console of one browser at `PUBLIC_BASE_URL`:

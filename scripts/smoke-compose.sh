@@ -27,7 +27,7 @@ done
 [ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/openapi.json")" = 200 ]
 
 # The code for the first setup comes from the command line while the server runs, works once and stands in no log.
-code=$(docker compose exec -T app bun dist/main.js setup-code | sed -n 's/^Setup code: //p')
+code=$(docker compose exec -T app beliefloop setup | sed -n 's/^Setup code: //p')
 [ -n "$code" ]
 redeem() {
   curl --silent --output /dev/null --write-out '%{http_code}' --header 'Content-Type: application/json' --data "{\"code\":\"${code}\"}" "http://127.0.0.1:${PORT}/api/auth/setup/code"

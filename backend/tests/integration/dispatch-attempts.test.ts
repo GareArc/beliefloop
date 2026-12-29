@@ -237,7 +237,6 @@ test("a missing model key stops the claiming, loses no attempt, and the next sta
   const first = await start({ settings: { concurrentRuns: 1 } })
   process.env[SIMULATED_KEY] = key
   const { databaseUrl, clock } = first
-  expect(first.events("missing_secrets")).toEqual([{ variables: [SIMULATED_KEY] }])
   await admitEvidence(first.core, "many", 30)
   expect(await first.runtime.drain()).toEqual({ completed: 0, failed: 0, pending: 3, halted: true, ...leftWaiting(0) })
   expect(first.events("dispatch_halted")).toEqual([

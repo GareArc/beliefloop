@@ -15,6 +15,7 @@
   "scripts": {
     "prepare": "git config core.hooksPath > /dev/null || git config core.hooksPath .githooks || true",
     "start": "bun --env-file=../.env src/main.ts",
+    "setup": "bun --env-file=../.env src/main.ts setup",
     "dev": "bun --env-file=../.env --watch src/main.ts",
     "dev:fixtures": "bun scripts/serve-fixtures.ts",
     "build": "bun scripts/build.ts",

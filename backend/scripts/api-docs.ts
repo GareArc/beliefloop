@@ -60,7 +60,7 @@ The schemas there are the contract. The server checks every request and every an
 
 Navigate the browser to the first address and never call it with \`fetch\`. After the sign-in the browser is back at \`returnTo\`, with the cookie. If it failed, the address there has \`signInError\`. Ask \`GET /api/session\` on every start: \`unauthenticated\` means that nobody is signed in. A write is refused with \`forbidden\` if its page has another origin than the server, and nothing else is needed against forged requests.
 
-A new installation has no Admin, so ask \`getSetupStatus\` before you offer the sign-in. While \`initialized\` is false, an operator creates a code at the command line of the server. Redeem it, save the client, the domain and the first Admin, test it, and navigate the browser to \`startSetupSignIn\`. The same steps with a code of \`setup-code --recover\` replace a sign-in that lets nobody in any more.
+A new installation has no Admin, so ask \`getSetupStatus\` before you offer the sign-in. While \`initialized\` is false, an operator creates a code at the command line of the server. Redeem it, save the client, the domain and the first Admin, test it, and navigate the browser to \`startSetupSignIn\`. The same steps with a code of \`beliefloop setup --recover\` replace a sign-in that lets nobody in any more.
 
 | Operation | Route | For | Status | |
 |---|---|---|---|---|
