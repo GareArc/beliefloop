@@ -444,7 +444,7 @@ describe("a process", () => {
     expect(await observer.tasks()).toMatchObject([{ state: "completed", attempts: 1 }])
   }, 30_000)
 
-  // The slowest stop: the runs, the models and the pool each use up their time.
+  // The slowest stop: whatever works in the background, the models and the pools each use up their time.
   test("stops before Docker would kill it, although the database never answers again", async () => {
     const observer = await start()
     const proxy = await startProxy(observer.databaseUrl)
@@ -452,6 +452,9 @@ describe("a process", () => {
     proxy.break(Cut.Silence, /run\.started/)
     const app = spawn(proxy.url, "serve")
     await app.waitFor("attempt_started")
+    proxy.break(Cut.Silence, /./s)
+    // The run, and four of the kinds of background work that ask the database every second or two.
+    while (proxy.unanswered() < 5) await Bun.sleep(25)
     const begun = performance.now()
     const { code, output } = await app.exit("SIGTERM")
     expect(code).toBe(0)
@@ -460,5 +463,5 @@ describe("a process", () => {
     expect(compose.services.app.stop_grace_period).toBe(`${DOCKER_GRACE_SECONDS}s`)
     expect(performance.now() - begun).toBeLessThan(DOCKER_GRACE_SECONDS * 1000)
     proxy.stop()
-  }, 30_000)
+  }, 45_000)
 })
