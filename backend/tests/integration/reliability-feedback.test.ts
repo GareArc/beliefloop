@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "../../src/composition/options"
 import { ControlledClock } from "../clock"
 import { extracted } from "../ingestion-harness"
 import { SIMULATED_KEY } from "../simulated-services"
+import { streamed } from "../streaming-vendor"
 import { completion, fakeVendor } from "../unit/models/support"
 import { Boundary, type ProcessOptions } from "./intake-process"
 import { conclude, createFinding, discuss, NOTIFIED, publishedBy, TWO_DEFAULTS } from "./interaction-support"
@@ -123,8 +124,10 @@ test("an answer of the assistant whose process is killed ends as failed after a 
   const { id } = (await observer.send("POST", PATH, "robin", { title: null })).body.conversation
   const asked = Promise.withResolvers<void>()
   vendor.reply(() => (asked.resolve(), new Promise<Response>(() => {})))
+  const askAt = async (server: ReturnType<typeof serve>) =>
+    fetch(`${await server.waitUntilListening()}${PATH}/${id}/messages`, { method: "POST", headers: { [SIMULATED_MEMBER_HEADER]: "robin", "Content-Type": "application/json" }, body: JSON.stringify({ text: "Is there a limit?" }) })
   const dying = serve()
-  const answering = fetch(`${await dying.waitUntilListening()}${PATH}/${id}/messages`, { method: "POST", headers: { [SIMULATED_MEMBER_HEADER]: "robin", "Content-Type": "application/json" }, body: JSON.stringify({ text: "Is there a limit?" }) })
+  const answering = askAt(dying)
     .then(response => response.text())
     .catch(() => {})
   await asked.promise
@@ -135,9 +138,17 @@ test("an answer of the assistant whose process is killed ends as failed after a 
 
   const next = serve({ clockAheadMs: 60_000 })
   expect(await next.waitFor("assistant_answers_recovered")).toMatchObject({ answers: 1 })
-  expect((await next.exit("SIGTERM")).code).toBe(0)
   expect(await read()).toMatchObject({ conversation: { isAnswering: false }, messages: [{ text: "Is there a limit?" }, { state: "failed", failure: { code: "unavailable", retryable: true } }] })
   expect(vendor.received).toHaveLength(1)
+
+  // First it looks for records, then it writes.
+  vendor.reply(completion({ content: '{"ready":true}' }), streamed(["Yes."], {}))
+  const again = await askAt(next)
+  expect(again.status).toBe(200)
+  await again.text()
+  expect((await next.exit("SIGTERM")).code).toBe(0)
+  expect(await read()).toMatchObject({ conversation: { isAnswering: false }, messages: [{}, { state: "failed" }, { text: "Is there a limit?" }, { state: "completed", text: "Yes." }] })
+  expect(vendor.received).toHaveLength(3)
 })
 
 describe("findings, comments, conclusions and documents work", () => {

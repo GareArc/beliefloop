@@ -28,7 +28,7 @@ Bun 1.4.5, PostgreSQL 18.4, pgvector 0.8.3, pg_trgm 1.6, drizzle-orm 0.45.4, ai 
 |---|---|---|
 | `bun run test` | 2458 pass | 2461 pass |
 | `bun run test:sources` | 95 pass | 95 pass |
-| `bun run test:integration` | 1244 pass | 1333 pass |
+| `bun run test:integration` | 1244 pass | 1336 pass |
 | `bun run typecheck`, `build`, `docs:api --check` | Pass | Pass |
 | `check_docs.py`, `check_boundaries.py` | Pass | Pass |
 | `scripts/smoke-compose.sh` | Not run | Pass |
@@ -107,7 +107,7 @@ The matrix has the cause of each. They come from four patterns:
 
 ## 8. Evidence
 
-The finished tests were run once more with the source of `663bb28`: 194 pass and 18 fail, and the 18 cover all 14 defects. With the fixes all pass. The *before* column of the matrix quotes what each showed. Two have weaker evidence:
+The finished tests were run once more with the source of `663bb28`: 194 pass and 18 fail, and the 18 cover all 14 defects. With the fixes all pass. Three tests came later, for two faults that the review found in the fixes themselves: a cleanup could delete an index that another process had just finished, and vectors that another process was quicker to store stayed in memory. They failed before their correction too. The *before* column of the matrix quotes what each showed. Two have weaker evidence:
 
 - **F-08**: the limit was not exceeded. The time was measured up to 10,000 Beliefs, and from it about 20,000 would fail. The test shows that the index is stored in parts.
 - **C-32**: the wait of six minutes was run once by hand, before and after. The test checks only the option of the request.
@@ -132,7 +132,7 @@ They run with `bun run test:integration` and in CI. `bun run measure:embedding` 
 
 ## 10. Recovery of the index
 
-It recovers by itself from an outage, a kill, a dropped Memory database and a restored Core. To be certain, or after pointing the server at another Core:
+It recovers by itself from an outage, a kill and a restored Core. A Memory database that was dropped is created and built again **by the next start**, so restart the app then. A running server keeps on without search until that. To be certain, or after pointing the server at another Core:
 
 1. `docker compose stop app`
 2. `docker compose run --rm app beliefloop rebuild-memory`
@@ -186,7 +186,7 @@ Nothing has to be done after a crash but a start. A stop gives claims back at on
 |---|---|---|---|
 | `startup_failed` with a SQLSTATE | Core is away or refuses the role | Correct it and start again | None |
 | No log line after the start | Another process migrates, or Core is silent | Look in `pg_stat_activity` for `wait_event = 'advisory'` | None |
-| `memory_unavailable`, or `/readyz` names `memory` | Core works, search does not | Bring Memory back. If it stays, restart the app | What is missing in the index |
+| `memory_unavailable`, or `/readyz` names `memory` | Core works, search does not | Bring Memory back. If it was dropped, or if this stays, restart the app | What is missing in the index |
 | Paid calls are paused, reason first model | It waits for permission | Start paid work in Settings | All that waits |
 | Waiting for a model | No usable key | Settings, Models | All that waits |
 | A task runs for minutes after a crash | The claim of a dead process | Wait for the lease | At most the lost call |

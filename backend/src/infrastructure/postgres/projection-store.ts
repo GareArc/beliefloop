@@ -1,4 +1,4 @@
-import { and, eq, inArray, ne, type SQL, sql } from "drizzle-orm"
+import { and, eq, inArray, isNull, ne, type SQL, sql } from "drizzle-orm"
 import {
   type BeliefRef,
   BeliefState,
@@ -99,7 +99,7 @@ export function createProjectionStore(database: Database): ProjectionStore {
       return row!.lacks
     },
 
-    drop: indexId => translated(async () => void (await db.delete(indexes).where(eq(indexes.id, indexId)))),
+    dropUnfinished: indexId => translated(async () => void (await db.delete(indexes).where(and(eq(indexes.id, indexId), isNull(indexes.checkpoint))))),
 
     view: query =>
       readOnly(async queries => {

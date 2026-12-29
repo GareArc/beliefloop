@@ -1,9 +1,9 @@
 // The Memory projection is derived: whatever happens to it or on the way to it, Core alone brings back the same answers.
 import { afterEach, expect, setDefaultTimeout, test } from "bun:test"
-import { type BeliefRef, beliefKey, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
+import { type BeliefRef, beliefKey, OperationError, OperationErrorCode, ProjectionStatus } from "@beliefloop/contracts"
 import { openDatabase } from "../../src/infrastructure/postgres/database"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
-import { createMemory, type ProjectionStore } from "../../src/modules/memory"
+import { createMemory, type ProjectionStore, type StoredIndex } from "../../src/modules/memory"
 import { contentsOf } from "./canonical"
 import { createFinding } from "./interaction-support"
 import { arrangeMemory, ControlledEncoder, encoderA, encoderB, observe } from "./memory-support"
@@ -77,6 +77,67 @@ test("an index of another history is replaced, also once the restored Core has a
   expect(await memory.read.search({ text: "Lost claim 3" }, OUTSIDE)).toMatchObject({ hits: [], contributions: [{ status: ProjectionStatus.NotReady }, {}] })
   expect(await memory.sync.catchUp()).toMatchObject({ rebuilt: true, activated: true, checkpoint: 8 })
   expect((await documentsOf(store)).map(({ id }) => id)).toEqual(kept.map(({ belief_id }) => belief_id).sort())
+})
+
+test("a cleanup deletes no index that was finished after it looked", async () => {
+  const { core, store } = await arrange()
+  for (let index = 0; index < 3; index++) await observe(core, `n-${index}`, { claim: `Claim number ${index}` })
+  // What the cleanup of a new process sees while another one stores its index, which is finished before the cleanup deletes.
+  let seen: StoredIndex[] = []
+  const load: ProjectionStore["load"] = async (index, ...rest) => ((seen = [{ ...index, checkpoint: null, active: false }]), store.load(index, ...rest))
+  const other = createMemory({ canonical: core, store: { ...store, load }, encoder: encoderB() })
+  expect(await other.sync.catchUp()).toMatchObject({ activated: true })
+  let left: StoredIndex[] = []
+  const late: ProjectionStore = { ...store, indexes: async () => seen, load: async (...input) => ((left = await store.indexes()), store.load(...input)) }
+  await createMemory({ canonical: core, store: late, encoder: encoderA() }).sync.catchUp()
+  expect(left).toMatchObject([{ id: seen[0]!.id, active: true, checkpoint: 3 }])
+})
+
+test("an index whose last answer was lost is used, and is not built again", async () => {
+  const { core, store } = await arrange()
+  await observe(core, "one", { claim: "Claim one" })
+  const encoder = encoderA()
+  const memory = createMemory({
+    canonical: core,
+    store: {
+      ...store,
+      async load(...input) {
+        await store.load(...input)
+        throw new OperationError(OperationErrorCode.Unavailable, "The connection was lost")
+      },
+    },
+    encoder,
+  })
+  await expect(memory.sync.catchUp()).rejects.toMatchObject({ code: OperationErrorCode.Unavailable })
+  expect(await memory.sync.catchUp()).toMatchObject({ rebuilt: false, activated: true, checkpoint: 1 })
+})
+
+test("a process keeps no vectors of a step that another one stored", async () => {
+  const { core, memory, store } = await arrange()
+  await memory.sync.catchUp()
+  const same = { subject: "Same", claim: "The same claim", scope: "Everywhere" }
+  await observe(core, "one", same)
+  const encoder = encoderA()
+  const texts: string[] = []
+  let isFirst = true
+  const slow = createMemory({
+    canonical: core,
+    store,
+    encoder: {
+      space: encoder.space,
+      async embed(asked) {
+        texts.push(...asked)
+        if (isFirst) await memory.sync.catchUp()
+        isFirst = false
+        return encoder.embed(asked)
+      },
+    },
+  })
+  expect(await slow.sync.catchUp()).toMatchObject({ applied: 0, checkpoint: 1 })
+  // Only a vector that is still kept would spare the model this text.
+  await observe(core, "two", same)
+  expect(await slow.sync.catchUp()).toMatchObject({ applied: 1, checkpoint: 2 })
+  expect(texts).toHaveLength(2)
 })
 
 test("a connection that breaks around the write of a step neither skips a commit nor applies it twice", async () => {

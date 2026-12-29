@@ -69,10 +69,10 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   }
 
   // What a process left behind that died while it loaded. Once in the life of this one is enough, and two that run at the same
-  // time do not stop each other again and again.
+  // time do not stop each other again and again. One that is finished after this look stays.
   async function tidy(): Promise<void> {
     if (isTidy) return
-    for (const { id, checkpoint } of await store.indexes()) if (checkpoint === null) await store.drop(id)
+    for (const { id, checkpoint } of await store.indexes()) if (checkpoint === null) await store.dropUnfinished(id)
     isTidy = true
   }
 
@@ -91,8 +91,8 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
       await followEarlier(encoder, signal)
     })
     await store.load({ id, space: encoder.space }, watermark, documents).catch(async error => {
-      // Best effort. What stays is no index to anybody.
-      await store.drop(id).catch(() => {})
+      // Best effort. What stays is no index to anybody. If only the last answer was lost, the index is complete and is used.
+      await store.dropUnfinished(id).catch(() => {})
       throw error
     })
     kept.delete(space)
@@ -142,6 +142,8 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
       const entries = contiguous(page, from)
       if (entries.length === 0) {
         if (page.some(entry => entry.commit.watermark > from)) throw skipped(from + 1)
+        // All is stored, also what another process was quicker to store.
+        kept.delete(space)
         return { index, applied }
       }
       const { changes, to, failure } = await embedPrefix(encoder, entries, signal)

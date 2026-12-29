@@ -94,7 +94,8 @@ export interface ProjectionStore {
   activate(indexId: Id): Promise<boolean>
   // Whether the generation exists and has no document of one of these Beliefs.
   lacks(indexId: Id, beliefIds: Id[]): Promise<boolean>
-  drop(indexId: Id): Promise<void>
+  // Deletes a generation that was never loaded completely, and leaves one that was finished meanwhile.
+  dropUnfinished(indexId: Id): Promise<void>
   // Lexical, cosine and neighbor candidates of one generation, read in one snapshot. Null unless it is the active one.
   view(query: ViewQuery): Promise<IndexView | null>
   // Beliefs that cite, are cited by or share a capture with `from`, in the given generation.
