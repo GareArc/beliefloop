@@ -22,7 +22,7 @@ Queries: **A** is the claim, **B** is subject, aspect, claim and scope, **C** is
 ## Run it
 
 ```sh
-docker compose up -d --wait db
+bun run db:start
 export DEEPSEEK_API_KEY=…            # freeze and feedback only
 bun run eval:joint freeze --out .joint
 # Now write .joint/relevance.json, before any query. See below.

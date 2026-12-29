@@ -14,7 +14,7 @@ A question waits 45 seconds for its review instead of 10 minutes. `GET /api/sess
 
 ```sh
 bun install
-docker compose up -d --wait db
+bun run db:start
 export DEEPSEEK_API_KEY=…
 bun run demo:start          # http://127.0.0.1:3100, databases beliefloop_demo and beliefloop_demo_memory
 bun run demo:walk           # in a second terminal: plays and checks the whole story, about 15 minutes, paid

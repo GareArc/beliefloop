@@ -1,7 +1,7 @@
 // How far search alone reaches along the stated paths of evals/investigator/v3 while the collection grows. No model is asked
 // but the local embedding model, so it costs nothing. SYNTHETIC FILLER: it shows rank and time, not the quality of a judgment.
 //
-//   docker compose up -d --wait db
+//   bun run db:start
 //   bun scripts/probe-retrieval-scale.ts --out <file> [--sizes 0,500,2000]
 //
 // Two queries per case: the Seed in its own words, as the first search of the Investigator does it, and the first intermediate

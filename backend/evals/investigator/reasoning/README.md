@@ -325,7 +325,7 @@ The holdout is the number to use. The candidate was chosen for its validation re
 ## Repeat it
 
 ```sh
-docker compose up -d --wait db && export DEEPSEEK_API_KEY=…     # paid. --cap stops before the ledger passes it
+bun run db:start && export DEEPSEEK_API_KEY=…     # paid. --cap stops before the ledger passes it
 E=evals/investigator/reasoning; HARD=contractor-card-stated,four-changes-stated,four-changes,stall-refund-told,cleanup-target
 FROZEN=phone-refund-told,stall-refund-told,cleanup-target,contractor-card-stated,four-changes-stated,publishing-default-alone,path-two-hop,path-two-hop-consistent,path-two-hop-large,path-three-hop,path-temporal,path-exception,path-exception-outside,path-cross-region
 bun run eval:investigator run --version 3 --out .inv/base --runs 2 --experiment base --variants group --ledger .inv/ledger.jsonl --cap 1

@@ -52,14 +52,15 @@ const dispatched = async () => ({
   tasks: (await migrated.database.db.select().from(dispatches)).map(({ state }) => state),
 })
 
-test("without a model key the server starts and says so, dispatch halts, and the evidence keeps waiting", async () => {
+test("without a model key the server starts, dispatch halts and says so, and the evidence keeps waiting", async () => {
   await admitEvidence(createStoredCore(migrated.database), "evidence")
 
   const app = real()
   expect((await fetch(`${await app.waitUntilListening()}/readyz`)).status).toBe(200)
   const served = await app.exit("SIGTERM")
   expect(served.code).toBe(0)
-  expect(served.output).toContain(`"variables":["DEEPSEEK_API_KEY"]`)
+  // A model is a setting of the product, so the environment lacks nothing.
+  expect(served.output).not.toContain("DEEPSEEK_API_KEY")
 
   const { code, output } = await real("drain").exit()
   expect(code).toBe(1)

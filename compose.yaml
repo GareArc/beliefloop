@@ -9,8 +9,7 @@ services:
       POSTGRES_USER: beliefloop
       POSTGRES_PASSWORD: beliefloop
       POSTGRES_DB: beliefloop
-    ports:
-      - "127.0.0.1:${DB_PORT:-54320}:5432"
+    # No port on this machine: only the app needs the database, and it reaches it as `db` on the network of this project.
     volumes:
       # Both databases, Core and Memory. Docker creates the folder.
       - ./volumes/db/data:/var/lib/postgresql

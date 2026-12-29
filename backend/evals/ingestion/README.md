@@ -1,6 +1,6 @@
 # Ingestion evaluation
 
-Real-model check of the Providers in [M2](../../../docs/modules.md#m2-ingestion). Run it with `bun run eval:ingestion`. It needs `docker compose up -d --wait db` and the key of the generation profile, and exits with 2 without the key. It makes one call per input, 15 in all, plus a repair call where a grounding check fails.
+Real-model check of the Providers in [M2](../../../docs/modules.md#m2-ingestion). Run it with `bun run eval:ingestion`. It needs `bun run db:start` and the key of the generation profile, and exits with 2 without the key. It makes one call per input, 15 in all, plus a repair call where a grounding check fails.
 
 It admits the sanitized [publishing-defaults](../publishing-defaults/README.md) inputs on a database of its own and prints every admitted Belief with the exact bytes that each locator cites, and the profile, model and usage of each run. It judges nothing itself: compare each claim, scope, negation and locator with the cited bytes.
 

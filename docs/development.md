@@ -40,19 +40,20 @@ VITE_API_TARGET=https://beliefloop.example.com pnpm dev   # http://localhost:517
 cd backend
 bun install
 bun run dev:fixtures                                      # every operation with invented data: no database, no key
-docker compose up --detach --wait db && bun run dev       # the real server. It restarts on a change
+bun run db:start && bun run dev                           # the real server. It restarts on a change
 ```
 
 | Command | |
 |---|---|
 | `bun run dev`, `bun run start`, `bun run build` | Server with and without a restart on changes, production build in `backend/dist` |
+| `bun run db:start` | The database for tests and development, in Docker |
 | `bun setup` | Code for the first setup of a server that runs from source. In Docker: `docker compose exec app beliefloop setup` |
 | `bun run typecheck`, `bun run test` | Types, unit, contract and SDK tests. `bun run test --changed` runs those that your uncommitted changes can break, `--changed=main` those of your branch |
 | `bun run test:integration` | On a database of its own, never on the data of a deployment. Takes `--changed` too |
 | `bun run check` | Everything that needs no database, as in CI |
 | `bun run docs:api` | Regenerates the [API documents and the SDK](../openapi/README.md#how-it-stays-up-to-date) |
 
-Evaluations, demos and diagnostics are further scripts of [package.json](../backend/package.json), and [some cost money](paid-work.md). The server and these scripts read the settings from the `.env` at the root, the same file that Compose reads. For a server on the host set `DATABASE_URL` and `MEMORY_DATABASE_URL` there or in the shell, with port 54320. A variable of the shell wins.
+Evaluations, demos and diagnostics are further scripts of [package.json](../backend/package.json), and [some cost money](paid-work.md). The server and these scripts read the settings from the `.env` at the root, the same file that Compose reads. The database is another one than that of a deployment, which has no port on the machine: `bun run db:start` starts it on `127.0.0.1:54321`, and [dev.env](../backend/dev.env) names it. A variable of the shell wins over both files. To start empty: `docker compose --project-name beliefloop-test down --volumes`.
 
 A server from source has no frontend: use `pnpm dev` beside it. To let it serve the built one, run `pnpm build --outDir ../backend/dist/web --emptyOutDir` in `web/`.
 

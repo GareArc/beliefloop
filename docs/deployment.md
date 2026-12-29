@@ -23,7 +23,7 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in
 | `SETTINGS_ENCRYPTION_KEY` | required | At least 32 other random characters. It encrypts the secrets that the database holds. **Keep a copy apart from the backup of the database:** without it every stored secret has to be entered again |
 | `BACKGROUND_WORK` | optional | `full`, `reduced` or `off`, the upper bound of what the server does on its own. See [paid work](paid-work.md) |
 | `MODEL_ENDPOINT_ALLOWLIST` | optional | Further [addresses of models](#6-set-up-the-workspace) that an Admin may choose, separated by commas |
-| `PORT`, `DB_PORT` | optional | Ports on this machine, 3000 and 54320 |
+| `PORT` | optional | Port of the app on this machine, 3000 |
 
 **Taken over once.** The first start with `SETTINGS_ENCRYPTION_KEY` copies these variables into the settings of the product, if they are set and nothing is stored yet. From then on they have no effect, also after somebody cleared a stored value. The log event `environment_ignored` names those that can be removed.
 
@@ -49,7 +49,7 @@ beliefloop.example.com {
 - The server takes its address from `PUBLIC_BASE_URL` and trusts no `Host` or `X-Forwarded-*` header, so the proxy needs no special rules. It must pass `Cookie`, `Set-Cookie` and `Origin` through, which is the default.
 - With an `https` address the session cookie is `Secure`. Cookies are always `HttpOnly` and `SameSite=Lax`.
 - Serve the frontend from the same origin. There is no CORS.
-- Do not publish the port of the database.
+- The database has no port on the machine. Only the app reaches it, as `db:5432` on the network that Docker gives the project. Keep it so. For a look inside: `docker compose exec db psql --username beliefloop`.
 
 Without a domain name, use a tunnel: `ssh -N -L 3000:127.0.0.1:3000 user@server` with `PUBLIC_BASE_URL=http://localhost:3000`.
 
@@ -148,7 +148,7 @@ To move or copy the folder, stop the stack with `docker compose down` first, bec
 
 **"Another version of BeliefLoop set this database up, and this version cannot read or upgrade it. Nothing was changed."** The server found a database that an earlier or another version created. It changed and deleted nothing. If that is the Core database, the server does not start. If it is only the Memory database, the server starts without it, the log has `memory_unavailable`, and `/readyz` stays at 503. Two ways lead on:
 
-- *Start empty and keep the old data.* `docker compose down`, rename the folder `volumes`, for example to `volumes-old`, then `docker compose up --build --wait`. Docker creates a new folder, and the old one stays. With your own PostgreSQL, name an empty database in `DATABASE_URL` and another one in `MEMORY_DATABASE_URL`. Then do the [first setup](#5-first-setup).
+- *Start empty and keep the old data.* `docker compose down`, rename the folder `volumes`, for example to `volumes-old`, then `docker compose up --build --wait`. Docker creates a new folder, and the old one stays. Then do the [first setup](#5-first-setup).
 - *Keep working with the old data.* Run the version that wrote it.
 
 Nothing is ever deleted automatically. To delete all data for good, run `docker compose down` and delete `volumes/`.

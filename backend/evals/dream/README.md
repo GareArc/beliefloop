@@ -14,7 +14,7 @@ To see what a change to the code does without a key, use the [offline evaluation
 ## Run it
 
 ```sh
-docker compose up -d --wait db
+bun run db:start
 export DEEPSEEK_API_KEY=…
 bun run eval:dream run --out <dir outside the repository> --runs 2   # paid, one or two calls per case
 bun run eval:dream score --out <dir>                                 # no key

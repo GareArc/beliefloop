@@ -33,7 +33,7 @@ import { candidates } from "../db/core/schema/scheduling"
 import { traceRuns } from "../db/core/schema/trace"
 import { createPostgresTraceStore } from "../src/infrastructure/postgres/trace-store"
 import { CandidateState } from "../src/runtime/candidates"
-import { administer, memoryUrlOf } from "../tests/integration/support"
+import { ADMIN_URL, administer, memoryUrlOf } from "../tests/integration/support"
 import type { Forwarder } from "./eval-gate3-forwarder"
 import type { GroupName } from "./eval-gate3-group"
 
@@ -151,7 +151,7 @@ export function changedSettings(used: object, standard: object = DEFAULT_SETTING
 
 // ---- Databases
 
-const ADMIN = new URL(process.env.TEST_DATABASE_URL ?? `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}/beliefloop`)
+const ADMIN = new URL(ADMIN_URL)
 export function urlsOf(name: string): { databaseUrl: string; memoryDatabaseUrl: string } {
   const url = new URL(ADMIN)
   url.pathname = `/${name}`

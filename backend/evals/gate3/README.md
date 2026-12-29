@@ -21,7 +21,7 @@ bun run eval:gate3 check --folder <folder>    # prints the hash and what the run
 
 ## Commands
 
-Start the database with `docker compose up -d --wait db`. Keep `--out` outside the repository.
+Start the database with `bun run db:start`. Keep `--out` outside the repository.
 
 ```sh
 bun run eval:gate3 selftest                                             # simulated model
