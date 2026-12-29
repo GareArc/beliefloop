@@ -25,7 +25,7 @@ export const REPOSITORY_REASON_LABELS: Record<RepositoryReason, string> = {
 
 export const PROCESSING_REASON_LABELS: Record<ProcessingReason, string> = {
   admitted: "Recorded",
-  empty: "Read, without Beliefs",
+  empty: "Read, no Beliefs",
   failed: "Failed",
   processing: "Reading now",
   archived: "Repository archived",

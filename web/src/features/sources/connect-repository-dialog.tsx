@@ -1,4 +1,4 @@
-import { GitHubAnswerReason, type RepositoryView } from "@beliefloop/contracts/http"
+import { GitHubAnswerReason, type RepositoryInspection, type RepositoryView } from "@beliefloop/contracts/http"
 import { Loader2, Plus, Search, ShieldCheck, TriangleAlert } from "lucide-react"
 import { type FormEvent, useState } from "react"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
@@ -16,6 +16,9 @@ import { useUiStore } from "@/store/ui"
 const REPO_NAME_PATTERN = /^[\w.-]+\/[\w.-]+$/
 // GitHub gave no answer about this repository. It can be connected, and is checked again when it is read.
 const NOT_VERIFIED: ReadonlySet<string> = new Set([GitHubAnswerReason.RateLimited, GitHubAnswerReason.NoAnswer])
+// One whose pull requests were only taken in by hand, or once, can still be followed.
+const canFollow = (subscription: RepositoryInspection["subscription"]) =>
+  subscription !== null && subscription.archivedAt === null && subscription.enabled && !subscription.continuousSync
 const CONNECTED_LABELS = { active: "Connected", disabled: "Connected, disabled", archived: "Archived here" } as const
 
 function ChooseRepository({ onChoose }: { onChoose: (repository: string) => void }) {
@@ -73,12 +76,14 @@ function ChooseRepository({ onChoose }: { onChoose: (repository: string) => void
                   <li key={repo.repository} className="border-b border-hairline-subtle last:border-b-0">
                     <button
                       type="button"
-                      disabled={status !== "not_imported"}
+                      disabled={status !== "not_imported" && !canFollow(repo.subscription)}
                       onClick={() => onChoose(repo.repository)}
                       className="flex w-full cursor-pointer items-center gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-hover/55 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--focus)] disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent"
                     >
                       <span className="min-w-0 flex-1 truncate font-mono text-foreground">{repo.repository}</span>
-                      <span className="flex-none text-muted-foreground">{status === "not_imported" ? repo.visibility : CONNECTED_LABELS[status]}</span>
+                      <span className="flex-none text-muted-foreground">
+                        {canFollow(repo.subscription) ? "Not synced" : status === "not_imported" ? repo.visibility : CONNECTED_LABELS[status]}
+                      </span>
                     </button>
                   </li>
                 )
@@ -149,7 +154,8 @@ function ConfirmScope({
 
   const found = inspection.data
   const isAccessible = found?.reason === GitHubAnswerReason.Available
-  const isConnected = Boolean(found?.subscription)
+  const isKnown = found !== undefined && canFollow(found.subscription)
+  const isConnected = Boolean(found?.subscription) && !isKnown
   const { period, error } = periodOf(scope, now)
   const nothingChosen = !following && scope.choice === "future" ? "Choose a period, or keep continuous sync on. Otherwise nothing would be collected." : null
   const canConnect = found !== undefined && !isConnected && (isAccessible || NOT_VERIFIED.has(found.reason)) && !error && !nothingChosen
@@ -200,6 +206,7 @@ function ConfirmScope({
               </span>
             </span>
           ) : null}
+          {isKnown && <span>Some of its pull requests are here already. They stay as they are.</span>}
           {isConnected && <span>This repository is connected already. Use Import a period on it to add earlier pull requests.</span>}
         </div>
         {inspection.error && <ApiErrorBanner error={inspection.error} onRetry={() => void inspection.refetch()} />}

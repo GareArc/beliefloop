@@ -70,6 +70,8 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
   const material = read.data
   const pullRequest = material?.pullRequest
   const record = pullRequest?.record
+  // One that a sync found waits while its repository is disabled. Asking for it alone reads it.
+  const canAskFor = pullRequest !== undefined && pullRequest !== null && pullRequest.importRefusal === null && (!record || record.status.reason === "disabled")
   const known = repositories?.find(({ repository }) => repository === pullRequest?.repository)
 
   const handleRead = (event: FormEvent) => {
@@ -141,7 +143,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
             {pullRequest.importRefusal}
           </p>
         )}
-        {pullRequest && !record && !pullRequest.importRefusal && (
+        {canAskFor && (
           <div className="flex flex-col gap-2.5 border-t border-hairline-subtle pt-4">
             <ScopeReview
               scopeLabel="Scope"
@@ -158,7 +160,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
         <Button type="button" variant="outline" disabled={take.isPending} onClick={onClose}>
           Close
         </Button>
-        {pullRequest && record ? (
+        {record && !canAskFor ? (
           <Button
             type="button"
             onClick={() => {
@@ -169,7 +171,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
             Open its progress
           </Button>
         ) : (
-          <Button type="button" disabled={!pullRequest || pullRequest.importRefusal !== null || take.isPending} onClick={handleImport}>
+          <Button type="button" disabled={!canAskFor || take.isPending} onClick={handleImport}>
             <GitPullRequest aria-hidden="true" className="size-3.5" />
             <span>{take.isPending ? "Importing…" : "Import as evidence"}</span>
           </Button>
