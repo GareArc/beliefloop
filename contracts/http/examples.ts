@@ -4,6 +4,7 @@ import { type AnswerKind, type ApiErrorCode, type ApiOperations, type AUTH_EXCHA
 import { GITHUB_DIAGNOSTICS_EXAMPLES, GITHUB_DIAGNOSTICS_NAMED } from "./github-diagnostics-examples"
 import { GITHUB_SETTINGS_EXAMPLES, GITHUB_SETTINGS_NAMED } from "./github-settings-examples"
 import { intakeExamples } from "./intake-examples"
+import { materialExamples } from "./materials-examples"
 import { MEMBER_EXAMPLES, MEMBERS } from "./member-examples"
 import { ORGANIZATION_EXAMPLES } from "./organization-examples"
 import { AUTH_EXAMPLES, SIGN_IN_EXAMPLES, SIGN_IN_NAMED } from "./sign-in-settings-examples"
@@ -193,6 +194,7 @@ const usage = [{ model: "deepseek/deepseek-flash", purpose: "judgment" as const,
 
 const text = "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n"
 const intake = intakeExamples({ at, hash, rule, observed, ruleSource, pullSource, finding: openFinding, text })
+const materials = materialExamples({ at, fixture: intake.fixture })
 
 const review = { runId: "run-9", actor: skeptic, at: at(26), reason: "Both records are Active, and nothing explains the lower limit." }
 const explorer = explorerExamples({
@@ -374,6 +376,7 @@ export const EXAMPLES: Examples = {
   getTopic: { params: { topicId: topic.id }, response: topicSummary },
   pinTopic: { params: { topicId: topic.id }, body: { pinned: true }, response: topicSummary },
   ...intake.examples,
+  ...materials.examples,
   ...GITHUB_SETTINGS_EXAMPLES,
   ...GITHUB_DIAGNOSTICS_EXAMPLES,
 }
@@ -382,9 +385,11 @@ export const EXAMPLES: Examples = {
 export const EXCHANGE_EXAMPLES = AUTH_EXAMPLES
 
 // Further answers and failures of some operations, for the OpenAPI document.
-export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...GITHUB_DIAGNOSTICS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
+export const NAMED_EXAMPLES: NamedExamples = { ...intake.named, ...materials.named, ...explorer.named, ...ANALYTICS_NAMED, ...discovery.named, ...assistant.named, ...SIGN_IN_NAMED, ...GITHUB_SETTINGS_NAMED, ...GITHUB_DIAGNOSTICS_NAMED, ...MODEL_NAMED_EXAMPLES, ...RUNTIME_NAMED }
 // What a fixture server needs beside single answers.
 export const INTAKE_FIXTURE = intake.fixture
+export const MATERIAL_FIXTURE = materials.material
+export { progressOf } from "./materials-examples"
 export { INBOXES }
 export { countTasks, detailOfTask, pausedTasks, RUNTIME_FIXTURE } from "./runtime-examples"
 export { SYNCS, VISIBLE_REPOSITORIES } from "./github-diagnostics-examples"

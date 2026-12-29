@@ -8,6 +8,8 @@ import { exactText, instant, jsonb } from "../../columns"
 export const intakeRepositories = pgTable("intake_repositories", {
   repository: exactText().primaryKey(),
   enabled: boolean().notNull(),
+  // Whether the listing is read again and again. Without it only an unfinished backfill reads it.
+  continuousSync: boolean("continuous_sync").notNull().default(true),
   accessStatus: exactText("access_status").$type<AccessStatus>().notNull(),
   accessCheckedAt: instant("access_checked_at"),
   collectFrom: instant("collect_from").notNull(),
@@ -65,6 +67,8 @@ export const intakePullRequests = pgTable(
     headRevision: exactText("head_revision").notNull(),
     mergedAt: instant("merged_at").notNull(),
     foundAt: instant("found_at").notNull(),
+    // When a person asked for this one alone. Then it does not depend on the collection of its repository.
+    requestedAt: instant("requested_at"),
   },
   table => [
     primaryKey({ name: "intake_pull_requests_pk", columns: [table.repository, table.number] }),

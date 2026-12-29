@@ -1,6 +1,6 @@
 import { z } from "zod"
 import { OperationError, OperationErrorCode, type Timestamp } from "@beliefloop/contracts"
-import { AccessRefused, AccessStatus, type GitHubAccount, type GitHubReader, RateLimited, type RemoteRepository, TokenReach, TokenRefused } from "../../modules/sources"
+import { AccessRefused, AccessStatus, type GitHubAccount, type GitHubReader, RateLimited, type RemotePullRequest, type RemoteRepository, TokenReach, TokenRefused } from "../../modules/sources"
 
 const API = "https://api.github.com"
 const API_VERSION = "2022-11-28"
@@ -23,7 +23,12 @@ const PullRequest = z.object({
   merged_at: Instant.nullable(),
   updated_at: Instant,
 })
-const PullRequestDetail = PullRequest.extend({ changed_files: z.int().nonnegative() })
+const PullRequestDetail = PullRequest.extend({
+  base: z.object({ ref: z.string(), repo: z.object({ full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/) }).nullish() }),
+  state: z.enum(["open", "closed"]),
+  draft: z.boolean().default(false),
+  changed_files: z.int().nonnegative(),
+})
 
 const UnixTime = z.int().nonnegative().max(253_402_300_799).transform((seconds): Timestamp => new Date(seconds * 1_000).toISOString())
 const RateLimit = z.object({ resources: z.object({ core: z.object({ limit: z.int().nonnegative(), remaining: z.int().nonnegative(), reset: UnixTime }) }) })
@@ -136,6 +141,12 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
   const listing = (repository: string, size: number, page: number) =>
     `/repos/${repository}/pulls?state=all&sort=updated&direction=desc&per_page=${size}&page=${page}`
 
+  async function describe(repository: string, number: number, signal?: AbortSignal): Promise<RemotePullRequest> {
+    const { value } = await getJson(`/repos/${repository}/pulls/${number}`, PullRequestDetail, signal)
+    const { updatedAt: _, ...listed } = toListed(value)
+    return { ...listed, repository: value.base.repo?.full_name.toLowerCase() ?? repository, state: listed.mergedAt === null ? value.state : "merged", isDraft: value.draft, changedFiles: value.changed_files }
+  }
+
   return {
     // Reads what collection reads, because a token may see a repository and not its pull requests.
     async checkAccess(repository, signal) {
@@ -168,10 +179,11 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
       return { pullRequests: value.map(toListed), hasNext }
     },
 
+    describePullRequest: describe,
+
     async readPullRequest(repository, number, signal) {
-      const path = `/repos/${repository}/pulls/${number}`
-      const { value } = await getJson(path, PullRequestDetail, signal)
-      const response = await get(path, "application/vnd.github.diff", signal)
+      const described = await describe(repository, number, signal)
+      const response = await get(`/repos/${repository}/pulls/${number}`, "application/vnd.github.diff", signal)
       const bytes = await readable(signal, () => response.arrayBuffer())
       let diff: string
       try {
@@ -179,8 +191,7 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
       } catch {
         throw new OperationError(OperationErrorCode.UnsupportedCapability, "The diff holds bytes that are not UTF-8 text")
       }
-      const { baseBranch, headRevision, mergedAt } = toListed(value)
-      return { baseBranch, headRevision, mergedAt, changedFiles: value.changed_files, diff }
+      return { ...described, diff }
     },
   }
 }

@@ -9,7 +9,9 @@ import { EXPLORER_OPERATIONS } from "./explorer"
 import { AUDIT_OPERATIONS } from "./audit"
 import { GITHUB_DIAGNOSTICS_OPERATIONS } from "./github-diagnostics"
 import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
+import { INGESTION_PROGRESS_OPERATIONS } from "./ingestion-progress"
 import { INTAKE_OPERATIONS } from "./intake"
+import { MATERIAL_OPERATIONS } from "./materials"
 import { MEMBER_OPERATIONS } from "./members"
 import { MODEL_OPERATIONS } from "./models"
 import { NOTIFICATION_OPERATIONS } from "./notifications"
@@ -45,7 +47,7 @@ export const FEATURES = {
   explorer: EXPLORER_OPERATIONS,
   search: { ...SEARCH_OPERATIONS, ...DISCOVERY_OPERATIONS },
   analytics: ANALYTICS_OPERATIONS,
-  documents: DOCUMENT_OPERATIONS,
+  documents: { ...DOCUMENT_OPERATIONS, ...MATERIAL_OPERATIONS },
   github: { ...without(INTAKE_OPERATIONS, DOCUMENT_OPERATIONS), ...GITHUB_SETTINGS_OPERATIONS, ...GITHUB_DIAGNOSTICS_OPERATIONS },
   members: { ...MEMBER_OPERATIONS, ...SESSION_OPERATIONS },
   organization: ORGANIZATION_OPERATIONS,
@@ -54,7 +56,7 @@ export const FEATURES = {
   models: MODEL_OPERATIONS,
   runtime: RUNTIME_OPERATIONS,
   settings: { ...SETTINGS_OPERATIONS, ...AUDIT_OPERATIONS },
-  status: STATUS_OPERATIONS,
+  status: { ...STATUS_OPERATIONS, ...INGESTION_PROGRESS_OPERATIONS },
   assistant: ASSISTANT_OPERATIONS,
   notifications: NOTIFICATION_OPERATIONS,
 } as const satisfies Record<string, Operations>

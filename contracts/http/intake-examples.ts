@@ -45,7 +45,7 @@ export type IntakeFixture = {
   versions: VersionAnswer[]
 }
 
-const COLLECTING: RepositoryAction[] = ["disable", "check_access", "sync", "backfill", "archive"]
+const COLLECTING: RepositoryAction[] = ["disable", "check_access", "sync", "backfill", "disable_sync", "archive"]
 const repositoryStatus = (reason: RepositoryReason, until: string | null = null) => ({ state: REPOSITORY_REASONS[reason], reason, until })
 const processingStatus = (reason: ProcessingReason, until: string | null = null) => ({ state: PROCESSING_REASONS[reason], reason, until })
 
@@ -55,7 +55,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
 
   const switched = {
     collecting: { enabled: true, archivedAt: null, isSyncing: false, nextSyncAt: at(33), status: repositoryStatus("up_to_date", at(33)), allowedActions: COLLECTING },
-    disabled: { enabled: false, archivedAt: null, isSyncing: false, nextSyncAt: null, status: repositoryStatus("disabled"), allowedActions: ["enable", "check_access", "archive"] },
+    disabled: { enabled: false, archivedAt: null, isSyncing: false, nextSyncAt: null, status: repositoryStatus("disabled"), allowedActions: ["enable", "check_access", "disable_sync", "archive"] },
     archived: { enabled: false, archivedAt: at(20), isSyncing: false, nextSyncAt: null, status: repositoryStatus("archived"), allowedActions: ["restore"] },
   } satisfies Record<string, RepositorySwitch>
   const syncing: RepositorySwitch = { ...switched.collecting, isSyncing: true, nextSyncAt: null, status: repositoryStatus("syncing") }
@@ -64,6 +64,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     repository: `acme/${name}`,
     url: `https://github.com/acme/${name}`,
     ...switched.collecting,
+    continuousSync: true,
     branch: "main",
     access: { status: "authorized", checkedAt: at(28) },
     collectFrom: at(0),
@@ -94,21 +95,24 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     collectFrom: "2026-11-01T00:00:00.000Z",
     pullRequests: counts,
     runningPullRequests: 1,
-    backfill: { since: "2026-11-01T00:00:00.000Z", startedAt: at(27), reachedBackTo: "2026-12-03T10:00:00.000Z", finishedAt: null, state: "reading", pullRequests: counts },
+    backfill: { since: "2026-11-01T00:00:00.000Z", until: null, startedAt: at(27), reachedBackTo: "2026-12-03T10:00:00.000Z", finishedAt: null, state: "reading", pullRequests: counts },
   })
   const legacy = repositoryNamed("legacy", switched.archived)
+  // Only one pull request of it was asked for.
+  const toolkit = repositoryNamed("toolkit", { continuousSync: false, collectFrom: at(12), lastSyncedAt: null, nextSyncAt: null, pullRequests: { ...nothing, empty: 1 }, status: repositoryStatus("sync_off"), allowedActions: ["disable", "check_access", "backfill", "enable_sync", "archive"] })
   const repositories = [
     repositoryNamed("billing", {
       collectFrom: "2026-12-01T00:00:00.000Z",
       pullRequests: read,
       status: repositoryStatus("pull_requests_failed", at(33)),
-      backfill: { since: "2026-12-01T00:00:00.000Z", startedAt: at(9), reachedBackTo: "2026-11-30T10:00:00.000Z", finishedAt: at(10), state: "finished", pullRequests: read },
+      backfill: { since: "2026-12-01T00:00:00.000Z", until: null, startedAt: at(9), reachedBackTo: "2026-11-30T10:00:00.000Z", finishedAt: at(10), state: "finished", pullRequests: read },
     }),
     repositoryNamed("docs", switched.disabled),
     repository,
     mobile,
     repositoryNamed("payments", refused),
     repositoryNamed("scanner", limited),
+    toolkit,
     repositoryNamed("website", { status: repositoryStatus("nothing_collected", at(33)) }),
   ]
 
@@ -128,6 +132,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     headRevision: "9f1c2d3",
     mergedAt: at(8),
     foundAt: at(10),
+    requestedAt: null,
     ...fields,
   })
   const pullRequest = pullRequestOf("gateway", 412, "Set a request limit in the gateway", admitted)
@@ -143,7 +148,8 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     pullRequestOf("mobile", 30, "Remove the old upload form", queued),
     retrying,
   ]
-  const pullRequests = [pullRequest, failedPull, pullRequestOf("billing", 6, "Fix a typo", emptied), ...mobilePulls]
+  const importedPull: PullRequestView = { ...pullRequestOf("toolkit", 57, "Rename a helper", emptied), foundAt: at(12), requestedAt: at(12) }
+  const pullRequests = [pullRequest, failedPull, pullRequestOf("billing", 6, "Fix a typo", emptied), ...mobilePulls, importedPull]
 
   const linkedFindings = [{ ticketId: finding.id, displayId: finding.displayId, question: finding.question, isResolved: false }]
   const broughtIn: AdmittedView = { operationId: "pull-acme-gateway-412", sources: [{ source_id: pullSource.id }], beliefs: [{ ref: refOf(observed), claim: observed.claim, kind: "observed", locators: ["L8-L9"], isActive: true }], linkedFindings }
@@ -197,7 +203,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
   const examples: Pick<Examples, Names> = {
     getIntakeCapabilities: {
       response: {
-        github: { branch: "main", mergedPullRequests: true, scheduledSync: true, manualSync: true, backfill: true, retry: true, openPullRequests: false, draftPullRequests: false, otherBranches: false, relevanceFilter: false, webhooks: false, syncEverySeconds: 300, hasToken: false },
+        github: { branch: "main", mergedPullRequests: true, scheduledSync: true, manualSync: true, backfill: true, retry: true, singlePullRequests: true, openPullRequests: false, draftPullRequests: false, otherBranches: false, relevanceFilter: false, webhooks: false, syncEverySeconds: 300, hasToken: false },
         documents: {
           formats: [
             { format: "markdown", mediaType: "text/markdown", extensions: [".md", ".markdown"] },
@@ -212,7 +218,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       },
     },
     listRepositories: { query: {}, response: { repositories: [repository] } },
-    addRepository: { body: { repository: "Acme/Gateway" }, response: added },
+    addRepository: { body: { repository: "Acme/Gateway", continuousSync: true }, response: added },
     getRepository: { params: path, response: repository },
     setRepository: { params: path, body: { enabled: false }, response: { ...repository, ...switched.disabled } },
     archiveRepository: { params: path, body: {}, response: { ...repository, ...switched.archived } },
@@ -222,7 +228,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     backfillRepository: {
       params: path,
       body: { since: "2026-12-01T00:00:00.000Z" },
-      response: { ...repository, collectFrom: "2026-12-01T00:00:00.000Z", nextSyncAt: at(29), status: repositoryStatus("sync_due"), backfill: { since: "2026-12-01T00:00:00.000Z", startedAt: at(29), reachedBackTo: null, finishedAt: null, state: "waiting", pullRequests: repository.pullRequests } },
+      response: { ...repository, collectFrom: "2026-12-01T00:00:00.000Z", nextSyncAt: at(29), status: repositoryStatus("sync_due"), backfill: { since: "2026-12-01T00:00:00.000Z", until: null, startedAt: at(29), reachedBackTo: null, finishedAt: null, state: "waiting", pullRequests: repository.pullRequests } },
     },
     listPullRequests: { params: path, query: {}, response: page([pullRequest]) },
     getPullRequest: {
@@ -230,6 +236,7 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       response: { pullRequest, admitted: broughtIn },
     },
     retryPullRequest: { params: { ...path, number: 412 }, body: {}, response: { ...pullRequest, ...queued } },
+    importPullRequest: { body: { url: "https://github.com/acme/toolkit/pull/57", headRevision: "9f1c2d3" }, response: { pullRequest: { ...importedPull, ...queued }, isNew: true } },
 
     listDocuments: { response: { documents: [document] } },
     previewDocument: { body: { name: "upload-rules.md", content: { text } }, response: { name: "upload-rules.md", ...content, text, omissions: [] } },
@@ -246,6 +253,8 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
     retryDocumentVersion: { params: { document: "upload-rules.md", version: 1 }, body: {}, response: { ...version, ...queued } },
   }
 
+  const awaited = (since: string, until: string | null) => ({ since, until, startedAt: at(28), reachedBackTo: null, finishedAt: null, state: "waiting" as const, pullRequests: nothing })
+  const toolkitReading: RepositoryAction[] = toolkit.allowedActions
   const isArchived = "This repository is archived. Restore it first."
   const isDisabled = "The collection of this repository is disabled"
   const nothingToRetry = { conflict: { nothingToRetry: "There is nothing to retry", noModel: "Nothing is processed until the model configuration is corrected. It then goes on by itself" } }
@@ -276,10 +285,24 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
         },
       },
     },
+    importPullRequest: {
+      responses: { alreadyKnown: { summary: "It was read before. Nothing is repeated", value: { pullRequest: importedPull, isNew: false } } },
+      failures: {
+        invalid_input: { noAddress: "This is no address of a pull request. It looks like https://github.com/<owner>/<name>/pull/<number>" },
+        not_found: { unknown: "GitHub does not know pull request 57 of this repository, or the token may not see it" },
+        conflict: {
+          notMerged: "This pull request is not merged. Only what was merged into main can be taken in",
+          otherBranch: "This pull request was merged into release. Only what was merged into main can be taken in",
+          changed: "This pull request has changed since it was read. Read it again",
+          archived: "The repository acme/legacy is archived. Restore it first.",
+        },
+        unavailable: { rateLimited: limited.failure.message, noAnswer: "GitHub did not answer in time" },
+      },
+    },
     listRepositories: {
       responses: {
         noSources: { summary: "Nothing is configured, or everything is archived", value: { repositories: [] } },
-        everyState: { summary: "Failed pull requests, disabled, up to date, syncing with a backfill, access refused, rate limited and nothing collected", value: { repositories } },
+        everyState: { summary: "Failed pull requests, disabled, up to date, syncing with a backfill, access refused, rate limited, without a sync and nothing collected", value: { repositories } },
         archived: { summary: "With `archived=true`", value: { repositories: [legacy] } },
       },
     },
@@ -287,9 +310,11 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       responses: {
         alreadyThere: { summary: "It was added before. Its progress stays", value: repository },
         accessRefused: { summary: "GitHub does not know it, or the token may not see it", value: { ...added, ...refused, status: repositoryStatus("access_refused"), pausedUntil: null, nextSyncAt: added.nextSyncAt, allowedActions: COLLECTING } },
+        withHistory: { summary: "With `history`: the period is read once, and the sync goes on after it", value: { ...added, collectFrom: "2026-12-01T00:00:00.000Z", backfill: awaited("2026-12-01T00:00:00.000Z", null) } },
+        onlyHistory: { summary: "With `history` and `continuousSync` off: nothing is read after the period", value: { ...added, continuousSync: false, backfill: awaited("2026-12-01T00:00:00.000Z", at(28)), allowedActions: toolkitReading } },
         rateLimited: { summary: "GitHub limits the rate until a time", value: { ...added, ...limited, access: { status: "unknown", checkedAt: null } } },
       },
-      failures: { conflict: { archived: "The repository acme/legacy is archived. Restore it instead of adding it again. What it brought in is still there." } },
+      failures: { invalid_input: { nothingAsked: "Choose a period, or what is merged from now on. Otherwise nothing would be collected" }, conflict: { archived: "The repository acme/legacy is archived. Restore it instead of adding it again. What it brought in is still there." } },
     },
     getRepository: { responses: { archived: { summary: "An archived one still opens", value: legacy }, backfilling: { summary: "A backfill reads GitHub, and found pull requests wait", value: mobile } } },
     setRepository: { failures: { conflict: { archived: isArchived } } },
@@ -297,12 +322,19 @@ export function intakeExamples({ at, hash, rule, observed, ruleSource, pullSourc
       responses: { accessRefused: { summary: "A refusal is an answer", value: repositoryNamed("payments", refused) } },
       failures: { conflict: { archived: isArchived }, unavailable: { rateLimited: limited.failure.message, noAnswer: "GitHub did not answer in time" } },
     },
-    syncRepository: { failures: { conflict: { disabled: isDisabled, archived: isArchived, rateLimited: `Nothing of this repository is read before ${at(50)}. ${limited.failure.message}` } } },
-    backfillRepository: { failures: { conflict: { disabled: isDisabled, archived: isArchived }, invalid_input: { future: "Nothing was merged since a date in the future" } } },
+    syncRepository: { failures: { conflict: { syncOff: "The continuous sync of this repository is off", disabled: isDisabled, archived: isArchived, rateLimited: `Nothing of this repository is read before ${at(50)}. ${limited.failure.message}` } } },
+    backfillRepository: {
+      failures: {
+        conflict: { disabled: isDisabled, archived: isArchived, otherPeriod: "Another period of acme/gateway is still being read, and it does not touch this one. Ask again once that is over." },
+        invalid_input: { future: "Nothing was merged since a date in the future", reversed: "The period ends before it begins" },
+      },
+    },
     listPullRequests: { responses: { noPullRequests: { summary: "Nothing was found", value: page([]) }, waiting: { summary: "One is being read, one waits for its turn and one for its retry", value: page(mobilePulls) } } },
     getPullRequest: {
       responses: {
         failed: { summary: "It failed for good. A retry is offered to an Admin", value: { pullRequest: failedPull, admitted: none } },
+        paused: { summary: "It waits until an Admin resumes paid model calls", value: { pullRequest: { ...mobilePulls[1]!, status: processingStatus("paid_calls_paused") }, admitted: none } },
+        awaitingStart: { summary: "It waits because nobody started paid model calls since the first model was set up", value: { pullRequest: { ...mobilePulls[1]!, status: processingStatus("awaiting_start") }, admitted: none } },
         retryScheduled: { summary: "An attempt failed, and the server repeats it by itself", value: { pullRequest: retrying, admitted: none } },
       },
     },

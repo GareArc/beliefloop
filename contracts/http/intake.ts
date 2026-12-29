@@ -12,8 +12,9 @@ import { OperationalState } from "./status"
 // `describe` are part of the OpenAPI document.
 //
 // What is collected
-// - Only pull requests that were merged into `main`, from the moment on in which the repository was added. Earlier ones need
-//   a backfill. Open ones, drafts, other branches and plain commits are never read.
+// - Only pull requests that were merged into `main`. Open ones, drafts, other branches and plain commits are never taken in.
+// - A person says what: a period that is over, once (`backfill`), what is merged from now on (`continuousSync`), both, or one
+//   pull request by its address. None of them starts another one, and nothing outside of what was asked for is taken in.
 // - A pull request is delivered once, whatever is added, synced, backfilled, disabled or archived again.
 // - A repository is a subscription under its GitHub name, in lower case. There is no operation that points it at another
 //   one: add the other repository and disable or archive this one, whose history stays under its own name.
@@ -55,6 +56,7 @@ export const IntakeCapabilities = z.strictObject({
     manualSync: z.boolean(),
     backfill: z.boolean(),
     retry: z.boolean(),
+    singlePullRequests: z.boolean().describe("Whether one pull request can be imported by its address, without collecting its repository"),
     openPullRequests: z.boolean(),
     draftPullRequests: z.boolean(),
     otherBranches: z.boolean(),
@@ -95,10 +97,13 @@ export const REPOSITORY_REASONS = {
   rate_limited: OperationalState.Waiting,
   sync_failed: OperationalState.Failed,
   processing: OperationalState.Running,
+  paid_calls_paused: OperationalState.Paused,
+  awaiting_start: OperationalState.Paused,
   model_unconfigured: OperationalState.Unconfigured,
   processing_queued: OperationalState.Waiting,
   sync_due: OperationalState.Waiting,
   pull_requests_failed: OperationalState.Degraded,
+  sync_off: OperationalState.Idle,
   nothing_collected: OperationalState.Idle,
   up_to_date: OperationalState.Idle,
 } as const satisfies Record<string, OperationalState>
@@ -113,10 +118,13 @@ export const RepositoryStatus = statusOf(
     "`rate_limited` by GitHub `until`;",
     "`sync_failed`: the last sync failed otherwise and is repeated `until`;",
     "`processing`: a found pull request is being read;",
+    "`paid_calls_paused`: pull requests wait until an Admin resumes paid model calls;",
+    "`awaiting_start`: pull requests wait because no Admin has started paid model calls since the first model was set up;",
     "`model_unconfigured`: pull requests wait until an operator corrects the model configuration;",
     "`processing_queued`: pull requests wait for their turn or for a retry;",
     "`sync_due`: the next sync starts within seconds;",
     "`pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried;",
+    "`sync_off`: everything that was asked for is processed, and nothing more is collected, because `continuousSync` is off;",
     "`nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill;",
     "`up_to_date`: everything that was found is processed. The next sync is `until`.",
   ].join(" "),
@@ -130,6 +138,8 @@ export const PROCESSING_REASONS = {
   processing: OperationalState.Running,
   archived: OperationalState.Disabled,
   disabled: OperationalState.Disabled,
+  paid_calls_paused: OperationalState.Paused,
+  awaiting_start: OperationalState.Paused,
   model_unconfigured: OperationalState.Unconfigured,
   access_refused: OperationalState.Unconfigured,
   rate_limited: OperationalState.Waiting,
@@ -143,7 +153,7 @@ export const ProcessingStatus = statusOf(
     "What happens with the pull request or version now.",
     "It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries.",
     "`processing`: it is being read now.",
-    "Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`).",
+    "Everything else waits: its repository is `archived` or `disabled`, an Admin paused paid model calls (`paid_calls_paused`) or has not started them since the first model was set up (`awaiting_start`), the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`).",
   ].join(" "),
 )
 export type ProcessingStatus = z.infer<typeof ProcessingStatus>
@@ -154,6 +164,8 @@ export const RepositoryAction = {
   CheckAccess: "check_access",
   Sync: "sync",
   Backfill: "backfill",
+  EnableSync: "enable_sync",
+  DisableSync: "disable_sync",
   Archive: "archive",
   Restore: "restore",
 } as const
@@ -187,30 +199,32 @@ export const RepositoryView = z.strictObject({
   status: RepositoryStatus,
   allowedActions: actionsOf(RepositoryAction),
   branch: Text.describe("The only branch that is collected. Merged into it does not mean deployed"),
-  enabled: z.boolean().describe("What a person chose. Whether the server may read the repository says `access`"),
+  enabled: z.boolean().describe("What a person chose. While it is false nothing of the repository is read, except a pull request that somebody asked for by its address. Whether the server may read the repository says `access`"),
+  continuousSync: z.boolean().describe("Whether it is read again and again for what is merged from now on. If it is false, only the period of a `backfill` and single pull requests are taken in, and nothing follows them. Meaningless while `enabled` is false"),
   archivedAt: Timestamp.nullable().describe("Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read"),
   access: z
     .strictObject({ status: z.enum(["unknown", "authorized", "denied", "not_found"]), checkedAt: Timestamp.nullable() })
     .describe("What GitHub said last. `not_found` also covers a private repository that the token of the server may not see, because GitHub does not tell them apart"),
-  collectFrom: Timestamp.describe("Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill"),
+  collectFrom: Timestamp.describe("With `continuousSync`, every pull request merged since then is collected: the moment in which that began, or the earliest start of a backfill up to the present"),
   lastSyncedAt: Timestamp.nullable().describe("When GitHub was last read completely"),
   isSyncing: z.boolean().describe("Whether GitHub is being read for it now"),
   syncEverySeconds: Count,
-  nextSyncAt: Timestamp.nullable().describe("Null while it is disabled or being synced"),
+  nextSyncAt: Timestamp.nullable().describe("Null while it is disabled or being synced, and if nothing is left to read because `continuousSync` is off"),
   pausedUntil: Timestamp.nullable().describe("Nothing of it is read before, because GitHub limits the rate or refused access"),
   failure: OperationFailure.nullable().describe("Why the last sync or access check failed. A failed pull request has its own"),
   pullRequests: StateCounts.describe("Every pull request that was found, by its state"),
   runningPullRequests: Count.describe("How many of the pending ones are being read now"),
   backfill: z
     .strictObject({
-      since: Timestamp.nullable().describe("Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start"),
+      since: Timestamp.nullable().describe("Null for everything. A backfill that is asked for while another one is unfinished continues it over both periods"),
+      until: Timestamp.nullable().describe("Only what was merged up to then. Null for everything up to `startedAt`"),
       startedAt: Timestamp,
       reachedBackTo: Timestamp.nullable().describe("How far the listing was read, by the last update of a pull request"),
       finishedAt: Timestamp.nullable().describe("When the listing was read. The pull requests can still wait to be processed"),
       state: z
         .enum(BackfillState)
         .describe("`waiting` for its turn, or for whatever `status` of the repository names, `reading` the listing of GitHub, `processing` what it found, or `finished`. Some of what it found can have failed all the same, see `pullRequests`"),
-      pullRequests: StateCounts.describe("Those merged in its period, from `since` to `startedAt`"),
+      pullRequests: StateCounts.describe("Those merged in its period, from `since` to `until` or `startedAt`. Before `finishedAt` more can be found, so until then their sum is no total"),
     })
     .nullable()
     .describe("The last one that a person asked for"),
@@ -226,6 +240,7 @@ export const PullRequestView = z.strictObject({
   // Merged into the branch. That says nothing about a deployment.
   mergedAt: Timestamp,
   foundAt: Timestamp,
+  requestedAt: Timestamp.nullable().describe("When a person asked for this one by its address. Null if only the collection of its repository found it"),
   status: ProcessingStatus,
   allowedActions: actionsOf(ProcessingAction),
   processing: IntakeProcessing,
@@ -333,22 +348,35 @@ const pullRequestPath = { ...repositoryPath, number: z.coerce.number().pipe(z.in
 const documentPath = { document: DocumentName }
 const versionPath = { ...documentPath, version: z.coerce.number().pipe(z.int().positive()) }
 const empty = z.strictObject({})
+// What was merged from `since` on, up to `until` or the present.
+const period = { since: Timestamp, until: Timestamp.optional() }
+export const PullRequestUrl = z.string().trim().min(1).max(500).describe("The address of one pull request as a browser shows it, `https://github.com/<owner>/<name>/pull/<number>`. The server takes the names and the number from it and never opens it")
 const REPOSITORY = "/api/integrations/github/repositories/:owner/:name"
 
 export const INTAKE_OPERATIONS = {
   getIntakeCapabilities: operation({ method: HttpMethod.Get, path: "/api/integrations/capabilities", summary: "What collection and documents support, and whether each integration is set up", response: IntakeCapabilities }),
   listRepositories: operation({ method: HttpMethod.Get, path: "/api/integrations/github/repositories", summary: "Configured repositories with their progress. Archived ones are left out, and `archived=true` lists only those", query: { archived: queryFlag.optional() }, response: z.strictObject({ repositories: z.array(RepositoryView) }) }),
-  addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/integrations/github/repositories", summary: "Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so", body: z.strictObject({ repository: Repository }), response: RepositoryView }),
+  addRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: "/api/integrations/github/repositories", summary: "Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition; it never loses its sync here. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed", body: z.strictObject({ repository: Repository, continuousSync: z.boolean().default(true), history: z.strictObject(period).optional() }), response: RepositoryView }),
   getRepository: operation({ method: HttpMethod.Get, path: REPOSITORY, summary: "One repository", params: repositoryPath, response: RepositoryView }),
-  setRepository: operation({ method: HttpMethod.Patch, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: REPOSITORY, summary: "Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled", params: repositoryPath, body: z.strictObject({ enabled: z.boolean() }), response: RepositoryView }),
+  setRepository: operation({ method: HttpMethod.Patch, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: REPOSITORY, summary: "With `enabled` it enables or disables everything of the repository. What was admitted stays, and enabling also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on", params: repositoryPath, body: z.union([z.strictObject({ enabled: z.boolean() }), z.strictObject({ continuousSync: z.boolean() })]), response: RepositoryView }),
   archiveRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/archive`, summary: "Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing", params: repositoryPath, body: empty, response: RepositoryView }),
   restoreRepository: operation({ method: HttpMethod.Post, access: Access.Admin, path: `${REPOSITORY}/restore`, summary: "Shows an archived one again. It stays disabled until somebody enables it", params: repositoryPath, body: empty, response: RepositoryView }),
   checkRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/access`, summary: "Asks GitHub now whether the repository can be read, also for a disabled one. A refusal is an answer, in `access`. `unavailable` if GitHub does not answer or limits the rate, with the time. `conflict` if it is archived", params: repositoryPath, body: empty, response: RepositoryView }),
-  syncRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/sync`, summary: "Collects at once. `conflict` if it is disabled, archived or paused until a time", params: repositoryPath, body: empty, response: RepositoryView }),
-  backfillRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/backfill`, summary: "Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived", params: repositoryPath, body: z.strictObject({ since: Timestamp }), response: RepositoryView }),
+  syncRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/sync`, summary: "Collects at once. `conflict` if it is disabled, archived or paused until a time, or if `continuousSync` is off", params: repositoryPath, body: empty, response: RepositoryView }),
+  backfillRepository: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/backfill`, summary: "Collects what was merged in a period, once. It does not switch `continuousSync`. What is known already is not read again. `conflict` if it is disabled or archived, or if an unfinished one covers another period that does not touch this one", params: repositoryPath, body: z.strictObject(period), response: RepositoryView }),
   listPullRequests: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests`, summary: "The collection history, the last merged first", params: repositoryPath, query: { state: z.enum(IntakeState).optional(), ...pageQuery }, response: pageOf(PullRequestView) }),
   getPullRequest: operation({ method: HttpMethod.Get, path: `${REPOSITORY}/pull-requests/:number`, summary: "One pull request and what it brought in", params: pullRequestPath, response: z.strictObject({ pullRequest: PullRequestView, admitted: AdmittedView }) }),
   retryPullRequest: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Conflict], path: `${REPOSITORY}/pull-requests/:number/retry`, summary: "Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry", params: pullRequestPath, body: empty, response: PullRequestView }),
+  importPullRequest: operation({
+    method: HttpMethod.Post,
+    access: Access.Admin,
+    errors: [ApiErrorCode.Conflict, ApiErrorCode.NotFound],
+    path: "/api/integrations/github/pull-requests",
+    summary:
+      "Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`",
+    body: z.strictObject({ url: PullRequestUrl, headRevision: Text.optional().describe("What the caller has read. Then only this state is taken in") }),
+    response: z.strictObject({ pullRequest: PullRequestView, isNew: z.boolean().describe("False if it was known before, by whatever way") }),
+  }),
 
   listDocuments: operation({ method: HttpMethod.Get, path: "/api/documents", summary: "Documents by name, each with all its versions", response: z.strictObject({ documents: z.array(DocumentView) }) }),
   previewDocument: operation({ method: HttpMethod.Post, access: Access.Admin, errors: [ApiErrorCode.Unsupported], path: "/api/documents/preview", summary: "Exactly what would be captured. Writes nothing. `invalid_input` if it is too large or holds no text, `unsupported` for another format or encoding", body: z.strictObject({ name: DocumentName, ...DocumentContent }), response: DocumentPreviewView }),
