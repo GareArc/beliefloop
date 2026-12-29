@@ -119,6 +119,44 @@ test("overlapping polls, a later update and a repeated backfill ingest nothing t
   expect(await commitCount()).toBe(2)
 })
 
+const minute = (minutes: number) => new Date(START + minutes * 60_000).toISOString()
+
+test("a sync misses no pull request that moves while the listing is read, shares its time with others or was merged after it was listed", async () => {
+  const numbered = (number: number, overrides: Partial<FakePullRequest> = {}) => fromScenario("webLimit", { number, headRevision: `a${number}`, mergedAt: minute(1), updatedAt: minute(1), ...overrides })
+  // Open when it is listed first, and older than what each later sync reads again.
+  const late = numbered(9, { mergedAt: null, updatedAt: minute(2) })
+  const github = new FakeGitHub([...[1, 2, 3, 4, 5].map(number => numbered(number)), late])
+  const { sources, clock, statesOf } = startProcess(github, Array.from({ length: 7 }, () => answer()))
+  await sources.addRepository(REPOSITORY)
+  // It leaves the page that comes next for one that was read, and another takes a place there.
+  github.fail = call => {
+    if (call !== "list 2") return
+    github.fail = () => {}
+    github.pullRequests.find(({ number }) => number === 3)!.updatedAt = minute(500)
+    github.pullRequests.push(numbered(6, { mergedAt: minute(500), updatedAt: minute(500) }))
+  }
+  clock.advance(500 * 60_000)
+  await sources.drain()
+  expect(Object.keys(await statesOf()).map(Number)).toEqual(expect.arrayContaining([1, 2, 4, 5]))
+
+  Object.assign(late, { mergedAt: minute(900), updatedAt: minute(900) })
+  clock.advance(400 * 60_000)
+  await sources.drain()
+  expect(await statesOf()).toEqual(Object.fromEntries([1, 2, 3, 4, 5, 6, 9].map(number => [number, DeliveryState.Empty])))
+})
+
+test("an empty page before the last one stops neither the sync nor its backfill", async () => {
+  const github = new FakeGitHub([fromScenario("webLimit"), fromScenario("importLimit"), fromScenario("uncovered")])
+  const list = github.listPullRequests.bind(github)
+  github.listPullRequests = async (repository, page) => (page === 1 ? { pullRequests: [], hasNext: true } : list(repository, page - 1))
+  const { sources, statesOf } = startProcess(github, [answer(), answer(), answer()])
+  await sources.addRepository(REPOSITORY)
+  await sources.backfill(REPOSITORY)
+  await sources.drain()
+  expect(await sources.repositories()).toMatchObject([{ failure: null, backfill: { finishedAt: expect.any(String) } }])
+  expect(Object.keys(await statesOf())).toEqual(["41", "42", "45"])
+})
+
 test("two processes that poll at the same time share the work without a second model call", async () => {
   const github = new FakeGitHub([fromScenario("webLimit"), fromScenario("importLimit"), fromScenario("uncovered")])
   // Both ask the same model, which has one answer for each pull request.
