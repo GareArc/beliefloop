@@ -2,6 +2,7 @@ import { SIGN_IN_ERROR_PARAM } from "@beliefloop/contracts/http"
 import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useParams, useSearch } from "@tanstack/react-router"
 import { z } from "zod"
 import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activity-workspace"
+import { FirstSetupPage } from "@/features/auth/first-setup-page"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { MembersWorkspace } from "@/features/members/members-workspace"
@@ -223,10 +224,18 @@ const modelsRoute = createRoute({
   component: ModelsPage,
 })
 
-const setupRoute = createRoute({
+const workspaceSetupRoute = createRoute({
   getParentRoute: () => workbenchRoute,
-  path: "/setup",
+  path: "/workspace-setup",
   component: SetupPage,
+})
+
+// Unauthenticated installation bootstrap and sign-in recovery page (`/setup`), targeted by `setup-code`.
+const firstSetupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup",
+  validateSearch: SignInSearch,
+  component: FirstSetupPage,
 })
 
 // A tool to check the integration and no part of the product. See docs/frontend-handoff.md.
@@ -247,8 +256,9 @@ const routeTree = rootRoute.addChildren([
     sourcesRoute.addChildren([sourcesIndexRoute, sourcesTabRoute]),
     membersRoute,
     modelsRoute,
-    setupRoute,
+    workspaceSetupRoute,
   ]),
+  firstSetupRoute,
   harnessRoute,
 ])
 

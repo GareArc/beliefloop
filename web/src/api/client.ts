@@ -1,6 +1,19 @@
 import * as sdk from "@beliefloop/api"
 import { beliefKey, BeliefRef } from "@beliefloop/contracts"
-import { AnswerKind, API_OPERATIONS, type ApiErrorCode, ApiFailure, type ApiOperations, AUTH_EXCHANGES, type EventsIn, HttpMethod, SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
+import {
+  AnswerKind,
+  API_OPERATIONS,
+  type ApiErrorCode,
+  ApiFailure,
+  type ApiOperations,
+  AUTH_EXCHANGES,
+  type ConnectionTest,
+  type EventsIn,
+  HttpMethod,
+  type SetupProgress,
+  type SetupStatus,
+  SIMULATED_MEMBER_HEADER,
+} from "@beliefloop/contracts/http"
 import { z } from "zod"
 import { currentMemberId } from "@/api/viewer"
 
@@ -169,12 +182,52 @@ export async function* eventsOf<K extends StreamName>(name: K, input: ApiInput<K
 // The sign-in is a navigation and no request of a script. Google sends the browser back to `returnTo`, a path of this server.
 // If it did not work, `signInError` stands in that address.
 export const signInUrl = (returnTo: string) => `${AUTH_EXCHANGES.signIn.path}?${new URLSearchParams({ returnTo })}`
+export const startSetupSignInUrl = (returnTo: string) => `${AUTH_EXCHANGES.startSetupSignIn.path}?${new URLSearchParams({ returnTo })}`
+export const activateSignInSettingsUrl = (returnTo: string) => `${AUTH_EXCHANGES.activateSignInSettings.path}?${new URLSearchParams({ returnTo })}`
 
 // Ends the session on the server. Load the page again afterwards, so that nothing of the member stays in memory.
 export async function signOut(): Promise<void> {
   const { response } = await sdk.signOut({ client, body: {} })
   if (!response) throw unreachable()
   if (!response.ok) throw new HttpError(response.status, `The sign-out failed with status ${response.status}`)
+}
+
+async function callExchange<T>(
+  name: string,
+  schema: z.ZodType<T>,
+  invoke: (opts: { client: typeof client; signal?: AbortSignal; headers: Record<string, string>; parseAs: "json" }) => Promise<Answer<unknown>>,
+  isWrite: boolean,
+  signal?: AbortSignal,
+): Promise<T> {
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...(isWrite && { "Content-Type": "application/json" }),
+  }
+  const { data, error, response } = await invoke({ client, signal, headers, parseAs: "json" })
+  if (error !== undefined) signal?.throwIfAborted()
+  if (!response) throw unreachable()
+  if (!response.ok) throw failureOf(response.status, error)
+  const answer = schema.safeParse(data)
+  if (!answer.success) {
+    throw new ApiRequestError(response.status, ClientErrorCode.Contract, `The answer of ${name} breaks the contract: ${z.prettifyError(answer.error)}`, false)
+  }
+  return answer.data
+}
+
+export type SaveSetupSignInInput = z.input<typeof AUTH_EXCHANGES.saveSetupSignIn.body>
+
+// Auth setup exchanges (`AUTH_EXCHANGES`) used before a session exists (initial setup and recovery at `/setup`).
+export const authSetup = {
+  getStatus: (options?: { signal?: AbortSignal }): Promise<SetupStatus> =>
+    callExchange("getSetupStatus", AUTH_EXCHANGES.getSetupStatus.response, opts => sdk.getSetupStatus(opts), false, options?.signal),
+  redeemCode: (body: { code: string }, options?: { signal?: AbortSignal }): Promise<SetupProgress> =>
+    callExchange("redeemSetupCode", AUTH_EXCHANGES.redeemSetupCode.response, opts => sdk.redeemSetupCode({ ...opts, body }), true, options?.signal),
+  getSignIn: (options?: { signal?: AbortSignal }): Promise<SetupProgress> =>
+    callExchange("getSetupSignIn", AUTH_EXCHANGES.getSetupSignIn.response, opts => sdk.getSetupSignIn(opts), false, options?.signal),
+  saveSignIn: (body: SaveSetupSignInInput, options?: { signal?: AbortSignal }): Promise<SetupProgress> =>
+    callExchange("saveSetupSignIn", AUTH_EXCHANGES.saveSetupSignIn.response, opts => sdk.saveSetupSignIn({ ...opts, body }), true, options?.signal),
+  testSignIn: (options?: { signal?: AbortSignal }): Promise<ConnectionTest> =>
+    callExchange("testSetupSignIn", AUTH_EXCHANGES.testSetupSignIn.response, opts => sdk.testSetupSignIn({ ...opts, body: {} }), true, options?.signal),
 }
 
 export const api = Object.fromEntries(
