@@ -6,6 +6,7 @@ import {
   type RuntimeSettings,
   type RuntimeSettingsValues,
   type SecretState,
+  type SignInSettings,
   type SystemStatus,
   type VisibleRepositoryView,
   type WorkspaceView,
@@ -157,6 +158,23 @@ export function describeWorkspaceServerChanges(previous: WorkspaceView, latest: 
   }
   if (changes.length === 0 && previous.version !== latest.version) {
     changes.push("Another Admin updated workspace settings. Latest values loaded.")
+  }
+  return changes
+}
+
+export function describeSignInServerChanges(previous: SignInSettings, latest: SignInSettings): string[] {
+  const changes: string[] = []
+  if (previous.clientId !== latest.clientId) {
+    changes.push(`Active Client ID changed to ${latest.clientId}`)
+  }
+  if (previous.allowedDomain !== latest.allowedDomain) {
+    changes.push(`Allowed domain changed to ${latest.allowedDomain}`)
+  }
+  if ((previous.prepared?.clientId ?? null) !== (latest.prepared?.clientId ?? null)) {
+    changes.push(latest.prepared ? `Prepared sign-in updated (${latest.prepared.allowedDomain})` : "Prepared sign-in was cleared")
+  }
+  if (changes.length === 0 && previous.version !== latest.version) {
+    changes.push("Another Admin updated sign-in settings. Latest values loaded.")
   }
   return changes
 }

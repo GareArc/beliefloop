@@ -6,6 +6,7 @@ import {
   computeSectionAttention,
   describeModelServerChanges,
   describeRuntimeServerChanges,
+  describeSignInServerChanges,
   describeWorkspaceServerChanges,
   effectiveLimitText,
   isRuntimeValuesDirty,
@@ -89,5 +90,9 @@ describe("web settings helpers", () => {
     const ws = EXAMPLES.getWorkspace.response
     const wsDiff = describeWorkspaceServerChanges(ws, { ...ws, version: ws.version + 1, name: "New Team Name" })
     expect(wsDiff[0]).toContain("New Team Name")
+
+    const signIn = EXAMPLES.getSignInSettings.response
+    const signInDiff = describeSignInServerChanges(signIn, { ...signIn, version: signIn.version + 1, allowedDomain: "next.example.com" })
+    expect(signInDiff[0]).toContain("next.example.com")
   })
 })
