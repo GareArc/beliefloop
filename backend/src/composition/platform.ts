@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { explain } from "../application/audit"
 import { defineGitHubCredential, importGitHubToken } from "../application/github-settings"
 import { createRuntimeSettings } from "../application/runtime"
@@ -19,7 +20,7 @@ import { createMemory } from "../modules/memory"
 import { createModelSettings, type ModelRole } from "../modules/models"
 import { createSettings } from "../modules/settings"
 import { DEFAULT_SOURCES_POLICY } from "../modules/sources"
-import { systemClock } from "../shared/clock"
+import { systemClock, within } from "../shared/clock"
 import type { Config } from "../shared/config"
 import type { PaidWork } from "../shared/paid-work"
 import { toDirectory } from "../shared/workspace"
@@ -40,7 +41,10 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const database = openDatabase(config.databaseUrl, settings.databaseCallMs)
   const memoryStorage = createMemoryStorage(config.memoryDatabaseUrl, fileURLToPath(assets.memoryMigrations), settings.databaseCallMs)
   try {
-    const { created } = await memoryStorage.prepare()
+    // Its migrations have no limit of their own, and Core does not wait for them any longer than for a call. What still runs
+    // then goes on, and the projection sync waits for it.
+    const late = new OperationError(OperationErrorCode.Unavailable, "The Memory database was not prepared in time")
+    const { created } = await within(clock, settings.databaseCallMs, memoryStorage.prepare(), late)
     if (created) log("memory_database_created")
   } catch (error) {
     log("memory_unavailable", toFailure(error))
