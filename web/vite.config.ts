@@ -29,4 +29,31 @@ export default defineConfig({
       "/events": { target: apiTarget, changeOrigin: true },
     },
   },
+  test: {
+    projects: [
+      {
+        extends: true,
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["tests/**/*.test.ts"],
+          exclude: ["tests/ui/**"],
+        },
+      },
+      {
+        extends: true,
+        test: {
+          name: "ui",
+          environment: "jsdom",
+          environmentOptions: {
+            jsdom: {
+              url: "http://localhost:5173",
+            },
+          },
+          include: ["tests/ui/**/*.test.{ts,tsx}"],
+          setupFiles: ["tests/ui/setup.ts"],
+        },
+      },
+    ],
+  },
 })
