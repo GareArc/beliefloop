@@ -4312,7 +4312,7 @@ export type IngestionCounts = {
      */
     failed: number;
     /**
-     * How many of the failed ones a person can retry now, each on its own. Not those whose repository is disabled, and not a document version that a later one replaced
+     * How many of the failed ones a person can retry now, each on its own. Not those that a disabled or archived repository holds, and not a document version that a later one replaced
      */
     retryable: number;
     /**

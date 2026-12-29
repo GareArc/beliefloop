@@ -8,6 +8,8 @@ import { ApiError, INGESTION_PROGRESS_OPERATIONS, INTAKE_OPERATIONS, IngestionPr
 import { DOCUMENTS } from "../../evals/development/scenario"
 import { createIngestionProgressHandlers } from "../../src/application/ingestion-progress"
 import { createIntakeService } from "../../src/application/intake"
+import { audited, intakeRules, operatorSources } from "../../src/application/audit"
+import type { Audit } from "../../src/modules/audit"
 import { createMaterialHandlers, createMaterialReader } from "../../src/application/materials"
 import { createApi } from "../../src/http/api"
 import { createGitHubReader } from "../../src/infrastructure/github/reader"
@@ -456,8 +458,9 @@ test("the last thing that a person said about a pull request and its repository 
     ["import, disable, enable", [importIt, set(false), set(true)], "admitted"],
     ["import, disable, import", [importIt, set(false), importIt], "admitted"],
     ["import, disable, import, enable, disable", [importIt, set(false), importIt, set(true), set(false)], "disabled"],
-    // To say again what is so already is no new decision.
-    ["disable, import, disable", [set(false), importIt, set(false)], "admitted"],
+    ["disable, import, disable", [set(false), importIt, set(false)], "disabled"],
+    // To enable what is enabled, or to restore what is not archived, takes nothing back.
+    ["disable, import, restore", [set(false), importIt, restore], "admitted"],
   ]
   for (const [name, steps, reason] of sequences) {
     await migrated.database.db.execute(sql`truncate intake_repositories, intake_pull_requests, intake_deliveries, intake_syncs cascade`)
@@ -490,6 +493,61 @@ test("the last thing that a person said about a pull request and its repository 
     const progress = await second.progressNow()
     expectConsistent(progress)
     if (reason !== "archived") expect(progress.total, name).toMatchObject(isWaiting ? { admitted: 1, held: 0 } : { admitted: 0, held: 1 })
+  }
+})
+
+test("a repository that is disabled or archived while an import still asks GitHub holds what that import finds", async () => {
+  for (const [name, steps, isEnabled, reason] of [
+    ["disabled meanwhile", [["setRepository", { params: harbor, body: { enabled: false } }]], true, "disabled"],
+    ["archived and restored meanwhile", [["archiveRepository", { params: harbor }], ["restoreRepository", { params: harbor }]], true, "disabled"],
+    ["disabled before", [], false, "admitted"],
+  ] as [string, [Name, object][], boolean, string][]) {
+    await migrated.database.db.execute(sql`truncate intake_repositories, intake_pull_requests, intake_deliveries, intake_syncs cascade`)
+    await emptyBeliefSpace(migrated.database)
+    const github = new FakeGitHub([merged(3, 20)])
+    const { sources, call } = startServer(github)
+    await call("addRepository", { body: { repository: HARBOR } })
+    if (!isEnabled) await call("setRepository", { params: harbor, body: { enabled: false } })
+    const describe = github.describePullRequest.bind(github)
+    github.describePullRequest = async (...asked) => {
+      for (const [operation, input] of steps) await call(operation, input as never)
+      return describe(...asked)
+    }
+    await call("importPullRequest", { body: { url: url(3) } })
+    await sources.drain()
+    expect((await call("getPullRequest", { params: { ...harbor, number: 3 } })).pullRequest, name).toMatchObject({ status: { reason }, requestedAt: expect.any(String) })
+  }
+})
+
+test("the audit log tells a repeated request that changes something from one that does not, over HTTP and at the command line", async () => {
+  const github = new FakeGitHub([merged(3, 20)])
+  const { sources, call, intake } = startServer(github)
+  await call("addRepository", { body: { repository: HARBOR } })
+  const seen: unknown[] = []
+  const asked: string[] = []
+  const audit = {
+    async attempt(entry: { action: string }, work: () => Promise<unknown>, conclude: (result: unknown) => { outcome?: string }) {
+      asked.push(entry.action)
+      const result = await work()
+      seen.push([entry.action, conclude(result).outcome])
+      return result
+    },
+  } as unknown as Audit
+  const http = audited(audit, intake.handlers, intakeRules(sources)) as any
+  const operator = operatorSources(audit, sources)
+  const ways = {
+    http: { take: () => http.importPullRequest({ principal: admin, params: {}, body: { url: url(3) } }), disable: () => http.setRepository({ principal: admin, params: harbor, body: { enabled: false } }) },
+    operator: { take: () => operator.importPullRequest({ repository: HARBOR, number: 3 }), disable: () => operator.setEnabled(HARBOR, false) },
+  }
+  await expect(http.importPullRequest({ principal: admin, params: {}, body: { url: "https://example.com/x/y/pull/3" } })).rejects.toThrow("no address")
+  expect(asked).toEqual(["pull_request.imported"])
+  for (const [name, { take, disable }] of Object.entries(ways)) {
+    await migrated.database.db.execute(sql`truncate intake_pull_requests, intake_deliveries cascade`)
+    await call("setRepository", { params: harbor, body: { enabled: true } })
+    seen.length = 0
+    for (const step of [take, take, disable, disable, take, take, disable, disable]) await step()
+    const outcomes = ["applied", "unchanged"]
+    expect(seen, name).toEqual(["imported", "disabled", "imported", "disabled"].flatMap(what => outcomes.map(outcome => [expect.stringContaining(what), outcome])))
   }
 })
 

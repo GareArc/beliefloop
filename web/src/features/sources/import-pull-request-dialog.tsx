@@ -72,8 +72,8 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
   const record = pullRequest?.record
   const known = repositories?.find(({ repository }) => repository === pullRequest?.repository)
   // A known one waits while its repository is disabled, and a failed one cannot be retried then. Asking for it alone allows it.
-  const isHeld =
-    record?.status.reason === "disabled" || (record?.status.reason === "failed" && known?.enabled === false && !record.allowedActions.includes("retry"))
+  const isFailed = record?.status.reason === "failed"
+  const isHeld = record?.status.reason === "disabled" || (isFailed && known?.enabled === false && !record.allowedActions.includes("retry"))
   const canAskFor = pullRequest !== undefined && pullRequest !== null && pullRequest.importRefusal === null && (!record || isHeld)
   const following = known?.continuousSync ? "Repository already synced, unchanged" : "Off. The repository is not followed"
 
@@ -89,7 +89,9 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
       { body: { url: material.origin.url, headRevision: pullRequest.headRevision } },
       {
         onSuccess: ({ pullRequest: imported, isNew }) => {
-          showToast(`${imported.repository}#${imported.number} ${isNew ? "is imported" : isHeld ? "is no longer held" : "was imported before"}`)
+          showToast(
+            `${imported.repository}#${imported.number} ${isNew ? "is imported" : isFailed && isHeld ? "can be retried now" : isHeld ? "is no longer held" : "was imported before"}`,
+          )
           onImported(imported)
           onClose()
         },
@@ -152,9 +154,9 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
               scopeLabel="Scope"
               source={`${pullRequest.repository}#${pullRequest.number}`}
               scope="This pull request only"
-              following={known?.enabled === false ? "Repository stays disabled. Only this pull request is read" : following}
+              following={known?.enabled === false ? `Repository stays disabled. Only this pull request ${isFailed ? "can be retried" : "is read"}` : following}
             />
-            <CostNote progress={progress} item="The pull request" />
+            {!isFailed && <CostNote progress={progress} item="The pull request" />}
           </div>
         )}
         {take.error && <ApiErrorBanner error={take.error} />}
@@ -176,7 +178,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
         ) : (
           <Button type="button" disabled={!canAskFor || take.isPending} onClick={handleImport}>
             <GitPullRequest aria-hidden="true" className="size-3.5" />
-            <span>{take.isPending ? "Importing…" : "Import as evidence"}</span>
+            <span>{take.isPending ? "Importing…" : isFailed ? "Allow its retry" : "Import as evidence"}</span>
           </Button>
         )}
       </ModalFooter>

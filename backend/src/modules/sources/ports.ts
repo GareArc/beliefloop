@@ -340,8 +340,9 @@ export interface IntakeStore {
   requestBackfill(repository: string, period: Period, now: Date): Promise<boolean | "busy">
   // Stores one pull request that a person asked for, with its repository if that is not there, which then has no continuous
   // sync. Neither a cursor nor anything else of a known repository changes. A known pull request keeps its state. It is
-  // processed also while its repository is disabled, until that is disabled anew. False if the repository is archived.
-  importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, now: Date): Promise<{ isNew: boolean } | false>
+  // processed also while its repository is disabled, until somebody disables it again. `wasEnabled` is what the repository was
+  // when the person asked: one that was disabled since then holds it. False if the repository is archived.
+  importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, request: { wasEnabled: boolean }, now: Date): Promise<{ isNew: boolean } | false>
   // The same for a known one. False if there is none or its repository is archived.
   requestPullRequest(repository: string, number: number, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.

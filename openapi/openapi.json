@@ -27168,7 +27168,7 @@
         "tags": [
           "Data sources"
         ],
-        "summary": "With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on",
+        "summary": "With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before, and doing so again pauses what was imported since; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on",
         "description": "Only for an Admin.",
         "x-access": "admin",
         "x-implementation-status": "implemented",
@@ -47150,7 +47150,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "How many of the failed ones a person can retry now, each on its own. Not those whose repository is disabled, and not a document version that a later one replaced"
+            "description": "How many of the failed ones a person can retry now, each on its own. Not those that a disabled or archived repository holds, and not a document version that a later one replaced"
           },
           "beliefs": {
             "type": "integer",

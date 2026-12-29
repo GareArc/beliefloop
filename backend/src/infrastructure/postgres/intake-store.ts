@@ -55,9 +55,9 @@ const isImportedAlone = sql`coalesce(${pullRequests.requestedAt} = ${pullRequest
 const isFoundBy = and(not(isImportedAlone), gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
 
 // Asked for again, it keeps the time of the first request.
-const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp) => {
+const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp, runsWhileDisabled = true) => {
   const isIt = and(eq(pullRequests.repository, repository), eq(pullRequests.number, number))
-  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)`, runsWhileDisabled: true }).where(isIt).returning({ number: pullRequests.number })
+  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)`, runsWhileDisabled }).where(isIt).returning({ number: pullRequests.number })
   return asked.length > 0
 }
 
@@ -216,7 +216,8 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         ? changeRepository(repository, { enabled, nextSyncAt: now.toISOString() }, isNull(repositories.archivedAt))
         : transaction(async queries => {
             const known = await locked(queries, repository)
-            if (known?.enabled) await hold(queries, repository, {})
+            // Also if it is disabled already, because somebody may have asked for a pull request since.
+            if (known) await hold(queries, repository, {})
             return known !== undefined
           }),
     setArchived: (repository, archived, now) =>
@@ -252,7 +253,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         return true
       }),
 
-    importPullRequest: (repository, { number, title, headRevision, mergedAt }, now) =>
+    importPullRequest: (repository, { number, title, headRevision, mergedAt }, { wasEnabled }, now) =>
       transaction(async queries => {
         const at = now.toISOString()
         // GitHub has just answered about it.
@@ -261,12 +262,14 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .insert(repositories)
           .values({ repository, enabled: true, continuousSync: false, ...answer, collectFrom: at, syncedTo: at, nextSyncAt: at })
           .onConflictDoNothing()
-        const [row] = await queries.select({ archivedAt: repositories.archivedAt }).from(repositories).where(eq(repositories.repository, repository)).for("update")
-        if (row!.archivedAt !== null) return false
+        const row = (await locked(queries, repository))!
+        if (row.archivedAt !== null) return false
+        // Disabled since the person asked. That is the later decision, and it holds this one too.
+        const runsWhileDisabled = row.enabled || !wasEnabled
         const deliveryId = pullRequestDeliveryId(repository, number)
         const added = await queries.insert(deliveries).values(newDelivery(deliveryId, now)).onConflictDoNothing().returning({ id: deliveries.id })
-        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at, runsWhileDisabled: true })
-        else await askFor(queries, repository, number, at)
+        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at, runsWhileDisabled })
+        else await askFor(queries, repository, number, at, runsWhileDisabled)
         return { isNew: added.length > 0 }
       }),
     requestPullRequest: (repository, number, now) =>

@@ -285,7 +285,8 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey,
       }
     },
     getRepository: async ({ params, principal }) => toRepository(principal, await repositoryAt(params)),
-    // Asking for the state that it has changes nothing and is no conflict. The same goes for archiving and restoring.
+    // Asking for the state that it has is no conflict and changes nothing, with one exception: disabling again also holds what was
+    // imported since. The same goes for archiving and restoring.
     async setRepository({ params, body, principal }) {
       const known = await repositoryAt(params)
       if ("continuousSync" in body) {
@@ -295,7 +296,8 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey,
         return toRepository(principal, await sources.setContinuousSync(repository, continuousSync))
       }
       const { enabled } = body
-      if (known.enabled === enabled) return toRepository(principal, known)
+      if (enabled && known.enabled) return toRepository(principal, known)
+      if (!enabled && !known.enabled) return toRepository(principal, await sources.setEnabled(known.repository, false))
       const { repository } = await repositoryFor(enabled ? RepositoryAction.Enable : RepositoryAction.Disable, params)
       return toRepository(principal, await sources.setEnabled(repository, enabled))
     },

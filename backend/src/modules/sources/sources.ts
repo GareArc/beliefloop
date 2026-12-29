@@ -165,8 +165,8 @@ export type Sources = {
   // the continuous one. A backfill switches nothing, and is refused while another one is read whose period does not touch its own.
   sync(repository: string): Promise<Repository>
   backfill(repository: string, period?: DatedPeriod): Promise<Repository>
-  // Takes in one merged pull request and nothing else of its repository, also while that is disabled, until it is disabled
-  // anew. One that is known stays as it is, and costs no call to GitHub. `StateConflict` if it was not merged into the collected branch, if its head is another one than was read, or if its
+  // Takes in one merged pull request and nothing else of its repository, also while that is disabled, until somebody
+  // disables it again. One that is known stays as it is, and costs no call to GitHub. `StateConflict` if it was not merged into the collected branch, if its head is another one than was read, or if its
   // repository is archived.
   importPullRequest(key: PullRequestKey, options?: { headRevision?: string }): Promise<{ pullRequest: CollectedPullRequest; repository: Repository; isNew: boolean }>
   // Reads without taking in: it stores nothing, asks no model and starts nothing. In bounded time.
@@ -453,6 +453,8 @@ export function createSources(ports: SourcesPorts): Sources {
       const known = await pullRequestOf(asked)
       if (known && outdated(known.headRevision)) throw changedSince
       if (known) return imported(asked, await store.requestPullRequest(asked.repository, number, clock.now()), false)
+      const enabledNow = async (repository: string) => (await findRepository(repository))?.enabled ?? true
+      const wasEnabled = await enabledNow(asked.repository)
       const remote = await fromGitHub(number, () => askNow(signal => github.describePullRequest(asked.repository, number, signal)))
       const refusal = importRefusal(remote)
       if (refusal) throw new StateConflict(refusal)
@@ -460,7 +462,7 @@ export function createSources(ports: SourcesPorts): Sources {
       // A repository that was renamed is known by its present name.
       const key = { repository: toRepository(remote.repository), number }
       const { title, mergedAt } = remote
-      const done = await store.importPullRequest(key.repository, { number, title, headRevision: remote.headRevision, mergedAt: mergedAt! }, clock.now())
+      const done = await store.importPullRequest(key.repository, { number, title, headRevision: remote.headRevision, mergedAt: mergedAt! }, { wasEnabled: key.repository === asked.repository ? wasEnabled : await enabledNow(key.repository) }, clock.now())
       return imported(key, done !== false, done !== false && done.isNew)
     },
     readMaterial: (request, options) =>

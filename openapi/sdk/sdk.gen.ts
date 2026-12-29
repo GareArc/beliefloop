@@ -1841,7 +1841,7 @@ export const getRepository = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on
+ * With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before, and doing so again pauses what was imported since; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on
  *
  * Only for an Admin.
  */

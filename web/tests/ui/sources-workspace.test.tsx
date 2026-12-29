@@ -201,8 +201,10 @@ describe("Data sources (real app router)", () => {
     await again.user.click(await screen.findByRole("button", { name: "Import a pull request" }))
     await again.user.type(screen.getByLabelText(/Pull request address/), "https://github.com/acme/toolkit/pull/57")
     await again.user.click(screen.getByRole("button", { name: "Preview" }))
-    expect(await screen.findByText(/Repository stays disabled/)).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Import as evidence" })).toBeEnabled()
+    expect(await screen.findByText(/Only this pull request can be retried/)).toBeInTheDocument()
+    answer("importPullRequest", { pullRequest: failed(["retry"]).pullRequest.record, isNew: false })
+    await again.user.click(screen.getByRole("button", { name: "Allow its retry" }))
+    expect(await screen.findByText(/can be retried now/)).toBeInTheDocument()
   })
 
   test("a repository of which only one pull request was imported can still be followed", async () => {
@@ -243,7 +245,7 @@ describe("Data sources (real app router)", () => {
   })
 
   test("the opened repository shows its sync as a setting, and says when it is disabled", async () => {
-    record("setRepository", () => Response.json(repository))
+    record("setRepository", () => Response.json({ ...repository, enabled: false }))
     const shown = (over: Partial<RepositoryView>) =>
       mock.setHandler("listRepositories", ({ query }) => Response.json({ repositories: query.archived === "true" ? [] : [{ ...repository, ...over }] }))
     shown({
@@ -259,6 +261,8 @@ describe("Data sources (real app router)", () => {
     expect(within(drawer).getByText(/Sync and waiting imports are paused/)).toBeInTheDocument()
     await user.click(sync)
     await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: true }]))
+    expect(within(drawer).getByText("Takes effect once the repository is enabled.")).toBeInTheDocument()
+    expect(await screen.findByText(/Continuous sync is on for .*, which stays disabled/)).toBeInTheDocument()
     await waitFor(() => expect(within(drawer).getByRole("button", { name: "Enable" })).toBeEnabled())
     await user.click(within(drawer).getByRole("button", { name: "Enable" }))
     await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: true }, { enabled: true }]))

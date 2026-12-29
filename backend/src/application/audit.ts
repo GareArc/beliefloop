@@ -3,7 +3,7 @@ import { ApiError, ApiErrorCode, type AUDIT_OPERATIONS, type AuditEvent as Audit
 import { type Audit, AuditAction, type AuditConclusion, type AuditEntry, type AuditEvent, type AuditFailure, type AuditReader, AuditTarget } from "../modules/audit"
 import type { Groups } from "../modules/members"
 import type { SignInChanges } from "../modules/sign-in"
-import { type DeliveryKey, type Document, parsePullRequestUrl, type Sources, StateConflict } from "../modules/sources"
+import { type DeliveryKey, type Document, parsePullRequestUrl, type PullRequestKey, type Sources, StateConflict } from "../modules/sources"
 
 // What an Admin or an operator does outside of the settings, and how it stands in the audit log (#123). A member, a session,
 // a pause and a setup code are recorded by their owners, in the transaction of the change itself.
@@ -73,6 +73,14 @@ const endedAs = (isSo: boolean | undefined) => ({ outcome: isSo ? "unchanged" : 
 // A repository that is there can still get a period, or the sync that was asked for.
 const addedAs = (before: { continuousSync: boolean } | null, continuousSync: boolean, hasPeriod: boolean) => endedAs(before !== null && !hasPeriod && (before.continuousSync || !continuousSync))
 
+// Only what is read although its repository is disabled can still be held by disabling it again.
+const holds = async (sources: Pick<Sources, "repository" | "pullRequests">, name: string) => {
+  const known = await sources.repository(name)
+  return known !== null && (known.enabled || (await sources.pullRequests(name)).some(({ runsWhileDisabled }) => runsWhileDisabled))
+}
+// An import releases one that is held, so it can change one that is known.
+const isReleased = async (sources: Pick<Sources, "pullRequests">, { repository, number }: PullRequestKey) => (await sources.pullRequests(repository, { number }))[0]?.runsWhileDisabled ?? false
+
 const repositoryTarget = (name: string) => ({ kind: AuditTarget.Repository, id: name.toLowerCase() })
 const documentTarget = (name: string) => ({ kind: AuditTarget.Document, id: name })
 // The names in the address, and nothing else of what was sent. Null if it is no address of a pull request.
@@ -86,7 +94,7 @@ function pullRequestTarget(url: string) {
 }
 const nameOf = ({ params: { owner, name } }: Input) => `${owner}/${name}`
 
-export function intakeRules(sources: Pick<Sources, "repository" | "documents">) {
+export function intakeRules(sources: Pick<Sources, "repository" | "pullRequests" | "documents">) {
   const onRepository = (action: AuditAction, more: Partial<Rule> = {}): Rule => ({ of: input => ({ action, target: repositoryTarget(nameOf(input)) }), ...more })
   const knownRepository = (input: Input) => sources.repository(nameOf(input))
   const knownDocument = async (name: string) => (await sources.documents(name))[0]
@@ -103,8 +111,8 @@ export function intakeRules(sources: Pick<Sources, "repository" | "documents">) 
         const action = enabled !== undefined ? (enabled ? AuditAction.RepositoryEnabled : AuditAction.RepositoryDisabled) : continuousSync ? AuditAction.RepositorySyncEnabled : AuditAction.RepositorySyncDisabled
         return { action, target: repositoryTarget(nameOf(input)) }
       },
-      before: knownRepository,
-      conclude: (_, before: Repository, { body: { enabled, continuousSync } }) => endedAs(enabled !== undefined ? before?.enabled === enabled : before?.continuousSync === continuousSync),
+      before: async input => (input.body.enabled === false ? holds(sources, nameOf(input)) : knownRepository(input)),
+      conclude: (_, before, { body: { enabled, continuousSync } }) => endedAs(enabled === false ? !before : enabled ? before?.enabled : before?.continuousSync === continuousSync),
     },
     archiveRepository: onRepository(AuditAction.RepositoryArchived, { before: knownRepository, conclude: (_, before: Repository) => endedAs(before !== null && before.archivedAt !== null) }),
     restoreRepository: onRepository(AuditAction.RepositoryRestored, { before: knownRepository, conclude: (_, before: Repository) => endedAs(before?.archivedAt === null) }),
@@ -114,7 +122,9 @@ export function intakeRules(sources: Pick<Sources, "repository" | "documents">) 
     retryPullRequest: { of: input => ({ action: AuditAction.PullRequestRetried, target: { kind: AuditTarget.PullRequest, id: `${nameOf(input).toLowerCase()}#${input.params.number}` } }) },
     importPullRequest: {
       of: ({ body: { url } }) => ({ action: AuditAction.PullRequestImported, target: pullRequestTarget(url) }),
-      conclude: ({ pullRequest: { repository, number }, isNew }) => ({ ...endedAs(!isNew), target: { kind: AuditTarget.PullRequest, id: `${repository}#${number}` } }),
+      // An address that is none is refused by the import itself, and that is recorded.
+      before: async ({ body: { url } }) => pullRequestTarget(url) !== null && isReleased(sources, parsePullRequestUrl(url)),
+      conclude: ({ pullRequest: { repository, number } }, isKnown: boolean) => ({ ...endedAs(isKnown), target: { kind: AuditTarget.PullRequest, id: `${repository}#${number}` } }),
     },
     addDocument: {
       of: ({ body: { name, guidance = false } }) => ({ action: AuditAction.DocumentAdded, target: documentTarget(name), details: { guidance } }),
@@ -198,11 +208,11 @@ export function operatorSources(audit: Audit, sources: Sources): Sources {
       return on({ ...repositoryAs(AuditAction.RepositoryAdded, name), details }, () => sources.addRepository(name, scope), () => sources.repository(name), (_, before) => addedAs(before, continuousSync, history !== undefined))
     },
     setEnabled: (name, enabled) =>
-      on(repositoryAs(enabled ? AuditAction.RepositoryEnabled : AuditAction.RepositoryDisabled, name), () => sources.setEnabled(name, enabled), () => sources.repository(name), (_, before) => endedAs(before?.enabled === enabled)),
+      on(repositoryAs(enabled ? AuditAction.RepositoryEnabled : AuditAction.RepositoryDisabled, name), () => sources.setEnabled(name, enabled), async () => (enabled ? (await sources.repository(name))?.enabled : !(await holds(sources, name))), (_, isSo) => endedAs(isSo)),
     setContinuousSync: (name, continuous) =>
       on(repositoryAs(continuous ? AuditAction.RepositorySyncEnabled : AuditAction.RepositorySyncDisabled, name), () => sources.setContinuousSync(name, continuous), () => sources.repository(name), (_, before) => endedAs(before?.continuousSync === continuous)),
     importPullRequest: (key, options) =>
-      on({ action: AuditAction.PullRequestImported, target: { kind: AuditTarget.PullRequest, id: `${key.repository.toLowerCase()}#${key.number}` } }, () => sources.importPullRequest(key, options), nothing, ({ isNew }) => endedAs(!isNew)),
+      on({ action: AuditAction.PullRequestImported, target: { kind: AuditTarget.PullRequest, id: `${key.repository.toLowerCase()}#${key.number}` } }, () => sources.importPullRequest(key, options), () => isReleased(sources, key), (_, isKnown) => endedAs(isKnown)),
     setArchived: (name, archived) =>
       on(repositoryAs(archived ? AuditAction.RepositoryArchived : AuditAction.RepositoryRestored, name), () => sources.setArchived(name, archived), () => sources.repository(name), (_, before) => endedAs(before !== null && (before.archivedAt !== null) === archived)),
     checkAccess: name => on(repositoryAs(AuditAction.RepositoryChecked, name), () => sources.checkAccess(name), nothing, () => ({})),

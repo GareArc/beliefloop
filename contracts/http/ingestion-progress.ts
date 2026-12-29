@@ -21,7 +21,7 @@ export const IngestionCounts = z
     admitted: Count.describe("Read, with Beliefs"),
     empty: Count.describe("Read to its end, and it holds no Belief. That is no failure"),
     failed: Count.describe("Failed for good. Nothing happens before a person retries it"),
-    retryable: Count.describe("How many of the failed ones a person can retry now, each on its own. Not those whose repository is disabled, and not a document version that a later one replaced"),
+    retryable: Count.describe("How many of the failed ones a person can retry now, each on its own. Not those that a disabled or archived repository holds, and not a document version that a later one replaced"),
     beliefs: Count.describe("How many Beliefs came from it, whatever became of them since"),
   })
   .describe("There is no percentage on purpose: `accepted` can still grow")

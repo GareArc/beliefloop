@@ -52,7 +52,7 @@ import {
 } from "@/features/sources/repositories-utils"
 import { RepositoryDetailDrawer, type RepositoryDrawerTarget } from "@/features/sources/repository-detail-drawer"
 import { BlockerNote } from "@/features/sources/scope-fields"
-import { ARCHIVE_HINT, DISABLE_HINT, ENABLE_HINT, pullRequestCounts, RESTORE_HINT, SYNC_HINT } from "@/features/sources/source-scope"
+import { ARCHIVE_HINT, DISABLE_HINT, ENABLE_HINT, pullRequestCounts, RESTORE_HINT, syncHint, syncNote } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -317,7 +317,7 @@ function RepositoryRow({
                 <DropdownSwitchItem
                   icon={Radio}
                   label="Continuous sync"
-                  hint={SYNC_HINT}
+                  hint={syncHint(repo)}
                   checked={repo.continuousSync}
                   disabled={isBusy}
                   onCheckedChange={continuousSync => onSetSync(repo, continuousSync)}
@@ -453,7 +453,7 @@ export function RepositoriesPanel({
     setMutation.mutate(
       { params: splitRepository(repo.repository), body: { continuousSync } },
       {
-        onSuccess: () => showToast(continuousSync ? `${repo.repository} is synced from now on` : `${repo.repository} is no longer synced. Imports go on`),
+        onSuccess: updated => showToast(syncNote(updated, continuousSync)),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
       },
