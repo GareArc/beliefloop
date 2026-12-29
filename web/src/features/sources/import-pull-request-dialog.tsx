@@ -70,9 +70,12 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
   const material = read.data
   const pullRequest = material?.pullRequest
   const record = pullRequest?.record
-  // One that a sync found waits while its repository is disabled. Asking for it alone reads it.
-  const canAskFor = pullRequest !== undefined && pullRequest !== null && pullRequest.importRefusal === null && (!record || record.status.reason === "disabled")
   const known = repositories?.find(({ repository }) => repository === pullRequest?.repository)
+  // A known one waits while its repository is disabled, and a failed one cannot be retried then. Asking for it alone allows it.
+  const isHeld =
+    record?.status.reason === "disabled" || (record?.status.reason === "failed" && known?.enabled === false && !record.allowedActions.includes("retry"))
+  const canAskFor = pullRequest !== undefined && pullRequest !== null && pullRequest.importRefusal === null && (!record || isHeld)
+  const following = known?.continuousSync ? "Repository already synced, unchanged" : "Off. The repository is not followed"
 
   const handleRead = (event: FormEvent) => {
     event.preventDefault()
@@ -86,7 +89,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
       { body: { url: material.origin.url, headRevision: pullRequest.headRevision } },
       {
         onSuccess: ({ pullRequest: imported, isNew }) => {
-          showToast(isNew ? `Imported ${imported.repository}#${imported.number}` : `${imported.repository}#${imported.number} was imported before`)
+          showToast(`${imported.repository}#${imported.number} ${isNew ? "is imported" : isHeld ? "is no longer held" : "was imported before"}`)
           onImported(imported)
           onClose()
         },
@@ -149,7 +152,7 @@ export function ImportPullRequestDialog({ onImported, onClose }: { onImported: (
               scopeLabel="Scope"
               source={`${pullRequest.repository}#${pullRequest.number}`}
               scope="This pull request only"
-              following={known?.continuousSync ? "Repository already synced, unchanged" : "Off. The repository is not followed"}
+              following={known?.enabled === false ? "Repository stays disabled. Only this pull request is read" : following}
             />
             <CostNote progress={progress} item="The pull request" />
           </div>

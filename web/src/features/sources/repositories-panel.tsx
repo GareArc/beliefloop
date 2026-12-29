@@ -24,7 +24,15 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Dropdown, DropdownItem, DropdownLabel, DropdownRadioGroup, DropdownRadioItem, DropdownSeparator } from "@/components/ui/dropdown-menu"
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownLabel,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownSeparator,
+  DropdownSwitchItem,
+} from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip } from "@/components/ui/tooltip"
@@ -44,7 +52,7 @@ import {
 } from "@/features/sources/repositories-utils"
 import { RepositoryDetailDrawer, type RepositoryDrawerTarget } from "@/features/sources/repository-detail-drawer"
 import { BlockerNote } from "@/features/sources/scope-fields"
-import { pullRequestCounts } from "@/features/sources/source-scope"
+import { ARCHIVE_HINT, DISABLE_HINT, ENABLE_HINT, pullRequestCounts, RESTORE_HINT, SYNC_HINT } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -302,36 +310,41 @@ function RepositoryRow({
               </>
             )}
 
+            {(can(RepositoryAction.EnableSync) || can(RepositoryAction.DisableSync)) && (
+              <>
+                <DropdownSeparator />
+                <DropdownSwitchItem
+                  icon={Radio}
+                  label="Continuous sync"
+                  hint={SYNC_HINT}
+                  checked={repo.continuousSync}
+                  disabled={isBusy}
+                  onCheckedChange={continuousSync => onSetSync(repo, continuousSync)}
+                />
+              </>
+            )}
+
             {(can(RepositoryAction.Enable) || can(RepositoryAction.Disable) || can(RepositoryAction.Restore) || can(RepositoryAction.Archive)) && (
               <>
                 <DropdownSeparator />
+                <DropdownLabel>Manage repository</DropdownLabel>
                 {can(RepositoryAction.Enable) && (
-                  <DropdownItem icon={Play} disabled={isBusy} onSelect={() => onSetEnabled(repo, true)}>
-                    Enable collection
+                  <DropdownItem icon={Play} hint={ENABLE_HINT} disabled={isBusy} onSelect={() => onSetEnabled(repo, true)}>
+                    Enable repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Disable) && (
-                  <DropdownItem icon={Pause} disabled={isBusy} onSelect={() => onSetEnabled(repo, false)}>
-                    Disable collection
-                  </DropdownItem>
-                )}
-                {can(RepositoryAction.EnableSync) && (
-                  <DropdownItem icon={Radio} disabled={isBusy} onSelect={() => onSetSync(repo, true)}>
-                    Turn on continuous sync
-                  </DropdownItem>
-                )}
-                {can(RepositoryAction.DisableSync) && (
-                  <DropdownItem icon={Radio} disabled={isBusy} onSelect={() => onSetSync(repo, false)}>
-                    Turn off continuous sync
+                  <DropdownItem icon={Pause} hint={DISABLE_HINT} disabled={isBusy} onSelect={() => onSetEnabled(repo, false)}>
+                    Disable repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Restore) && (
-                  <DropdownItem icon={ArchiveRestore} disabled={isBusy} onSelect={() => onRestore(repo)}>
+                  <DropdownItem icon={ArchiveRestore} hint={RESTORE_HINT} disabled={isBusy} onSelect={() => onRestore(repo)}>
                     Restore repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Archive) && (
-                  <DropdownItem icon={Archive} danger disabled={isBusy} onSelect={() => onRequestArchive(repo)}>
+                  <DropdownItem icon={Archive} hint={ARCHIVE_HINT} danger disabled={isBusy} onSelect={() => onRequestArchive(repo)}>
                     Archive repository…
                   </DropdownItem>
                 )}
@@ -427,7 +440,7 @@ export function RepositoriesPanel({
     setMutation.mutate(
       { params: splitRepository(repo.repository), body: { enabled } },
       {
-        onSuccess: () => showToast(`${enabled ? "Enabled" : "Disabled"} ${repo.repository}`),
+        onSuccess: () => showToast(enabled ? `Enabled ${repo.repository}. What waited goes on` : `Disabled ${repo.repository}. Sync and imports are paused`),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
       },
@@ -439,7 +452,7 @@ export function RepositoriesPanel({
     setMutation.mutate(
       { params: splitRepository(repo.repository), body: { continuousSync } },
       {
-        onSuccess: () => showToast(continuousSync ? `${repo.repository} is synced from now on` : `${repo.repository} is no longer synced`),
+        onSuccess: () => showToast(continuousSync ? `${repo.repository} is synced from now on` : `${repo.repository} is no longer synced. Imports go on`),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
       },
@@ -451,7 +464,7 @@ export function RepositoriesPanel({
     restoreMutation.mutate(
       { params: splitRepository(repo.repository), body: {} },
       {
-        onSuccess: () => showToast(`Restored ${repo.repository} (disabled until enabled)`),
+        onSuccess: () => showToast(`Restored ${repo.repository}. It stays disabled until you enable it`),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
       },
@@ -464,7 +477,7 @@ export function RepositoriesPanel({
       { params: splitRepository(archiveRepo.repository), body: {} },
       {
         onSuccess: () => {
-          showToast(`Archived ${archiveRepo.repository}`)
+          showToast(`Archived ${archiveRepo.repository}. Sync and imports are paused`)
           setArchiveRepo(null)
         },
         onError: error => showToast(error.message),
@@ -713,6 +726,7 @@ export function RepositoriesPanel({
         onCheckAccess={handleCheckAccess}
         onImportPeriod={setPeriodRepo}
         onSetSync={handleSetSync}
+        onSetEnabled={handleSetEnabled}
         progress={progress?.repositories.find(({ repository }) => repository === drawerTarget?.repository)}
         onClose={() => {
           setDrawerTarget(null)
@@ -744,8 +758,8 @@ export function RepositoriesPanel({
         title={archiveRepo ? `Archive ${archiveRepo.repository}?` : "Archive repository?"}
         description={
           <>
-            Archiving hides <strong>{archiveRepo?.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and
-            findings remain readable, and you can restore the repository later.
+            Archiving hides <strong>{archiveRepo?.repository}</strong> from the active list and disables it: its sync stops and every waiting import is paused.
+            Its Beliefs, sources and findings stay. A restored repository stays disabled until you enable it.
           </>
         }
         confirmLabel={archiveMutation.isPending ? "Archiving..." : "Archive repository"}

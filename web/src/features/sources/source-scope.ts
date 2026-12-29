@@ -82,3 +82,10 @@ export function blockerOf({
 
 // How a repository gets what is merged from now on.
 export const followLabel = ({ continuousSync }: Pick<RepositoryView, "continuousSync">) => (continuousSync ? "Continuous sync on" : "Continuous sync off")
+
+// What each switch does to the collection of a repository. The Beliefs stay in every case.
+export const SYNC_HINT = "Collects what is merged from now on. Turned off, imports of the past still go on."
+export const DISABLE_HINT = "Pauses sync and every waiting import. Beliefs stay."
+export const ENABLE_HINT = "Goes on with the sync and with what waits."
+export const ARCHIVE_HINT = "Disables it and hides it from the list. Beliefs stay."
+export const RESTORE_HINT = "Shows it again. It stays disabled until you enable it."

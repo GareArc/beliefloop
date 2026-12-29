@@ -17,7 +17,7 @@ import {
   GitPullRequest,
   History,
   Loader2,
-  Radio,
+  Play,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -29,11 +29,12 @@ import { OperationalStateBadge } from "@/components/domain/badges"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody } from "@/components/ui/dialog"
+import { Switch } from "@/components/ui/switch"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { IngestionSummary } from "@/features/sources/ingestion-summary"
 import { AdmittedPanel, formatSyncInterval, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import { formatDurationMs, repositoryTotalPrs } from "@/features/sources/repositories-utils"
-import { followLabel } from "@/features/sources/source-scope"
+import { ENABLE_HINT, followLabel, SYNC_HINT } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -305,6 +306,7 @@ export function RepositoryDetailDrawer({
   onCheckAccess,
   onImportPeriod,
   onSetSync,
+  onSetEnabled,
   progress,
   isBusy,
   onClose,
@@ -315,6 +317,7 @@ export function RepositoryDetailDrawer({
   onCheckAccess: (repo: RepositoryView) => void
   onImportPeriod: (repo: RepositoryView) => void
   onSetSync: (repo: RepositoryView, continuousSync: boolean) => void
+  onSetEnabled: (repo: RepositoryView, enabled: boolean) => void
   progress?: RepositoryProgress
   isBusy: boolean
   onClose: () => void
@@ -438,7 +441,7 @@ export function RepositoryDetailDrawer({
               </div>
 
               {/* Quick actions */}
-              {(can(RepositoryAction.Sync) || can(RepositoryAction.CheckAccess) || can(RepositoryAction.Backfill) || can(RepositoryAction.EnableSync)) && (
+              {(can(RepositoryAction.Sync) || can(RepositoryAction.CheckAccess) || can(RepositoryAction.Backfill)) && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {can(RepositoryAction.Sync) && (
                     <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSync(repo)}>
@@ -458,12 +461,32 @@ export function RepositoryDetailDrawer({
                       <span>Import a period</span>
                     </Button>
                   )}
-                  {can(RepositoryAction.EnableSync) && (
-                    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSetSync(repo, true)}>
-                      <Radio aria-hidden="true" className="size-3.5" />
-                      <span>Turn on continuous sync</span>
-                    </Button>
-                  )}
+                </div>
+              )}
+              {can(RepositoryAction.Enable) && (
+                <div className="flex items-center justify-between gap-3 rounded-[8px] bg-inset px-3 py-2.5">
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-xs font-medium text-foreground">This repository is disabled</span>
+                    <span className="text-[11px] leading-snug text-muted-foreground">Sync and imports are paused. {ENABLE_HINT}</span>
+                  </span>
+                  <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSetEnabled(repo, true)}>
+                    <Play aria-hidden="true" className="size-3.5" />
+                    <span>Enable</span>
+                  </Button>
+                </div>
+              )}
+              {(can(RepositoryAction.EnableSync) || can(RepositoryAction.DisableSync)) && (
+                <div className="flex items-center justify-between gap-3 rounded-[8px] bg-inset px-3 py-2.5">
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-xs font-medium text-foreground">Continuous sync</span>
+                    <span className="text-[11px] leading-snug text-muted-foreground">{SYNC_HINT}</span>
+                  </span>
+                  <Switch
+                    label="Continuous sync"
+                    checked={repo.continuousSync}
+                    disabled={isBusy}
+                    onCheckedChange={continuousSync => onSetSync(repo, continuousSync)}
+                  />
                 </div>
               )}
             </div>

@@ -10,7 +10,7 @@ import {
 import { EXAMPLES, NAMED_EXAMPLES } from "@beliefloop/contracts/http/examples"
 import { QueryClientProvider } from "@tanstack/react-query"
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest"
 import { createAppRouter } from "@/router"
@@ -19,7 +19,7 @@ import { createTestQueryClient } from "../helpers/render"
 
 const example = <T,>(name: keyof typeof EXAMPLES) => EXAMPLES[name].response as unknown as T
 const repository = example<{ repositories: RepositoryView[] }>("listRepositories").repositories[0]!
-const material = example<Material>("readMaterial")
+const material = NAMED_EXAMPLES.readMaterial!.responses!.pullRequest!.value as unknown as Material
 const progress = example<IngestionProgress>("getIngestionProgress")
 const viewer = example<{ member: object }>("getSession")
 const sessionOf = (role: MemberRole) => ({
@@ -182,6 +182,27 @@ describe("Data sources (real app router)", () => {
     answer("readMaterial", waiting("disabled"))
     await preview()
     expect(screen.getByRole("button", { name: "Import as evidence" })).toBeEnabled()
+    await user.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" }).at(-1)!)
+
+    // A failed one is retried after that. Without the request the disabled repository holds it.
+    const failed = (allowedActions: string[]) => ({
+      ...known,
+      pullRequest: { ...known.pullRequest!, record: { ...found, status: { state: "failed", reason: "failed", until: null }, allowedActions } },
+    })
+    answer("readMaterial", failed([]))
+    await preview()
+    expect(screen.getByRole("button", { name: "Open its progress" })).toBeInTheDocument()
+    await user.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" }).at(-1)!)
+    cleanup()
+    mock.setHandler("listRepositories", ({ query }) =>
+      Response.json({ repositories: query.archived === "true" ? [] : [{ ...repository, repository: found.repository, enabled: false }] }),
+    )
+    const again = await open("/sources/github")
+    await again.user.click(await screen.findByRole("button", { name: "Import a pull request" }))
+    await again.user.type(screen.getByLabelText(/Pull request address/), "https://github.com/acme/toolkit/pull/57")
+    await again.user.click(screen.getByRole("button", { name: "Preview" }))
+    expect(await screen.findByText(/Repository stays disabled/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Import as evidence" })).toBeEnabled()
   })
 
   test("a repository of which only one pull request was imported can still be followed", async () => {
@@ -213,8 +234,77 @@ describe("Data sources (real app router)", () => {
     record("setRepository", () => Response.json({ ...repository, continuousSync: false }))
     const { user } = await open("/sources/github")
     await user.click(await screen.findByLabelText(`Actions for ${repository.repository}`))
-    await user.click(await screen.findByRole("menuitem", { name: "Turn off continuous sync" }))
+    const sync = await screen.findByRole("menuitemcheckbox", { name: /^Continuous sync/ })
+    expect(sync).toBeChecked()
+    expect(sync).toHaveTextContent("imports of the past still go on")
+    await user.click(sync)
     await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: false }]))
+    expect(await screen.findByText(/is no longer synced. Imports go on/)).toBeInTheDocument()
+  })
+
+  test("the opened repository shows its sync as a setting, and says when it is disabled", async () => {
+    record("setRepository", () => Response.json(repository))
+    const shown = (over: Partial<RepositoryView>) =>
+      mock.setHandler("listRepositories", ({ query }) => Response.json({ repositories: query.archived === "true" ? [] : [{ ...repository, ...over }] }))
+    shown({
+      enabled: false,
+      continuousSync: false,
+      status: { state: "disabled", reason: "disabled", until: null },
+      allowedActions: ["enable", "enable_sync", "archive"],
+    })
+    const { user } = await open(`/sources/github?repository=${repository.repository}`)
+    const drawer = await screen.findByRole("dialog", { name: repository.repository })
+    const sync = await within(drawer).findByRole("switch", { name: "Continuous sync" })
+    expect(sync).not.toBeChecked()
+    expect(within(drawer).getByText(/Sync and imports are paused/)).toBeInTheDocument()
+    await user.click(sync)
+    await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: true }]))
+    await waitFor(() => expect(within(drawer).getByRole("button", { name: "Enable" })).toBeEnabled())
+    await user.click(within(drawer).getByRole("button", { name: "Enable" }))
+    await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: true }, { enabled: true }]))
+  })
+
+  test("disabling, archiving and restoring say what happens to what waits and to the Beliefs", async () => {
+    const archived: RepositoryView = {
+      ...repository,
+      enabled: false,
+      archivedAt: "2026-12-02T00:00:00.000Z",
+      status: { state: "disabled", reason: "archived", until: null },
+      allowedActions: ["restore"],
+    }
+    let isArchived = false
+    mock.setHandler("listRepositories", ({ query }) =>
+      Response.json({
+        repositories: (query.archived === "true") === isArchived ? [isArchived ? archived : { ...repository, allowedActions: ["disable", "archive"] }] : [],
+      }),
+    )
+    record("setRepository", () => Response.json({ ...repository, enabled: false }))
+    record("archiveRepository", () => {
+      isArchived = true
+      return Response.json(archived)
+    })
+    record("restoreRepository", () => Response.json({ ...archived, archivedAt: null }))
+    const { user } = await open("/sources/github")
+    const menu = async () => user.click(await screen.findByLabelText(`Actions for ${repository.repository}`))
+
+    await menu()
+    expect(screen.getByRole("menuitem", { name: /^Archive repository/ })).toHaveTextContent("Beliefs stay")
+    const disable = screen.getByRole("menuitem", { name: /^Disable repository/ })
+    expect(disable).toHaveTextContent("Pauses sync and every waiting import. Beliefs stay.")
+    await user.click(disable)
+    expect(await screen.findByText(/Sync and imports are paused/)).toBeInTheDocument()
+
+    await menu()
+    await user.click(await screen.findByRole("menuitem", { name: /^Archive repository/ }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("every waiting import is paused")
+    expect(dialog).toHaveTextContent("stays disabled until you enable it")
+    await user.click(within(dialog).getByRole("button", { name: "Archive repository" }))
+
+    await user.click(await screen.findByRole("radio", { name: /^Archived/ }))
+    await user.click(await screen.findByRole("button", { name: "Restore" }))
+    expect(await screen.findByText(/It stays disabled until you enable it/)).toBeInTheDocument()
+    expect(sent.map(({ name }) => name)).toEqual(["setRepository", "archiveRepository", "restoreRepository"])
   })
 
   test("a link opens the repository, and closing it cleans the address", async () => {
