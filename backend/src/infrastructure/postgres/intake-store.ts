@@ -253,6 +253,17 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       await changeRepository(repository, status === AccessStatus.Authorized ? { ...answer, pausedUntil: null, failure: null } : answer)
     },
 
+    async recordRead(repository, now) {
+      const isUnread = not(or(repositories.continuousSync, hasUnfinishedBackfill)!)
+      // Another worker may have been refused a moment ago. That pause stays.
+      const isOver = or(isNull(repositories.pausedUntil), lte(repositories.pausedUntil, now.toISOString()))
+      await changeRepository(
+        repository,
+        { accessStatus: AccessStatus.Authorized, accessCheckedAt: now.toISOString(), pausedUntil: null, failure: null },
+        and(isUnread, isOver, or(ne(repositories.accessStatus, AccessStatus.Authorized), isNotNull(repositories.failure))),
+      )
+    },
+
     async forgetRefusals(now) {
       const isRefused = inArray(repositories.accessStatus, [AccessStatus.Denied, AccessStatus.NotFound])
       const isAffected = or(isRefused, isNotNull(repositories.pausedUntil), isNotNull(repositories.claim))
@@ -347,6 +358,9 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
 
     claimCollection: ({ now, leaseEnd }) =>
       transaction(async queries => {
+        // A process that died after the last page of an import left its claim, and nothing is left to read that would end it.
+        const isLeft = and(isNotNull(repositories.claim), lte(repositories.nextSyncAt, now.toISOString()), not(or(repositories.continuousSync, hasUnfinishedBackfill)!))
+        await queries.update(repositories).set({ claim: null }).where(isLeft)
         const [due] = await queries
           .select({ repository: repositories.repository })
           .from(repositories)

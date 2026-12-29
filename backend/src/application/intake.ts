@@ -169,7 +169,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey,
       syncEverySeconds: syncEverySeconds(),
       pausedUntil: pauseOf(repository, moment.now),
       nextSyncAt: nextSyncOf(repository, moment.now),
-      failure: failureOf(repository),
+      failure: failureOf(repository, moment.now),
       backfill: backfillOf(repository),
     }
   }

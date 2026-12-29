@@ -199,7 +199,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
         ...partOf(status.github),
         ...NOTHING,
         lastSuccessAt: last(enabled.map(({ lastSyncedAt }) => lastSyncedAt)),
-        lastFailure: lastOf(enabled.map(failureOf).map(failure => failure && { at: null, code: failure.code })),
+        lastFailure: lastOf(enabled.map(repository => failureOf(repository, at.toISOString())).map(failure => failure && { at: null, code: failure.code })),
         nextRunAt: isServing ? nextCollection(enabled, at) : null,
       },
       working(RuntimeComponentKind.Documents, RuntimeTaskKind.Document, status.documents, intake.documents.lastSucceededAt, documents),

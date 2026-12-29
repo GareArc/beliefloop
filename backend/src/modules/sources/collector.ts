@@ -78,20 +78,42 @@ export function createCollector({ store, github, clock, log, policy, stop }: Col
       await record(pullRequests, { from: collectFrom, until: null }, done ? { syncedTo: newest } : {})
     }
 
+    const finished = (over: Backfill): Backfill => ({ ...over, nextPage: null, finishedAt: clock.now().toISOString() })
+    // The listing shows the last updated first. One that was updated while a backfill read it moved from a page that was not
+    // read yet to one that was, so what changed since the backfill began is read once more.
+    async function readMoved(read: Backfill, within: Within): Promise<Backfill> {
+      const began = new Date(Date.parse(read.startedAt) - overlapMs).toISOString()
+      for (let page = 1; ; page += 1) {
+        stop.throwIfAborted()
+        const { pullRequests, hasNext } = await github.listPullRequests(repository, page, stop)
+        const oldest = pullRequests.at(-1)?.updatedAt
+        const done = !hasNext || (oldest !== undefined && oldest < began)
+        const over = done ? finished(read) : read
+        await record(pullRequests, within, { backfill: over })
+        if (done) return over
+      }
+    }
+
     // A backfill goes on at its next page, also after a restart or a rate limit.
     let backfill = claimed.backfill
     while (backfill?.nextPage) {
       stop.throwIfAborted()
-      const { pullRequests, hasNext } = await github.listPullRequests(repository, backfill.nextPage, stop)
+      const page = backfill.nextPage
+      const { pullRequests, hasNext } = await github.listPullRequests(repository, page, stop)
       const oldest = pullRequests.at(-1)?.updatedAt ?? null
       const done: boolean = !hasNext || (backfill.since !== null && oldest !== null && oldest < backfill.since)
-      backfill = {
-        ...backfill,
-        nextPage: done ? null : backfill.nextPage + 1,
-        reachedBackTo: oldest ?? backfill.reachedBackTo,
-        finishedAt: done ? clock.now().toISOString() : null,
+      const within = { from: backfill.since ?? BEGINNING, until: backfill.until ?? null }
+      // One page shows everything of one moment. And the next sync finds what moved in a period that reaches the present.
+      const isWhole = page === 1 || (continuousSync && within.until === null)
+      backfill = { ...backfill, reachedBackTo: oldest ?? backfill.reachedBackTo }
+      if (done && !isWhole) {
+        // It stays at its last page until this is over too, so whoever goes on after a crash does this again.
+        await record(pullRequests, within, { backfill })
+        backfill = await readMoved(backfill, within)
+        continue
       }
-      await record(pullRequests, { from: backfill.since ?? BEGINNING, until: backfill.until ?? null }, { backfill })
+      backfill = done ? finished(backfill) : { ...backfill, nextPage: page + 1 }
+      await record(pullRequests, within, { backfill })
     }
     if (found > 0) log("pull_requests_found", { repository, found })
   }

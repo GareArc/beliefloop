@@ -70,6 +70,8 @@ export function audited<T extends object>(audit: Audit, handlers: T, rules: Rule
 }
 
 const endedAs = (isSo: boolean | undefined) => ({ outcome: isSo ? "unchanged" : "applied" }) as const
+// A repository that is there can still get a period, or the sync that was asked for.
+const addedAs = (before: { continuousSync: boolean } | null, continuousSync: boolean, hasPeriod: boolean) => endedAs(before !== null && !hasPeriod && (before.continuousSync || !continuousSync))
 
 const repositoryTarget = (name: string) => ({ kind: AuditTarget.Repository, id: name.toLowerCase() })
 const documentTarget = (name: string) => ({ kind: AuditTarget.Document, id: name })
@@ -93,8 +95,7 @@ export function intakeRules(sources: Pick<Sources, "repository" | "documents">) 
     addRepository: {
       of: ({ body: { repository, continuousSync, history } }) => ({ action: AuditAction.RepositoryAdded, target: repositoryTarget(repository), details: { continuousSync, since: history?.since ?? null, until: history?.until ?? null } }),
       before: ({ body: { repository } }) => sources.repository(repository),
-      // One that is there can still get a period or the sync that was asked for.
-      conclude: (_, before: Repository, { body: { continuousSync, history } }) => endedAs(before !== null && history === undefined && (before.continuousSync || !continuousSync)),
+      conclude: (_, before: Repository, { body: { continuousSync, history } }) => addedAs(before, continuousSync, history !== undefined),
     },
     setRepository: {
       of(input) {
@@ -191,7 +192,11 @@ export function operatorSources(audit: Audit, sources: Sources): Sources {
       : { action: AuditAction.DocumentRetried, target: documentTarget(key.document), details: { version: key.version } }
   return {
     ...sources,
-    addRepository: (name, scope) => on(repositoryAs(AuditAction.RepositoryAdded, name), () => sources.addRepository(name, scope), () => sources.repository(name), (_, before) => endedAs(before !== null)),
+    addRepository(name, scope = {}) {
+      const { continuousSync = true, history } = scope
+      const details = { continuousSync, since: history?.since?.toISOString() ?? null, until: history?.until?.toISOString() ?? null }
+      return on({ ...repositoryAs(AuditAction.RepositoryAdded, name), details }, () => sources.addRepository(name, scope), () => sources.repository(name), (_, before) => addedAs(before, continuousSync, history !== undefined))
+    },
     setEnabled: (name, enabled) =>
       on(repositoryAs(enabled ? AuditAction.RepositoryEnabled : AuditAction.RepositoryDisabled, name), () => sources.setEnabled(name, enabled), () => sources.repository(name), (_, before) => endedAs(before?.enabled === enabled)),
     setContinuousSync: (name, continuous) =>

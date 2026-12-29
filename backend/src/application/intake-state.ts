@@ -58,7 +58,7 @@ export function createMoment({ sources, hasModelKey = true, paidCalls = async ()
 // Where a pull request comes from. One that a person asked for alone is processed also while its repository is disabled.
 export type Origin = { repository: Repository; isRequested: boolean }
 export const originOf = ({ requestedAt }: Pick<CollectedPullRequest, "requestedAt">, repository: Repository): Origin => ({ repository, isRequested: requestedAt !== null })
-export const isHeldBack = ({ repository, isRequested }: Origin) => !repository.enabled && !isRequested
+export const isHeldBack = ({ repository, isRequested }: Origin) => repository.archivedAt !== null || (!repository.enabled && !isRequested)
 
 const HELD_BY_PAUSE = { [PaidCallState.Paused]: "paid_calls_paused", [PaidCallState.AwaitingStart]: "awaiting_start" } as const
 // What keeps the model from reading anything, or null. A pause comes first, because it also stops a model that is ready.
@@ -82,8 +82,11 @@ const refusalOf = ({ access: { status } }: Repository) =>
 
 export const isRefused = (repository: Repository) => refusalOf(repository) !== null
 
+// How the last reading of the listing ended says nothing once nobody reads the listing any more, except while it rests.
+const lastFailureOf = (repository: Repository, now: Timestamp) => (isRead(repository) || pauseOf(repository, now) !== null ? repository.failure : null)
+
 // An access check that is refused leaves no failure of its own behind.
-export const failureOf = (repository: Repository): OperationFailure | null => repository.failure ?? refusalOf(repository)
+export const failureOf = (repository: Repository, now: Timestamp): OperationFailure | null => lastFailureOf(repository, now) ?? refusalOf(repository)
 
 // The listing is read page by page, and what it finds is processed one after another.
 export function backfillOf({ backfill, isCollecting }: Repository): RepositoryView["backfill"] {
@@ -95,7 +98,7 @@ export function backfillOf({ backfill, isCollecting }: Repository): RepositoryVi
 
 export function repositoryStatus(repository: Repository, moment: Moment): RepositoryStatus {
   const { now } = moment
-  const { archivedAt, enabled, isCollecting, failure, pullRequests, runningPullRequests } = repository
+  const { archivedAt, enabled, isCollecting, pullRequests, runningPullRequests } = repository
   const next = nextSyncOf(repository, now)
   const pause = pauseOf(repository, now)
   const isDue = next !== null && next <= now
@@ -105,7 +108,7 @@ export function repositoryStatus(repository: Repository, moment: Moment): Reposi
   if (isCollecting) return is("syncing")
   if (refusalOf(repository)) return is("access_refused", isDue ? null : next)
   if (pause) return is("rate_limited", pause)
-  if (failure && !isDue) return is("sync_failed", next)
+  if (lastFailureOf(repository, now) && !isDue) return is("sync_failed", next)
   if (runningPullRequests > 0) return is("processing")
   if (pullRequests.pending > 0) return is(holdOf(moment) ?? "processing_queued")
   if (isDue) return is("sync_due")
@@ -147,7 +150,7 @@ const REFUSALS: Readonly<Record<RepositoryAction, (repository: Repository, momen
   check_access: closed,
   sync(repository, { now }) {
     const pause = pauseOf(repository, now)
-    return off(repository) ?? (repository.continuousSync ? null : SYNC_IS_OFF) ?? (pause ? `Nothing of this repository is read before ${pause}. ${failureOf(repository)?.message ?? ""}`.trim() : null)
+    return off(repository) ?? (repository.continuousSync ? null : SYNC_IS_OFF) ?? (pause ? `Nothing of this repository is read before ${pause}. ${failureOf(repository, now)?.message ?? ""}`.trim() : null)
   },
   backfill: off,
   archive: closed,

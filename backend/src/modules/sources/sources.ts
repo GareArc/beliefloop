@@ -444,16 +444,19 @@ export function createSources(ports: SourcesPorts): Sources {
       const asked = { repository: toRepository(text), number }
       if (!isNumber(number)) throw invalid("A pull request is named by its number")
       const outdated = (known: string) => headRevision !== undefined && known !== headRevision
-      const isKnown = async (key: PullRequestKey) => (await pullRequestOf(key)) !== null
       const imported = async (key: PullRequestKey, isDone: boolean, isNew: boolean) => {
         const repository = await repositoryOf(key.repository)
         if (!isDone) throw new StateConflict(`The repository ${key.repository} is archived. Restore it first.`)
         return { repository, pullRequest: (await pullRequestOf(key))!, isNew }
       }
-      if (await isKnown(asked)) return imported(asked, await store.requestPullRequest(asked.repository, number, clock.now()), false)
+      const changedSince = new StateConflict("This pull request has changed since it was read. Read it again")
+      const known = await pullRequestOf(asked)
+      if (known && outdated(known.headRevision)) throw changedSince
+      if (known) return imported(asked, await store.requestPullRequest(asked.repository, number, clock.now()), false)
       const remote = await fromGitHub(number, () => askNow(signal => github.describePullRequest(asked.repository, number, signal)))
-      const refusal = importRefusal(remote) ?? (outdated(remote.headRevision) ? "This pull request has changed since it was read. Read it again" : null)
+      const refusal = importRefusal(remote)
       if (refusal) throw new StateConflict(refusal)
+      if (outdated(remote.headRevision)) throw changedSince
       // A repository that was renamed is known by its present name.
       const key = { repository: toRepository(remote.repository), number }
       const { title, mergedAt } = remote

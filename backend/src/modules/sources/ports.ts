@@ -341,6 +341,8 @@ export interface IntakeStore {
   requestPullRequest(repository: string, number: number, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
+  // GitHub showed a pull request. That ends a refusal of a repository whose listing nobody reads, because no collection does.
+  recordRead(repository: string, now: Date): Promise<void>
   // Another token applies. Forgets every refusal and pause, because they may say nothing about it, ends the collections
   // that began with the earlier one, and makes the enabled repositories due.
   forgetRefusals(now: Date): Promise<void>
