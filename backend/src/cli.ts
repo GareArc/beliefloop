@@ -62,7 +62,7 @@ async function startWork(app: Application, { backgroundWork }: ServerConfig, log
     const { isSetupRequired, problems } = state
     if (isSetupRequired || problems.length > 0) {
       const found = JSON.stringify(state)
-      if (told !== found && isSetupRequired) log("setup_required", { action: "Run `setup-code` at the command line of this server, and open the address that it prints. Until then nobody can sign in, and nothing is collected, read or investigated" })
+      if (told !== found && isSetupRequired) log("setup_required", { action: "Run `docker compose exec app beliefloop setup`, or `bun setup` in backend/ for a server from source, and open the address that it prints. Until then nobody can sign in, and nothing is collected, read or investigated" })
       else if (told !== found) log("sign_in_not_configured", { problems, action: "Correct this. A setting of the environment needs a restart. Until then every business operation is refused, and nothing is collected, read or investigated" })
       told = found
       return false
@@ -108,7 +108,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 
   // A code for the first setup, or with --recover for replacing a sign-in that lets nobody in any more. It goes to whoever
   // runs this and not to the log. The server can run meanwhile.
-  "setup-code": argv => {
+  setup: argv => {
     const { values } = parseArgs({ args: argv, options: { recover: { type: "boolean", default: false } } })
     return async ({ app }) => {
       const { code, expiresAt, address } = await app.identity.issueSetupCode({ isRecovery: values.recover }).catch(error => {

@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 # With compose.test.yaml, so that it never touches the data of a deployment.
 export COMPOSE_FILE="${COMPOSE_FILE:-compose.yaml}:compose.test.yaml"
-export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" TEST_DB_PORT="${SMOKE_DB_PORT:-54329}"
+export COMPOSE_PROJECT_NAME=beliefloop-smoke PORT="${SMOKE_PORT:-3999}" BIND_ADDRESS=127.0.0.1 TEST_DB_PORT="${SMOKE_DB_PORT:-54329}"
 # All that a new installation needs, with invented values. Nobody signs in here.
 export PUBLIC_BASE_URL="http://localhost:${PORT}" SESSION_SECRET=smoke-session-secret-of-32-characters SETTINGS_ENCRYPTION_KEY=smoke-settings-key-of-32-characters
 export GOOGLE_CLIENT_ID='' GOOGLE_CLIENT_SECRET='' GOOGLE_ALLOWED_DOMAIN='' BOOTSTRAP_ADMIN_EMAIL=''
@@ -27,7 +27,7 @@ done
 [ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${PORT}/api/openapi.json")" = 200 ]
 
 # The code for the first setup comes from the command line while the server runs, works once and stands in no log.
-code=$(docker compose exec -T app bun dist/main.js setup-code | sed -n 's/^Setup code: //p')
+code=$(docker compose exec -T app beliefloop setup | sed -n 's/^Setup code: //p')
 [ -n "$code" ]
 redeem() {
   curl --silent --output /dev/null --write-out '%{http_code}' --header 'Content-Type: application/json' --data "{\"code\":\"${code}\"}" "http://127.0.0.1:${PORT}/api/auth/setup/code"

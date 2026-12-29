@@ -2,7 +2,7 @@
 // scratch database of its own. It admits hand-written Beliefs of the publishing-defaults captures through Lifecycle,
 // syncs M3, runs the cases of evals/retrieval/fixture.ts and prints what search returned: ranks, exact references,
 // channels, cited fragments, limitations and misses. It also switches from a simulated encoder of the same dimension to
-// the configured one and reports the cutover. Needs `docker compose up -d --wait db`. `--keep` keeps the database.
+// the configured one and reports the cutover. Needs `bun run db:start`. `--keep` keeps the database.
 import { SQL } from "bun"
 import {
   ActorKind,
@@ -21,9 +21,8 @@ import { compose } from "../src/composition"
 import { createProjectionStore } from "../src/infrastructure/postgres/projection-store"
 import { createMemory } from "../src/modules/memory"
 import { SimulatedEmbedding } from "../tests/doubles/model"
+import { ADMIN_URL } from "../tests/integration/support"
 
-const ADMIN_URL =
-  process.env.TEST_DATABASE_URL ?? `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}/beliefloop`
 const keep = process.argv.includes("--keep")
 const OUTSIDE = { outsideRun: true } as const
 const TOP = 5

@@ -301,7 +301,7 @@ describe("the recovery", () => {
     await setUp(app)
     // Only the database can lead here.
     await app.database.db.update(memberRows).set({ disabledAt: new Date().toISOString() })
-    expect(await authOf(app)).toMatchObject({ ready: false, state: "misconfigured", problems: [expect.stringContaining("setup-code --recover")] })
+    expect(await authOf(app)).toMatchObject({ ready: false, state: "misconfigured", problems: [expect.stringContaining("beliefloop setup --recover")] })
     app = await installation.restart(app, { key: "another-settings-key-of-32-characters" })
     expect((await authOf(app)).problems).toHaveLength(2)
 

@@ -21,7 +21,7 @@ Real model `deepseek-flash` with the default profile and limits (60,000 tokens, 
 - **Corrected once.** The first version of this report attributed failures wrongly: it took any shown record for a step of the chain, and it called every miss with shown evidence a wrong judgment. The runs are the same, the attribution is new.
 
 ```sh
-docker compose up -d --wait db && export DEEPSEEK_API_KEY=…
+bun run db:start && export DEEPSEEK_API_KEY=…
 bun run eval:investigator run --out .inv/base --runs 3                                   # about 0.65 USD off-peak
 bun run eval:investigator run --out .inv/paths --version 3 --runs 3 --only path-two-hop,path-two-hop-consistent,path-two-hop-large,path-three-hop,path-temporal,path-exception,path-exception-outside,path-cross-region   # about 0.12 USD
 bun run audit:investigation --in .inv/base --out .inv/default-limits --version 3           # --reviews readings.json adds what a reader made of the misses

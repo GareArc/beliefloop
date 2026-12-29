@@ -137,7 +137,7 @@ The present contract is not compatible with a client that was generated before B
 
 ## First setup of an installation
 
-A page without a session, at `/setup`, where `setup-code` sends the operator. All steps belong to one browser, because a cookie holds the claim.
+A page without a session, at `/setup`, where `beliefloop setup` sends the operator. All steps belong to one browser, because a cookie holds the claim.
 
 1. `getSetupStatus`. Show `callbackUrl`: it has to be registered at Google.
 2. `redeemSetupCode` with the code of the operator.
@@ -145,7 +145,7 @@ A page without a session, at `/setup`, where `setup-code` sends the operator. Al
 4. `testSetupSignIn` says whether Google accepts the client. It cannot check the callback.
 5. Navigate to `/api/auth/setup/google?returnTo=…`. The person comes back as an Admin with a session, or with `signInError`, and then nothing changed.
 
-The same page serves `setup-code --recover`. `getSetupStatus` then says `codeRedeemed`, while `initialized` is true.
+The same page serves `beliefloop setup --recover`. `getSetupStatus` then says `codeRedeemed`, while `initialized` is true.
 
 ## Settings
 

@@ -1,11 +1,10 @@
 import { SQL } from "bun"
-import { administer } from "../tests/integration/support"
+import { ADMIN_URL, administer } from "../tests/integration/support"
 
 // Databases that belong to one script and to nothing else. Every name starts with one of these, so no command here can
 // create or drop a default database, a test database or one of another run.
 export const OWN_PREFIXES = ["beliefloop_demo", "beliefloop_corpus"] as const
-// The database of compose.yaml, and not the one of the tests.
-const SERVER = `postgres://beliefloop:beliefloop@127.0.0.1:${process.env.DB_PORT ?? 54320}`
+const SERVER = new URL(ADMIN_URL).href.replace(/\/[^/]*$/, "")
 
 function checkOwn(name: string): string {
   const isOwn = OWN_PREFIXES.some(prefix => name === prefix || name.startsWith(`${prefix}_`))

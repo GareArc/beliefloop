@@ -589,7 +589,7 @@ export type Readiness = {
  */
 export type ReadinessAction = {
     /**
-     * As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server
+     * As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `beliefloop setup --recover` on the server
      */
     code: 'set_model_key' | 'correct_model_configuration' | 'store_model_key' | 'change_model_settings' | 'turn_on_background_work' | 'restore_memory_database' | 'set_github_token' | 'add_document' | 'mark_guidance' | 'add_repository' | 'enable_repository' | 'check_repository' | 'collect_earlier_pull_requests' | 'retry_documents' | 'retry_pull_requests' | 'retry_conclusions' | 'resume_paid_calls' | 'switch_on_investigation' | 'wait' | 'complete_setup' | 'acknowledge_welcome' | 'recover_sign_in';
     by: 'operator' | 'admin' | 'member' | 'nobody';

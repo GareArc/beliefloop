@@ -41,7 +41,7 @@ The [counterfactual group](../publishing-defaults/README.md#counterfactual-group
 ## Run it
 
 ```sh
-docker compose up -d --wait db
+bun run db:start
 bun run eval:investigator selftest                        # no key, about 4 minutes
 export DEEPSEEK_API_KEY=…
 bun run eval:investigator run --out .inv --runs 3          # default limits, all capabilities, all seeds of a capture as one unit

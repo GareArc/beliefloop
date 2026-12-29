@@ -27,15 +27,17 @@ test("a new installation waits healthily, takes a code of the command once, and 
   expect((await fetch(`${url}/api/session`)).status).toBe(401)
   await server.waitFor("setup_required")
 
-  const earlier = codeIn((await start(["setup-code"]).exit()).output)!
-  const { code: exitCode, output } = await start(["setup-code"]).exit()
+  const earlier = codeIn((await start(["setup"]).exit()).output)!
+  const { code: exitCode, output } = await start(["setup"]).exit()
   const code = codeIn(output)!
   expect([exitCode, output]).toEqual([0, expect.stringContaining(`Enter it at ${ORIGIN}/setup`)])
+  // A model is set up in the product, so nobody has to give a key of one here.
+  expect(output).not.toContain("DEEPSEEK_API_KEY")
   // Nothing of it stands in a log line, which a collector would keep.
   expect(output.split("\n").filter(line => line.startsWith("{") && line.includes(code))).toEqual([])
   const redeem = async (given: string) => (await fetch(`${url}/api/auth/setup/code`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: given }) })).status
   expect([await redeem(earlier), await redeem(code), await redeem(code)]).toEqual([403, 200, 403])
-  expect((await start(["setup-code", "--recover"]).exit()).output).toContain("is not set up yet")
+  expect((await start(["setup", "--recover"]).exit()).output).toContain("is not set up yet")
 
   // The rest needs the simulated Google, which the real entry point has no option for. So another process of the same
   // installation finishes the setup, and the server goes on without a restart.
@@ -55,23 +57,23 @@ test("a new installation waits healthily, takes a code of the command once, and 
     await google.stop()
   }
 
-  const refused = await start(["setup-code"]).exit()
+  const refused = await start(["setup"]).exit()
   expect([refused.code, refused.output]).toEqual([1, expect.stringContaining("is set up already")])
-  expect(codeIn((await start(["setup-code", "--recover"]).exit()).output)).toBeDefined()
+  expect(codeIn((await start(["setup", "--recover"]).exit()).output)).toBeDefined()
   const stopped = await server.exit("SIGTERM")
   expect(stopped.code).toBe(0)
   for (const secret of [code, earlier, KEY, CLIENT.clientSecret, DEPLOYMENT.SESSION_SECRET]) expect(stopped.output).not.toContain(secret)
 })
 
 test("without what it needs the command says what is missing and shows no value", async () => {
-  const noKey = await start(["setup-code"], { SETTINGS_ENCRYPTION_KEY: undefined }).exit()
+  const noKey = await start(["setup"], { SETTINGS_ENCRYPTION_KEY: undefined }).exit()
   expect([noKey.code, codeIn(noKey.output)]).toEqual([1, undefined])
   expect(noKey.output).toContain("SETTINGS_ENCRYPTION_KEY is required")
-  const wrong = await start(["setup-code"], { PUBLIC_BASE_URL: "http://wrong.example", SETTINGS_ENCRYPTION_KEY: "short-settings-key" }).exit()
+  const wrong = await start(["setup"], { PUBLIC_BASE_URL: "http://wrong.example", SETTINGS_ENCRYPTION_KEY: "short-settings-key" }).exit()
   expect(wrong.code).toBe(1)
   expect(wrong.output).toContain("SETTINGS_ENCRYPTION_KEY must have at least 32 characters")
   expect(wrong.output).not.toContain("short-settings-key")
-  const noAddress = await start(["setup-code"], { PUBLIC_BASE_URL: "http://wrong.example" }).exit()
+  const noAddress = await start(["setup"], { PUBLIC_BASE_URL: "http://wrong.example" }).exit()
   expect(noAddress.output).toContain("PUBLIC_BASE_URL must be an origin")
   expect(noAddress.output).not.toContain("wrong.example")
 })

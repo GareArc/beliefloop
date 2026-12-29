@@ -114,7 +114,7 @@ export type ReadinessBlocker = (typeof ReadinessBlocker)[number]
 
 export const ReadinessAction = z
   .strictObject({
-    code: z.enum({ ...NextActionCode, CompleteSetup: "complete_setup", AcknowledgeWelcome: "acknowledge_welcome", RecoverSignIn: "recover_sign_in" }).describe("As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `setup-code --recover` at the command line of the server"),
+    code: z.enum({ ...NextActionCode, CompleteSetup: "complete_setup", AcknowledgeWelcome: "acknowledge_welcome", RecoverSignIn: "recover_sign_in" }).describe("As in `GET /api/status`, and: `complete_setup`; `acknowledge_welcome`; `recover_sign_in`: run `beliefloop setup --recover` on the server"),
     by: z.enum(ActionBy),
     operation: z.enum([...HELPFUL_OPERATIONS, "completeSetup", "acknowledgeOnboarding"]).nullable().describe("The operation of this API that does it. Null if none does"),
     canAct: z.boolean().describe("Whether the role of the caller is enough. If not, tell who can: `by`"),

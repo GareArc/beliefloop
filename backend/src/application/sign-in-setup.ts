@@ -63,7 +63,7 @@ export function createSetup({ provider, settings, changes, audit, clock, log, st
     async issueCode({ isRecovery }) {
       if (!changes) throw keyRequired()
       if ((await isInitialized()) !== isRecovery) {
-        const message = isRecovery ? "This installation is not set up yet. Run `setup-code` without --recover" : "This installation is set up already. If nobody can sign in any more, run `setup-code --recover`"
+        const message = isRecovery ? "This installation is not set up yet. Run `beliefloop setup` without --recover" : "This installation is set up already. If nobody can sign in any more, run `beliefloop setup --recover`"
         throw new OperationError(OperationErrorCode.InvalidInput, message)
       }
       const issued = await changes.issueCode(isRecovery ? SetupPurpose.Recovery : SetupPurpose.Bootstrap)

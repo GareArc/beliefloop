@@ -42,5 +42,7 @@ COPY backend/db/core/migrations ./db/core/migrations
 COPY backend/db/memory/migrations ./db/memory/migrations
 COPY --from=server /build/backend/dist ./dist
 COPY --from=web /build/web/dist ./dist/web
+# So that an operator types `docker compose exec app beliefloop setup`, whatever the folder and the entry point are called.
+RUN printf '#!/bin/sh\nexec bun /app/dist/main.js "$@"\n' > /usr/local/bin/beliefloop && chmod +x /usr/local/bin/beliefloop
 USER bun
 CMD ["bun", "dist/main.js"]

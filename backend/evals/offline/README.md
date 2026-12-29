@@ -17,7 +17,7 @@ bun run eval:offline compare /tmp/baseline.json /tmp/current.json --out /tmp/dif
 | You work on | Use |
 |---|---|
 | Investigator, Skeptic or Dream | `--suite investigator`, `skeptic` or `dream`, or several with commas. Without it, all three run in about two seconds |
-| Memory | `--retrieval memory` for both runs. It searches with the real Memory and a simulated encoder, and needs the local database: `docker compose up -d --wait db`. Without it, a search only matches words in memory |
+| Memory | `--retrieval memory` for both runs. It searches with the real Memory and a simulated encoder, and needs the local database: `bun run db:start`. Without it, a search only matches words in memory |
 | One case | `--only <case>,<case>` |
 
 `run` prints a short report and ends with 1 if there is a deterministic failure. `compare` ends with 1 only if there is one that the baseline does not have. Both end with 2 if they refuse to start.

@@ -1,16 +1,22 @@
-# For tests only. `docker compose up` never reads this file. The test scripts lay it over compose.yaml, in a project of
-# their own, so that no test reaches the data of a deployment: the database gets a volume that can be thrown away, in
-# place of the folder volumes/, and a port of its own.
+# For tests and development. `docker compose up` never reads this file. `bun run db:start` in backend/ and the test scripts
+# lay it over compose.yaml, in a project of their own, so that nothing reaches the data of a deployment: the database gets
+# a volume that can be thrown away, in place of the folder volumes/, and a port on 127.0.0.1, which a deployment does not have.
 name: beliefloop-test
 
 services:
   db:
     # The test files run in parallel, and each has servers and databases of its own.
     command: ["postgres", "-c", "max_connections=500"]
-    ports: !override ["127.0.0.1:${TEST_DB_PORT:-54321}:5432"]
+    ports: ["127.0.0.1:${TEST_DB_PORT:-54321}:5432"]
     # Takes the place of the folder, because it has the same path in the container.
     volumes:
       - test-data:/var/lib/postgresql
+
+  app:
+    # Never what .env says, because that can be the database of a deployment.
+    environment:
+      DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
+      MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
 
 volumes:
   test-data:

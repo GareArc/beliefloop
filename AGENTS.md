@@ -55,7 +55,7 @@ Agree on scope and checkable acceptance before implementation. Use [.agents/skil
 
 [Development](docs/development.md) has the versions, commands and database workflow of each project. **There is no root package:** run `bun …` in `backend/` and `pnpm …` in `web/`, and never import one from the other. A task in one project needs no tool of the other.
 
-- [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `docker compose up -d --wait db` before `bun run start` in `backend/`.
+- [Deployment](docs/deployment.md) · Configure .env and Google sign-in, then `docker compose up --build --wait`. For source runs start `bun run db:start` before `bun run start` in `backend/`.
 - [Model platform](docs/model-platform.md) · Which model a role gets, and how to add a provider. Vendor code stays in `backend/src/infrastructure/models/providers/`.
 - [Paid work](docs/paid-work.md) · With credentials, startup, ingestion, maintenance, demos and live evals may spend money. Background limits do not stop all paid calls. Prefer [demo replay](backend/evals/demo/README.md) for development.
 - [Frontend](docs/frontend-handoff.md) · Run `bun run dev:fixtures` in `backend/` and `pnpm dev` in `web/`. Check with `pnpm check`. Generate [OpenAPI and the SDK](openapi/README.md) from [HTTP contracts](contracts/http/index.ts).

@@ -36,6 +36,7 @@ const environment: Record<string, string | undefined> = {
   COMPOSE_PROJECT_NAME: PROJECT,
   COMPOSE_FILE: [process.env.COMPOSE_FILE ?? join(ROOT, "compose.yaml"), join(ROOT, "compose.test.yaml"), join(ROOT, "tests/acceptance/compose.yaml")].join(":"),
   PORT: String(PORT),
+  BIND_ADDRESS: "127.0.0.1",
   TEST_DB_PORT: String(PORT + 2),
   ACCEPT_IMAGE: IMAGE,
   ACCEPT_TLS: tls,
@@ -164,7 +165,7 @@ async function fresh(): Promise<void> {
   await configuration()
 }
 
-const setupCode = async (...options: string[]) => (await compose("exec", "-T", "app", "bun", "dist/main.js", "setup-code", ...options)).match(/^Setup code: (\S+)$/m)![1]!
+const setupCode = async (...options: string[]) => (await compose("exec", "-T", "app", "beliefloop", "setup", ...options)).match(/^Setup code: (\S+)$/m)![1]!
 const replaceBy = (value: string) => ({ action: "replace" as const, value })
 const staged = (allowedDomain: string, adminEmail: string) => ({ clientId: ACCEPTANCE.clientId, clientSecret: replaceBy(ACCEPTANCE.clientSecret), allowedDomain, adminEmail })
 

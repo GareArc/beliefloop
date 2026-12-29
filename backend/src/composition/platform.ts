@@ -71,7 +71,6 @@ export async function createPlatform(config: Config, options: CompositionOptions
   const { problems } = await modelSettings.readiness()
   const missingSecrets = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" && problem.variable !== null ? [problem.variable] : [])))]
   const models = createModelsFrom(modelSettings, { concurrentCalls: modelCatalog.config.concurrentCalls, missingSecrets }, paidCalls, modelProviders)
-  if (missingSecrets.length > 0) log("missing_secrets", { variables: missingSecrets })
   // Each role has a model and a key of its own, so each kind of work goes by those of the role that it calls.
   const paidWorkOf = (role: ModelRole): PaidWork => ({
     isPaused: async () => (await paidCalls.state()).isPaused,
