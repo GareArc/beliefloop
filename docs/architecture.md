@@ -480,7 +480,7 @@ A guidance upload targets the new document’s admitted IDs. A retirement target
 - *Recovery without a table.* A task ID follows from its cause, and Trace holds the attempts, the recorded change and the outcome. A recorded change is written after a restart without another model call. A task may use four model calls in all its attempts, and failed attempts wait longer each time. A guidance version is acknowledged once each of its Beliefs has an outcome.
 - *In Trace.* The call `dream.maintain` holds the target, the trigger and the outcome, also when nothing changed. `maintenance.recorded` precedes every write.
 
-Accepted limits: a guidance version whose check used up its model calls stays pending and is logged, without a retry by a person. Two processes can both pay for the same check, but only one change is written. Inferences beyond the first five are reached only by a later sample. See the [evaluation](../backend/evals/dream/README.md).
+Accepted limits: a guidance version whose check used up its model calls stays pending and is logged, without a retry by a person. Two processes can both pay for the same check, but only one change is written: the one that was recorded first. The other process submits it too, so it does not matter which of them dies. Inferences beyond the first five are reached only by a later sample. See the [evaluation](../backend/evals/dream/README.md).
 
 <a id="optional-skeptic-policy"></a>
 
