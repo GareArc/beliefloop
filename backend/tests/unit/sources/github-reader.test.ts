@@ -58,6 +58,11 @@ test("a pull request is read with its exact diff, and without a token no credent
   const diff = "diff --git a/ä b/ä\r\n+x\n"
   answer = ({ headers }) => (headers.get("accept")!.endsWith(".diff") ? new Response(diff) : Response.json(RAW))
   expect(await reader().readPullRequest("example/harbor", 41)).toEqual({
+    repository: "example/harbor",
+    number: 41,
+    title: "Raise the limit",
+    state: "merged",
+    isDraft: false,
     baseBranch: "main",
     headRevision: "a41f",
     mergedAt: "2026-03-02T09:00:00.000Z",
@@ -65,6 +70,15 @@ test("a pull request is read with its exact diff, and without a token no credent
     diff,
   })
   expect(requests.map(({ headers }) => headers.has("authorization"))).toEqual([false, false])
+})
+
+test("a pull request is described without its diff, in any state and under the present name of its repository", async () => {
+  const base = { ref: "release", repo: { full_name: "Example/New-Harbor" } }
+  answer = () => Response.json({ ...RAW, base, merged_at: null, state: "open", draft: true })
+  expect(await reader().describePullRequest("example/harbor", 41)).toEqual({ repository: "example/new-harbor", number: 41, title: "Raise the limit", state: "open", isDraft: true, baseBranch: "release", headRevision: "a41f", mergedAt: null, changedFiles: 1 })
+  answer = () => Response.json({ ...RAW, merged_at: null })
+  expect((await reader().describePullRequest("example/harbor", 41)).state).toBe("closed")
+  expect(requests).toHaveLength(2)
 })
 
 test.each([

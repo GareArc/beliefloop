@@ -23,6 +23,7 @@ function makeRepo(
     url: `https://github.com/${overrides.repository}`,
     branch: overrides.branch ?? "main",
     enabled: overrides.enabled ?? true,
+    continuousSync: overrides.continuousSync ?? true,
     archivedAt: overrides.archivedAt ?? null,
     collectFrom: "2026-01-01T00:00:00.000Z",
     access: { status: overrides.accessStatus ?? "authorized", checkedAt: "2026-01-10T00:00:00.000Z" },

@@ -55,7 +55,7 @@ function startServer(github = new FakeGitHub([]), routes: Record<string, Scripte
   const sources = createSources({ store: createIntakeStore(migrated.database, SYNC_HISTORY), github, ingestion, canonical: core, clock, log: () => {}, findings: interaction })
   const now = () => clock.now()
   const logged: unknown[] = []
-  const service = createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), hasModelKey, now })
+  const service = createIntakeService({ sources, tickets: interaction, tokenState: async () => ({ isSet: false, isReadable: true }), hasModelKey, now }).handlers
   const api = createApi(INTAKE_OPERATIONS, service, {
     log: (...entry) => void logged.push(entry),
     ...simulatedApi(),
@@ -556,7 +556,7 @@ test("archiving hides a repository and ends its collection, its evidence stays, 
   expect(github.calls).toHaveLength(calls)
 
   const restored = await call("restoreRepository", { params: harbor })
-  expect(restored).toMatchObject({ enabled: false, archivedAt: null, status: { reason: "disabled" }, allowedActions: ["enable", "check_access", "archive"] })
+  expect(restored).toMatchObject({ enabled: false, archivedAt: null, status: { reason: "disabled" }, allowedActions: ["enable", "check_access", "disable_sync", "archive"] })
   expect(await call("restoreRepository", { params: harbor })).toEqual(restored)
   await sources.drain()
   expect(github.calls).toHaveLength(calls)
@@ -662,6 +662,7 @@ test("a member reads everything, is offered nothing and is refused every write, 
     setRepository: { params: harbor, body: { enabled: false } },
     backfillRepository: { params: harbor, body: { since: SINCE } },
     retryPullRequest: { params: { ...harbor, number: 41 } },
+    importPullRequest: { body: { url: "https://github.com/example/harbor/pull/41" } },
     previewDocument: { body: { name: "a.md", content: { text: "A" } } },
     addDocument: { body: { name: "a.md", content: { text: "A" } } },
     setDocument: { params: { document: rule.name }, body: { guidance: true } },
@@ -669,7 +670,7 @@ test("a member reads everything, is offered nothing and is refused every write, 
     retryDocumentVersion: { params: { document: rule.name, version: 1 } },
   }
   const writes = (Object.keys(INTAKE_OPERATIONS) as Name[]).filter(name => INTAKE_OPERATIONS[name].method !== HttpMethod.Get)
-  expect(writes).toHaveLength(13)
+  expect(writes).toHaveLength(14)
   for (const name of writes) {
     const input = inputs[name] ?? { params: harbor }
     expect([name, await refused(name, input as never, "robin")]).toEqual([name, expect.objectContaining({ status: 403, code: "forbidden" })])

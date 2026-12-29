@@ -337,8 +337,8 @@ describe("with simulated members", () => {
 
     const events = (await eventsOf(ask)).toReversed()
     expect(events.map(event => [...told(event), event.details])).toEqual([
-      ["repository.added", "applied", null, "example/harbor", {}],
-      ["repository.added", "unchanged", null, "example/harbor", {}],
+      ["repository.added", "applied", null, "example/harbor", { continuousSync: true, since: null, until: null }],
+      ["repository.added", "unchanged", null, "example/harbor", { continuousSync: true, since: null, until: null }],
       ["repository.disabled", "applied", null, "example/harbor", {}],
       ["repository.disabled", "unchanged", null, "example/harbor", {}],
       ["repository.sync_requested", "refused", "conflict", "example/harbor", {}],

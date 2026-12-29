@@ -1,0 +1,408 @@
+// What a person selects of the sources: the period of a repository, whether it is followed, one pull request alone, and
+// material that is only read. The Sources module, Providers, Lifecycle, handlers and PostgreSQL are real. GitHub is a
+// SIMULATED FakeGitHub and the model a SIMULATED ScriptedModel, so nothing here proves extraction quality.
+import { afterAll, beforeAll, beforeEach, expect, test } from "bun:test"
+import { sql } from "drizzle-orm"
+import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { ApiError, INGESTION_PROGRESS_OPERATIONS, INTAKE_OPERATIONS, IngestionProgress, Material, type MaterialRequest, type OperationInput, type OperationResult, SYNC_HISTORY } from "@beliefloop/contracts/http"
+import { DOCUMENTS } from "../../evals/development/scenario"
+import { createIngestionProgressHandlers } from "../../src/application/ingestion-progress"
+import { createIntakeService } from "../../src/application/intake"
+import { createMaterialReader } from "../../src/application/materials"
+import { createIngestionProgressRecords } from "../../src/infrastructure/postgres/ingestion-progress-records"
+import { createIntakeStore } from "../../src/infrastructure/postgres/intake-store"
+import { createPostgresTraceStore } from "../../src/infrastructure/postgres/trace-store"
+import { AccessRefused, createSources, DEFAULT_SOURCES_POLICY, RateLimited } from "../../src/modules/sources"
+import { ControlledClock } from "../clock"
+import type { ScriptedStep } from "../doubles/model"
+import { FakeGitHub, type FakePullRequest, fromScenario } from "../github"
+import { principalOf } from "../identity"
+import { answer, extracted, ingestionHarness, routedModel } from "../ingestion-harness"
+import { contentsOf, createStoredCore, emptyBeliefSpace } from "./canonical"
+import { createMigratedDatabase } from "./support"
+
+const START = Date.parse("2026-03-04T00:00:00.000Z")
+const DAY = 24 * 3_600_000
+const HARBOR = "example/harbor"
+const harbor = { owner: "example", name: "harbor" }
+const { rule } = DOCUMENTS
+const { syncEveryMs, retryDelayMs, attempts } = DEFAULT_SOURCES_POLICY
+const admin = principalOf("alex", "admin")
+const member = principalOf("robin")
+
+let migrated: Awaited<ReturnType<typeof createMigratedDatabase>>
+beforeAll(async () => {
+  migrated = await createMigratedDatabase()
+})
+afterAll(() => migrated.drop())
+beforeEach(async () => {
+  await emptyBeliefSpace(migrated.database)
+  await migrated.database.db.execute(
+    sql`truncate intake_repositories, intake_pull_requests, intake_documents, intake_document_versions, intake_deliveries, intake_syncs, trace_runs, trace_events cascade`,
+  )
+})
+
+const day = (daysAgo: number) => new Date(START - daysAgo * DAY).toISOString()
+// One merged pull request with its own diff, so that each is a capture of its own.
+const merged = (number: number, daysAgo: number, overrides: Partial<FakePullRequest> = {}): FakePullRequest => {
+  const mergedAt = day(daysAgo)
+  const diff = `diff --git a/limits/${number}.yaml b/limits/${number}.yaml\n--- a/limits/${number}.yaml\n+++ b/limits/${number}.yaml\n@@ -1 +1 @@\n-limit: 1\n+limit: ${number}\n`
+  return fromScenario("webLimit", { number, title: `Change ${number}`, headRevision: `a${number}`, mergedAt, updatedAt: mergedAt, diff, ...overrides })
+}
+const observed = answer(extracted({ kind: "observed", claim: "The change sets a limit", evidence: [{ lines: "L1", quote: "diff --git" }] }))
+const stated = answer(extracted({ claim: "Attachments have a limit", evidence: [{ lines: "L1", quote: "#" }] }))
+const nothing: ScriptedStep = answer()
+
+type Operations = typeof INTAKE_OPERATIONS
+type Name = keyof Operations
+type Input<K extends Name> = Partial<OperationInput<Operations[K]>>
+const MARKERS = (numbers: number[]) => Object.fromEntries(numbers.map(number => [`limits/${number}.yaml`, [observed]]))
+
+// One server process on the shared database. `gate` is what an Admin and the deployment decide about paid calls.
+function startServer(github = new FakeGitHub([]), routes: Record<string, ScriptedStep[]> = MARKERS(github.pullRequests.map(({ number }) => number)), clock = new ControlledClock(START)) {
+  const gate = { isPaused: false, reason: null as string | null, hasModel: true }
+  const core = createStoredCore(migrated.database)
+  const { ingestion } = ingestionHarness({ lifecycle: core, gateway: routedModel(routes), store: createPostgresTraceStore(migrated.database) })
+  const paidWork = { isPaused: async () => gate.isPaused, configuration: async () => ({ version: 0, effective: "" }) }
+  const sources = createSources({ store: createIntakeStore(migrated.database, SYNC_HISTORY), github, ingestion, canonical: core, clock, log: () => {}, paidWork, findings: { citing: async () => [] } })
+  const moment = { sources, hasModelKey: async () => gate.hasModel, paidCalls: async () => gate, now: () => clock.now() }
+  const intake = createIntakeService({ ...moment, tickets: { get: async () => null } as never, tokenState: async () => ({ isSet: false, isReadable: true }) })
+  const materials = createMaterialReader({ sources, recordOf: intake.recordOf, clock })
+  const progress = createIngestionProgressHandlers({ ...moment, records: createIngestionProgressRecords(migrated.database) })
+
+  // As the HTTP layer does it: the input through its schema, and the answer too.
+  async function call<K extends Name>(name: K, input: Input<K> = {}): Promise<OperationResult<Operations[K]>> {
+    const operation = INTAKE_OPERATIONS[name] as any
+    const { params = {}, query = {}, body } = input as { params?: object; query?: object; body?: unknown }
+    const parsed = { principal: admin, params: operation.params.parse(params), query: operation.query.parse(query), body: operation.body.parse(body ?? (operation.method === "GET" ? undefined : {})) }
+    return operation.response.parse(await (intake.handlers[name] as any)(parsed))
+  }
+  const refused = async (work: Promise<unknown>) => {
+    const error = await work.then(
+      () => null,
+      thrown => thrown,
+    )
+    if (error === null) throw new Error("Nothing was refused")
+    return { code: (error as ApiError).code as string, message: (error as Error).message }
+  }
+  const read = async (request: MaterialRequest, who = admin) => Material.parse(await materials.read(who, request))
+  const progressNow = async () => INGESTION_PROGRESS_OPERATIONS.getIngestionProgress.response.parse(await progress.getIngestionProgress({ principal: member, params: {}, query: {} } as never)) as IngestionProgress
+  const collected = async () => (await sources.pullRequests(HARBOR)).map(({ number }) => number).sort((a, b) => a - b)
+  return { sources, clock, gate, call, refused, read, progressNow, collected, intake }
+}
+// Everything that the collection knows and the Core holds, to show that a reading changed nothing of it.
+async function everything() {
+  const names = ["intake_repositories", "intake_pull_requests", "intake_documents", "intake_document_versions", "intake_deliveries", "intake_syncs"]
+  const rows = await Promise.all(names.map(async name => [name, [...(await migrated.database.db.execute(sql.raw(`select to_jsonb(t) as row from ${name} t order by 1`)))]]))
+  return { ...Object.fromEntries(rows), core: await contentsOf(migrated.database) }
+}
+const cursors = ({ collectFrom, continuousSync, backfill, enabled }: { collectFrom: string; continuousSync: boolean; backfill: unknown; enabled: boolean }) => ({ collectFrom, continuousSync, backfill, enabled })
+
+test("the scope that a person confirms is the scope that is collected", async () => {
+  const history = [merged(1, 100), merged(2, 60), merged(3, 20), merged(4, 5)]
+  const scopes: [name: string, body: Record<string, unknown>, expected: number[]][] = [
+    ["future changes only", {}, [9]],
+    ["7 days", { history: { since: day(7) } }, [4, 9]],
+    ["30 days", { history: { since: day(30) } }, [3, 4, 9]],
+    ["90 days", { history: { since: day(90) } }, [2, 3, 4, 9]],
+    ["a range that is over", { history: { since: day(90), until: day(10) } }, [2, 3, 9]],
+    ["a range, once", { continuousSync: false, history: { since: day(90), until: day(10) } }, [2, 3]],
+    ["30 days, once", { continuousSync: false, history: { since: day(30) } }, [3, 4]],
+  ]
+  for (const [name, body, expected] of scopes) {
+    await migrated.database.db.execute(sql`truncate intake_repositories, intake_pull_requests, intake_deliveries, intake_syncs cascade`)
+    await emptyBeliefSpace(migrated.database)
+    const github = new FakeGitHub([...history])
+    const { sources, clock, call, collected } = startServer(github, MARKERS([1, 2, 3, 4, 9]))
+    const added = await call("addRepository", { body: { repository: HARBOR, ...body } } as never)
+    expect(added.continuousSync, name).toBe(body.continuousSync !== false)
+    await sources.drain()
+    // Merged a day later, and read by the next sync if there is one.
+    github.pullRequests.push(merged(9, -1))
+    clock.advance(2 * DAY)
+    await sources.drain()
+    expect(await collected(), name).toEqual(expected)
+  }
+})
+
+test("a repository that is imported once is never read again, and can still be followed from the moment of the switch", async () => {
+  const github = new FakeGitHub([merged(3, 20)])
+  const { sources, clock, call, collected, refused } = startServer(github, MARKERS([3, 5, 6]))
+  await call("addRepository", { body: { repository: HARBOR, continuousSync: false, history: { since: day(30) } } })
+  await sources.drain()
+  expect(await call("getRepository", { params: harbor })).toMatchObject({ enabled: true, continuousSync: false, nextSyncAt: null, status: { reason: "sync_off" }, backfill: { since: day(30), until: day(0), state: "finished" } })
+  expect((await call("getRepository", { params: harbor })).allowedActions).toContain("enable_sync")
+
+  const calls = github.calls.length
+  github.pullRequests.push(merged(5, -1))
+  clock.advance(5 * syncEveryMs + 2 * DAY)
+  await sources.drain()
+  expect(github.calls).toHaveLength(calls)
+  expect(await refused(call("syncRepository", { params: harbor }))).toMatchObject({ code: "conflict", message: expect.stringContaining("continuous sync") })
+
+  // What was merged in between was never asked for, so it stays out.
+  expect(await call("setRepository", { params: harbor, body: { continuousSync: true } })).toMatchObject({ continuousSync: true, collectFrom: clock.now().toISOString() })
+  await sources.drain()
+  expect(await collected()).toEqual([3])
+  const later = new Date(clock.now().getTime() + 1_000).toISOString()
+  github.pullRequests.push(merged(6, 0, { mergedAt: later, updatedAt: later }))
+  clock.advance(syncEveryMs + 2_000)
+  await sources.drain()
+  expect(await collected()).toEqual([3, 6])
+
+  // Switched off, it keeps what it has.
+  expect(await call("setRepository", { params: harbor, body: { continuousSync: false } })).toMatchObject({ continuousSync: false, status: { reason: "sync_off" }, pullRequests: { admitted: 2 } })
+  const after = github.calls.length
+  clock.advance(DAY)
+  await sources.drain()
+  expect(github.calls).toHaveLength(after)
+})
+
+test("a second period joins the one that is read if they touch, waits for its end if not, and never widens the sync", async () => {
+  const github = new FakeGitHub([merged(1, 100), merged(2, 60), merged(3, 20), merged(4, 5)])
+  const { sources, call, collected, refused } = startServer(github)
+  await call("addRepository", { body: { repository: HARBOR } })
+  const { collectFrom } = await call("backfillRepository", { params: harbor, body: { since: day(30), until: day(10) } })
+  expect(collectFrom).toBe(day(0))
+  expect(await refused(call("backfillRepository", { params: harbor, body: { since: day(120), until: day(90) } }))).toMatchObject({ code: "conflict", message: expect.stringContaining("still being read") })
+  expect((await call("backfillRepository", { params: harbor, body: { since: day(70), until: day(25) } })).backfill).toMatchObject({ since: day(70), until: day(10) })
+  await sources.drain()
+  expect(await collected()).toEqual([2, 3])
+  await call("backfillRepository", { params: harbor, body: { since: day(120), until: day(90) } })
+  await sources.drain()
+  expect(await collected()).toEqual([1, 2, 3])
+  for (const body of [{ since: day(5), until: day(6) }, { since: day(-1) }]) expect((await refused(call("backfillRepository", { params: harbor, body }))).code).toBe("invalid_input")
+})
+
+test("a repository that is refused or limited keeps what was selected, and goes on with it", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5)])
+  const { sources, clock, call, collected } = startServer(github)
+  github.fail = () => {
+    throw new RateLimited(new Date(clock.now().getTime() + 60_000))
+  }
+  await call("addRepository", { body: { repository: HARBOR, continuousSync: false, history: { since: day(30), until: day(10) } } })
+  await sources.drain()
+  expect(await call("getRepository", { params: harbor })).toMatchObject({ status: { reason: "rate_limited" }, backfill: { finishedAt: null } })
+  github.fail = () => {}
+  clock.advance(61_000)
+  await sources.drain()
+  expect(await collected()).toEqual([3])
+  expect((await call("getRepository", { params: harbor })).status.reason).toBe("sync_off")
+})
+
+const url = (number: number, repository = HARBOR) => `https://github.com/${repository}/pull/${number}`
+
+test("one pull request is taken in alone: its repository is not followed, and nothing else of it is read", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5)])
+  const { sources, clock, call, collected } = startServer(github)
+  const { pullRequest, isNew } = await call("importPullRequest", { body: { url: url(3) } })
+  expect({ isNew, pullRequest }).toMatchObject({ isNew: true, pullRequest: { repository: HARBOR, number: 3, title: "Change 3", headRevision: "a3", requestedAt: day(0), status: { reason: "queued" } } })
+  clock.advance(1_000)
+  await sources.drain()
+  clock.advance(2 * DAY)
+  await sources.drain()
+  expect(github.calls).toEqual(["describe 3", "read 3"])
+  expect(await collected()).toEqual([3])
+  expect(await call("getRepository", { params: harbor })).toMatchObject({ continuousSync: false, backfill: null, status: { reason: "sync_off" }, pullRequests: { admitted: 1 } })
+
+  // The same address again, in another spelling, is the same record and costs nothing.
+  const again = await call("importPullRequest", { body: { url: "https://github.com/Example/Harbor/pull/3/files#diff-1" } })
+  expect(again).toMatchObject({ isNew: false, pullRequest: { requestedAt: day(0), status: { reason: "admitted" }, beliefCount: 1 } })
+  await sources.drain()
+  expect(github.calls).toHaveLength(2)
+  expect((await contentsOf(migrated.database)).commits).toHaveLength(1)
+})
+
+test("one pull request of a followed repository moves none of its cursors, and the sync does not take it in twice", async () => {
+  const github = new FakeGitHub([merged(1, 100), merged(4, 5)])
+  const { sources, clock, call, collected } = startServer(github)
+  await call("addRepository", { body: { repository: HARBOR, history: { since: day(7) } } })
+  await sources.drain()
+  const before = await call("getRepository", { params: harbor })
+  await call("importPullRequest", { body: { url: url(1) } })
+  await sources.drain()
+  const after = await call("getRepository", { params: harbor })
+  expect(cursors(after)).toEqual(cursors(before))
+  expect(after.lastSyncedAt).toBe(before.lastSyncedAt)
+  expect(await collected()).toEqual([1, 4])
+  // A period that holds it finds it again.
+  await call("backfillRepository", { params: harbor, body: { since: day(120) } })
+  clock.advance(syncEveryMs)
+  await sources.drain()
+  expect((await contentsOf(migrated.database)).commits).toHaveLength(2)
+})
+
+test("one pull request is read although its repository is disabled, and waits while it is archived", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5)])
+  const { sources, call, refused } = startServer(github)
+  await call("addRepository", { body: { repository: HARBOR } })
+  await call("setRepository", { params: harbor, body: { enabled: false } })
+  await call("importPullRequest", { body: { url: url(3) } })
+  await sources.drain()
+  expect((await call("getPullRequest", { params: { ...harbor, number: 3 } })).pullRequest.status.reason).toBe("admitted")
+
+  await call("importPullRequest", { body: { url: url(4) } })
+  await call("archiveRepository", { params: harbor })
+  await sources.drain()
+  expect((await call("getPullRequest", { params: { ...harbor, number: 4 } })).pullRequest.status.reason).toBe("archived")
+  expect(await refused(call("importPullRequest", { body: { url: url(4) } }))).toMatchObject({ code: "conflict", message: expect.stringContaining("Restore it") })
+  await call("restoreRepository", { params: harbor })
+  await sources.drain()
+  expect((await call("getPullRequest", { params: { ...harbor, number: 4 } })).pullRequest.status.reason).toBe("admitted")
+})
+
+test("what cannot be taken in is refused with its reason, and leaves no repository behind", async () => {
+  const github = new FakeGitHub([merged(5, 1, { mergedAt: null, state: "open" }), merged(6, 1, { baseBranch: "release" }), merged(7, 1)])
+  const { call, refused } = startServer(github)
+  const reasonFor = (body: { url: string; headRevision?: string }) => refused(call("importPullRequest", { body }))
+  expect(await reasonFor({ url: url(5) })).toMatchObject({ code: "conflict", message: expect.stringContaining("not merged") })
+  expect(await reasonFor({ url: url(6) })).toMatchObject({ code: "conflict", message: expect.stringContaining("merged into release") })
+  expect(await reasonFor({ url: url(7), headRevision: "another" })).toMatchObject({ code: "conflict", message: expect.stringContaining("has changed") })
+  expect(await reasonFor({ url: url(8) })).toMatchObject({ code: "not_found" })
+  for (const bad of ["https://github.example.com/example/harbor/pull/7", "http://github.com/example/harbor/pull/7", "https://github.com@127.0.0.1/example/harbor/pull/7", "https://github.com/example/harbor/issues/7", "file:///etc/passwd", "example/harbor#7"]) {
+    expect((await reasonFor({ url: bad })).code, bad).toBe("invalid_input")
+  }
+  github.fail = () => {
+    throw new AccessRefused("denied")
+  }
+  await reasonFor({ url: url(7) })
+  expect(await call("listRepositories")).toEqual({ repositories: [] })
+})
+
+test("material is read without a trace: no source, no Belief, no repository, no task and no model call", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(5, 1, { mergedAt: null, state: "open", isDraft: true })])
+  const { sources, call, read, refused } = startServer(github, { "# Upload rules": [stated] })
+  await call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
+  await sources.drain()
+  const before = await everything()
+
+  const pull = await read({ type: "pull_request", url: url(3) })
+  expect(pull).toMatchObject({
+    reference: `pull-request/${HARBOR}/3@a3`,
+    title: "Change 3",
+    origin: { location: `${HARBOR}/pull/3`, url: url(3), version: "a3" },
+    isTakenIn: false,
+    sourceId: null,
+    isComplete: true,
+    limitations: [],
+    pullRequest: { state: "merged", importRefusal: null, record: null },
+  })
+  expect(pull.text).toBe(github.pullRequests[0]!.diff)
+  expect(await read({ type: "pull_request", url: url(5) })).toMatchObject({ limitations: [expect.stringContaining("not merged")], pullRequest: { state: "open", isDraft: true, importRefusal: expect.stringContaining("not merged") } })
+  const upload = await read({ type: "upload", name: "notes.md", content: { text: "# Notes\nThe limit is 20 MB.\n" } })
+  expect(upload).toMatchObject({ reference: `upload/${upload.contentHash}`, isTakenIn: false, origin: { location: "notes.md", url: null, version: null }, lines: 2 })
+  const document = await read({ type: "document", document: rule.name })
+  expect(document).toMatchObject({ reference: `document/${rule.name}/1`, isTakenIn: true, text: rule.text, origin: { version: "1" } })
+  expect(await read({ type: "source", sourceId: document.sourceId! })).toMatchObject({ reference: `source/${document.sourceId}`, isTakenIn: true, contentHash: document.contentHash, text: rule.text })
+
+  for (const request of [{ type: "document", document: "missing.md" }, { type: "document", document: rule.name, version: 2 }, { type: "source", sourceId: "missing" }, { type: "pull_request", url: url(99) }] as MaterialRequest[]) {
+    expect((await refused(read(request))).code).toBe("not_found")
+  }
+  await sources.drain()
+  expect(await everything()).toEqual(before)
+  // Reading the same again gives the same reference, and nobody remembers the first time.
+  expect((await read({ type: "pull_request", url: url(3) })).reference).toBe(pull.reference)
+})
+
+test("a pull request that was taken in is read from its capture, and only an Admin reads another one through the token", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5)])
+  const { sources, call, read, refused } = startServer(github)
+  await call("importPullRequest", { body: { url: url(3) } })
+  await sources.drain()
+  const calls = github.calls.length
+  const material = await read({ type: "pull_request", url: url(3) }, member)
+  expect(material).toMatchObject({ isTakenIn: true, text: github.pullRequests[0]!.diff, pullRequest: { record: { status: { reason: "admitted" }, allowedActions: [] }, importRefusal: null } })
+  expect(material.sourceId).toBe((await call("getPullRequest", { params: { ...harbor, number: 3 } })).admitted.sources[0]!.source_id)
+  expect((await refused(read({ type: "pull_request", url: url(4) }, member))).code).toBe("forbidden")
+  expect(github.calls).toHaveLength(calls)
+})
+
+test("material is cut at the end of a line, and says so", async () => {
+  const header = "diff --git a/long.md b/long.md\n"
+  const diff = header + `${"é".repeat(511)}\n`.repeat(400)
+  const { read } = startServer(new FakeGitHub([merged(3, 20, { diff })]))
+  const material = await read({ type: "pull_request", url: url(3) })
+  const bytes = new TextEncoder().encode(material.text).length
+  expect(material).toMatchObject({ isComplete: false, lines: 401, bytes: header.length + 400 * 1_023, shownLines: 257, limitations: ["Only the first 257 of 401 lines are shown."] })
+  expect(bytes).toBeLessThanOrEqual(256 * 1024)
+  expect(material.text.endsWith("\n")).toBe(true)
+})
+
+const PARTS = ["queued", "retrying", "awaitingModel", "awaitingAuthorization", "held", "processing", "admitted", "empty", "failed"] as const
+function expectConsistent({ total, documents, repositories }: IngestionProgress) {
+  const all = [documents, ...repositories.map(({ counts }) => counts)]
+  for (const counts of [total, ...all, ...repositories.flatMap(({ backfill }) => (backfill ? [backfill.counts] : []))]) expect(PARTS.reduce((sum, part) => sum + counts[part], 0)).toBe(counts.accepted)
+  for (const part of [...PARTS, "accepted", "beliefs", "retryable"] as const) expect(total[part]).toBe(all.reduce((sum, counts) => sum + counts[part], 0))
+}
+
+test("the progress says what everything waits for, and nothing is read before an Admin allows it", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5), merged(1, 100)])
+  const first = startServer(github, { ...MARKERS([1, 3]), "limits/4.yaml": [nothing], "# Upload rules": [stated] })
+  first.gate.isPaused = true
+  first.gate.reason = "waiting_for_start"
+  await first.call("addRepository", { body: { repository: HARBOR, history: { since: day(30) } } })
+  await first.call("importPullRequest", { body: { url: url(1) } })
+  await first.call("addDocument", { body: { name: rule.name, content: { text: rule.text } } })
+  // Found, but nothing is said about a total before GitHub was read to its end.
+  expect((await first.progressNow()).repositories[0]!.backfill).toMatchObject({ isTotalKnown: false, finishedAt: null })
+  await first.sources.drain()
+
+  const waiting = await first.progressNow()
+  expectConsistent(waiting)
+  expect(waiting).toMatchObject({ paidCalls: "awaiting_start", total: { accepted: 4, awaitingAuthorization: 4, admitted: 0 }, documents: { awaitingAuthorization: 1 } })
+  expect(waiting.repositories[0]).toMatchObject({ status: { reason: "awaiting_start" }, counts: { accepted: 3 }, backfill: { isTotalKnown: true, counts: { accepted: 2 } } })
+  expect((await first.call("getPullRequest", { params: { ...harbor, number: 3 } })).pullRequest.status).toMatchObject({ state: "paused", reason: "awaiting_start" })
+  expect((await contentsOf(migrated.database)).commits).toHaveLength(0)
+
+  first.gate.reason = "A review of the costs"
+  expect(await first.progressNow()).toMatchObject({ paidCalls: "paused", repositories: [{ status: { reason: "paid_calls_paused" } }] })
+  Object.assign(first.gate, { isPaused: false, reason: null, hasModel: false })
+  const unconfigured = await first.progressNow()
+  expectConsistent(unconfigured)
+  expect(unconfigured).toMatchObject({ isModelReady: false, total: { awaitingModel: 4, awaitingAuthorization: 0 } })
+
+  // The page was closed and the server started anew. What was recorded says the rest.
+  const second = startServer(github, { ...MARKERS([1, 3]), "limits/4.yaml": [nothing], "# Upload rules": [stated] }, first.clock)
+  await second.sources.drain()
+  const done = await second.progressNow()
+  expectConsistent(done)
+  // Without a Belief is no failure.
+  expect(done).toMatchObject({ total: { accepted: 4, admitted: 3, empty: 1, failed: 0, beliefs: 3 }, documents: { admitted: 1, beliefs: 1 } })
+  expect(done.repositories[0]).toMatchObject({ counts: { admitted: 2, empty: 1, beliefs: 2 }, backfill: { state: "finished", counts: { admitted: 1, empty: 1, beliefs: 1 } } })
+})
+
+test("one failed item is retried alone, and what is held counts as held", async () => {
+  const github = new FakeGitHub([merged(3, 20), merged(4, 5)])
+  const { sources, clock, call, progressNow } = startServer(github, MARKERS([3, 4]))
+  let isDown = true
+  github.fail = name => {
+    if (isDown && name === "read 4") throw new OperationError(OperationErrorCode.Unavailable, "SIMULATED outage")
+  }
+  await call("addRepository", { body: { repository: HARBOR, history: { since: day(30) } } })
+  await sources.drain()
+  for (let attempt = 1; attempt < attempts; attempt++) {
+    clock.advance(retryDelayMs * 2 ** attempt)
+    await sources.drain()
+  }
+  const failed = await progressNow()
+  expectConsistent(failed)
+  expect(failed.total).toMatchObject({ accepted: 2, admitted: 1, failed: 1, retryable: 1, beliefs: 1 })
+
+  await call("setRepository", { params: harbor, body: { enabled: false } })
+  expect((await progressNow()).total).toMatchObject({ failed: 1, retryable: 0 })
+  await call("setRepository", { params: harbor, body: { enabled: true } })
+  isDown = false
+  const reads = github.calls.filter(name => name === "read 3").length
+  await call("retryPullRequest", { params: { ...harbor, number: 4 } })
+  await call("setRepository", { params: harbor, body: { enabled: false } })
+  const held = await progressNow()
+  expectConsistent(held)
+  expect(held.total).toMatchObject({ held: 1, failed: 0 })
+  await call("setRepository", { params: harbor, body: { enabled: true } })
+  await sources.drain()
+  expect((await progressNow()).total).toMatchObject({ admitted: 2, held: 0 })
+  expect(github.calls.filter(name => name === "read 3")).toHaveLength(reads)
+  // What belongs to an archived repository counts nowhere.
+  await call("archiveRepository", { params: harbor })
+  expect(await progressNow()).toMatchObject({ repositories: [], total: { accepted: 0, beliefs: 0 } })
+})

@@ -10,7 +10,7 @@ const tasks = EXAMPLES.listTasks.response.items
 const like = (kind: RuntimeTask["kind"], rest: Partial<RuntimeTask>): RuntimeTask => ({ ...tasks[0]!, kind, waitsFor: null, retry: null, ...rest })
 const repository = (rest: Partial<Repository> = {}) => ({ repository: "acme/gateway", enabled: true, archivedAt: null, access: { status: AccessStatus.Authorized, checkedAt: null }, ...rest }) as Repository
 const moment = (canStoreKeys = false, readerProblem: "model_rejected" | null = null) => ({ models: { canStoreKeys } as ModelReadiness, readerProblem })
-const codes = (task: RuntimeTask, own: Repository | null = null, at = moment()): unknown => recoveryOf({ task, repository: own }, at).map(({ code, operation, params }) => [code, operation, params])
+const codes = (task: RuntimeTask, own: Repository | null = null, at = moment(), isRequested = false): unknown => recoveryOf({ task, origin: own && { repository: own, isRequested } }, at).map(({ code, operation, params }) => [code, operation, params])
 const RETRY = { operation: "retryDocumentVersion" as const, params: { document: "rules.md", version: 2 } }
 const PATH = { owner: "acme", name: "gateway" }
 

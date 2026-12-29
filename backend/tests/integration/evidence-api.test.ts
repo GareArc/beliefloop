@@ -622,7 +622,7 @@ test("another process without a model answers everything the same", async () => 
       const expected = path === "/api/settings/models" ? text.replaceAll(nowhere, here) : text
       // The overview of the runtime says when its own process started, and the analytics, the schedule and what asks GitHub when
       // they looked.
-      const ownTime = path === "/api/runtime" ? /"startedAt":"[^"]+"/ : path.startsWith("/api/analytics/") ? /"computedAt":"[^"]+"/ : /^\{"(askedAt|observedAt)":"[^"]+"/
+      const ownTime = path === "/api/runtime" ? /"startedAt":"[^"]+"/ : path.startsWith("/api/analytics/") ? /"computedAt":"[^"]+"/ : /^\{"(askedAt|observedAt|at)":"[^"]+"/
       const comparable = (answer: string) => answer.replace(ownTime, "")
       const other = await answered(app, path)
       expect([path, { status, text: comparable(expected) }]).toEqual([path, { ...other, text: comparable(other.text) }])

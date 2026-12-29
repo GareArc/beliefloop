@@ -25,7 +25,7 @@ test.each(names)("%s: its named examples are valid, belong to declared answers a
     expect(definition.response.safeParse(value).error?.issues, example).toBeUndefined()
     expect(media(200).examples![example]!.value).toEqual(value)
   }
-  const status = { invalid_input: 400, conflict: 409, unsupported: 422, unavailable: 503 } as Record<ApiErrorCode, number>
+  const status = { invalid_input: 400, not_found: 404, conflict: 409, unsupported: 422, unavailable: 503 } as Record<ApiErrorCode, number>
   for (const [code, examples] of Object.entries(failures) as [ApiErrorCode, Record<string, string>][]) {
     expect(errorsOf(definition)).toContain(code)
     for (const [example, message] of Object.entries(examples)) {

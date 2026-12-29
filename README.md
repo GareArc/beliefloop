@@ -57,7 +57,7 @@ As an Admin. Use only material that is approved for the shared workspace and for
 
 1. **Choose a model.** In the workspace menu open **Models**, add a [provider](docs/model-platform.md#setting-up-a-model) with its key, choose a model and start paid work. From then on the server calls it [on its own](docs/paid-work.md).
 2. **Add a team rule.** In **Data sources**, *Team documents*, add a short document, mark it as team guidance, look at the preview and submit it. Its Beliefs appear in **Knowledge**.
-3. **Add a repository.** In **Data sources**, *GitHub pull requests*, add `owner/name`. PRs merged from now on are collected. **Sync** looks for new ones at once, and a **backfill** with a start date brings earlier ones. A private repository needs a read-only `GITHUB_TOKEN` in `.env` and another `docker compose up --wait`, because its setting has no screen yet.
+3. **Add a repository.** In **Data sources**, *GitHub pull requests*, choose **Connect repository**, how far back to read, and whether to keep following it. **Import a pull request** takes in a single one by its address. A private repository needs a read-only token, which an Admin stores in **Settings**, *GitHub*.
 4. **Follow it in Activity.** A change may lead to no question, which is a valid result. Most questions wait about ten minutes for their final review.
 5. **Answer a question.** Open it in **Inbox** or **All findings**, and follow its evidence to the original lines. Discuss it, then resolve it once with a conclusion. The discussion is frozen and becomes a source, which a later check can cite.
 

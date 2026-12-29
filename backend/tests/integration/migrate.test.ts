@@ -249,3 +249,28 @@ test.each([
     await Promise.all([blocker.close(), observer.close()])
   }
 }, 30_000)
+
+// What a workspace of the baseline collected before a person could select it.
+test("the repositories of the baseline stay followed, and their pull requests were found and not asked for", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "beliefloop-baseline-"))
+  try {
+    await cp(CORE_MIGRATIONS, folder, { recursive: true })
+    const journal = Bun.file(join(folder, "meta/_journal.json"))
+    const entries = await journal.json()
+    await journal.write(JSON.stringify({ ...entries, entries: entries.entries.slice(0, 1) }))
+    await migrateDatabase(empty.url, folder)
+    const at = "2026-03-04T00:00:00.000Z"
+    await connected(async client => {
+      await client`insert into intake_repositories (repository, enabled, access_status, collect_from, synced_to, next_sync_at) values ('example/harbor', true, 'authorized', ${at}, ${at}, ${at})`
+      await client`insert into intake_deliveries (id, state, attempts, claimable_at) values ('delivery-41', 'pending', 0, ${at})`
+      await client`insert into intake_pull_requests (repository, number, delivery_id, title, head_revision, merged_at, found_at) values ('example/harbor', 41, 'delivery-41', 'Raise the limit', 'a41', ${at}, ${at})`
+    })
+    await migrateDatabase(empty.url, CORE_MIGRATIONS)
+    expect((await contents()).rows).toMatchObject({
+      "public.intake_repositories": [{ repository: "example/harbor", enabled: true, continuous_sync: true, access_status: "authorized" }],
+      "public.intake_pull_requests": [{ number: 41, title: "Raise the limit", requested_at: null }],
+    })
+  } finally {
+    await rm(folder, { recursive: true, force: true })
+  }
+})

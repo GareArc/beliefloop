@@ -12,6 +12,7 @@ A running server with a model calls it on its own, once an Admin has [started pa
 | `BACKGROUND_WORK=off` | The server only reads what comes in: documents, pull requests and conclusions. Nothing looks for findings, nothing is reviewed and Dream does not run |
 | `BACKGROUND_WORK=reduced` | Only the Investigator takes new Seeds, at most 20 per hour and 5 of them from inferences. No discovery by the Skeptic, no exploration, no random sample of Dream. Questions still get their final review, and new guidance is still checked |
 | `BACKGROUND_WORK=full` | The default |
+| Turn off continuous sync, the same `PATCH` with `{"continuousSync": false}` or in Data sources | Later merges are not read. What was asked for by hand still is |
 | Disable a repository, `PATCH /api/integrations/github/repositories/:owner/:name` with `{"enabled": false}` or `bun run start sources disable <owner/name>` | Nothing more is collected from it |
 
 Set `BACKGROUND_WORK` in the shell or in `.env`, for Compose and, in `backend/`, `bun run start` and `bun run demo:start`. `GET /api/status` says which one runs, and the log has `background_work_limited` when it is not `full`. `BACKGROUND_WORK` is the upper bound of the operator, and the settings can only allow less. For work on screens you need no key: use `bun run dev:fixtures` or `bun run demo:replay`.
@@ -25,7 +26,7 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 | Operation | When | Default limit | Reduce or stop it |
 |---|---|---|---|
 | Extraction of a document version | After an upload | 4 calls per attempt, 3 attempts. Usually one call | Do not upload. A preview is free |
-| Extraction of a pull request | Every 5 minutes the server asks GitHub for newly merged ones in each enabled repository. A backfill can bring many at once | 4 calls per attempt, 3 attempts | Disable the repository, choose a late date for the backfill |
+| Extraction of a pull request | Every 5 minutes the server asks GitHub for newly merged ones in each enabled repository. A backfill can bring many at once, and importing one by its address brings that one. A preview is free | 4 calls per attempt, 3 attempts | Disable the repository, turn off its continuous sync, choose a short period for the backfill |
 | Extraction of a conclusion | After a resolution. Comments cost nothing | 4 calls per attempt, 3 attempts | Do not resolve |
 | Investigation of new Beliefs | At most 30 seconds after they were admitted, in units of up to 10 Seeds | 10 calls per unit in all attempts together. 200 Seeds per hour for both roles together, 80 of them for inferences and exploration | `off`, `reduced` |
 | Discovery by the Skeptic | For the same Seeds, as a second pass that counts against the same allowance | 8 calls per unit | `off`, `reduced` |

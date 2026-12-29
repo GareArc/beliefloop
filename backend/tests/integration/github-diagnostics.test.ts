@@ -49,7 +49,7 @@ const server = Bun.serve({
     if (!found) return Response.json({ message: "kestrel: not found" }, { status: 404 })
     if (!part) return Response.json(found, { headers: scopes })
     if (headers.get("accept")!.endsWith(".diff")) return new Response(`diff --git a/${name}.conf b/${name}.conf\n--- a/${name}.conf\n+++ b/${name}.conf\n@@ -1 +1 @@\n-limit 1\n+limit ${number}\n`)
-    const pull = (number: number) => ({ number, title: `Change ${name} ${number}`, base: { ref: "main" }, head: { sha: `a${number}` }, merged_at: mergedAt(number), updated_at: mergedAt(number), changed_files: 1 })
+    const pull = (number: number) => ({ number, title: `Change ${name} ${number}`, state: "closed", base: { ref: "main" }, head: { sha: `a${number}` }, merged_at: mergedAt(number), updated_at: mergedAt(number), changed_files: 1 })
     if (number) return Response.json(pull(Number(number)))
     const numbers = (gitHub.pulls[name] ?? []).toSorted((a, b) => b - a)
     return Response.json(numbers.slice((page - 1) * PAGE, page * PAGE).map(pull), { headers: next(page * PAGE < numbers.length) })
@@ -137,8 +137,8 @@ describe("discovery", () => {
     const pages = [await discover("?limit=2"), await discover("?limit=2&page=2")]
     expect(pages.map(({ hasNext, page, reach }) => [page, hasNext, reach])).toEqual([[1, true, "public_and_private"], [2, false, "public_and_private"]])
     expect(pages.flatMap(({ items }) => items)).toEqual([
-      { repository: "example/design", url: "https://github.com/example/design", defaultBranch: "main", visibility: "public", isArchivedOnGitHub: false, subscription: { enabled: false, archivedAt: at(0) } },
-      { repository: "example/gateway", url: "https://github.com/example/gateway", defaultBranch: "main", visibility: "public", isArchivedOnGitHub: false, subscription: { enabled: true, archivedAt: null } },
+      { repository: "example/design", url: "https://github.com/example/design", defaultBranch: "main", visibility: "public", isArchivedOnGitHub: false, subscription: { enabled: false, continuousSync: true, archivedAt: at(0) } },
+      { repository: "example/gateway", url: "https://github.com/example/gateway", defaultBranch: "main", visibility: "public", isArchivedOnGitHub: false, subscription: { enabled: true, continuousSync: true, archivedAt: null } },
       { repository: "example/secret", url: "https://github.com/example/secret", defaultBranch: "trunk", visibility: "private", isArchivedOnGitHub: false, subscription: null },
     ])
 
@@ -205,8 +205,9 @@ describe("discovery", () => {
     await post(`${REPOSITORIES}/example/gateway/archive`)
     gitHub.asked = []
     expect(await send("GET", `${SETTINGS}/repositories/example/gateway`)).toMatchObject({ status: 409, body: { error: { code: "conflict" } } })
-    expect((await send("GET", `${SETTINGS}/repositories/example/design`)).status).toBe(404)
+    // One that was not added can be asked about before it is.
     expect(gitHub.asked).toEqual([])
+    expect(await inspect("design")).toMatchObject({ reason: "not_found", subscription: null, remote: null })
   })
 })
 
@@ -376,4 +377,40 @@ describe("the history of a repository", () => {
     for (const query of ["?page=0", "?limit=101"]) expect((await send("GET", `${SETTINGS}/repositories${query}`)).status).toBe(400)
     expect(gitHub.asked).toEqual([])
   })
+})
+
+test("one pull request by its address: read as material, taken in by an Admin alone, told in the audit log and in the progress", async () => {
+  gitHub.pulls = { gateway: [1, 2, 3] }
+  const { app, send, get, post } = await start(FULL)
+  const url = "https://github.com/example/gateway/pull/2"
+  const [read, imports] = ["/api/integrations/materials/read", "/api/integrations/github/pull-requests"]
+  for (const [path, body] of [[read, { type: "pull_request", url }], [imports, { url }], [`${REPOSITORIES}/example/gateway/backfill`, { since: at(0) }]] as const) expect((await send("POST", path, "robin", body)).status).toBe(403)
+  expect(gitHub.asked).toEqual([])
+
+  const material = await post(read, { type: "pull_request", url })
+  expect(material).toMatchObject({ title: "Change gateway 2", isTakenIn: false, origin: { url, version: "a2" }, pullRequest: { state: "merged", importRefusal: null, record: null } })
+  expect((await get(REPOSITORIES)).repositories).toEqual([])
+  // Only GitHub is asked, and no other address can be.
+  for (const other of ["https://gitlab.com/example/gateway/pull/2", `${server.url.origin}/example/gateway/pull/2`]) expect((await send("POST", read, "alex", { type: "pull_request", url: other })).status).toBe(400)
+  expect(await send("POST", read, "alex", { type: "pull_request", url: url.replace("gateway", "unknown") })).toMatchObject({ status: 404, body: { error: { code: "not_found" } } })
+
+  expect(await post(imports, { url, headRevision: material.origin.version })).toMatchObject({ isNew: true, pullRequest: { number: 2 } })
+  expect(await post(imports, { url })).toMatchObject({ isNew: false })
+  await app.sources.drain()
+  expect(await get("/api/integrations/progress")).toMatchObject({ total: { accepted: 1, admitted: 1, beliefs: 1 }, repositories: [{ repository: "example/gateway", continuousSync: false, backfill: null, counts: { admitted: 1 } }] })
+  // The status of the workspace counts the same pull request.
+  expect((await get("/api/status")).pullRequests.counts).toMatchObject({ admitted: 1, waiting: 0, failed: 0 })
+  expect(await post(read, { type: "pull_request", url })).toMatchObject({ isTakenIn: true, pullRequest: { record: { status: { reason: "admitted" } } } })
+  expect(vendor.calls).toBe(1)
+
+  await send("PATCH", `${REPOSITORIES}/example/gateway`, "alex", { continuousSync: true })
+  await send("PATCH", `${REPOSITORIES}/example/gateway`, "alex", { continuousSync: true })
+  const events = (await get("/api/settings/audit-events")).items.filter(({ action }: { action: string }) => /^(repository|pull_request)\./.test(action))
+  expect(events.map(({ action, target, outcome }: any) => [action, target.id, outcome])).toEqual([
+    ["repository.sync_enabled", "example/gateway", "unchanged"],
+    ["repository.sync_enabled", "example/gateway", "applied"],
+    ["pull_request.imported", "example/gateway#2", "unchanged"],
+    ["pull_request.imported", "example/gateway#2", "applied"],
+  ])
+  expect(JSON.stringify(logged)).not.toContain(FULL)
 })
