@@ -5,7 +5,7 @@ import { useApiQuery } from "@/api/hooks"
 import { ModeBanner } from "@/components/mode-banner"
 import { Modal } from "@/components/ui/dialog"
 import { ToastViewport } from "@/components/ui/toast"
-import { ToolButton, TooltipProvider } from "@/components/ui/tooltip"
+import { ToolButton } from "@/components/ui/tooltip"
 import { AuthGate } from "@/features/auth/auth-gate"
 import { InspectDrawer } from "@/features/inspect/inspect-drawer"
 import { WelcomeModal } from "@/features/onboarding/welcome-modal"
@@ -127,37 +127,35 @@ export function WorkbenchLayout() {
   )
 
   return (
-    <TooltipProvider>
-      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
-        <ModeBanner />
-        <AuthGate>
-          <PreferencesSync />
-          <ShellContext.Provider value={shellValue}>
-            <div className="flex min-h-0 flex-1 overflow-hidden">
-              {!isMobile && !sidebarCollapsed && <Sidebar />}
-              <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-                <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                  <Outlet />
-                </main>
-              </div>
+    <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+      <ModeBanner />
+      <AuthGate>
+        <PreferencesSync />
+        <ShellContext.Provider value={shellValue}>
+          <div className="flex min-h-0 flex-1 overflow-hidden">
+            {!isMobile && !sidebarCollapsed && <Sidebar />}
+            <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+              <main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                <Outlet />
+              </main>
             </div>
+          </div>
 
-            {isMobile && (
-              <Modal open={mobileNavOpen} onOpenChange={setMobileNavOpen} title="Navigation" modalStyle="sheet-left">
-                <Sidebar inDrawer />
-              </Modal>
-            )}
+          {isMobile && (
+            <Modal open={mobileNavOpen} onOpenChange={setMobileNavOpen} title="Navigation" modalStyle="sheet-left">
+              <Sidebar inDrawer />
+            </Modal>
+          )}
 
-            <InspectDrawer />
-            <WelcomeModal />
-            <HelpDialog />
-            <ProfileModal />
-            <CommandSearchModal />
-            <TopicsModal />
-            <ToastViewport />
-          </ShellContext.Provider>
-        </AuthGate>
-      </div>
-    </TooltipProvider>
+          <InspectDrawer />
+          <WelcomeModal />
+          <HelpDialog />
+          <ProfileModal />
+          <CommandSearchModal />
+          <TopicsModal />
+          <ToastViewport />
+        </ShellContext.Provider>
+      </AuthGate>
+    </div>
   )
 }
