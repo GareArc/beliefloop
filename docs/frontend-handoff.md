@@ -32,7 +32,7 @@ Use it for navigation and empty states. It decides nothing: the server checks ev
 | Backend and HTTP API | Ready to bind. Operations that are marked as implemented in [api.md](api.md) answer from real modules, and tests call each of them over HTTP. The [acceptance matrix](acceptance.md) says what was observed with real models and what was not |
 | Typed client and hooks, `web/src/api` | Ready. The harness and its browser test use them |
 | Harness, `/harness` | Ready as a tool. It is no product interface |
-| Product screens, `web/src/features` | None exists. The folder is empty, `/` shows only the name, and so no screen uses the API yet |
+| Product screens, `web/src/features` | Inbox, All findings, Knowledge with its graph, Topics, Search, Activity, Data sources, Members, Models and Workspace setup use the API. The first setup, the other settings, the assistant, notifications, analytics, groups and the audit log have no screen |
 
 ## Start
 

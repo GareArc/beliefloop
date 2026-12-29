@@ -72,7 +72,7 @@ It binds the client at Google, the domain and the first Admin. Two ways lead the
 
 **With a code, over the API.** `docker compose exec app beliefloop setup` prints a code that works once, for half an hour. In one browser: `redeemSetupCode`, `saveSetupSignIn`, `testSetupSignIn`, then open `/api/auth/setup/google` and sign in as the first Admin. Nothing is in use before that sign-in succeeded, and only the named, verified address finishes it. The [operations](api.md#sign-in) wait for their screen at `/setup`. A second code ends the first one, and an installation that is set up accepts none.
 
-Until the product screens exist, use `/harness`, or navigate to `/api/auth/google/login?returnTo=/harness`. Check in `GET /api/session` that `member.role` is `admin`.
+**Members** in the workspace menu then shows this person as Admin.
 
 Everybody else of the domain signs in at `PUBLIC_BASE_URL`. An account is created with the first sign-in and starts as a Member. An Admin changes roles and disables accounts with `PATCH /api/members/:memberId`. Disabling ends the sessions at once, and only an Admin enables the account again. The last active Admin of the domain can neither be disabled nor lose the role.
 
@@ -193,7 +193,7 @@ const send = (method, path, body) => fetch(path, { method, headers: { "Content-T
 await send("POST", "/api/auth/setup/code", { code: "…" })
 await send("PUT", "/api/auth/setup/sign-in", { clientId: "…", clientSecret: { action: "replace", value: "…" }, allowedDomain: "example.com", adminEmail: "…@example.com" })
 await send("POST", "/api/auth/setup/sign-in/test", {})
-location.href = "/api/auth/setup/google?returnTo=/harness"
+location.href = "/api/auth/setup/google?returnTo=/"
 ```
 
 ## 10. For the frontend
