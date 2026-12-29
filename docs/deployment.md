@@ -149,6 +149,18 @@ To move or copy the folder, stop the stack with `docker compose down` first, bec
 
 **Backup.** `docker compose exec -T db pg_dump --username beliefloop --format custom beliefloop > beliefloop.dump`. It belongs to the version that wrote it. The Memory database needs none, because the server builds it again from this one.
 
+**Restore.** Stop the app with `docker compose stop app`. Create the Core database again and read the backup into it, then build the index from it and start:
+
+```
+docker compose exec -T db dropdb --username beliefloop --force beliefloop
+docker compose exec -T db createdb --username beliefloop beliefloop
+docker compose exec -T db pg_restore --username beliefloop --dbname beliefloop < beliefloop.dump
+docker compose run --rm app beliefloop rebuild-memory
+docker compose up --wait
+```
+
+`dropdb` deletes what was committed after the backup. The server notices an index of another history by itself in almost every case, and `rebuild-memory` makes it certain. It embeds every Belief again, which costs money with a remote embedding.
+
 **"Another version of BeliefLoop set this database up, and this version cannot read or upgrade it. Nothing was changed."** The server found a database that an earlier or another version created. It changed and deleted nothing. If that is the Core database, the server does not start. If it is only the Memory database, the server starts without it, the log has `memory_unavailable`, and `/readyz` stays at 503. Two ways lead on:
 
 - *Start empty and keep the old data.* `docker compose down`, rename the folder `volumes`, for example to `volumes-old`, then `docker compose up --build --wait`. Docker creates a new folder, and the old one stays. Then do the [first setup](#5-first-setup).

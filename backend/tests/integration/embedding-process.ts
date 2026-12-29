@@ -77,6 +77,6 @@ if (import.meta.main) {
     },
   }
   const report = await createMemory({ canonical, store: killing, encoder: embeddingOf(model), priorEncoders: [embeddingOf(earlier)] }).sync.catchUp()
-  console.log(JSON.stringify(report))
+  console.log(JSON.stringify({ ...report, peakMemoryBytes: process.resourceUsage().maxRSS * 1024 }))
   process.exit(0)
 }
