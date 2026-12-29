@@ -57,9 +57,10 @@ export function chargedModel({ provider, model }: { provider: string; model: str
 
 // The only way in which a paid request leaves this process. The gate stands at the request itself, so no retry, no later call
 // of a run and no new caller can go around it. A redirect could take the prompt to another host, and each hop would be a
-// request that nobody counted.
-export const paidFetch = (gate: PaidCallGate): typeof fetch =>
-  Object.assign((input: Parameters<typeof fetch>[0], init?: RequestInit) => gate.issue(() => fetch(input, { ...init, redirect: "manual" })), {
+// request that nobody counted. Bun gives up a request after some minutes without a byte. `hasDeadline` says that the run ends
+// it instead, because a model can write for longer than that before it answers.
+export const paidFetch = (gate: PaidCallGate, hasDeadline = false): typeof fetch =>
+  Object.assign((input: Parameters<typeof fetch>[0], init?: RequestInit) => gate.issue(() => fetch(input, { ...init, redirect: "manual", ...(hasDeadline && { timeout: false }) })), {
     preconnect: fetch.preconnect,
   })
 

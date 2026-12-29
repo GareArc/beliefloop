@@ -78,7 +78,7 @@ export function createGenerationGateway(bound: () => Promise<BoundGeneration>, p
       const prepared = prepare(request, profile)
       const provider = providerOf(profile)
       const readUsage = (raw: unknown) => reportedBy(provider, raw)
-      const model = provider.connect({ provider: profile.provider, baseUrl: profile.baseUrl, apiKey, model: profile.model, structuredOutput: profile.structuredOutput, fetch: paidFetch(gate) })
+      const model = provider.connect({ provider: profile.provider, baseUrl: profile.baseUrl, apiKey, model: profile.model, structuredOutput: profile.structuredOutput, fetch: paidFetch(gate, true) })
       const send = () => ask({ model, profile, readUsage }, prepared)
       const call = { operation, provider: profile.provider, model: profile.model, profile: profile.name, input: prepared.input }
       return { ...call, purpose: request.purpose ?? null, send, readUsage, isRead, trace, signal, allowance, gate, priceOf }

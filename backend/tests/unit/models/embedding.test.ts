@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { ActorKind, OperationError, OperationErrorCode } from "@beliefloop/contracts"
 import { CallSlots } from "../../../src/infrastructure/models/calls"
 import { createRemoteEmbedding } from "../../../src/infrastructure/models/embedding"
@@ -256,4 +256,17 @@ describe("the budget of a run", () => {
     expect(requestsSince(before)).toBe(1)
     expect(trace.events).toEqual([])
   })
+})
+
+// The limit of Bun is several minutes long, so this shows what the request asks for and not that it lasts.
+test("a run ends a long answer by its own deadline, and an embedding outside of one keeps the limit of Bun", async () => {
+  const sent = spyOn(globalThis, "fetch")
+  try {
+    vendor.reply(accepted(), vectors([{ embedding: [1, 0] }]))
+    await gateway.generate(request, execution().context)
+    await embedding.embed(["a"], OUTSIDE_RUN)
+    expect(sent.mock.calls.map(([, init]) => (init as { timeout?: boolean }).timeout)).toEqual([false, undefined])
+  } finally {
+    sent.mockRestore()
+  }
 })
