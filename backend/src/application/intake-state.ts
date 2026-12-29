@@ -55,10 +55,11 @@ export function createMoment({ sources, hasModelKey = true, paidCalls = async ()
   }
 }
 
-// Where a pull request comes from. One that a person asked for alone is processed also while its repository is disabled.
-export type Origin = { repository: Repository; isRequested: boolean }
-export const originOf = ({ requestedAt }: Pick<CollectedPullRequest, "requestedAt">, repository: Repository): Origin => ({ repository, isRequested: requestedAt !== null })
-export const isHeldBack = ({ repository, isRequested }: Origin) => repository.archivedAt !== null || (!repository.enabled && !isRequested)
+// Where a pull request comes from. One that a person asked for alone is processed although its repository is disabled, unless it
+// was disabled after that.
+export type Origin = { repository: Repository; runsWhileDisabled: boolean }
+export const originOf = ({ runsWhileDisabled }: Pick<CollectedPullRequest, "runsWhileDisabled">, repository: Repository): Origin => ({ repository, runsWhileDisabled })
+export const isHeldBack = ({ repository, runsWhileDisabled }: Origin) => repository.archivedAt !== null || (!repository.enabled && !runsWhileDisabled)
 
 const HELD_BY_PAUSE = { [PaidCallState.Paused]: "paid_calls_paused", [PaidCallState.AwaitingStart]: "awaiting_start" } as const
 // What keeps the model from reading anything, or null. A pause comes first, because it also stops a model that is ready.

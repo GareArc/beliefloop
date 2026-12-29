@@ -3987,7 +3987,7 @@ export type PullRequestView = {
     mergedAt: Timestamp;
     foundAt: Timestamp;
     /**
-     * When a person asked for this one by its address. Null if only the collection of its repository found it
+     * When a person asked for this one by its address. Null if only the collection of its repository found it. It is history: `status` says whether it goes on
      */
     requestedAt: Timestamp | null;
     status: ProcessingStatus;

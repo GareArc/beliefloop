@@ -55,9 +55,9 @@ export type MaterialPorts = {
 }
 export type MaterialOptions = {
   maxBytes: number
-  // Whether GitHub may be asked with the token of the server. It can see more than what is shared here, so the caller decides
-  // by who asks. Without it, only pull requests that were taken in can be read.
-  mayAskGitHub: boolean
+  // Whether more can be read than what is stored here: another pull request, for which GitHub is asked with the token of the
+  // server, which can see more than what is shared here, and an upload. The caller decides by who asks.
+  mayReadNew: boolean
   signal: AbortSignal
 }
 
@@ -86,7 +86,11 @@ function cut(text: string, maxBytes: number) {
 
 type Read = Pick<Material, "type" | "reference" | "title" | "origin" | "sourceId" | "coverage" | "contentHash"> & { content: string; omissions?: string[]; pullRequest?: PullRequestFacts }
 
-export async function readMaterial(ports: MaterialPorts, request: MaterialRequest, { maxBytes, mayAskGitHub, signal }: MaterialOptions): Promise<Material> {
+export async function readMaterial(ports: MaterialPorts, request: MaterialRequest, { maxBytes, mayReadNew, signal }: MaterialOptions): Promise<Material> {
+  function refuseNew(what: string) {
+    if (!mayReadNew) throw new OperationError(OperationErrorCode.Forbidden, `Only an Admin may read ${what}`)
+  }
+
   async function captured(sourceId: Id): Promise<{ source: SourceRead["source"]; content: string }> {
     const read = await ports.canonical.readSource({ source_id: sourceId })
     if (read.status !== ReadStatus.Ok) throw missing("There is no such source")
@@ -110,7 +114,7 @@ export async function readMaterial(ports: MaterialPorts, request: MaterialReques
       const pullRequest = { repository, number, state: "merged" as const, isDraft: null, baseBranch: COLLECTED_BRANCH, headRevision, mergedAt, changedFiles: null, refusal: null }
       return { ...at(repository, headRevision), title, sourceId, content, contentHash: source.content_hash, coverage: source.coverage, pullRequest }
     }
-    if (!mayAskGitHub) throw new OperationError(OperationErrorCode.Forbidden, "Only an Admin may read a pull request that was not taken in")
+    refuseNew("a pull request that was not taken in")
     const { diff, title, ...remote } = await fromGitHub(key.number, () => ports.github.readPullRequest(key.repository, key.number, signal))
     const { repository, number, state, isDraft, baseBranch, headRevision, mergedAt, changedFiles } = remote
     const pullRequest = { repository, number, state, isDraft, baseBranch, headRevision, mergedAt, changedFiles, refusal: importRefusal(remote) }
@@ -118,6 +122,7 @@ export async function readMaterial(ports: MaterialPorts, request: MaterialReques
   }
 
   async function ofUpload(input: DocumentInput): Promise<Read> {
+    refuseNew("an upload")
     const { name, text, contentHash, coverage, omissions } = await previewDocument(input)
     return { type: "upload", reference: `upload/${contentHash}`, title: name, origin: { location: name, version: null }, sourceId: null, content: text, contentHash, coverage, omissions }
   }

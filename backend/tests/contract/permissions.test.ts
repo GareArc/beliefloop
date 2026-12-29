@@ -111,7 +111,7 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "GET /api/integrations/github/repositories/:owner/:name/pull-requests/:number": "member",
   "POST /api/integrations/github/repositories/:owner/:name/pull-requests/:number/retry": "admin",
   "POST /api/integrations/github/pull-requests": "admin",
-  "POST /api/integrations/materials/read": "admin",
+  "POST /api/integrations/materials/read": "member",
   "GET /api/integrations/progress": "member",
   "GET /api/documents": "member",
   "POST /api/documents/preview": "admin",
@@ -146,7 +146,10 @@ const DECIDED: Record<string, "member" | "admin"> = {
   "POST /api/me/assistant/conversations/:conversationId/messages/:messageId/stop": "member",
 }
 const ROUTES = Object.values(API_OPERATIONS).map(({ method, path, access }) => ({ route: `${method} ${path}`, method, path: path as string, access }))
-const writes = ROUTES.filter(({ method }) => method !== HttpMethod.Get)
+// Its request does not fit into an address. It stores nothing, which `selected-intake.test.ts` proves over the whole database,
+// and it decides by the kind of material what a member may read.
+const READS_BY_POST = "POST /api/integrations/materials/read"
+const writes = ROUTES.filter(({ method, route }) => method !== HttpMethod.Get && route !== READS_BY_POST)
 
 describe("permissions", () => {
   test("every operation has the access that was decided for it", () => {

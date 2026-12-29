@@ -1,6 +1,5 @@
 import { z } from "zod"
 import { ContentHash, Id, Text, Timestamp, type ValueOf } from "../primitives"
-import { Access } from "./access"
 import { PullRequestUrl, PullRequestView } from "./intake"
 import { ApiErrorCode, HttpMethod, operation } from "./operation"
 
@@ -9,6 +8,10 @@ import { ApiErrorCode, HttpMethod, operation } from "./operation"
 // To read is not to know. This stores nothing, asks no model and starts nothing: there is no Source, no Belief, no pull
 // request that waits and no sync afterwards. Whoever wants the material as knowledge says so with `importPullRequest`,
 // `addDocument` or `addDocumentVersion`, and those take it in from its origin and not from this answer.
+//
+// Every active member may read what is stored here, as `getSource`, `getDocumentVersion` and `getPullRequest` show it already.
+// Only an Admin may read what is not: another pull request, for which GitHub is asked with the token of the server, and an
+// upload. The reader inside of the server decides that, so a caller that needs no HTTP gets the same answers.
 //
 // So a reference to material says what was read, and it is no evidence. Only what was taken in can be cited.
 
@@ -23,11 +26,11 @@ export const MATERIAL_LIMIT = { bytes: 256 * 1024 } as const
 const DocumentName = Text.max(200)
 export const MaterialRequest = z
   .discriminatedUnion("type", [
-    z.strictObject({ type: z.literal(MaterialType.PullRequest), url: PullRequestUrl }).describe("One pull request of GitHub in any state. If it was taken in, its capture is read. Otherwise GitHub is asked with the token of the server, which only an Admin may do"),
+    z.strictObject({ type: z.literal(MaterialType.PullRequest), url: PullRequestUrl }).describe("One pull request of GitHub in any state. If it was taken in, its capture is read, which every member may do. Otherwise GitHub is asked with the token of the server, and only for an Admin. The text and `headRevision` always belong together"),
     z
       .strictObject({ type: z.literal(MaterialType.Upload), name: DocumentName, format: z.enum(["markdown", "text"]).optional(), content: z.union([z.strictObject({ text: Text }), z.strictObject({ base64: z.base64() })]) })
-      .describe("A text that the caller holds. It is checked like a document and not kept, so whoever needs it again sends it again"),
-    z.strictObject({ type: z.literal(MaterialType.Document), document: DocumentName, version: z.int().positive().optional() }).describe("A team document. Without a version, the newest"),
+      .describe("A text that the caller holds. It is checked like a document and not kept, so whoever needs it again sends it again. Only for an Admin"),
+    z.strictObject({ type: z.literal(MaterialType.Document), document: DocumentName, version: z.int().positive().optional() }).describe("A team document, also a version that waits, failed or holds no Belief: `isTakenIn` tells. Without a version, the newest"),
     z.strictObject({ type: z.literal(MaterialType.Source), sourceId: Id }).describe("One capture that evidence cites"),
   ])
   .describe("What to read. Nothing else can be read: no other address, no file of the server and no query")
@@ -71,11 +74,10 @@ export type Material = z.infer<typeof Material>
 export const MATERIAL_OPERATIONS = {
   readMaterial: operation({
     method: HttpMethod.Post,
-    access: Access.Admin,
     errors: [ApiErrorCode.Conflict, ApiErrorCode.NotFound, ApiErrorCode.Unsupported],
     path: "/api/integrations/materials/read",
     summary:
-      "Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate",
+      "Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. A member may read what is stored here. `forbidden` for a member who asks for a pull request that was not taken in, or for an upload. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate, or if the pull request changed whenever it was read: ask again",
     body: MaterialRequest,
     response: Material,
   }),

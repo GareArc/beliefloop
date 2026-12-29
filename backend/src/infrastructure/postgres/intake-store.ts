@@ -54,9 +54,10 @@ const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(reposit
 const isImportedAlone = sql`coalesce(${pullRequests.requestedAt} = ${pullRequests.foundAt}, false)`
 const isFoundBy = and(not(isImportedAlone), gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
 
+// Asked for again, it keeps the time of the first request.
 const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp) => {
   const isIt = and(eq(pullRequests.repository, repository), eq(pullRequests.number, number))
-  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)` }).where(isIt).returning({ number: pullRequests.number })
+  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)`, runsWhileDisabled: true }).where(isIt).returning({ number: pullRequests.number })
   return asked.length > 0
 }
 
@@ -73,6 +74,29 @@ const both = (a: Open, b: Open): Period => {
   return { since, until: until ?? null }
 }
 const toShown = ({ nextPage: _, until = null, ...backfill }: Backfill) => ({ ...backfill, until })
+
+// GitHub gives the time of a merge in whole seconds. What is merged later in this second is merged from now on too.
+const secondOf = (at: Timestamp): Timestamp => `${at.slice(0, 19)}.000Z`
+
+type Scope = { continuousSync: boolean; history: Period | null }
+// What changes if this is collected of a known repository in addition. A period and the sync that begin together share one
+// moment, so nothing is merged between them. Null if nothing changes, and `busy` if an unfinished backfill does not touch
+// the period.
+function widened(row: typeof repositories.$inferSelect, { continuousSync, history }: Scope, at: Timestamp) {
+  const begins = continuousSync && !row.continuousSync
+  if (!history && !begins) return null
+  // What was merged between an earlier import and now was not asked for.
+  const from = begins ? { continuousSync, collectFrom: secondOf(at), syncedTo: at } : { collectFrom: row.collectFrom }
+  const again = { nextSyncAt: at, claim: null }
+  if (!history) return { ...from, ...again }
+  const running = row.backfill?.finishedAt === null ? row.backfill : null
+  if (running && !doTouch(running, history)) return "busy"
+  const asked = running ? both(running, history) : history
+  const period = begins || row.continuousSync ? asked : closedAt(asked, at)
+  // Up to the present there is no gap, so the sync takes over from there. A period that is over stays by itself.
+  const collectFrom = period.until === null && startOf(period) < from.collectFrom ? startOf(period) : from.collectFrom
+  return { ...from, ...again, collectFrom, backfill: beginBackfill(period, at) }
+}
 
 // Whoever calls these three holds the row of the repository under the present claim, so the last reading is its own.
 const lastSync = (repository: string) => sql`(select max(id) from intake_syncs where repository = ${repository})`
@@ -112,6 +136,13 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       db.update(repositories).set(change).where(and(eq(repositories.repository, repository), condition)).returning({ repository: repositories.repository }),
     )
     return changed.length > 0
+  }
+
+  const locked = async (queries: Queries, repository: string) => (await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update"))[0]
+  // Ends the collection, and takes back what a person asked for before. An attempt that runs goes on to its end.
+  async function hold(queries: Queries, repository: string, archived: { archivedAt?: Timestamp }) {
+    await queries.update(repositories).set({ enabled: false, claim: null, ...archived }).where(eq(repositories.repository, repository))
+    await queries.update(pullRequests).set({ runsWhileDisabled: false }).where(and(eq(pullRequests.repository, repository), pullRequests.runsWhileDisabled))
   }
 
   // Changes the delivery that a claim still owns.
@@ -164,64 +195,60 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
   }
 
   return {
-    async addRepository(repository, { continuousSync, history }, now) {
-      const at = now.toISOString()
-      const backfill = history && beginBackfill(continuousSync ? history : closedAt(history, at), at)
-      const collectFrom = history && history.until === null ? (history.since ?? BEGINNING) : at
-      const row = { repository, enabled: true, continuousSync, accessStatus: AccessStatus.Unknown, collectFrom, syncedTo: at, nextSyncAt: at, backfill }
-      const added = await translated(() => db.insert(repositories).values(row).onConflictDoNothing().returning({ repository: repositories.repository }))
-      return added.length > 0
-    },
+    addRepository: (repository, { continuousSync, history }, now) =>
+      transaction(async queries => {
+        const at = now.toISOString()
+        const backfill = history && beginBackfill(continuousSync ? history : closedAt(history, at), at)
+        const collectFrom = history && history.until === null ? startOf(history) : secondOf(at)
+        const row = { repository, enabled: true, continuousSync, accessStatus: AccessStatus.Unknown, collectFrom, syncedTo: at, nextSyncAt: at, backfill }
+        const added = await queries.insert(repositories).values(row).onConflictDoNothing().returning({ repository: repositories.repository })
+        if (added.length > 0) return { isNew: true }
+        const known = await locked(queries, repository)
+        if (!known || known.archivedAt !== null || (history && !known.enabled)) return false
+        const change = widened(known, { continuousSync, history }, at)
+        if (change === "busy") return change
+        if (change) await queries.update(repositories).set(change).where(eq(repositories.repository, repository))
+        return { isNew: false }
+      }),
 
     setEnabled: (repository, enabled, now) =>
       enabled
         ? changeRepository(repository, { enabled, nextSyncAt: now.toISOString() }, isNull(repositories.archivedAt))
-        : changeRepository(repository, { enabled, claim: null }),
+        : transaction(async queries => {
+            const known = await locked(queries, repository)
+            if (known?.enabled) await hold(queries, repository, {})
+            return known !== undefined
+          }),
     setArchived: (repository, archived, now) =>
-      changeRepository(
-        repository,
-        archived ? { archivedAt: sql`coalesce(${repositories.archivedAt}, ${now.toISOString()}::timestamptz)`, enabled: false, claim: null } : { archivedAt: null },
-      ),
+      archived
+        ? transaction(async queries => {
+            const known = await locked(queries, repository)
+            if (known?.archivedAt === null) await hold(queries, repository, { archivedAt: now.toISOString() })
+            return known !== undefined
+          })
+        : changeRepository(repository, { archivedAt: null }),
 
     setContinuousSync: (repository, continuousSync, now) =>
       transaction(async queries => {
-        const [row] = await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update")
+        const row = await locked(queries, repository)
         if (!row || (continuousSync && row.archivedAt !== null)) return false
         if (row.continuousSync === continuousSync) return true
         const at = now.toISOString()
         const { backfill } = row
-        // What was merged between an earlier import and now was not asked for.
-        const begins = { collectFrom: at, syncedTo: at }
-        const ends = backfill && backfill.finishedAt === null ? { backfill: { ...backfill, ...closedAt(backfill, backfill.startedAt) } } : {}
-        await queries
-          .update(repositories)
-          .set({ continuousSync, claim: null, nextSyncAt: at, ...(continuousSync ? begins : ends) })
-          .where(eq(repositories.repository, repository))
+        const ends = { continuousSync, claim: null, nextSyncAt: at, ...(backfill?.finishedAt === null && { backfill: { ...backfill, ...closedAt(backfill, backfill.startedAt) } }) }
+        const change = continuousSync ? widened(row, { continuousSync, history: null }, at) : ends
+        await queries.update(repositories).set(change as typeof ends).where(eq(repositories.repository, repository))
         return true
       }),
     requestSync: (repository, now) => changeRepository(repository, { nextSyncAt: now.toISOString() }, and(repositories.enabled, repositories.continuousSync)),
 
     requestBackfill: (repository, asked, now) =>
       transaction(async queries => {
-        const [row] = await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update")
+        const row = await locked(queries, repository)
         if (!row?.enabled) return false
-        const at = now.toISOString()
-        const { backfill, continuousSync } = row
-        const running = backfill?.finishedAt === null ? backfill : null
-        if (running && !doTouch(running, asked)) return "busy"
-        const period = running ? both(running, asked) : { since: asked.since, until: asked.until }
-        const { since, until } = continuousSync ? period : closedAt(period, at)
-        const from = since ?? BEGINNING
-        await queries
-          .update(repositories)
-          .set({
-            // Up to the present there is no gap, so the sync takes over from there. A period that is over stays by itself.
-            collectFrom: until === null && from < row.collectFrom ? from : row.collectFrom,
-            backfill: beginBackfill({ since, until }, at),
-            nextSyncAt: at,
-            claim: null,
-          })
-          .where(eq(repositories.repository, repository))
+        const change = widened(row, { continuousSync: false, history: asked }, now.toISOString())
+        if (change === "busy") return change
+        await queries.update(repositories).set(change!).where(eq(repositories.repository, repository))
         return true
       }),
 
@@ -238,7 +265,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         if (row!.archivedAt !== null) return false
         const deliveryId = pullRequestDeliveryId(repository, number)
         const added = await queries.insert(deliveries).values(newDelivery(deliveryId, now)).onConflictDoNothing().returning({ id: deliveries.id })
-        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at })
+        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at, runsWhileDisabled: true })
         else await askFor(queries, repository, number, at)
         return { isNew: added.length > 0 }
       }),

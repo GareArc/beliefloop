@@ -10681,7 +10681,7 @@ Response:
 
 ### POST /api/integrations/github/repositories
 
-Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition; it never loses its sync here. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed. Operation `addRepository`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition, all of it or nothing; it never loses its sync here. An open period and the sync begin at one moment, so nothing falls between them. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed. Operation `addRepository`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
 More examples in the OpenAPI document: `alreadyThere`, `accessRefused`, `withHistory`, `onlyHistory`, `rateLimited`, `invalid_input: nothingAsked`, `conflict: archived`.
 
@@ -10800,7 +10800,7 @@ Response:
 
 ### PATCH /api/integrations/github/repositories/:owner/:name
 
-With `enabled` it enables or disables everything of the repository. What was admitted stays, and enabling also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on. Operation `setRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on. Operation `setRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `conflict: archived`.
 
@@ -10861,7 +10861,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/archive
 
-Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing. Operation `archiveRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
+Hides it from the list and disables it, with the same effect. Every record that it brought in can still be read. Again, it changes nothing. Operation `archiveRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -10915,7 +10915,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/restore
 
-Shows an archived one again. It stays disabled until somebody enables it. Operation `restoreRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
+Shows an archived one again. It stays disabled, and what waited stays paused, until somebody enables it. Operation `restoreRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -11288,7 +11288,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/pull-requests/:number/retry
 
-Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry. Operation `retryPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry, or if its repository is disabled and nobody imported it by its address since. Operation `retryPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `conflict: nothingToRetry`, `conflict: noModel`.
 
@@ -11333,7 +11333,7 @@ Response:
 
 ### POST /api/integrations/github/pull-requests
 
-Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`. Operation `importPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. It is processed also while its repository is disabled, until somebody disables that again: the last decision counts. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`. Operation `importPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `alreadyKnown`, `invalid_input: noAddress`, `not_found: unknown`, `conflict: notMerged`, `conflict: otherBranch`, `conflict: changed`, `conflict: archived`, `unavailable: rateLimited`, `unavailable: noAnswer`.
 
@@ -11908,9 +11908,9 @@ Response:
 
 ### POST /api/integrations/materials/read
 
-Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate. Operation `readMaterial`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`, `unsupported`.
+Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. A member may read what is stored here. `forbidden` for a member who asks for a pull request that was not taken in, or for an upload. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate, or if the pull request changed whenever it was read: ask again. Operation `readMaterial`. Errors: `forbidden`, `not_found`, `conflict`, `unsupported`.
 
-More examples in the OpenAPI document: `known`, `open`, `upload`, `invalid_input: noAddress`, `not_found: unknown`, `unsupported: otherFormat`, `unavailable: rateLimited`, `unavailable: noAnswer`.
+More examples in the OpenAPI document: `pullRequest`, `known`, `open`, `upload`, `invalid_input: noAddress`, `not_found: unknown`, `unsupported: otherFormat`, `unavailable: rateLimited`, `unavailable: noAnswer`, `unavailable: keepsChanging`.
 
 <details><summary>Example</summary>
 
@@ -11918,8 +11918,9 @@ Request:
 
 ```json
 {
-  "type": "pull_request",
-  "url": "https://github.com/acme/toolkit/pull/57"
+  "type": "document",
+  "document": "upload-rules.md",
+  "version": 1
 }
 ```
 
@@ -11927,38 +11928,27 @@ Response:
 
 ```json
 {
-  "type": "pull_request",
-  "reference": "pull-request/acme/toolkit/57@9f1c2d3",
-  "title": "Rename a helper",
+  "type": "document",
+  "reference": "document/upload-rules.md/1",
+  "title": "upload-rules.md",
   "origin": {
-    "location": "acme/toolkit/pull/57",
-    "url": "https://github.com/acme/toolkit/pull/57",
-    "version": "9f1c2d3"
+    "location": "upload-rules.md",
+    "url": null,
+    "version": "1"
   },
-  "isTakenIn": false,
-  "sourceId": null,
-  "text": "diff --git a/src/helper.ts b/src/helper.ts\n--- a/src/helper.ts\n+++ b/src/helper.ts\n@@ -1 +1 @@\n-export const oldName = () => 1\n+export const newName = () => 1\n",
-  "contentHash": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
-  "lines": 6,
-  "bytes": 159,
-  "shownLines": 6,
+  "isTakenIn": true,
+  "sourceId": "source-upload-rules-1",
+  "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
+  "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "lines": 3,
+  "bytes": 61,
+  "shownLines": 3,
   "isComplete": true,
   "locators": "lines",
-  "coverage": "The whole diff of the pull request, merged into main: 1 changed file. Merged does not mean deployed.",
+  "coverage": "The whole text of the document.",
   "limitations": [],
   "readAt": "2026-12-20T09:41:00.000Z",
-  "pullRequest": {
-    "repository": "acme/toolkit",
-    "number": 57,
-    "state": "merged",
-    "isDraft": false,
-    "baseBranch": "main",
-    "headRevision": "9f1c2d3",
-    "mergedAt": "2026-12-20T09:08:00.000Z",
-    "changedFiles": 1,
-    "importRefusal": null,
-    "record": null
-  }
+  "pullRequest": null
 }
 ```
 

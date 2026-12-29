@@ -40,7 +40,7 @@ const server = Bun.serve({
     const special = await gitHub.answer(question)
     if (special) return special
     if (isDiff) return new Response(`diff --git a/x.conf b/x.conf\n--- a/x.conf\n+++ b/x.conf\n@@ -1 +1 @@\n-limit 1\n+limit ${number}\n`)
-    const shown = ({ number, mergedAt, updatedAt }: Pull) => ({ number, title: `Change ${number}`, state: "closed", base: { ref: "main" }, head: { sha: `a${number}` }, merged_at: mergedAt, updated_at: updatedAt, changed_files: 1 })
+    const shown = ({ number, mergedAt, updatedAt }: Pull) => ({ number, title: `Change ${number}`, state: "closed", base: { ref: "main", sha: "b0" }, head: { sha: `a${number}` }, merged_at: mergedAt, updated_at: updatedAt, changed_files: 1 })
     if (number) return Response.json(shown(gitHub.pulls.find(pull => pull.number === number)!))
     const listed = gitHub.pulls.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     const more = page * PAGE < listed.length

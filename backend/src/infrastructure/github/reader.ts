@@ -8,6 +8,8 @@ const PAGE_SIZE = 100
 const CALL_LIMIT_MS = 30_000
 // GitHub answers with one for a repository that was renamed or moved.
 const MOST_REDIRECTS = 3
+// How often the diff of a pull request is read that changes meanwhile.
+const MOST_READS = 3
 // GitHub asks for at least this if it names no time.
 const SHORTEST_PAUSE_MS = 60_000
 
@@ -24,7 +26,7 @@ const PullRequest = z.object({
   updated_at: Instant,
 })
 const PullRequestDetail = PullRequest.extend({
-  base: z.object({ ref: z.string(), repo: z.object({ full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/) }).nullish() }),
+  base: z.object({ ref: z.string(), sha: z.string().min(1), repo: z.object({ full_name: z.string().regex(/^[\w.-]+\/[\w.-]+$/) }).nullish() }),
   state: z.enum(["open", "closed"]),
   draft: z.boolean().default(false),
   changed_files: z.int().nonnegative(),
@@ -56,6 +58,11 @@ function reachOf(headers: Headers): TokenReach {
   if (scopes === null) return TokenReach.Unknown
   return scopes.split(",").some(scope => scope.trim() === "repo") ? TokenReach.PublicAndPrivate : TokenReach.PublicOnly
 }
+
+// One answer about a pull request. Its diff follows from the two revisions.
+type Look = { described: RemotePullRequest; baseRevision: string }
+const isSameState = (a: Look, b: Look) =>
+  a.baseRevision === b.baseRevision && a.described.headRevision === b.described.headRevision && a.described.baseBranch === b.described.baseBranch && a.described.state === b.described.state
 
 const toListed = ({ number, title, base, head, merged_at, updated_at }: z.infer<typeof PullRequest>) => ({
   number,
@@ -141,10 +148,21 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
   const listing = (repository: string, size: number, page: number) =>
     `/repos/${repository}/pulls?state=all&sort=updated&direction=desc&per_page=${size}&page=${page}`
 
-  async function describe(repository: string, number: number, signal?: AbortSignal): Promise<RemotePullRequest> {
+  async function look(repository: string, number: number, signal?: AbortSignal): Promise<Look> {
     const { value } = await getJson(`/repos/${repository}/pulls/${number}`, PullRequestDetail, signal)
     const { updatedAt: _, ...listed } = toListed(value)
-    return { ...listed, repository: value.base.repo?.full_name.toLowerCase() ?? repository, state: listed.mergedAt === null ? value.state : "merged", isDraft: value.draft, changedFiles: value.changed_files }
+    const described: RemotePullRequest = { ...listed, repository: value.base.repo?.full_name.toLowerCase() ?? repository, state: listed.mergedAt === null ? value.state : "merged", isDraft: value.draft, changedFiles: value.changed_files }
+    return { described, baseRevision: value.base.sha }
+  }
+
+  async function readDiff(repository: string, number: number, signal?: AbortSignal): Promise<string> {
+    const response = await get(`/repos/${repository}/pulls/${number}`, "application/vnd.github.diff", signal)
+    const bytes = await readable(signal, () => response.arrayBuffer())
+    try {
+      return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
+    } catch {
+      throw new OperationError(OperationErrorCode.UnsupportedCapability, "The diff holds bytes that are not UTF-8 text")
+    }
   }
 
   return {
@@ -179,19 +197,20 @@ export function createGitHubReader({ token, apiUrl = API, now = () => new Date()
       return { pullRequests: value.map(toListed), hasNext }
     },
 
-    describePullRequest: describe,
+    describePullRequest: async (repository, number, signal) => (await look(repository, number, signal)).described,
 
+    // GitHub gives the diff in an answer of its own that names no revision. So it is described once more after that, and read
+    // again if it changed. A merged one does not change any more.
     async readPullRequest(repository, number, signal) {
-      const described = await describe(repository, number, signal)
-      const response = await get(`/repos/${repository}/pulls/${number}`, "application/vnd.github.diff", signal)
-      const bytes = await readable(signal, () => response.arrayBuffer())
-      let diff: string
-      try {
-        diff = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes)
-      } catch {
-        throw new OperationError(OperationErrorCode.UnsupportedCapability, "The diff holds bytes that are not UTF-8 text")
+      let before = await look(repository, number, signal)
+      for (let reads = 1; ; reads += 1) {
+        const diff = await readDiff(repository, number, signal)
+        if (before.described.state === "merged") return { ...before.described, diff }
+        const after = await look(repository, number, signal)
+        if (isSameState(before, after)) return { ...after.described, diff }
+        if (reads === MOST_READS) throw new OperationError(OperationErrorCode.Unavailable, "The pull request changed whenever it was read. Read it again")
+        before = after
       }
-      return { ...described, diff }
     },
   }
 }

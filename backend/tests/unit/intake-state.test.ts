@@ -85,7 +85,7 @@ const pending: Processing = { state: "pending", attempts: 0, operationId: null, 
 const retrying: Processing = { ...pending, attempts: 1, failure: unreachable, nextAttemptAt: NEXT }
 const over = (state: "admitted" | "empty" | "failed"): Processing => ({ ...pending, state, settledAt: PAST, nextAttemptAt: null })
 const archived = { ...base, archivedAt: PAST, enabled: false }
-const alone = (repository: Repository): Origin => ({ repository, isRequested: true })
+const alone = (repository: Repository): Origin => ({ repository, runsWhileDisabled: true })
 type ProcessingRow = [ProcessingReason, Processing, Repository | Origin | null, string | null, boolean, Partial<Moment>?]
 const PROCESSING_ROWS: ProcessingRow[] = [
   ["admitted", over("admitted"), base, null, false],
@@ -117,7 +117,7 @@ const PROCESSING_ROWS: ProcessingRow[] = [
 ]
 
 test.each(PROCESSING_ROWS)("a record is %s", (reason, processing, from, until, canRetry, change = {}) => {
-  const origin = from && "repository" in from && typeof from.repository === "object" ? (from as Origin) : from && { repository: from as Repository, isRequested: false }
+  const origin = from && "repository" in from && typeof from.repository === "object" ? (from as Origin) : from && { repository: from as Repository, runsWhileDisabled: false }
   const moment = { ...ready, ...change }
   expect(processingStatus(processing, origin, moment)).toEqual({ state: PROCESSING_REASONS[reason], reason, until })
   expect(retryActions(admin, processing, origin, moment)).toEqual(canRetry ? ["retry"] : [])

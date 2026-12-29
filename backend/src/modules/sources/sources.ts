@@ -140,13 +140,14 @@ export type Sources = {
   // was added before, in any letter case, keeps everything and gets the scope in addition. An archived one is refused with
   // `StateConflict`, because adding starts a collection and restoring does not.
   addRepository(repository: string, scope?: CollectionScope): Promise<Repository>
-  // Disabling stops the collection and holds the pull requests whose diff was not read yet. What was admitted stays.
+  // Disabling stops the collection and holds every pull request that no attempt has now, also one that was imported alone
+  // before. An attempt that runs goes on to its end, and none follows it. What was admitted stays.
   // Enabling again also collects what was merged meanwhile. An archived one cannot be enabled: `StateConflict`.
   setEnabled(repository: string, enabled: boolean): Promise<Repository>
   // Switched on, it collects what is merged from now on. Switched off, nothing new is looked for, and what was found or asked
   // for goes on. An archived one cannot be switched on: `StateConflict`.
   setContinuousSync(repository: string, continuous: boolean): Promise<Repository>
-  // Archiving also disables, and everything that was collected stays. Restoring leaves the repository disabled, so that
+  // Archiving also disables, with the same effect, and everything that was collected stays. Restoring leaves the repository disabled, so that
   // nobody starts a collection by accident.
   setArchived(repository: string, archived: boolean): Promise<Repository>
   // Asks GitHub now, in bounded time. Works for a disabled repository too, and switches nothing.
@@ -164,12 +165,12 @@ export type Sources = {
   // the continuous one. A backfill switches nothing, and is refused while another one is read whose period does not touch its own.
   sync(repository: string): Promise<Repository>
   backfill(repository: string, period?: DatedPeriod): Promise<Repository>
-  // Takes in one merged pull request and nothing else of its repository. One that is known stays as it is, and costs no call to
-  // GitHub. `StateConflict` if it was not merged into the collected branch, if its head is another one than was read, or if its
+  // Takes in one merged pull request and nothing else of its repository, also while that is disabled, until it is disabled
+  // anew. One that is known stays as it is, and costs no call to GitHub. `StateConflict` if it was not merged into the collected branch, if its head is another one than was read, or if its
   // repository is archived.
   importPullRequest(key: PullRequestKey, options?: { headRevision?: string }): Promise<{ pullRequest: CollectedPullRequest; repository: Repository; isNew: boolean }>
   // Reads without taking in: it stores nothing, asks no model and starts nothing. In bounded time.
-  readMaterial(request: MaterialRequest, options: Pick<MaterialOptions, "maxBytes" | "mayAskGitHub">): Promise<Material>
+  readMaterial(request: MaterialRequest, options: Pick<MaterialOptions, "maxBytes" | "mayReadNew">): Promise<Material>
   repositories(): Promise<Repository[]>
   // Null if it was not added.
   repository(name: string): Promise<Repository | null>
@@ -304,9 +305,10 @@ export function createSources(ports: SourcesPorts): Sources {
     return { since: timeOf(since), until: until && until < clock.now() ? timeOf(until) : null }
   }
 
+  const busy = (repository: string) => new StateConflict(`Another period of ${repository} is still being read, and it does not touch this one. Ask again once that is over.`)
   async function backfill(repository: string, period: Period): Promise<Repository> {
     const done = await store.requestBackfill(repository, period, clock.now())
-    if (done === "busy") throw new StateConflict(`Another period of ${repository} is still being read, and it does not touch this one. Ask again once that is over.`)
+    if (done === "busy") throw busy(repository)
     return changed(repository, done)
   }
 
@@ -391,12 +393,10 @@ export function createSources(ports: SourcesPorts): Sources {
       const repository = toRepository(text)
       if (!continuousSync && !history) throw invalid("Choose a period, or what is merged from now on. Otherwise nothing would be collected")
       const period = history ? periodOf(history) : null
-      const isNew = await store.addRepository(repository, { continuousSync, history: period }, clock.now())
-      const found = await repositoryOf(repository)
-      if (found.archivedAt) throw new StateConflict(`The repository ${repository} is archived. Restore it instead of adding it again. What it brought in is still there.`)
-      if (isNew) return found
-      if (period) await backfill(repository, period)
-      return continuousSync && !found.continuousSync ? changed(repository, await store.setContinuousSync(repository, true, clock.now())) : repositoryOf(repository)
+      const done = await store.addRepository(repository, { continuousSync, history: period }, clock.now())
+      if (done === "busy") throw busy(repository)
+      if (done === false && (await repositoryOf(repository)).archivedAt) throw new StateConflict(`The repository ${repository} is archived. Restore it instead of adding it again. What it brought in is still there.`)
+      return changed(repository, done !== false)
     },
     async setContinuousSync(text, continuous) {
       const repository = toRepository(text)

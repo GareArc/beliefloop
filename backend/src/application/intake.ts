@@ -176,7 +176,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey,
   const syncEverySeconds = () => Math.ceil(sources.supported().syncEveryMs / 1_000)
 
   async function toPullRequest(principal: Principal, pullRequest: CollectedPullRequest, from: Repository): Promise<PullRequestView> {
-    const { repository, number, processing, ...rest } = pullRequest
+    const { repository, number, processing, runsWhileDisabled: _, ...rest } = pullRequest
     return {
       ...rest,
       repository,

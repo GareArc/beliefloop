@@ -9,7 +9,7 @@ const NOW = new Date("2026-03-04T00:00:00.000Z")
 const RAW = {
   number: 41,
   title: "Raise the limit",
-  base: { ref: "main" },
+  base: { ref: "main", sha: "b0" },
   head: { sha: "a41f" },
   merged_at: "2026-03-02T09:00:00Z",
   updated_at: "2026-03-02T09:00:05Z",
@@ -72,8 +72,45 @@ test("a pull request is read with its exact diff, and without a token no credent
   expect(requests.map(({ headers }) => headers.has("authorization"))).toEqual([false, false])
 })
 
+// SIMULATED. What GitHub holds changes right after the request that `changes` names, counted from 1. The last entry stays.
+function changing(...states: object[]) {
+  let current = 0
+  answer = ({ headers }) => {
+    const { diff, ...raw } = { ...RAW, merged_at: null, state: "open", diff: "", ...states[Math.min(current, states.length - 1)] }
+    current += 1
+    return headers.get("accept")!.endsWith(".diff") ? new Response(diff) : Response.json(raw)
+  }
+}
+const pushed = (sha: string, more: object = {}) => ({ head: { sha }, diff: `diff --git a/x b/x\n+${sha}\n`, ...more })
+
+test("the diff of a pull request that is not merged belongs to the revision that is named with it", async () => {
+  const read = async (...states: object[]) => {
+    changing(...states)
+    const { headRevision, baseBranch, state, diff } = await reader().readPullRequest("example/harbor", 41)
+    return { headRevision, baseBranch, state, diff, requests: requests.splice(0).length }
+  }
+  const diff = (sha: string) => `diff --git a/x b/x\n+${sha}\n`
+  expect(await read(pushed("a1"))).toEqual({ headRevision: "a1", baseBranch: "main", state: "open", diff: diff("a1"), requests: 3 })
+  // Pushed before the diff, and between the diff and the look that follows it.
+  expect(await read(pushed("a1"), pushed("a2"))).toEqual({ headRevision: "a2", baseBranch: "main", state: "open", diff: diff("a2"), requests: 5 })
+  expect(await read(pushed("a1"), pushed("a1"), pushed("a2"))).toMatchObject({ headRevision: "a2", diff: diff("a2"), requests: 5 })
+  // The same head on another base shows another diff.
+  const retargeted = { base: { ref: "release", sha: "r0" }, diff: diff("since release") }
+  expect(await read(pushed("a1"), pushed("a1", retargeted))).toEqual({ headRevision: "a1", baseBranch: "release", state: "open", diff: diff("since release"), requests: 5 })
+  const moved = { base: { ref: "main", sha: "b1" }, diff: diff("since b1") }
+  expect(await read(pushed("a1"), pushed("a1", moved))).toMatchObject({ headRevision: "a1", diff: diff("since b1"), requests: 5 })
+  const merged = { merged_at: RAW.merged_at, state: "closed" }
+  expect(await read(pushed("a1"), pushed("a2", merged))).toMatchObject({ headRevision: "a2", state: "merged", diff: diff("a2"), requests: 4 })
+})
+
+test("a pull request that changes with every look is given up after three, and can be read later", async () => {
+  changing(...Array.from({ length: 20 }, (_, index) => pushed(`a${index}`)))
+  expect((await failureOf(reader(TOKEN).readPullRequest("example/harbor", 41))).toFailure()).toMatchObject({ code: "unavailable", retryable: true, message: expect.stringContaining("changed") })
+  expect(requests).toHaveLength(7)
+})
+
 test("a pull request is described without its diff, in any state and under the present name of its repository", async () => {
-  const base = { ref: "release", repo: { full_name: "Example/New-Harbor" } }
+  const base = { ref: "release", sha: "r0", repo: { full_name: "Example/New-Harbor" } }
   answer = () => Response.json({ ...RAW, base, merged_at: null, state: "open", draft: true })
   expect(await reader().describePullRequest("example/harbor", 41)).toEqual({ repository: "example/new-harbor", number: 41, title: "Raise the limit", state: "open", isDraft: true, baseBranch: "release", headRevision: "a41f", mergedAt: null, changedFiles: 1 })
   answer = () => Response.json({ ...RAW, merged_at: null })

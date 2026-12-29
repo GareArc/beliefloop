@@ -207,7 +207,12 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
       const { pullRequest: read } = pullRequestMaterial(url)
       const { repository, number, headRevision, mergedAt, importRefusal, record } = read!
       if (repositories.get(repository)?.archivedAt) throw conflict(`The repository ${repository} is archived. Restore it first.`)
-      if (record) return { pullRequest: record, isNew: false }
+      if (record) {
+        // Asked for alone, it no longer waits for its repository.
+        const pullRequest = record.status.reason === "disabled" ? { ...record, ...INTAKE_FIXTURE.queued } : record
+        pullRequests[pullRequests.indexOf(record)] = pullRequest
+        return { pullRequest, isNew: false }
+      }
       if (importRefusal) throw conflict(importRefusal)
       const view = repositories.get(repository) ?? begin(repository, false)
       const stamp = new Date(now()).toISOString()
@@ -216,8 +221,16 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
       save({ ...view, status: view.enabled ? { state: "waiting", reason: "processing_queued", until: null } : view.status, pullRequests: { ...view.pullRequests, pending: view.pullRequests.pending + 1 } })
       return { pullRequest, isNew: true }
     },
-    async readMaterial({ body }) {
-      if (body.type === "pull_request") return pullRequestMaterial(body.url)
+    async readMaterial({ body, principal }) {
+      const refuseNew = (what: string) => {
+        if (principal.role !== MemberRole.Admin) throw new ApiError(ApiErrorCode.Forbidden, `Only an Admin may read ${what}`)
+      }
+      if (body.type === "pull_request") {
+        const known = pullRequests.find(({ url }) => url === body.url)
+        if (known?.status.reason !== "admitted") refuseNew("a pull request that was not taken in")
+        return pullRequestMaterial(body.url)
+      }
+      if (body.type === "upload") refuseNew("an upload")
       const { upload } = MATERIAL_FIXTURE
       const readAt = new Date(now()).toISOString()
       if (body.type === "upload") return { ...upload, title: body.name, origin: { ...upload.origin, location: body.name }, readAt }

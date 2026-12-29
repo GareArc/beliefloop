@@ -3,8 +3,9 @@ import { intakePullRequests as pullRequests, intakeRepositories as repositories 
 
 // What the store and the counts of the intake have to agree on, about a pull request beside its repository.
 
-// Whether it is read at all: its repository is enabled, or a person asked for it alone. Never while the repository is archived.
-export const isTakenUp = sql`(${repositories.archivedAt} is null and (${repositories.enabled} or ${pullRequests.requestedAt} is not null))`
+// Whether it is read at all: its repository is enabled, or a person asked for it alone since that was disabled. Never while the
+// repository is archived.
+export const isTakenUp = sql`(${repositories.archivedAt} is null and (${repositories.enabled} or ${pullRequests.runsWhileDisabled}))`
 
 // Whether it was merged in the period of the last backfill of its repository.
 export const isInBackfill = sql`coalesce(${pullRequests.mergedAt} <= coalesce((${repositories.backfill}->>'until')::timestamptz, (${repositories.backfill}->>'startedAt')::timestamptz)

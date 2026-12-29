@@ -6,8 +6,10 @@ import type { Clock } from "../shared/clock"
 // Material for whoever prepares something with a person, such as an interview. Reading takes nothing in. See `materials.ts`
 // of the contracts.
 export type MaterialReader = {
-  // What this member may read. A pull request that was not taken in is read with the token of the server, which can see more
-  // than what is shared here, so only an Admin gets it.
+  // The one place that decides what this member may read, for a request over HTTP and for a caller inside the server alike.
+  // Every active member may read what is stored here, as the operations for sources and documents show it already: a capture,
+  // a document version and a pull request that was taken in. Only an Admin may read another pull request or an upload. That is
+  // refused with `ApiError` before GitHub is asked.
   read(principal: Principal, request: MaterialRequest): Promise<Material>
 }
 
@@ -53,7 +55,7 @@ export function createMaterialReader({ sources, recordOf, clock }: MaterialPorts
   return {
     async read(principal, request) {
       try {
-        const material = await sources.readMaterial(toRequest(request), { maxBytes: MATERIAL_LIMIT.bytes, mayAskGitHub: isAllowed(principal, Access.Admin) })
+        const material = await sources.readMaterial(toRequest(request), { maxBytes: MATERIAL_LIMIT.bytes, mayReadNew: isAllowed(principal, Access.Admin) })
         const { origin, sourceId, pullRequest, ...rest } = material
         return {
           ...rest,

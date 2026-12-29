@@ -67,8 +67,11 @@ export const intakePullRequests = pgTable(
     headRevision: exactText("head_revision").notNull(),
     mergedAt: instant("merged_at").notNull(),
     foundAt: instant("found_at").notNull(),
-    // When a person asked for this one alone. Then it does not depend on the collection of its repository.
+    // When a person asked for this one alone, for the first time.
     requestedAt: instant("requested_at"),
+    // Whether somebody asked for it since its repository was last disabled or archived. Then it is processed although the
+    // repository is disabled. Disabling and archiving take it back, in the order in which the database sees them.
+    runsWhileDisabled: boolean("runs_while_disabled").notNull().default(false),
   },
   table => [
     primaryKey({ name: "intake_pull_requests_pk", columns: [table.repository, table.number] }),

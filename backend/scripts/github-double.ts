@@ -14,7 +14,7 @@ export function githubDouble<Name extends string = DemoPullRequest>(merged: Iter
     number,
     title,
     state: "closed",
-    base: { ref: "main", repo: { full_name: repository } },
+    base: { ref: "main", sha: `base-of-${headRevision}`, repo: { full_name: repository } },
     head: { sha: headRevision },
     merged_at: mergedAt,
     updated_at: mergedAt,

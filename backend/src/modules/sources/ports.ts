@@ -53,6 +53,7 @@ export interface GitHubReader {
   listPullRequests(repository: string, page: number, signal?: AbortSignal): Promise<{ pullRequests: ListedPullRequest[]; hasNext: boolean }>
   // What GitHub says about one pull request, without its diff.
   describePullRequest(repository: string, number: number, signal?: AbortSignal): Promise<RemotePullRequest>
+  // The diff is the one of the revision that is named with it. `unavailable` if the pull request changes with every look.
   readPullRequest(repository: string, number: number, signal?: AbortSignal): Promise<PullRequestContent>
   // Resolves if GitHub knows this token, whichever one the other calls use. It costs nothing of the rate limit.
   checkToken(token: string, signal?: AbortSignal): Promise<TokenLimit>
@@ -257,8 +258,10 @@ export type CollectedPullRequest = {
   headRevision: string
   mergedAt: Timestamp
   foundAt: Timestamp
-  // When a person asked for this one alone. It is processed also while its repository is disabled.
+  // When a person asked for this one alone, for the first time.
   requestedAt: Timestamp | null
+  // Whether somebody asked for it since its repository was last disabled or archived. A disabled one does not hold it then.
+  runsWhileDisabled: boolean
   processing: Processing
 }
 
@@ -316,13 +319,15 @@ export type Period = { since: Timestamp | null; until: Timestamp | null }
 
 // Durable state of the module. Everything that a claim guards does nothing once the claim is lost.
 export interface IntakeStore {
-  // False if it exists. Everything that a person asked for is stored in one step, so that none of it can get lost.
-  addRepository(repository: string, scope: { continuousSync: boolean; history: Period | null }, now: Date): Promise<boolean>
-  // Disabling ends a running collection. These four are false for an unknown repository, and the state can refuse them:
+  // Everything that a person asked for is stored in one step and begins at one moment: all of it or nothing. One that is there
+  // keeps what it has and gets the scope in addition, as `setContinuousSync` and `requestBackfill` say. False if it is
+  // archived, or disabled and asked for a period.
+  addRepository(repository: string, scope: { continuousSync: boolean; history: Period | null }, now: Date): Promise<{ isNew: boolean } | "busy" | false>
+  // Disabling ends a running collection, and holds what is not claimed yet, also what a person asked for before. These four are false for an unknown repository, and the state can refuse them:
   // an archived one cannot be enabled, a disabled one is not synced or backfilled, and one without a continuous sync is not
   // synced.
   setEnabled(repository: string, enabled: boolean, now: Date): Promise<boolean>
-  // Archiving also disables. Restoring leaves it disabled. The time of the first archiving stays.
+  // Archiving also disables, with the same effect. Restoring leaves it disabled. The time of the first archiving stays.
   setArchived(repository: string, archived: boolean, now: Date): Promise<boolean>
   // Switched on, it starts anew: what was merged before is left to a backfill. Again, it changes nothing. Switched off, it
   // ends a running collection, and an unfinished backfill goes on up to the time at which it was asked for.
@@ -334,8 +339,8 @@ export interface IntakeStore {
   // would take in what nobody asked for: then it changes nothing and answers `busy`.
   requestBackfill(repository: string, period: Period, now: Date): Promise<boolean | "busy">
   // Stores one pull request that a person asked for, with its repository if that is not there, which then has no continuous
-  // sync. Neither a cursor nor anything else of a known repository changes. A known pull request keeps its state. False if
-  // the repository is archived.
+  // sync. Neither a cursor nor anything else of a known repository changes. A known pull request keeps its state. It is
+  // processed also while its repository is disabled, until that is disabled anew. False if the repository is archived.
   importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, now: Date): Promise<{ isNew: boolean } | false>
   // The same for a known one. False if there is none or its repository is archived.
   requestPullRequest(repository: string, number: number, now: Date): Promise<boolean>

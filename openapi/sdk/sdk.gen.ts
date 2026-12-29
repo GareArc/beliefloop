@@ -1809,7 +1809,7 @@ export const listRepositories = <ThrowOnError extends boolean = false>(options?:
 });
 
 /**
- * Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition; it never loses its sync here. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed
+ * Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition, all of it or nothing; it never loses its sync here. An open period and the sync begin at one moment, so nothing falls between them. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed
  *
  * Only for an Admin.
  */
@@ -1841,7 +1841,7 @@ export const getRepository = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * With `enabled` it enables or disables everything of the repository. What was admitted stays, and enabling also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on
+ * With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on
  *
  * Only for an Admin.
  */
@@ -1860,7 +1860,7 @@ export const setRepository = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing
+ * Hides it from the list and disables it, with the same effect. Every record that it brought in can still be read. Again, it changes nothing
  *
  * Only for an Admin.
  */
@@ -1879,7 +1879,7 @@ export const archiveRepository = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Shows an archived one again. It stays disabled until somebody enables it
+ * Shows an archived one again. It stays disabled, and what waited stays paused, until somebody enables it
  *
  * Only for an Admin.
  */
@@ -1981,7 +1981,7 @@ export const getPullRequest = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
- * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry
+ * Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry, or if its repository is disabled and nobody imported it by its address since
  *
  * Only for an Admin.
  */
@@ -2000,7 +2000,7 @@ export const retryPullRequest = <ThrowOnError extends boolean = false>(options: 
 });
 
 /**
- * Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`
+ * Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. It is processed also while its repository is disabled, until somebody disables that again: the last decision counts. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`
  *
  * Only for an Admin.
  */
@@ -2166,9 +2166,7 @@ export const retryDocumentVersion = <ThrowOnError extends boolean = false>(optio
 });
 
 /**
- * Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate
- *
- * Only for an Admin.
+ * Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. A member may read what is stored here. `forbidden` for a member who asks for a pull request that was not taken in, or for an upload. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate, or if the pull request changed whenever it was read: ask again
  */
 export const readMaterial = <ThrowOnError extends boolean = false>(options: Options<ReadMaterialData, ThrowOnError>): RequestResult<ReadMaterialResponses, ReadMaterialErrors, ThrowOnError> => (options.client ?? client).post<ReadMaterialResponses, ReadMaterialErrors, ThrowOnError>({
     security: [{

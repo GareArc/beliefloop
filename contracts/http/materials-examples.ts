@@ -94,6 +94,22 @@ export function materialExamples({ at, fixture }: Story) {
     coverage: "The whole text of the document.",
     pullRequest: null,
   }
+  const stored = fixture.versions.find(({ admitted }) => admitted.sources.length > 0)!
+  const document: Material = {
+    ...upload,
+    type: "document",
+    reference: `document/${stored.version.document}/${stored.version.version}`,
+    title: stored.version.document,
+    origin: { location: stored.version.document, url: null, version: String(stored.version.version) },
+    isTakenIn: true,
+    sourceId: stored.admitted.sources[0]!.source_id,
+    text: stored.text,
+    contentHash: stored.version.contentHash,
+    lines: stored.version.lines,
+    bytes: stored.version.bytes,
+    shownLines: stored.version.lines,
+    coverage: stored.version.coverage,
+  }
   const open: Material = {
     ...read,
     coverage: "The whole diff of the pull request into main, which is not merged: 1 changed file.",
@@ -106,13 +122,14 @@ export function materialExamples({ at, fixture }: Story) {
   const nothing = countItems([])
 
   const examples: Pick<Examples, Names> = {
-    readMaterial: { body: { type: "pull_request", url: "https://github.com/acme/toolkit/pull/57" }, response: read },
+    readMaterial: { body: { type: "document", document: stored.version.document, version: stored.version.version }, response: document },
     getIngestionProgress: { response: progress },
   }
   const named: Pick<NamedExamples, Names> = {
     readMaterial: {
       responses: {
-        known: { summary: "It was taken in before, and `record` says how far it is", value: { ...read, pullRequest: { ...read.pullRequest!, record: pullRequest } } },
+        pullRequest: { summary: "One that is not known here, as an Admin sees it before importing it", value: read },
+        known: { summary: "It is known here, and `record` says how far it is", value: { ...read, pullRequest: { ...read.pullRequest!, record: pullRequest } } },
         open: { summary: "One that is not merged can be read and not taken in", value: open },
         upload: { summary: "An uploaded text. It is not kept", value: upload },
       },
@@ -120,7 +137,7 @@ export function materialExamples({ at, fixture }: Story) {
         invalid_input: { noAddress: "This is no address of a pull request. It looks like https://github.com/<owner>/<name>/pull/<number>" },
         not_found: { unknown: "GitHub does not know pull request 57 of this repository, or the token may not see it" },
         unsupported: { otherFormat: "Only these files can be read: .md, .markdown, .txt" },
-        unavailable: { rateLimited: `The rate limit of GitHub is used up until ${at(50)}`, noAnswer: "GitHub did not answer in time" },
+        unavailable: { rateLimited: `The rate limit of GitHub is used up until ${at(50)}`, noAnswer: "GitHub did not answer in time", keepsChanging: "The pull request changed whenever it was read. Read it again" },
       },
     },
     getIngestionProgress: {

@@ -49,7 +49,7 @@ const server = Bun.serve({
     if (!found) return Response.json({ message: "kestrel: not found" }, { status: 404 })
     if (!part) return Response.json(found, { headers: scopes })
     if (headers.get("accept")!.endsWith(".diff")) return new Response(`diff --git a/${name}.conf b/${name}.conf\n--- a/${name}.conf\n+++ b/${name}.conf\n@@ -1 +1 @@\n-limit 1\n+limit ${number}\n`)
-    const pull = (number: number) => ({ number, title: `Change ${name} ${number}`, state: "closed", base: { ref: "main" }, head: { sha: `a${number}` }, merged_at: mergedAt(number), updated_at: mergedAt(number), changed_files: 1 })
+    const pull = (number: number) => ({ number, title: `Change ${name} ${number}`, state: "closed", base: { ref: "main", sha: "b0" }, head: { sha: `a${number}` }, merged_at: mergedAt(number), updated_at: mergedAt(number), changed_files: 1 })
     if (number) return Response.json(pull(Number(number)))
     const numbers = (gitHub.pulls[name] ?? []).toSorted((a, b) => b - a)
     return Response.json(numbers.slice((page - 1) * PAGE, page * PAGE).map(pull), { headers: next(page * PAGE < numbers.length) })
