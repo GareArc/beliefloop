@@ -7,8 +7,7 @@ services:
     image: pgvector/pgvector:0.8.3-pg18
     environment:
       POSTGRES_USER: beliefloop
-      # Counts only when the folder of the data is empty.
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beliefloop}
+      POSTGRES_PASSWORD: beliefloop
       POSTGRES_DB: beliefloop
     # No port on this machine: only the app needs the database, and it reaches it as `db` on the network of this project.
     volumes:
@@ -25,9 +24,9 @@ services:
     stop_grace_period: 20s
     environment:
       # The database above, or an external one.
-      DATABASE_URL: ${DATABASE_URL:-postgres://beliefloop:${POSTGRES_PASSWORD:-beliefloop}@db:5432/beliefloop}
+      DATABASE_URL: ${DATABASE_URL:-postgres://beliefloop:beliefloop@db:5432/beliefloop}
       # M3's own database. The app creates it on start if the server does not have it yet.
-      MEMORY_DATABASE_URL: ${MEMORY_DATABASE_URL:-postgres://beliefloop:${POSTGRES_PASSWORD:-beliefloop}@db:5432/beliefloop_memory}
+      MEMORY_DATABASE_URL: ${MEMORY_DATABASE_URL:-postgres://beliefloop:beliefloop@db:5432/beliefloop_memory}
       HOST: 0.0.0.0
       PORT: "3000"
       # Set these in .env, see .env.example. Without them the app starts, says in its log and at /readyz what is missing,

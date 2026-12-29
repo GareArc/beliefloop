@@ -24,9 +24,8 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in
 | `BACKGROUND_WORK` | optional | `full`, `reduced` or `off`, the upper bound of what the server does on its own. See [paid work](paid-work.md) |
 | `MODEL_ENDPOINT_ALLOWLIST` | optional | Further [addresses of models](#6-set-up-the-workspace) that an Admin may choose, separated by commas |
 | `PORT`, `BIND_ADDRESS` | optional | Where the app listens on this machine, `3000` on `127.0.0.1`. Another address is for a reverse proxy on another machine |
-| `DATABASE_URL`, `MEMORY_DATABASE_URL` | optional | The two databases. By default those of the container `db`. See [an external database](#an-external-database) |
-| `POSTGRES_PASSWORD` | optional | Password of the container `db`. Letters and digits only. It counts only while the folder of the data is empty |
-| `DATA_DIR` | optional | Folder with [all data](#8-data-and-versions), `./volumes` |
+| `DATABASE_URL`, `MEMORY_DATABASE_URL` | optional | The two databases, each as a complete connection URI. By default those of the container `db`. See [an external database](#an-external-database) |
+| `DATA_DIR` | optional | Folder with the [data](#8-data-and-versions) of the container `db`, `./volumes` |
 
 **Taken over once.** The first start with `SETTINGS_ENCRYPTION_KEY` copies these variables into the settings of the product, if they are set and nothing is stored yet. From then on they have no effect, also after somebody cleared a stored value. The log event `environment_ignored` names those that can be removed.
 
@@ -162,11 +161,11 @@ Nothing is ever deleted automatically. To delete all data for good, run `docker 
 It needs PostgreSQL 17 or newer with the extensions `vector` and `pg_trgm`. Tested with 18 and pgvector 0.8.3. Connect directly or through a pooler that keeps sessions, because the app holds locks and settings of a session.
 
 1. Create two empty databases that belong to the user of the app. That user needs no other privilege if an administrator [installs the extensions](architecture.md#persistence-boundary) in the Memory database.
-2. Name them in `.env`. Special characters of the password are percent-encoded:
+2. Put the whole URI of each into `.env`, with every parameter that your server needs, such as `sslmode`, `application_name` or `options`. The app passes them on. Single quotes keep Compose from reading a `$`, and special characters of the password are percent-encoded:
 
    ```
-   DATABASE_URL=postgres://user:password@postgres.example.com:5432/beliefloop?sslmode=require
-   MEMORY_DATABASE_URL=postgres://user:password@postgres.example.com:5432/beliefloop_memory?sslmode=require
+   DATABASE_URL='postgres://user:password@postgres.example.com:5432/beliefloop?sslmode=require'
+   MEMORY_DATABASE_URL='postgres://user:password@postgres.example.com:5432/beliefloop_memory?sslmode=require'
    ```
 
 3. `docker compose up --build --wait --no-deps app` starts the app without the container `db`.
