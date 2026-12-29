@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, setDefaultTimeout, test } from "bun:test"
 import { sql } from "drizzle-orm"
 import { ReadStatus } from "@beliefloop/contracts"
+import { SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { DEFAULT_SETTINGS } from "../../src/composition/options"
 import { ControlledClock } from "../clock"
 import { extracted } from "../ingestion-harness"
@@ -115,6 +116,28 @@ test("a process that is killed between two conclusions does not admit the first 
   expect(await inspected(second.id)).toMatchObject({ intake: { admission: { status: "admitted" } }, processing: { attempts: 2 } })
   expect(await fromConclusions()).toEqual([2, 2])
   expect(vendor.received).toHaveLength(3)
+})
+
+test("an answer of the assistant whose process is killed ends as failed after a restart, and the question can be asked again", async () => {
+  const PATH = "/api/me/assistant/conversations"
+  const { id } = (await observer.send("POST", PATH, "robin", { title: null })).body.conversation
+  const asked = Promise.withResolvers<void>()
+  vendor.reply(() => (asked.resolve(), new Promise<Response>(() => {})))
+  const dying = serve()
+  const answering = fetch(`${await dying.waitUntilListening()}${PATH}/${id}/messages`, { method: "POST", headers: { [SIMULATED_MEMBER_HEADER]: "robin", "Content-Type": "application/json" }, body: JSON.stringify({ text: "Is there a limit?" }) })
+    .then(response => response.text())
+    .catch(() => {})
+  await asked.promise
+  await dying.exit("SIGKILL")
+  await answering
+  const read = async () => (await observer.send("GET", `${PATH}/${id}`, "robin")).body
+  expect(await read()).toMatchObject({ conversation: { isAnswering: true }, messages: [{ text: "Is there a limit?" }, { state: "running" }] })
+
+  const next = serve({ clockAheadMs: 60_000 })
+  expect(await next.waitFor("assistant_answers_recovered")).toMatchObject({ answers: 1 })
+  expect((await next.exit("SIGTERM")).code).toBe(0)
+  expect(await read()).toMatchObject({ conversation: { isAnswering: false }, messages: [{ text: "Is there a limit?" }, { state: "failed", failure: { code: "unavailable", retryable: true } }] })
+  expect(vendor.received).toHaveLength(1)
 })
 
 describe("findings, comments, conclusions and documents work", () => {

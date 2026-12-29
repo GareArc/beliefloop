@@ -500,6 +500,17 @@ test("a new version is a Source of its own, and each version keeps its text, Bel
   expect(await read(recentBelief)).toEqual(["2", "Uploads over 1 GB are refused."])
 })
 
+test("versions that two processes add at the same time get numbers of their own, and none repeats the one before it", async () => {
+  const [one, two] = [startProcess(new FakeGitHub([]), []), startProcess(new FakeGitHub([]), [])]
+  const input = (text: string) => ({ name: "rules.md", content: text })
+  await one.sources.addDocument(input("first"))
+  const added = await Promise.all(["b", "b", "c", "c", "b", "b", "c", "c"].map((text, index) => (index % 2 ? one : two).sources.addVersion(input(text))))
+  const texts = await migrated.database.db.execute<{ version: number; text: string }>(sql`select version, text from intake_document_versions order by version`)
+  expect(texts.map(({ version }) => version)).toEqual(texts.map((_, index) => index + 1))
+  expect(texts.filter(({ text }, index) => text === texts[index - 1]?.text)).toEqual([])
+  expect(added.filter(({ created }) => created)).toHaveLength(texts.length - 1)
+})
+
 test("a document without a Belief keeps its version and history, and unbound findings are unknown", async () => {
   const { sources } = startProcess(new FakeGitHub([]), [], { gateway: routedModel({ "Nothing here": [answer()], "Bulk import": [stated()] }) })
   await sources.addDocument({ name: "empty.md", content: "# Nothing here\n", guidance: true })
