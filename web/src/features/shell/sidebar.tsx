@@ -66,14 +66,16 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
     enabled: Boolean(session && session.setupCompletedAt === null && session.permissions.includes(Permission.ManageWorkspace)),
   })
   const unpinTopic = useApiMutation("pinTopic")
+  const updatePreferences = useApiMutation("updatePreferences")
 
   const theme = useUiStore(state => state.theme)
   const setTheme = useUiStore(state => state.setTheme)
-  const { locale, setLocale, t } = useI18n()
+  const { locale, storedLocale, setLocale, t } = useI18n()
   const toggleSidebarCollapsed = useUiStore(state => state.toggleSidebarCollapsed)
   const setMobileNavOpen = useUiStore(state => state.setMobileNavOpen)
   const setActiveModal = useUiStore(state => state.setActiveModal)
   const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
 
   if (!session || !member) return null
 
@@ -109,6 +111,20 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
       {
         onSuccess: () => showToast(`Unpinned #${topicName}`),
         onError: error => showToast(error.message),
+      },
+    )
+  }
+
+  const handleLanguageChange = (next: Locale) => {
+    const previous = storedLocale
+    setLocale(next)
+    updatePreferences.mutate(
+      { body: { language: next } },
+      {
+        onError: error => {
+          setLocale(previous)
+          showErrorToast(error)
+        },
       },
     )
   }
@@ -201,8 +217,12 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               </Link>
             </DropdownItem>
           )}
-          <DropdownItem icon={UserCog} onSelect={() => openModal("profile")}>
-            Profile
+          <DropdownItem asChild onSelect={closeMobile}>
+            <Link to="/account">
+              <UserCog aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />
+              <span className="flex min-w-0 flex-1 items-center gap-2">Account & preferences</span>
+              {isRouteActive(pathname, "/account") && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
+            </Link>
           </DropdownItem>
 
           {isSimulated && members.length > 0 && (
@@ -402,7 +422,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
             <DropdownSwitchItem icon={Moon} label="Dark mode" checked={theme === "dark"} onCheckedChange={dark => setTheme(dark ? "dark" : "light")} />
             <DropdownSeparator />
             <DropdownLabel>{t("common.language")}</DropdownLabel>
-            <DropdownRadioGroup value={locale} onValueChange={next => setLocale(next as Locale)}>
+            <DropdownRadioGroup value={locale} onValueChange={next => handleLanguageChange(next as Locale)}>
               {SUPPORTED_LOCALES.map(code => (
                 <DropdownRadioItem key={code} value={code}>
                   {t(code === "en" ? "common.language.en" : "common.language.zh-CN")}

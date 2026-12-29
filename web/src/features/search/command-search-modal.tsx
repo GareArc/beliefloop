@@ -15,6 +15,7 @@ import {
   Search,
   SearchX,
   Settings,
+  UserCog,
   Users,
   X,
 } from "lucide-react"
@@ -95,7 +96,7 @@ export function CommandSearchModal() {
   }
 
   const quickNavRows = useMemo<CommandRow[]>(() => {
-    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/settings" | "/workspace-setup") => () => {
+    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/settings" | "/workspace-setup" | "/account") => () => {
       closeAndReset()
       void navigate({ to })
     }
@@ -166,11 +167,19 @@ export function CommandSearchModal() {
         id: "nav-setup",
         section: "navigation",
         title: "Workspace setup",
-        caption: "Review shared workspace setup steps",
+        caption: "Review readiness checks and shared setup steps",
         icon: <Compass className="size-4 text-icon" />,
         run: go("/workspace-setup"),
       })
     }
+    items.push({
+      id: "nav-account",
+      section: "navigation",
+      title: "Account & preferences",
+      caption: "Language, time zone, notification preferences, and active sessions",
+      icon: <UserCog className="size-4 text-icon" />,
+      run: go("/account"),
+    })
     return items
   }, [closeAndReset, navigate, session])
 

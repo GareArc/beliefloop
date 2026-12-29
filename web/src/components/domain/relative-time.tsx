@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Tooltip } from "@/components/ui/tooltip"
-import { formatAbsoluteTime, getDefaultLocale, getDefaultTimeZone, resolveRelativeTime, type TimeDisplayMode } from "@/lib/time"
+import { useI18n } from "@/i18n"
+import { formatAbsoluteTime, getDefaultTimeZone, resolveRelativeTime, resolveSafeTimeZone, type TimeDisplayMode } from "@/lib/time"
 import { cn } from "@/lib/utils"
+import { useUiStore } from "@/store/ui"
 
 // Exact-boundary single-setTimeout scheduler (zero setInterval polling, 0 timers when all nodes >= 24h)
 const scheduledBoundaries = new Map<(now: number) => void, number>()
@@ -79,12 +81,14 @@ export type RelativeTimeProps = {
 
 export function RelativeTime({ value, mode = "relative", compact = false, note, inButton = false, side = "top", className }: RelativeTimeProps) {
   const [clock, setClock] = useState(() => ({ now: Date.now(), tz: getDefaultTimeZone() }))
-  const locale = getDefaultLocale()
+  const preferredTimeZone = useUiStore(state => state.timeZone)
+  const { locale } = useI18n()
+  const timeZone = resolveSafeTimeZone(preferredTimeZone, clock.tz)
 
   const resolved = resolveRelativeTime(value, clock.now, {
     mode,
     compact,
-    timeZone: clock.tz,
+    timeZone,
     locale,
   })
   const nextChangeAt = resolved?.nextChangeAt ?? null
@@ -127,8 +131,8 @@ export function RelativeTime({ value, mode = "relative", compact = false, note, 
   const targetMs = resolved?.parsed.ms ?? null
   const absoluteLabel = useMemo(() => {
     if (targetMs === null) return ""
-    return formatAbsoluteTime(targetMs, { timeZone: clock.tz, locale })
-  }, [targetMs, clock.tz, locale])
+    return formatAbsoluteTime(targetMs, { timeZone, locale })
+  }, [targetMs, timeZone, locale])
 
   if (!resolved) {
     return typeof value === "string" && value ? <span className={className}>{value}</span> : null

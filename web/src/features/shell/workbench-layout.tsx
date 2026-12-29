@@ -1,6 +1,7 @@
 import { Outlet } from "@tanstack/react-router"
 import { PanelLeftOpen } from "lucide-react"
-import { createContext, useContext, useEffect, useMemo, useState } from "react"
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react"
+import { useApiQuery } from "@/api/hooks"
 import { ModeBanner } from "@/components/mode-banner"
 import { Modal } from "@/components/ui/dialog"
 import { ToastViewport } from "@/components/ui/toast"
@@ -14,7 +15,32 @@ import { ProfileModal } from "@/features/shell/profile-modal"
 import { Sidebar } from "@/features/shell/sidebar"
 import { SystemStatusPill } from "@/features/shell/system-status-bar"
 import { TopicsModal } from "@/features/topics/topics-modal"
+import { normalizeLocale } from "@/i18n/catalog"
 import { useUiStore } from "@/store/ui"
+
+// Hydrates authenticated member language & timeZone preferences from the server into client UI state.
+function PreferencesSync() {
+  const { data: prefs } = useApiQuery("getPreferences")
+  const setLocale = useUiStore(state => state.setLocale)
+  const setTimeZone = useUiStore(state => state.setTimeZone)
+  const prevServerLang = useRef<string | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (!prefs) return
+    setTimeZone(prefs.timeZone)
+    if (prevServerLang.current === undefined) {
+      // On first load, apply any saved server language without wiping a pre-login choice when server has none yet.
+      if (prefs.language !== null) {
+        setLocale(normalizeLocale(prefs.language))
+      }
+    } else if (prevServerLang.current !== prefs.language) {
+      setLocale(normalizeLocale(prefs.language))
+    }
+    prevServerLang.current = prefs.language
+  }, [prefs, setLocale, setTimeZone])
+
+  return null
+}
 
 type ShellContextValue = {
   isMobile: boolean
@@ -105,6 +131,7 @@ export function WorkbenchLayout() {
       <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
         <ModeBanner />
         <AuthGate>
+          <PreferencesSync />
           <ShellContext.Provider value={shellValue}>
             <div className="flex min-h-0 flex-1 overflow-hidden">
               {!isMobile && !sidebarCollapsed && <Sidebar />}

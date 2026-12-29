@@ -35,6 +35,7 @@ function errorMessageOf(error: unknown, fallback: string): string {
 type UiState = {
   theme: ThemeMode
   locale: Locale | null
+  timeZone: string | null
   sidebarCollapsed: boolean
   mobileNavOpen: boolean
   setupBannerDismissed: boolean
@@ -44,6 +45,7 @@ type UiState = {
   setTheme: (theme: ThemeMode) => void
   toggleTheme: () => void
   setLocale: (locale: Locale | null) => void
+  setTimeZone: (timeZone: string | null) => void
   setSidebarCollapsed: (collapsed: boolean) => void
   toggleSidebarCollapsed: () => void
   setMobileNavOpen: (open: boolean) => void
@@ -78,6 +80,7 @@ export const useUiStore = create<UiState>()(
     (set, get) => ({
       theme: "light",
       locale: null,
+      timeZone: null,
       sidebarCollapsed: false,
       mobileNavOpen: false,
       setupBannerDismissed: false,
@@ -97,6 +100,7 @@ export const useUiStore = create<UiState>()(
         applyLocaleToDom(locale)
         set({ locale })
       },
+      setTimeZone: timeZone => set({ timeZone }),
       setSidebarCollapsed: sidebarCollapsed => set({ sidebarCollapsed }),
       toggleSidebarCollapsed: () => set(state => ({ sidebarCollapsed: !state.sidebarCollapsed })),
       setMobileNavOpen: mobileNavOpen => set({ mobileNavOpen }),

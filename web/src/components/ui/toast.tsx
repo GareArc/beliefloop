@@ -19,7 +19,7 @@ export function ToastViewport() {
           }}
           className={cn(
             "flex max-w-full items-center gap-3 rounded-[10px] py-2 pr-2.5 pl-4 text-[0.8125rem] shadow-[var(--shadow-strong)] outline-none animate-[bl-appear_var(--motion)_ease-out] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
-            isError ? "bg-destructive text-white" : "bg-foreground text-background",
+            isError ? "bg-destructive text-destructive-foreground" : "bg-foreground text-background",
           )}
         >
           {isError ? (
