@@ -675,6 +675,8 @@ Product capabilities depend on the cognitive modules, never the other way round.
 
 ### Operating safely
 
+The [reliability audit](reliability-audit.md) has what survives which failure, how it recovers and what an operator does.
+
 A background scheduling preference is distinct from an all-paid-calls pause. Serialize pause acknowledgement with admission at the shared call boundary, including manual work, extraction, retries and subsequent calls in active runs. Already issued calls may finish. Retain pending work across restart. Resume eligible work idempotently after explicit release. Revalidate corrected configuration without lifting an independent manual pause. Keep administrative tests from bypassing the paid-call guard. Preserve per-role model attribution, hard call limits and soft token budgets.
 
 ### How it is built
