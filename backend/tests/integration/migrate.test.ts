@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { cp, mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { SQL } from "bun"
+import { generateMigration } from "drizzle-kit/api"
 import { ActorKind, MutationStatus, OperationErrorCode } from "@beliefloop/contracts"
 import { migrateDatabase, openDatabase } from "../../src/infrastructure/postgres/database"
 import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-database"
 import { CORE_MIGRATIONS, MEMORY_MIGRATIONS, readMigrations } from "../migrations"
 import { as, batch } from "../contract/examples"
 import { createStoredCore } from "./canonical"
-import { createEmptyDatabase } from "./support"
+import { spawnApp } from "./spawn-app"
+import { createEmptyDatabase, memoryUrlOf } from "./support"
 
 let empty: Awaited<ReturnType<typeof createEmptyDatabase>>
 
@@ -16,8 +21,8 @@ beforeEach(async () => {
 
 afterEach(() => empty.drop())
 
-async function connected<T>(work: (client: SQL) => Promise<T>): Promise<T> {
-  const client = new SQL(empty.url, { max: 1 })
+async function connected<T>(work: (client: SQL) => Promise<T>, url = empty.url): Promise<T> {
+  const client = new SQL(url, { max: 1 })
   try {
     return await work(client)
   } finally {
@@ -139,3 +144,108 @@ test("a stored Belief takes one retirement and no other change, and is never del
     expect([...(await client`select retirement_reason from beliefs order by created_watermark`)]).toEqual([{ retirement_reason: "Superseded" }, { retirement_reason: null }])
   })
 })
+
+describe("a migration that comes after the baseline", () => {
+  const ADDED = "released_notes"
+  let folder: string
+
+  beforeEach(async () => {
+    folder = await mkdtemp(join(tmpdir(), "migrations-"))
+    await cp(CORE_MIGRATIONS, folder, { recursive: true })
+    await migrateDatabase(empty.url, CORE_MIGRATIONS)
+    const database = openDatabase(empty.url)
+    expect((await createStoredCore(database).commit(batch(), as(ActorKind.Provider))).status).toBe(MutationStatus.Committed)
+    await database.close()
+  })
+  afterEach(() => rm(folder, { recursive: true }))
+
+  // What `drizzle-kit generate` writes for one more table and one more column, with `more` statements at its end.
+  async function release(...more: string[]) {
+    const { latest, entries } = await readMigrations()
+    const next = structuredClone(latest) as any
+    const { "public.belief_space": sample } = next.tables
+    next.tables[`public.${ADDED}`] = { ...sample, name: ADDED, checkConstraints: {}, columns: { id: { name: "id", type: "text", primaryKey: true, notNull: true } } }
+    next.tables["public.beliefs"].columns.note = { name: "note", type: "text", primaryKey: false, notNull: false }
+    const statements = [...(await generateMigration(latest as any, next)), ...more]
+    expect(statements.length).toBeGreaterThanOrEqual(2)
+    const last = entries.at(-1)!
+    const entry = { ...last, idx: last.idx + 1, when: last.when + 1, tag: "9999_added" }
+    await Bun.write(join(folder, `${entry.tag}.sql`), statements.join("\n--> statement-breakpoint\n"))
+    await Bun.write(join(folder, "meta/_journal.json"), JSON.stringify({ version: "7", dialect: "postgresql", entries: [...entries, entry] }))
+  }
+
+  test("applies to a database with data, keeps every row and the rules of the baseline, and applies once", async () => {
+    const before = await contents()
+    await release()
+    await migrateDatabase(empty.url, folder)
+    const after = await contents()
+    const beliefs = before.rows["public.beliefs"]!.map(row => ({ ...(row as object), note: null }))
+    const history = after.rows["drizzle.__drizzle_migrations"]!
+    expect(after.rows).toEqual({ ...before.rows, "public.beliefs": beliefs, [`public.${ADDED}`]: [], "drizzle.__drizzle_migrations": history })
+    expect(history).toHaveLength(before.rows["drizzle.__drizzle_migrations"]!.length + 1)
+    expect(beliefs.length).toBeGreaterThan(0)
+    expect(after.triggers).toEqual(before.triggers)
+
+    await migrateDatabase(empty.url, folder)
+    expect(await contents()).toEqual(after)
+  })
+
+  test("leaves everything as it was if its last statement fails, and applies once it is corrected", async () => {
+    const before = await contents()
+    // There are Beliefs, and none has a value for it.
+    await release('ALTER TABLE "beliefs" ADD COLUMN "required" text NOT NULL;')
+    await expect(migrateDatabase(empty.url, folder)).rejects.toMatchObject({ message: "PostgreSQL reported SQLSTATE 23502" })
+    expect(await contents()).toEqual(before)
+    // The version that belongs to the database still starts.
+    await migrateDatabase(empty.url, CORE_MIGRATIONS)
+    await release()
+    await migrateDatabase(empty.url, folder)
+    expect((await contents()).rows[`public.${ADDED}`]).toEqual([])
+  })
+
+  test("is refused together with a baseline that somebody changed after it was applied", async () => {
+    const before = await contents()
+    await release()
+    const { entries } = await readMigrations()
+    const baseline = join(folder, `${entries[0]!.tag}.sql`)
+    await Bun.write(baseline, `${await Bun.file(baseline).text()}\n-- A later thought`)
+    await expect(migrateDatabase(empty.url, folder)).rejects.toMatchObject({ code: OperationErrorCode.Misconfigured })
+    expect(await contents()).toEqual(before)
+  })
+})
+
+// Another transaction holds the name of the last table, so the migration stands still behind all the others.
+test.each([
+  ["Core", CORE_MIGRATIONS, (url: string) => url],
+  ["Memory", MEMORY_MIGRATIONS, memoryUrlOf],
+])("a server that is killed in the middle of the %s migration leaves nothing of it, and one that waits behind it goes on", async (_, folder, urlOf) => {
+  const url = urlOf(empty.url)
+  const { tables, entries, statements } = await readMigrations(folder)
+  if (url !== empty.url) await connected(client => client.unsafe(`create database ${new URL(url).pathname.slice(1)}`))
+  const created = statements.flat().flatMap(statement => /^CREATE TABLE "(\w+)"/.exec(statement)?.[1] ?? [])
+  const blocker = new SQL(url, { max: 1 })
+  const observer = new SQL(empty.url, { max: 1 })
+  const waitingFor = async (event: string) => {
+    while ((await observer`select 1 from pg_stat_activity where datname = ${new URL(url).pathname.slice(1)} and wait_event = ${event}`).length === 0) await Bun.sleep(10)
+  }
+  try {
+    await blocker.unsafe(`begin; create table ${created.at(-1)} (id text)`)
+    const killed = spawnApp({ DATABASE_URL: empty.url })
+    await waitingFor("transactionid")
+    const next = spawnApp({ DATABASE_URL: empty.url })
+    await waitingFor("advisory")
+    const { output } = await killed.exit("SIGKILL")
+    expect(output).not.toContain("listening")
+    await blocker.unsafe("rollback")
+
+    const origin = await next.waitUntilListening()
+    expect((await fetch(`${origin}/readyz`)).status).toBe(200)
+    expect((await next.exit("SIGTERM")).code).toBe(0)
+    await connected(async client => {
+      expect(await client`select 1 from drizzle.__drizzle_migrations`).toHaveLength(entries.length)
+      expect((await client`select table_name as name from information_schema.tables where table_schema = 'public' order by 1`).map(({ name }: { name: string }) => name).sort()).toEqual(tables)
+    }, url)
+  } finally {
+    await Promise.all([blocker.close(), observer.close()])
+  }
+}, 30_000)
