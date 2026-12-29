@@ -32,10 +32,12 @@ export type ProcessOptions = {
   settings?: Partial<Settings>
   // Compares words by their hash instead of loading the local model.
   hashesWords?: boolean
+  // Names the variable of the model key. The usual one always has a value here.
+  keyEnv?: string
 }
 
 if (import.meta.main) {
-  const { vendorUrl, ticketUrl, githubUrl, diesAfter, clockAheadMs = 0, ignoresStop, settings, hashesWords } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
+  const { vendorUrl, ticketUrl, githubUrl, diesAfter, clockAheadMs = 0, ignoresStop, settings, hashesWords, keyEnv } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
   const reached = (boundary: Boundary) => {
     if (boundary === diesAfter) process.kill(process.pid, "SIGKILL")
   }
@@ -93,7 +95,7 @@ if (import.meta.main) {
   }
   await runCli(process.argv.slice(2), {
     clock: { ...systemClock, now: () => new Date(Date.now() + clockAheadMs) },
-    modelDefaults: simulatedModels(vendorUrl),
+    modelDefaults: simulatedModels(vendorUrl, keyEnv),
     ...(githubUrl && { github: createGitHubReader({ apiUrl: githubUrl }) }),
     ...(hashesWords && { encoder: encoderA() }),
     settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY, ...settings },
