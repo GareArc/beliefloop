@@ -35,6 +35,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
   const showToast = useUiStore(state => state.showToast)
 
   const canManageSources = session?.permissions.includes(Permission.ManageSources) ?? false
+  const canManageWorkspace = session?.permissions.includes(Permission.ManageWorkspace) ?? false
   const setup = setupQuery.data
 
   const handleComplete = () => {
@@ -112,6 +113,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   }
                   needs={setup.steps.guidance.needs}
                   canManageSources={canManageSources}
+                  canManageWorkspace={canManageWorkspace}
                 />
 
                 {/* Step 2: Repository */}
@@ -129,6 +131,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   }
                   needs={setup.steps.repository.needs}
                   canManageSources={canManageSources}
+                  canManageWorkspace={canManageWorkspace}
                 />
 
                 {/* Step 3: Ingestion */}
@@ -140,6 +143,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   summary={`Documents: ${summarizeWork(setup.steps.ingestion.documents)} · Pull requests: ${summarizeWork(setup.steps.ingestion.pullRequests)}`}
                   needs={setup.steps.ingestion.needs}
                   canManageSources={canManageSources}
+                  canManageWorkspace={canManageWorkspace}
                 />
 
                 {/* Step 4: Knowledge */}
@@ -155,6 +159,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
                   }
                   needs={setup.steps.knowledge.needs}
                   canManageSources={canManageSources}
+                  canManageWorkspace={canManageWorkspace}
                 />
               </div>
 
@@ -221,6 +226,7 @@ function SetupStepRow({
   summary,
   needs,
   canManageSources,
+  canManageWorkspace,
 }: {
   index: number
   icon: React.ComponentType<{ className?: string }>
@@ -230,6 +236,7 @@ function SetupStepRow({
   summary: string
   needs: Array<{ code: keyof typeof NEXT_ACTION_LABELS; by: keyof typeof ACTION_BY_LABELS; operation: string | null }>
   canManageSources: boolean
+  canManageWorkspace: boolean
 }) {
   const isDone = state === SetupStepState.Done
   const isBlocked = state === SetupStepState.Blocked
@@ -279,12 +286,12 @@ function SetupStepRow({
         <div className="flex flex-wrap items-center gap-2 pl-9.5">
           {needs.map((need, idx) => {
             const route = routeForOperation(need.operation)
-            const canFollow = route === "/sources" ? canManageSources : Boolean(route)
+            const canFollow = route?.to === "/sources" ? canManageSources : route?.to === "/settings/$section" ? canManageWorkspace : Boolean(route)
             const label = NEXT_ACTION_LABELS[need.code]
             const key = `${need.code}:${need.by}:${need.operation ?? ""}`
             return canFollow && route ? (
               <Button key={key} size="sm" variant={idx === 0 ? "outline" : "ghost"} asChild>
-                <Link to={route}>
+                <Link {...route}>
                   {label}
                   <ArrowRight aria-hidden="true" className="size-3.5" />
                 </Link>

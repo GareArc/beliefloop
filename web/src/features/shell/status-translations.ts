@@ -68,8 +68,19 @@ export const ACTION_BY_LABELS: Record<ActionBy, string> = {
   nobody: "Automatic",
 }
 
-export function routeForOperation(operation: string | null): "/sources" | "/findings" | null {
+export type OperationRoute = { to: "/sources" } | { to: "/findings" } | { to: "/settings/$section"; params: { section: "models" | "github" | "runtime" } }
+
+export function routeForOperation(operation: string | null): OperationRoute | null {
   if (!operation) return null
+  if (operation === "setModelCredential" || operation === "updateModelSettings") {
+    return { to: "/settings/$section", params: { section: "models" } }
+  }
+  if (operation === "updateGitHubSettings") {
+    return { to: "/settings/$section", params: { section: "github" } }
+  }
+  if (operation === "updateRuntimeSettings" || operation === "resumePaidCalls") {
+    return { to: "/settings/$section", params: { section: "runtime" } }
+  }
   if (
     operation === "addDocument" ||
     operation === "setDocument" ||
@@ -80,10 +91,10 @@ export function routeForOperation(operation: string | null): "/sources" | "/find
     operation === "backfillRepository" ||
     operation === "retryPullRequest"
   ) {
-    return "/sources"
+    return { to: "/sources" }
   }
   if (operation === "retryResolution") {
-    return "/findings"
+    return { to: "/findings" }
   }
   return null
 }

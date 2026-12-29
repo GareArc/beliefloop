@@ -1,15 +1,19 @@
 import type { ListedModel, ModelProviderView, ModelRole, ModelSettings } from "@beliefloop/contracts/http"
-import { Loader2, RefreshCw } from "lucide-react"
+import { ArrowLeftRight, ArrowUpFromLine, Braces, ChevronRight, Coins, Loader2, RefreshCw, Wrench } from "lucide-react"
 import { useMemo, useState } from "react"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Field, Input } from "@/components/ui/input"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Tooltip } from "@/components/ui/tooltip"
 import {
   changeFor,
+  compactPriceText,
   type EnteredLimits,
   findModels,
   keptRoles,
@@ -32,6 +36,7 @@ const NOTHING_ENTERED: EnteredLimits = { contextLength: null, maxOutputTokens: n
 // Search, look at prices, choose, decide for which tasks. Opening and choosing cost nothing.
 export function ChooseModelDialog({ settings, provider, onClose }: { settings: ModelSettings; provider: ModelProviderView; onClose: () => void }) {
   const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const [isFresh, setFresh] = useState(false)
   const [search, setSearch] = useState("")
   const [order, setOrder] = useState<ModelOrder>("name")
@@ -65,10 +70,11 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
       {
         onSuccess: () => {
           showToast(
-            `${chosen} is active for ${use.kind === "all" ? "all tasks without a model of their own" : use.roles.map(role => ROLE_LABELS[role].label).join(", ")}`,
+            `${chosen} is now active for ${use.kind === "all" ? "all tasks using the default model" : use.roles.map(role => ROLE_LABELS[role].label).join(", ")}`,
           )
           onClose()
         },
+        onError: error => showErrorToast(error),
       },
     )
   }
@@ -77,8 +83,8 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
     <Modal
       open
       onOpenChange={open => !open && onClose()}
-      title={`Choose a model of ${provider.label}`}
-      description="Choose a model and the tasks that it is for"
+      title={`Choose a model from ${provider.label}`}
+      description="Select a model and the tasks that should use it"
       locked={update.isPending}
       className="w-[min(calc(100vw-32px),720px)]"
     >
@@ -88,13 +94,13 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
             data-initial=""
             type="search"
             aria-label="Search models by name or ID"
-            placeholder="Search by name or ID, or type an ID"
+            placeholder="Search by name or ID, or type a custom ID"
             value={search}
             onChange={event => setSearch(event.target.value)}
             className="min-w-[200px] flex-1 py-2"
           />
           <Select value={order} onValueChange={value => setOrder(value as ModelOrder)}>
-            <SelectTrigger aria-label="Order" variant="outline" size="sm" className="w-auto">
+            <SelectTrigger aria-label="Sort order" variant="outline" size="sm" className="w-auto">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -111,65 +117,72 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
         <ApiErrorBanner error={list.error} onRetry={() => void list.refetch()} />
         {list.data && list.data.outcome !== "listed" && (
           <OutcomeNote outcome={list.data.outcome} isKeyValid={list.data.isKeyValid}>
-            {models.length > 0 && <p>These are the models that this version of BeliefLoop knows.</p>}
+            {models.length > 0 && <p>Showing models built into this version of BeliefLoop.</p>}
           </OutcomeNote>
         )}
 
-        <div role="radiogroup" aria-label="Models" className="bl-scroll max-h-[320px] overflow-y-auto rounded-[8px] border border-hairline">
+        <RadioGroup
+          value={chosen ?? ""}
+          onValueChange={value => setChosen(value || null)}
+          aria-label="Models"
+          className="bl-scroll max-h-[320px] overflow-y-auto rounded-[8px] border border-hairline"
+        >
           {list.isLoading && (
             <p className="flex items-center gap-2 px-3.5 py-4 text-xs text-muted-foreground">
               <Loader2 aria-hidden="true" className="size-3.5 animate-spin" />
-              Asking {provider.label} for its models…
+              Loading models from {provider.label}…
             </p>
           )}
           {found.slice(0, SHOWN).map(each => (
-            <ModelRow
-              key={each.id}
-              isChosen={chosen === each.id}
-              onChoose={() => setChosen(each.id)}
-              title={each.name ?? each.id}
-              subtitle={each.name ? each.id : null}
-            >
+            <ModelRow key={each.id} value={each.id} isChosen={chosen === each.id} title={each.name ?? each.id} subtitle={each.name ? each.id : null}>
               <ModelFacts model={each} />
             </ModelRow>
           ))}
-          {found.length > SHOWN && <p className="px-3.5 py-2.5 text-xs text-muted-foreground">{found.length - SHOWN} more. Narrow the search to see them.</p>}
+          {found.length > SHOWN && <p className="px-3.5 py-2.5 text-xs text-muted-foreground">{found.length - SHOWN} more. Narrow your search to see them.</p>}
           {isNew && !list.isLoading && (
             <ModelRow
+              value={typed}
               isChosen={chosen === typed}
-              onChoose={() => setChosen(typed)}
-              title={`Use the ID “${typed}”`}
-              subtitle="Not in the list. Nothing is known about it."
+              title={`Use custom model ID “${typed}”`}
+              subtitle="Not in provider list. Capabilities and pricing are unknown."
             >
               {null}
             </ModelRow>
           )}
           {!list.isLoading && found.length === 0 && !isNew && (
-            <p className="px-3.5 py-4 text-xs text-muted-foreground">{typed ? "No model matches." : "No models to show. Type the ID of one above."}</p>
+            <p className="px-3.5 py-4 text-xs text-muted-foreground">{typed ? "No matching models." : "No models available. Type a model ID above."}</p>
           )}
-        </div>
-        {list.data?.isForAccount && <p className="text-xs text-muted-foreground">Only what your account may use, by its settings at {provider.label}.</p>}
+        </RadioGroup>
+        {list.data?.isForAccount && <p className="text-xs text-muted-foreground">Only models enabled for your {provider.label} account are shown.</p>}
 
         {chosen !== null && !model && <EnteredFacts value={entered} onChange={setEntered} />}
 
         {chosen !== null && (
           <fieldset className="space-y-2">
-            <legend className="pb-1 text-[0.8125rem] font-medium text-foreground">Use it for</legend>
-            <Choice name="use" isChecked={use.kind === "all"} onChange={() => setUse({ kind: "all" })} label="All tasks">
-              {kept.length > 0
-                ? `The default. ${kept.map(({ role }) => ROLE_LABELS[role].label).join(", ")} ${kept.length === 1 ? "keeps its own model" : "keep their own models"}.`
-                : "The default for everything."}
-            </Choice>
-            <Choice name="use" isChecked={use.kind === "some"} onChange={() => setUse({ kind: "some", roles: [] })} label="Only some tasks" />
+            <legend className="pb-1 text-[0.8125rem] font-medium text-foreground">Assign to</legend>
+            <RadioGroup
+              value={use.kind}
+              onValueChange={value => setUse(value === "all" ? { kind: "all" } : { kind: "some", roles: use.kind === "some" ? use.roles : [] })}
+              className="gap-2"
+            >
+              <Choice value="all" label="All tasks (default)">
+                {kept.length > 0
+                  ? `Sets the default model. ${kept.map(({ role }) => ROLE_LABELS[role].label).join(", ")} ${kept.length === 1 ? "keeps its dedicated model" : "keep their dedicated models"}.`
+                  : "Sets the default model for all tasks."}
+              </Choice>
+              <Choice value="some" label="Specific tasks only" />
+            </RadioGroup>
             {use.kind === "some" && (
               <div className="space-y-1.5 pl-6">
                 {settings.roles.map(({ role }) => (
-                  <label key={role} className="flex cursor-pointer items-start gap-2 text-xs text-secondary-text">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 accent-[var(--primary)]"
+                  <label key={role} htmlFor={`choose-model-role-${role}`} className="flex cursor-pointer items-start gap-2 text-xs text-secondary-text">
+                    <Checkbox
+                      id={`choose-model-role-${role}`}
+                      className="mt-0.5"
                       checked={use.roles.includes(role)}
-                      onChange={event => setUse({ kind: "some", roles: event.target.checked ? [...use.roles, role] : use.roles.filter(each => each !== role) })}
+                      onCheckedChange={checked =>
+                        setUse({ kind: "some", roles: checked === true ? [...use.roles, role] : use.roles.filter(each => each !== role) })
+                      }
                     />
                     <span>
                       <strong className="font-medium text-foreground">{ROLE_LABELS[role].label}</strong> · {ROLE_LABELS[role].task}
@@ -182,21 +195,20 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
         )}
 
         {unsuited.length > 0 && (
-          <Note tone="bad" title={`Not possible for ${namesOf(unsuited)}`}>
-            This model lacks what {unsuited.length === 1 ? "this task needs" : "these tasks need"}, such as tools. Choose another model, or only the tasks that
-            it can do.
+          <Note tone="bad" title={`Not compatible with ${namesOf(unsuited)}`}>
+            This model lacks capabilities required by {unsuited.length === 1 ? "this task" : "these tasks"} (such as tool calling). Choose another model, or
+            select only compatible tasks.
           </Note>
         )}
         {model?.endsOn && (
-          <Note tone="unsure" title={`The provider ends this model on ${model.endsOn}`}>
-            Calls fail from then on until you choose another one.
+          <Note tone="unsure" title={`Scheduled for retirement on ${model.endsOn}`}>
+            Requests will fail after this date unless you switch to another model.
           </Note>
         )}
-        <ApiErrorBanner error={update.error} />
       </ModalBody>
       <ModalFooter>
         <p className="mr-auto max-w-[360px] text-xs text-muted-foreground">
-          Saving runs no model. The next call of these tasks uses it, unless paid calls are paused.
+          Saving does not run any model calls. Selected tasks will use this model on their next run.
         </p>
         <Button disabled={!canSave || update.isPending} onClick={save}>
           {update.isPending ? "Saving…" : "Save and activate"}
@@ -209,14 +221,14 @@ export function ChooseModelDialog({ settings, provider, onClose }: { settings: M
 const namesOf = (roles: ModelRole[]) => roles.map(role => ROLE_LABELS[role].label).join(", ")
 
 function ModelRow({
+  value,
   isChosen,
-  onChoose,
   title,
   subtitle,
   children,
 }: {
+  value: string
   isChosen: boolean
-  onChoose: () => void
   title: string
   subtitle: string | null
   children: React.ReactNode
@@ -228,7 +240,7 @@ function ModelRow({
         isChosen && "bg-selected hover:bg-selected",
       )}
     >
-      <input type="radio" name="model" checked={isChosen} onChange={onChoose} className="mt-1 accent-[var(--primary)]" />
+      <RadioGroupItem value={value} className="mt-0.5" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex flex-wrap items-baseline gap-x-2">
           <strong className="text-sm font-medium text-foreground">{title}</strong>
@@ -246,18 +258,88 @@ export function ModelFacts({
   model: Pick<ListedModel, "contextLength" | "maxOutputTokens" | "tools" | "structuredOutput" | "price" | "hasOtherPrices">
 }) {
   const [context, output] = [tokensText(model.contextLength), tokensText(model.maxOutputTokens)]
+  const isFree = model.price !== null && model.price.inputUsdPerMillion === 0 && model.price.outputUsdPerMillion === 0
+  const priceTooltip = `${priceText(model.price)}${model.hasOtherPrices ? " (+ extra fees)" : ""}`
+  const structuredTooltip =
+    model.structuredOutput === null
+      ? "Structured output support unknown"
+      : {
+          schema: "Supports JSON schema",
+          json: "Supports JSON mode",
+          none: "Does not support structured output",
+        }[model.structuredOutput]
+
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-secondary-text">
-      <span className={cn(!model.price && "text-muted-foreground")}>
-        {priceText(model.price)}
-        {model.hasOtherPrices && ", more in some cases"}
-      </span>
-      <Badge variant="outline">{context ? `${context} context` : "Context unknown"}</Badge>
-      {output && <Badge variant="outline">{output} output</Badge>}
-      <Badge variant={model.tools === false ? "danger" : "outline"}>{model.tools === null ? "Tools unknown" : model.tools ? "Tools" : "No tools"}</Badge>
-      <Badge variant={model.structuredOutput === "none" ? "danger" : "outline"}>
-        {model.structuredOutput === null ? "JSON unknown" : { schema: "JSON schema", json: "JSON", none: "No JSON" }[model.structuredOutput]}
-      </Badge>
+    <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-secondary-text">
+      <Tooltip content={priceTooltip}>
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 tabular-nums",
+            !model.price ? "text-muted-foreground/70" : isFree ? "font-medium text-green" : "text-secondary-text",
+          )}
+        >
+          <Coins aria-hidden="true" className="size-3.5 flex-none" />
+          <span>{compactPriceText(model.price)}</span>
+        </span>
+      </Tooltip>
+
+      <Tooltip content={context ? `Context window: ${context} tokens` : "Context window unknown"}>
+        <span className={cn("inline-flex items-center gap-1 tabular-nums", context ? "text-secondary-text" : "text-muted-foreground/60")}>
+          <ArrowLeftRight aria-hidden="true" className="size-3.5 flex-none" />
+          <span>{context ?? "—"}</span>
+        </span>
+      </Tooltip>
+
+      {output && (
+        <Tooltip content={`Max output: ${output} tokens`}>
+          <span className="inline-flex items-center gap-1 text-secondary-text tabular-nums">
+            <ArrowUpFromLine aria-hidden="true" className="size-3.5 flex-none" />
+            <span>{output}</span>
+          </span>
+        </Tooltip>
+      )}
+
+      {model.tools === false ? (
+        <Tooltip content="Does not support tool calling">
+          <span className="inline-flex items-center gap-1 rounded-[5px] bg-red-bg px-1.5 py-0.5 text-[11px] font-medium text-destructive">
+            <Wrench aria-hidden="true" className="size-3 flex-none" />
+            <span>No tools</span>
+          </span>
+        </Tooltip>
+      ) : (
+        <Tooltip content={model.tools ? "Supports tool calling" : "Tool calling support unknown"}>
+          <span
+            aria-label={model.tools ? "Supports tool calling" : "Tool calling support unknown"}
+            className={cn(
+              "inline-flex size-5 items-center justify-center rounded-[5px]",
+              model.tools ? "bg-inset text-secondary-text" : "text-muted-foreground/45",
+            )}
+          >
+            <Wrench aria-hidden="true" className="size-3.5" />
+          </span>
+        </Tooltip>
+      )}
+
+      {model.structuredOutput === "none" ? (
+        <Tooltip content={structuredTooltip}>
+          <span className="inline-flex items-center gap-1 rounded-[5px] bg-red-bg px-1.5 py-0.5 text-[11px] font-medium text-destructive">
+            <Braces aria-hidden="true" className="size-3 flex-none" />
+            <span>No JSON</span>
+          </span>
+        </Tooltip>
+      ) : (
+        <Tooltip content={structuredTooltip}>
+          <span
+            aria-label={structuredTooltip}
+            className={cn(
+              "inline-flex size-5 items-center justify-center rounded-[5px]",
+              model.structuredOutput !== null ? "bg-inset text-secondary-text" : "text-muted-foreground/45",
+            )}
+          >
+            <Braces aria-hidden="true" className="size-3.5" />
+          </span>
+        </Tooltip>
+      )}
     </span>
   )
 }
@@ -267,10 +349,13 @@ const number = (text: string) => (/^[1-9]\d{0,8}$/.test(text) ? Number(text) : n
 
 function EnteredFacts({ value, onChange }: { value: EnteredLimits; onChange: (value: EnteredLimits) => void }) {
   return (
-    <details className="rounded-[8px] border border-hairline px-3.5 py-2.5">
-      <summary className="cursor-pointer text-xs font-medium text-secondary-text">What do you know about this model? (optional)</summary>
-      <div className="grid gap-3 pt-3 sm:grid-cols-3">
-        <Field label="Context, in tokens" htmlFor="model-context">
+    <Collapsible className="rounded-[8px] border border-hairline px-3.5 py-2.5">
+      <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-medium text-secondary-text hover:text-foreground [&[data-state=open]>svg]:rotate-90">
+        <ChevronRight aria-hidden="true" className="size-3.5 text-muted-foreground transition-transform duration-150" />
+        <span>Model capabilities (optional)</span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="grid gap-3 pt-3 sm:grid-cols-3">
+        <Field label="Context length (tokens)" htmlFor="model-context">
           <Input
             id="model-context"
             inputMode="numeric"
@@ -278,7 +363,7 @@ function EnteredFacts({ value, onChange }: { value: EnteredLimits; onChange: (va
             onChange={event => onChange({ ...value, contextLength: number(event.target.value) })}
           />
         </Field>
-        <Field label="Longest output, in tokens" htmlFor="model-output">
+        <Field label="Max output (tokens)" htmlFor="model-output">
           <Input
             id="model-output"
             inputMode="numeric"
@@ -286,7 +371,7 @@ function EnteredFacts({ value, onChange }: { value: EnteredLimits; onChange: (va
             onChange={event => onChange({ ...value, maxOutputTokens: number(event.target.value) })}
           />
         </Field>
-        <Field label="Can call tools" htmlFor="model-tools">
+        <Field label="Supports tools" htmlFor="model-tools">
           <Select
             value={value.tools === null ? "unknown" : value.tools ? "yes" : "no"}
             onValueChange={text => onChange({ ...value, tools: text === "unknown" ? null : text === "yes" })}
@@ -301,27 +386,15 @@ function EnteredFacts({ value, onChange }: { value: EnteredLimits; onChange: (va
             </SelectContent>
           </Select>
         </Field>
-      </div>
-    </details>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 
-function Choice({
-  name,
-  isChecked,
-  onChange,
-  label,
-  children,
-}: {
-  name: string
-  isChecked: boolean
-  onChange: () => void
-  label: string
-  children?: React.ReactNode
-}) {
+function Choice({ value, label, children }: { value: string; label: string; children?: React.ReactNode }) {
   return (
     <label className="flex cursor-pointer items-start gap-2 text-xs text-secondary-text">
-      <input type="radio" name={name} checked={isChecked} onChange={onChange} className="mt-0.5 accent-[var(--primary)]" />
+      <RadioGroupItem value={value} className="mt-0.5" />
       <span>
         <strong className="font-medium text-foreground">{label}</strong>
         {children && <span className="block text-muted-foreground">{children}</span>}

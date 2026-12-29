@@ -15,46 +15,62 @@ type RoleProblem = NonNullable<ModelSettings["roles"][number]["problem"]>
 export type Tone = "good" | "bad" | "unsure"
 
 export const ROLE_LABELS: Record<ModelRole, { label: string; task: string }> = {
-  provider: { label: "Provider", task: "Reads documents, pull requests and conclusions" },
+  provider: { label: "Reading sources", task: "Reads documents, pull requests, and conclusions" },
   investigator: { label: "Investigator", task: "Looks for differences and open questions" },
-  skeptic: { label: "Skeptic", task: "Checks each candidate" },
-  dream: { label: "Dream", task: "Looks after recorded Beliefs" },
-  assistant: { label: "Assistant", task: "Answers questions of members" },
+  skeptic: { label: "Skeptic", task: "Reviews each candidate finding" },
+  dream: { label: "Dream", task: "Maintains and refines recorded Beliefs" },
+  assistant: { label: "Assistant", task: "Answers member questions" },
 }
 
 // The server refuses a model without tools for these.
 export const TOOL_ROLES: ReadonlySet<ModelRole> = new Set<ModelRole>(["investigator", "skeptic", "assistant"])
 
 export const OUTCOME_LABELS: Record<ModelCheckOutcome, { title: string; detail: string; tone: Tone }> = {
-  listed: { title: "Connected", detail: "The provider answered with its models. No model was run, so this does not prove that one answers.", tone: "good" },
+  listed: { title: "Connected", detail: "The provider returned its model list. No model was called yet.", tone: "good" },
   refused: {
-    title: "Refused",
-    detail: "The provider does not accept this key, or the key may not read the list of models. Check it, or create another one there.",
+    title: "Connection refused",
+    detail: "The provider rejected this API key, or the key cannot list models. Check the key or create a new one.",
     tone: "bad",
   },
   no_credit: {
-    title: "No credit",
-    detail: "The account or this key has nothing left to spend. Add credit or raise the limit of the key at the provider.",
+    title: "Insufficient credit",
+    detail: "This account or API key has no remaining balance. Add credit or raise the key's spend limit with your provider.",
     tone: "bad",
   },
-  rate_limited: { title: "Too many requests", detail: "The provider asks to wait. That says nothing about the key. Try again in a minute.", tone: "unsure" },
-  no_list: { title: "No list of models", detail: "This provider offers none, so nothing is proven. You can type the name of a model.", tone: "unsure" },
-  moved: { title: "Address has moved", detail: "The endpoint sent a redirect, which is never followed with a key. Correct the address.", tone: "bad" },
-  unavailable: { title: "No answer", detail: "The provider did not answer in time, or it is broken. What is configured stays as it is.", tone: "unsure" },
-  key_missing: { title: "No key", detail: "This provider needs an API key. Nothing was sent.", tone: "bad" },
+  rate_limited: {
+    title: "Rate limited",
+    detail: "The provider asked to slow down. This does not mean the key is invalid. Try again in a minute.",
+    tone: "unsure",
+  },
+  no_list: {
+    title: "Model list unavailable",
+    detail: "This provider does not expose a model list, so the key could not be verified. You can still enter a model ID manually.",
+    tone: "unsure",
+  },
+  moved: {
+    title: "Address redirected",
+    detail: "The endpoint returned a redirect, which is never followed with an API key. Check the provider address.",
+    tone: "bad",
+  },
+  unavailable: {
+    title: "No response",
+    detail: "The provider timed out or returned an error. Your current configuration is unchanged.",
+    tone: "unsure",
+  },
+  key_missing: { title: "No API key", detail: "This provider requires an API key. Nothing was sent.", tone: "bad" },
 }
 
 export const PROBLEM_LABELS: Record<RoleProblem, string> = {
-  key_missing: "Its provider has no API key",
-  profile_missing: "Its model is not configured any more. Choose another one",
-  address_not_approved: "The address of its provider is not approved any more",
+  key_missing: "No API key is configured for this provider.",
+  profile_missing: "Assigned model is no longer configured. Choose another model.",
+  address_not_approved: "This provider's address is no longer approved.",
 }
 
 export const NOTICE_LABELS: Record<ModelNotice, string> = {
-  tools_unknown: "Nobody has confirmed that this model can use tools, which this task needs",
-  output_unknown: "Nobody has confirmed that this model can answer in JSON, which every task needs",
-  small_context: "The context of this model is small, so a long source or a long investigation may be refused",
-  price_unknown: "The price is unknown, so no cost is estimated",
+  tools_unknown: "Tool support is unconfirmed for this model (required by this task).",
+  output_unknown: "Structured output support is unconfirmed for this model (required by every task).",
+  small_context: "Small context window — long sources or investigations may exceed the limit.",
+  price_unknown: "Pricing is unknown, so usage costs cannot be estimated.",
 }
 
 const MAX_NAME = 40
@@ -158,11 +174,18 @@ export function findModels(models: ListedModel[], query: string, order: ModelOrd
 }
 
 const dollars = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 6 })}`
+const compactDollars = (value: number) => `$${value.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 4 })}`
 // An unknown price is told as such and never as free.
 export function priceText(price: ModelPrice | null): string {
   if (!price) return "Price unknown"
   const { inputUsdPerMillion: input, outputUsdPerMillion: output } = price
   return input === 0 && output === 0 ? "Free" : `${dollars(input)} in · ${dollars(output)} out per 1M tokens`
+}
+
+export function compactPriceText(price: ModelPrice | null): string {
+  if (!price) return "—"
+  const { inputUsdPerMillion: input, outputUsdPerMillion: output } = price
+  return input === 0 && output === 0 ? "Free" : `${compactDollars(input)} / ${compactDollars(output)}`
 }
 
 const text = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 1 })

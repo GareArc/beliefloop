@@ -1,7 +1,6 @@
 import type { ModelSettings } from "@beliefloop/contracts/http"
 import { useState } from "react"
 import { useApiMutation } from "@/api/hooks"
-import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
 import { Field, Input } from "@/components/ui/input"
@@ -15,6 +14,7 @@ const OTHER = "-"
 
 export function ChooseSearchModelDialog({ settings, onClose }: { settings: ModelSettings; onClose: () => void }) {
   const showToast = useUiStore(state => state.showToast)
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const update = useApiMutation("updateModelSettings")
   const { embedding } = settings
   const providers = searchProviders(settings)
@@ -41,9 +41,10 @@ export function ChooseSearchModelDialog({ settings, onClose }: { settings: Model
       { body: { expectedVersion: settings.version, ...change } },
       {
         onSuccess: () => {
-          showToast("The index for the new model is built in the background")
+          showToast("Rebuilding search index in the background")
           onClose()
         },
+        onError: error => showErrorToast(error),
       },
     )
   }
@@ -52,12 +53,12 @@ export function ChooseSearchModelDialog({ settings, onClose }: { settings: Model
     <Modal
       open
       onOpenChange={open => !open && onClose()}
-      title="Choose the model for the search"
-      description="Choose the model that finds Beliefs by their meaning"
+      title="Choose search model"
+      description="Select the model used for semantic Belief search"
       locked={update.isPending}
     >
       <ModalBody className="space-y-4">
-        <Field label="Provider" htmlFor="search-provider" hint="Add another provider first if it is not listed. One without its key is left out.">
+        <Field label="Provider" htmlFor="search-provider" hint="Only providers with a valid API key are listed. Add a provider first if it is missing.">
           <Select value={name} onValueChange={chooseProvider} disabled={update.isPending}>
             <SelectTrigger id="search-provider" data-initial="">
               <SelectValue />
@@ -90,14 +91,14 @@ export function ChooseSearchModelDialog({ settings, onClose }: { settings: Model
         </Field>
         {isTyped && (
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Name of the model" htmlFor="search-model-name" required hint="As the provider writes it.">
+            <Field label="Model ID" htmlFor="search-model-name" required hint="Exact ID as named by the provider.">
               <Input id="search-model-name" value={typed} onChange={event => setTyped(event.target.value)} disabled={update.isPending} />
             </Field>
             <Field
-              label="Dimensions"
+              label="Vector dimensions"
               htmlFor="search-dimensions"
               required={!models.includes(typed.trim())}
-              hint="The length of its vectors, from its documentation."
+              hint="Output vector length from the model's documentation."
             >
               <Input
                 id="search-dimensions"
@@ -110,18 +111,17 @@ export function ChooseSearchModelDialog({ settings, onClose }: { settings: Model
           </div>
         )}
         {!isSame && (
-          <Note tone="unsure" title="The index is built anew">
+          <Note tone="unsure" title="Search index will be rebuilt">
             {isServer
-              ? "This server reads every Belief again, which costs nothing and can take a while."
-              : `The text of every Belief goes to ${provider?.label ?? name}, and later every new Belief and every search. The provider can charge for that.`}{" "}
-            The earlier index answers until the new one is ready.
+              ? "This server will re-index all Beliefs locally. This is free, but may take a while."
+              : `BeliefLoop will send existing Beliefs, new Beliefs, and search queries to ${provider?.label ?? name}. The provider may charge per usage.`}{" "}
+            The previous index remains active until the new one is ready.
           </Note>
         )}
-        <ApiErrorBanner error={update.error} />
       </ModalBody>
       <ModalFooter>
         <Button disabled={!change || update.isPending} onClick={save}>
-          {update.isPending ? "Saving…" : "Save and build the index"}
+          {update.isPending ? "Saving…" : "Save & rebuild index"}
         </Button>
       </ModalFooter>
     </Modal>

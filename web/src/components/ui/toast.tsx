@@ -1,13 +1,15 @@
-import { ArrowRight, CheckCheck, X } from "lucide-react"
+import { AlertCircle, ArrowRight, CheckCheck, X } from "lucide-react"
 import { Toast as RadixToast } from "radix-ui"
+import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
 export function ToastViewport() {
   const toast = useUiStore(state => state.toast)
   const dismissToast = useUiStore(state => state.dismissToast)
+  const isError = toast?.tone === "error"
 
   return (
-    <RadixToast.Provider duration={6000} swipeDirection="down">
+    <RadixToast.Provider duration={isError ? 8000 : 5000} swipeDirection="down">
       {toast && (
         <RadixToast.Root
           key={toast.id}
@@ -15,9 +17,16 @@ export function ToastViewport() {
           onOpenChange={open => {
             if (!open) dismissToast()
           }}
-          className="flex max-w-full items-center gap-3 rounded-[10px] bg-foreground py-2 pr-2.5 pl-4 text-[0.8125rem] text-background shadow-[var(--shadow-strong)] outline-none animate-[bl-appear_var(--motion)_ease-out] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+          className={cn(
+            "flex max-w-full items-center gap-3 rounded-[10px] py-2 pr-2.5 pl-4 text-[0.8125rem] shadow-[var(--shadow-strong)] outline-none animate-[bl-appear_var(--motion)_ease-out] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]",
+            isError ? "bg-destructive text-white" : "bg-foreground text-background",
+          )}
         >
-          <CheckCheck aria-hidden="true" className="size-4 flex-none" strokeWidth={1.8} />
+          {isError ? (
+            <AlertCircle aria-hidden="true" className="size-4 flex-none" strokeWidth={1.8} />
+          ) : (
+            <CheckCheck aria-hidden="true" className="size-4 flex-none" strokeWidth={1.8} />
+          )}
           <RadixToast.Title className="min-w-0 break-words">{toast.message}</RadixToast.Title>
           {toast.action && (
             <RadixToast.Action asChild altText={toast.action.label}>
@@ -43,7 +52,7 @@ export function ToastViewport() {
           </RadixToast.Close>
         </RadixToast.Root>
       )}
-      <RadixToast.Viewport className="fixed bottom-6 left-1/2 z-100 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-col items-center gap-2 outline-none" />
+      <RadixToast.Viewport className="fixed bottom-6 left-1/2 z-140 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-col items-center gap-2 outline-none" />
     </RadixToast.Provider>
   )
 }

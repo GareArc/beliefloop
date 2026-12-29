@@ -1,7 +1,23 @@
 import { beliefKey } from "@beliefloop/contracts"
 import { Permission, type SearchKind } from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
-import { Activity, BookOpen, ChevronRight, Compass, Database, GitCompare, Hash, Inbox, LayoutList, Loader2, Search, SearchX, Users, X } from "lucide-react"
+import {
+  Activity,
+  BookOpen,
+  ChevronRight,
+  Compass,
+  Database,
+  GitCompare,
+  Hash,
+  Inbox,
+  LayoutList,
+  Loader2,
+  Search,
+  SearchX,
+  Settings,
+  Users,
+  X,
+} from "lucide-react"
 import { type KeyboardEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useApiQuery, useViewer } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
@@ -79,7 +95,7 @@ export function CommandSearchModal() {
   }
 
   const quickNavRows = useMemo<CommandRow[]>(() => {
-    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/workspace-setup") => () => {
+    const go = (to: "/inbox" | "/findings" | "/knowledge" | "/activity" | "/sources" | "/members" | "/settings" | "/workspace-setup") => () => {
       closeAndReset()
       void navigate({ to })
     }
@@ -133,6 +149,16 @@ export function CommandSearchModal() {
         caption: "Manage workspace roles and member status",
         icon: <Users className="size-4 text-icon" />,
         run: go("/members"),
+      })
+    }
+    if (session?.permissions.includes(Permission.ManageWorkspace)) {
+      items.push({
+        id: "nav-settings",
+        section: "navigation",
+        title: "Settings",
+        caption: "Configure models, GitHub token, sign-in, runtime, and workspace",
+        icon: <Settings className="size-4 text-icon" />,
+        run: go("/settings"),
       })
     }
     if (session && (session.permissions.includes(Permission.ManageWorkspace) || session.setupCompletedAt === null)) {

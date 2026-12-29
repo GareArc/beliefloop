@@ -6,8 +6,9 @@ import { FirstSetupPage } from "@/features/auth/first-setup-page"
 import { FindingsWorkspace } from "@/features/findings/findings-workspace"
 import { KnowledgeWorkspace } from "@/features/knowledge/knowledge-workspace"
 import { MembersWorkspace } from "@/features/members/members-workspace"
-import { ModelsPage } from "@/features/model-providers/models-page"
 import { SetupPanel } from "@/features/onboarding/setup-panel"
+import { isSettingsSection } from "@/features/settings/settings-helpers"
+import { SettingsWorkspace } from "@/features/settings/settings-workspace"
 import { useShell, WorkbenchLayout } from "@/features/shell/workbench-layout"
 import { type SourcesTab, SourcesWorkspace } from "@/features/sources/sources-workspace"
 import { HarnessSearch } from "@/harness/search"
@@ -80,6 +81,17 @@ function SourcesLayout() {
 function SetupPage() {
   const { menuButton } = useShell()
   return <SetupPanel menuButton={menuButton} />
+}
+
+function SettingsLayout() {
+  const { section } = useParams({ strict: false })
+  const activeSection = isSettingsSection(section) ? section : "models"
+  return (
+    <>
+      <SettingsWorkspace activeSection={activeSection} />
+      <Outlet />
+    </>
+  )
 }
 
 const EmptyOutlet = () => null
@@ -218,10 +230,31 @@ const membersRoute = createRoute({
   component: MembersWorkspace,
 })
 
-const modelsRoute = createRoute({
+const settingsRoute = createRoute({
   getParentRoute: () => workbenchRoute,
-  path: "/settings/models",
-  component: ModelsPage,
+  path: "/settings",
+  component: SettingsLayout,
+})
+
+const settingsIndexRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/",
+  beforeLoad: () => {
+    throw redirect({ to: "/settings/$section", params: { section: "models" }, replace: true })
+  },
+  component: EmptyOutlet,
+})
+
+const settingsSectionRoute = createRoute({
+  getParentRoute: () => settingsRoute,
+  path: "/$section",
+  validateSearch: SignInSearch,
+  beforeLoad: ({ params }) => {
+    if (!isSettingsSection(params.section)) {
+      throw redirect({ to: "/settings/$section", params: { section: "models" }, replace: true })
+    }
+  },
+  component: EmptyOutlet,
 })
 
 const workspaceSetupRoute = createRoute({
@@ -255,7 +288,7 @@ const routeTree = rootRoute.addChildren([
     activityRoute.addChildren([activityIndexRoute, activityTabRoute]),
     sourcesRoute.addChildren([sourcesIndexRoute, sourcesTabRoute]),
     membersRoute,
-    modelsRoute,
+    settingsRoute.addChildren([settingsIndexRoute, settingsSectionRoute]),
     workspaceSetupRoute,
   ]),
   firstSetupRoute,

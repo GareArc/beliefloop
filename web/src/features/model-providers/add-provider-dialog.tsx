@@ -2,7 +2,6 @@ import type { ModelProviderCheck, ModelProviderKind, ModelSettings } from "@beli
 import { ChevronDown, Loader2 } from "lucide-react"
 import { useState } from "react"
 import { useApiMutation } from "@/api/hooks"
-import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { Button } from "@/components/ui/button"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
@@ -10,12 +9,13 @@ import { Field, Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { providerNameFor } from "@/features/model-providers/model-choice"
 import { OutcomeNote } from "@/features/model-providers/outcome-note"
+import { useUiStore } from "@/store/ui"
 
 const describe = ({ defaultBaseUrl, baseUrls, needsKey, listsModels }: ModelProviderKind) =>
   [
-    defaultBaseUrl === null ? "An address that the operator approved" : baseUrls.length > 1 ? "One address for each region" : new URL(defaultBaseUrl).host,
-    needsKey ? "needs an API key" : "works without a key",
-    listsModels ? null : "model names are typed",
+    defaultBaseUrl === null ? "Operator-approved endpoint" : baseUrls.length > 1 ? "Regional endpoints" : new URL(defaultBaseUrl).host,
+    needsKey ? "API key required" : "No API key required",
+    listsModels ? null : "Manual model ID",
   ]
     .filter(Boolean)
     .join(" · ")
@@ -30,6 +30,7 @@ export function AddProviderDialog({
   onClose: () => void
   onChooseModel: (provider: string) => void
 }) {
+  const showErrorToast = useUiStore(state => state.showErrorToast)
   const [kind, setKind] = useState<ModelProviderKind | null>(null)
   const [name, setName] = useState("")
   const [address, setAddress] = useState("")
@@ -71,8 +72,8 @@ export function AddProviderDialog({
         update.reset()
       }
       setCheck(await test.mutateAsync({ params: { provider }, body: {} }))
-    } catch {
-      // The banner tells it.
+    } catch (error) {
+      showErrorToast(error)
     }
   }
 
@@ -81,7 +82,7 @@ export function AddProviderDialog({
       open
       onOpenChange={open => !open && onClose()}
       title={kind ? `Add ${kind.label}` : "Add provider"}
-      description="Add a provider of language models"
+      description="Connect a language model provider"
       back={kind !== null && added === null}
       onBack={() => {
         setKind(null)
@@ -124,23 +125,23 @@ export function AddProviderDialog({
                 required
                 hint={
                   kind.defaultBaseUrl === null
-                    ? "The operator approves addresses with MODEL_ENDPOINT_ALLOWLIST. Any other one is refused."
-                    : "A key works in the region where it was created."
+                    ? "Only addresses approved by your server operator can be used."
+                    : "API keys are scoped to the region where they were created."
                 }
               >
                 <AddressSelect id="provider-address" value={address} addresses={addresses} onChange={setAddress} disabled={isPending} />
               </Field>
             )}
             <Field
-              label={kind.needsKey ? "API key" : "API key, if the server asks for one"}
+              label={kind.needsKey ? "API key" : "API key (optional)"}
               htmlFor="provider-key"
               required={kind.needsKey && (!added || isMoved)}
               hint={
                 isMoved
-                  ? "The address changed. Enter the key for it."
+                  ? "The address changed. Enter the API key for this address."
                   : added
-                    ? "The key is stored. Enter another one to replace it."
-                    : "It is stored encrypted and never shown again."
+                    ? "API key stored. Enter another key to replace it."
+                    : "Stored encrypted and never shown again."
               }
             >
               <Input
@@ -155,16 +156,12 @@ export function AddProviderDialog({
             </Field>
             {!added && (
               <Collapsible>
-                <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground">
-                  <ChevronDown aria-hidden="true" className="size-3.5" />
+                <CollapsibleTrigger className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground [&[data-state=open]>svg]:rotate-180">
+                  <ChevronDown aria-hidden="true" className="size-3.5 transition-transform duration-150" />
                   Advanced
                 </CollapsibleTrigger>
                 <CollapsibleContent className="space-y-4 pt-3">
-                  <Field
-                    label="Name in BeliefLoop"
-                    htmlFor="provider-name"
-                    hint="Stands in front of the model in usage and prices. Lowercase letters, digits and hyphens."
-                  >
+                  <Field label="Provider ID" htmlFor="provider-name" hint="Prefix used in usage logs and pricing (lowercase letters, numbers, and hyphens).">
                     <Input id="provider-name" value={name} onChange={event => setName(event.target.value)} disabled={isPending} />
                   </Field>
                   {kind.defaultBaseUrl !== null && kind.baseUrls.length === 1 && (
@@ -178,7 +175,6 @@ export function AddProviderDialog({
           </form>
         )}
 
-        <ApiErrorBanner error={update.error ?? test.error} />
         {check && <OutcomeNote outcome={check.outcome} isKeyValid={check.isKeyValid} />}
       </ModalBody>
       {kind && (
@@ -189,7 +185,7 @@ export function AddProviderDialog({
           </Button>
           {added && (
             <Button disabled={isPending || isMoved} onClick={() => onChooseModel(added.name)}>
-              Choose a model
+              Choose model
             </Button>
           )}
         </ModalFooter>
