@@ -34,15 +34,16 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       SESSION_SECRET: ${SESSION_SECRET:-}
       SETTINGS_ENCRYPTION_KEY: ${SETTINGS_ENCRYPTION_KEY:-}
-      # From an earlier version. They are taken over once and have no effect afterwards.
+      # Optional. The first start takes these over into the settings of the product. Afterwards they have no effect. A key of
+      # DeepSeek also starts paid work at once. Every other provider is added in the product.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_ALLOWED_DOMAIN: ${GOOGLE_ALLOWED_DOMAIN:-}
       BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
-      # From the shell or .env. Without the first nothing is extracted or investigated. The second is optional.
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
-      # Addresses of models that an Admin may choose beside the official ones of the built-in providers. None by default.
+      # Optional, and always read from here. Addresses of models that an Admin may choose beside the official ones of the
+      # built-in providers. None by default.
       MODEL_ENDPOINT_ALLOWLIST: ${MODEL_ENDPOINT_ALLOWLIST:-}
       # full, reduced or off. For development, see docs/paid-work.md.
       BACKGROUND_WORK: ${BACKGROUND_WORK:-full}

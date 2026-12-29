@@ -2,7 +2,7 @@
 """Deterministic checks for the repository's agent-facing context.
 
 Checks relative Markdown and HTML links and image sources, CLAUDE.md imports, skill frontmatter,
-the .claude/skills link, and the AGENTS.md size budget.
+the .claude/skills link, the AGENTS.md size budget, and that .env.example names what compose.yaml reads.
 Standard library only, so it runs before any product stack exists.
 """
 
@@ -15,6 +15,9 @@ SKILLS_DIR = ROOT / ".agents" / "skills"
 CLAUDE_SKILLS_LINK = ROOT / ".claude" / "skills"
 AGENTS_FILE = ROOT / "AGENTS.md"
 CLAUDE_FILE = ROOT / "CLAUDE.md"
+
+COMPOSE_FILE = ROOT / "compose.yaml"
+ENV_EXAMPLE_FILE = ROOT / ".env.example"
 
 AGENTS_MAX_LINES = 120
 SKILL_NAME_MAX = 64
@@ -29,6 +32,8 @@ HTML_REF_PATTERN = re.compile(r"<(?:a|img|source)\b[^>]*?\b(?:href|src|srcset)=\
 FROZEN_DIR = ROOT / "backend" / "evals" / "publishing-defaults"
 FENCE_PATTERN = re.compile(r"^(```|~~~).*?^\1", re.MULTILINE | re.DOTALL)
 INLINE_CODE_PATTERN = re.compile(r"`[^`\n]*`")
+COMPOSE_VARIABLE_PATTERN = re.compile(r"\$\{([A-Z][A-Z0-9_]*)")
+ENV_VARIABLE_PATTERN = re.compile(r"^(?:# )?([A-Z][A-Z0-9_]*)=", re.MULTILINE)
 FRONTMATTER_PATTERN = re.compile(r"\A---\n(.*?)\n---\n", re.DOTALL)
 
 
@@ -106,7 +111,14 @@ def check_agents_size(errors):
         errors.append(f"AGENTS.md has {line_count} lines; budget is {AGENTS_MAX_LINES}")
 
 
-CHECKS = (check_links, check_claude_imports, check_skills, check_claude_skills_link, check_agents_size)
+def check_env_example(errors):
+    read = set(COMPOSE_VARIABLE_PATTERN.findall(COMPOSE_FILE.read_text(encoding="utf-8")))
+    named = set(ENV_VARIABLE_PATTERN.findall(ENV_EXAMPLE_FILE.read_text(encoding="utf-8")))
+    for variable in sorted(read - named):
+        errors.append(f".env.example: does not name {variable}, which compose.yaml reads")
+
+
+CHECKS = (check_links, check_claude_imports, check_skills, check_claude_skills_link, check_agents_size, check_env_example)
 
 
 def main():
