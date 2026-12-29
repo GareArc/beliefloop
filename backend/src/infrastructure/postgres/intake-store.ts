@@ -422,11 +422,13 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
     },
 
     async retryDelivery(id, now) {
-      const waits = or(eq(deliveries.state, DeliveryState.Failed), and(isPending, isNull(deliveries.claim)))
+      // A claim whose lease is over belongs to a process that died. If it still lives, it finds its claim gone.
+      const isFree = or(isNull(deliveries.claim), lte(deliveries.claimableAt, now.toISOString()))
+      const waits = or(eq(deliveries.state, DeliveryState.Failed), and(isPending, isFree))
       const retried = await translated(() =>
         db
           .update(deliveries)
-          .set({ state: DeliveryState.Pending, attempts: 0, failure: null, claimableAt: now.toISOString(), settledAt: null })
+          .set({ state: DeliveryState.Pending, attempts: 0, failure: null, claim: null, claimableAt: now.toISOString(), settledAt: null })
           .where(and(eq(deliveries.id, id), waits))
           .returning({ id: deliveries.id }),
       )

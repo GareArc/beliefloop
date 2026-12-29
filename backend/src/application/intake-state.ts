@@ -72,11 +72,15 @@ export function repositoryStatus(repository: Repository, { now, isModelReady }: 
   return is(pullRequests.admitted + pullRequests.empty > 0 ? "up_to_date" : "nothing_collected", next)
 }
 
+// A process that died leaves its claim behind. Once the lease of that claim is over, nobody works on it any more.
+const isWorkedOn = ({ isRunning, leaseEnd }: Processing, now: Timestamp) => isRunning && (leaseEnd === undefined || leaseEnd > now)
+
 // `repository` is where a pull request comes from, and null for a document version.
-export function processingStatus({ state, isRunning, nextAttemptAt }: Processing, repository: Repository | null, { now, isModelReady }: Moment): ProcessingStatus {
+export function processingStatus(processing: Processing, repository: Repository | null, { now, isModelReady }: Moment): ProcessingStatus {
+  const { state, nextAttemptAt } = processing
   const is = (reason: ProcessingReason, until: Timestamp | null = null) => ({ state: PROCESSING_REASONS[reason], reason, until })
   if (state !== DeliveryState.Pending) return is(state)
-  if (isRunning) return is("processing")
+  if (isWorkedOn(processing, now)) return is("processing")
   if (repository?.archivedAt) return is("archived")
   if (repository && !repository.enabled) return is("disabled")
   if (!isModelReady) return is("model_unconfigured")
@@ -104,11 +108,12 @@ const REFUSALS: Readonly<Record<RepositoryAction, (repository: Repository, momen
 export const repositoryRefusal = (action: RepositoryAction, repository: Repository, moment: Moment) => REFUSALS[action](repository, moment)
 
 // One that waits after a failure can be tried at once. One that waits for its first attempt, or runs, needs nothing.
-export function retryRefusal({ state, failure, isRunning }: Processing, repository: Repository | null, { isModelReady }: Moment): string | null {
+export function retryRefusal(processing: Processing, repository: Repository | null, { now, isModelReady }: Moment): string | null {
+  const { state, failure } = processing
   const refusal = repository && off(repository)
   if (refusal) return refusal
   if (!isModelReady) return "Nothing is processed until the model configuration is corrected. It then goes on by itself"
-  const canRetry = state === DeliveryState.Failed || (state === DeliveryState.Pending && failure !== null && !isRunning)
+  const canRetry = state === DeliveryState.Failed || (state === DeliveryState.Pending && failure !== null && !isWorkedOn(processing, now))
   return canRetry ? null : "There is nothing to retry"
 }
 
