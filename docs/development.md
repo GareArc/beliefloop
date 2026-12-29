@@ -63,7 +63,7 @@ These checks cross the projects. Run them at the root, with both installed:
 
 | Command | |
 |---|---|
-| `python3 scripts/check_docs.py`, `python3 scripts/check_boundaries.py` | Links and agent guidance, and that the projects stay apart. They need Python alone |
+| `python3 scripts/check_docs.py`, `python3 scripts/check_boundaries.py` | Links, agent guidance and that `.env.example` names what Compose reads, and that the projects stay apart. They need Python alone |
 | `bun test tests/web-client` | The typed client of the frontend against the real HTTP layer |
 | `bun tests/browser/run.ts` | The harness in Chromium, on fixtures or with `--url` on a running server |
 | `scripts/smoke-compose.sh` | The image: start, readiness, first setup, loss of the database, clean stop |
