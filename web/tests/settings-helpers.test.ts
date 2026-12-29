@@ -5,7 +5,12 @@ import {
   classifySecretState,
   computeSectionAttention,
   describeModelServerChanges,
+  describeRuntimeServerChanges,
+  describeWorkspaceServerChanges,
+  effectiveLimitText,
+  isRuntimeValuesDirty,
   isSettingsSection,
+  withBeliefsPerHour,
 } from "@/features/settings/settings-helpers"
 
 describe("web settings helpers", () => {
@@ -56,5 +61,33 @@ describe("web settings helpers", () => {
     })
     expect(attention.models).toBe(true)
     expect(attention.github).toBe(false)
+  })
+
+  test("reports deployment limits when effective runtime differs from configured values", () => {
+    expect(effectiveLimitText(50, 20, "per hour")).toBe("Deployment allows: 20 per hour")
+    expect(effectiveLimitText(20, 20, "per hour")).toBeNull()
+    expect(effectiveLimitText(true, false)).toBe("Deployment allows: Off")
+    expect(effectiveLimitText(false, false)).toBeNull()
+  })
+
+  test("clamps inferredBeliefsPerHour when lowering beliefsPerHour and summarizes conflicts", () => {
+    const runtime = EXAMPLES.getRuntimeSettings.response
+    const lowered = withBeliefsPerHour(
+      {
+        ...runtime.values,
+        investigation: { ...runtime.values.investigation, beliefsPerHour: 40, inferredBeliefsPerHour: 25 },
+      },
+      10,
+    )
+    expect(lowered.investigation.beliefsPerHour).toBe(10)
+    expect(lowered.investigation.inferredBeliefsPerHour).toBe(10)
+    expect(isRuntimeValuesDirty(runtime.values, lowered)).toBe(true)
+
+    const diff = describeRuntimeServerChanges(runtime, { ...runtime, version: runtime.version + 1, values: lowered })
+    expect(diff.some(line => line.includes("Beliefs per hour"))).toBe(true)
+
+    const ws = EXAMPLES.getWorkspace.response
+    const wsDiff = describeWorkspaceServerChanges(ws, { ...ws, version: ws.version + 1, name: "New Team Name" })
+    expect(wsDiff[0]).toContain("New Team Name")
   })
 })
