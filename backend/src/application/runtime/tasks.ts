@@ -66,7 +66,7 @@ function delivered(processing: Processing, repository: Repository | null, query:
     finishedAt: processing.settledAt,
     attempts: processing.attempts,
     failure: shownFailure(processing.failure),
-    canRetry: retryRefusal({ ...processing, isRunning: state === Running }, repository, { now, isModelReady: query.isModelReady }) === null,
+    canRetry: retryRefusal(processing, repository, { now, isModelReady: query.isModelReady }) === null,
   }
 }
 

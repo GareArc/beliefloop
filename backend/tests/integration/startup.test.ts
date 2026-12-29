@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import { SQL } from "bun"
 import { MEMORY_MIGRATIONS, readMigrations } from "../migrations"
 import { spawnApp } from "./spawn-app"
-import { createEmptyDatabase, memoryUrlOf } from "./support"
+import { administer, createEmptyDatabase, memoryUrlOf } from "./support"
 
 let database: Awaited<ReturnType<typeof createEmptyDatabase>>
 
@@ -108,6 +108,22 @@ describe("missing dependencies", () => {
     expect(code).toBe(1)
     expect(output).toContain("password authentication failed")
     expect(output).not.toContain("hunter2")
+  })
+
+  test("names the reason, and not the statement, if its role may not set the database up", async () => {
+    const role = `role_${crypto.randomUUID().slice(0, 8)}`
+    await administer(`create role ${role} login password 'hunter2'`)
+    try {
+      const url = Object.assign(new URL(database.url), { username: role, password: "hunter2" })
+      const { code, output } = await spawnApp({ DATABASE_URL: url.href }).exit()
+      expect(code).toBe(1)
+      expect(output).toContain("startup_failed")
+      expect(output).toContain("PostgreSQL reported SQLSTATE 42501")
+      expect(output).not.toContain("CREATE")
+      expect(output).not.toContain("hunter2")
+    } finally {
+      await administer(`drop role ${role}`)
+    }
   })
 
   test("fails on invalid configuration without printing the value", async () => {

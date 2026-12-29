@@ -51,6 +51,7 @@
     "demo:capture": "bun --env-file=../.env --env-file=dev.env scripts/demo.ts capture",
     "demo:replay": "bun --env-file=../.env --env-file=dev.env scripts/demo.ts replay",
     "demo:walk": "bun --env-file=../.env --env-file=dev.env scripts/demo-walk.ts",
+    "measure:embedding": "bun scripts/measure-embedding-change.ts",
     "smoke:embedding": "bun --env-file=../.env --env-file=dev.env scripts/smoke-embedding.ts",
     "smoke:generation": "bun --env-file=../.env --env-file=dev.env scripts/smoke-generation.ts"
   },

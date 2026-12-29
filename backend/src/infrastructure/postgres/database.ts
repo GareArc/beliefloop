@@ -5,7 +5,7 @@ import { migrate } from "drizzle-orm/bun-sql/migrator"
 import { readMigrationFiles } from "drizzle-orm/migrator"
 import { OperationErrorCode } from "@beliefloop/contracts"
 import { CLOSE_TIMEOUT_SECONDS, createConnectionSlots } from "./connection-slots"
-import { DatabaseError } from "./errors"
+import { DatabaseError, translateDatabaseError } from "./errors"
 import { type Queries, runTransaction } from "./transaction"
 
 export const POOL_SIZE = 10
@@ -50,6 +50,9 @@ export async function migrateDatabase(url: string, migrationsFolder: string): Pr
   try {
     await refuseForeignHistory(client, migrationsFolder)
     await migrate(drizzle({ client }), { migrationsFolder })
+  } catch (error) {
+    // Drizzle's message is the whole statement, without the reason.
+    throw translateDatabaseError(error)
   } finally {
     await client.close({ timeout: CLOSE_TIMEOUT_SECONDS })
   }

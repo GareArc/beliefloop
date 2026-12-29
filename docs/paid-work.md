@@ -35,7 +35,7 @@ With `off` you can still do single steps by hand: `bun run start investigate`, `
 | Dream, random sample | 5 Active Beliefs in every period of 6 hours. The first server start in a period does it at once | 4 calls per check | `off`, `reduced` |
 | Dream, inferences on a retired Belief | After a retirement | 4 calls per check, 5 checks per retirement | `off` |
 | An answer of the assistant | When a member asks. Every member may, and **no hourly limit** holds for it | 8 calls and 2 minutes per answer. 2 answers of one member at once | Pause paid calls, or choose a cheaper model for the role `assistant` |
-| Index and search with a remote embedding. **Not by default** | Once for the text of every Belief after the model or its address changed, then for each new Belief and each search | No limit of calls for the index. A search of a role counts against the calls of its run | Keep the model on this server, or pause paid calls |
+| Index and search with a remote embedding. **Not by default** | Once for the text of every Belief after the model or its address changed, then for each new Belief and each search | No limit of calls for the index, and its calls are in no usage statistic, because only runs are recorded. A search of a role counts against the calls of its run | Keep the model on this server, or pause paid calls |
 
 - **Topics** cost no call of their own. A role suggests them in the answer that asks the question.
 - **Retries.** An investigation, a review and a check of Dream share their calls between all attempts. A failed extraction starts again with its 4 calls, also when somebody presses "Try again".

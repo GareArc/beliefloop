@@ -82,15 +82,20 @@ export type ViewQuery = ChannelLimits & {
 // Index storage of M3. Every write is one short transaction. No method writes canonical tables.
 export interface ProjectionStore {
   indexes(): Promise<StoredIndex[]>
-  // Creates the generation unless it exists, loads the Beliefs of the snapshot and sets its checkpoint, in one transaction.
-  // Returns false and changes nothing if the generation already has a checkpoint.
+  // Creates the generation unless it exists, loads the Beliefs of the snapshot and then sets its checkpoint. It takes several
+  // transactions, because a large index needs longer than one may last. Without its checkpoint nobody reads or resumes it, and
+  // the next switch deletes it. Returns false and changes nothing if the generation already has a checkpoint.
   load(index: Omit<StoredIndex, "checkpoint" | "active">, at: Watermark, documents: IndexedDocument[]): Promise<boolean>
   // Applies the changes and moves the checkpoint from `from` to `to` in one transaction. Returns false and changes nothing
   // if the checkpoint is not at `from`.
   apply(indexId: Id, from: Watermark, to: Watermark, changes: IndexChanges): Promise<boolean>
-  // Makes this generation the active one and deletes every other, in one transaction.
-  activate(indexId: Id): Promise<void>
-  drop(indexId: Id): Promise<void>
+  // Makes this generation the active one and deletes every other, in one transaction. Returns false and changes nothing if it is
+  // gone, because another process has switched to a newer one.
+  activate(indexId: Id): Promise<boolean>
+  // Whether the generation exists and has no document of one of these Beliefs.
+  lacks(indexId: Id, beliefIds: Id[]): Promise<boolean>
+  // Deletes a generation that was never loaded completely, and leaves one that was finished meanwhile.
+  dropUnfinished(indexId: Id): Promise<void>
   // Lexical, cosine and neighbor candidates of one generation, read in one snapshot. Null unless it is the active one.
   view(query: ViewQuery): Promise<IndexView | null>
   // Beliefs that cite, are cited by or share a capture with `from`, in the given generation.

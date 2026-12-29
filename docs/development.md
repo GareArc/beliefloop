@@ -92,7 +92,7 @@ Imports do not show everything, so:
 - **A test that starts a program** as a process of its own names it in an `import()` that nobody calls. An `import type` does not count. See [spawn-app.ts](../backend/tests/integration/spawn-app.ts).
 - **A test that reads source code as text** belongs into `test:sources` in [package.json](../backend/package.json). These always run.
 
-Most integration tests start the whole app, so a change in `backend/src` runs most of them. `checks` is the one result to look at: it fails if any job that ran failed.
+The files `reliability-*.test.ts` kill real processes and cut connections; the [reliability audit](reliability-audit.md#9-regression-tests) says what each covers. Most integration tests start the whole app, so a change in `backend/src` runs most of them. `checks` is the one result to look at: it fails if any job that ran failed.
 
 ## Contracts
 

@@ -128,7 +128,7 @@ export type Processing = {
   settledAt: Timestamp | null
   // When a pending one may be tried. Null once it is over and while an attempt has it.
   nextAttemptAt: Timestamp | null
-  // Whether an attempt has it now. It stays set until the lease runs out if the process of that attempt died.
+  // Whether an attempt has it now. It stays set, past `leaseEnd`, if the process of that attempt died.
   isRunning: boolean
   // When the lease of that attempt runs out. Only while one has it.
   leaseEnd?: Timestamp

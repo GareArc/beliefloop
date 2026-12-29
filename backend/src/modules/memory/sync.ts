@@ -15,7 +15,8 @@ import { sameSpace, spaceId, toEncoders, toIndexed } from "./documents"
 import type { Encoder, Encoders, IndexChanges, IndexedDocument, ProjectionStore, StoredIndex } from "./ports"
 
 export const DEFAULT_PAGE_SIZE = 50
-const USELESS_MS = 5 * 60_000
+const REST_MS = 5 * 60_000
+const SHORT_REST_MS = 60_000
 
 export type SyncPorts = {
   feed: CommitFeed
@@ -41,10 +42,13 @@ export type CatchUpOptions = { through?: Watermark; signal?: AbortSignal }
 export function createProjectionSync({ feed, store, encoder: chosen, pageSize = DEFAULT_PAGE_SIZE, clock = systemClock }: SyncPorts) {
   const encoders = toEncoders(chosen)
   const outsideRun = (signal?: AbortSignal) => ({ outsideRun: true as const, signal })
-  // What a build or a commit got before it failed, by space. The next try goes on from there, so nobody pays for it twice.
+  // What was embedded and is not stored yet, by space. A try that fails anywhere before that leaves it to the next one, so
+  // nobody pays for it twice. It is gone with the process.
   const kept = new Map<string, Map<string, number[]>>()
-  // An earlier model whose answers are of no use. Each one can cost money, so it is asked again after a while only.
-  let useless: { space: VectorSpace; until: number } | null = null
+  // An earlier model that failed. A useless answer can cost money, and a provider that is gone would hold up every page of its
+  // successor, so it is asked again after a while only.
+  let resting: { space: VectorSpace; until: number } | null = null
+  let isTidy = false
 
   const isChosen = async (space: VectorSpace) => sameSpace((await encoders.now()).space, space)
 
@@ -61,16 +65,24 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
       const { vectors } = await encoder.embed(page, outsideRun(signal))
       for (const [index, text] of page.entries()) known.set(text, vectors[index]!)
     }
-    kept.delete(id)
     return indexed.map(belief => ({ ...belief, vector: known.get(belief.text)! }))
   }
 
-  // A new generation of the space from one consistent snapshot. Loading is one transaction.
+  // What a process left behind that died while it loaded. Once in the life of this one is enough, and two that run at the same
+  // time do not stop each other again and again. One that is finished after this look stays.
+  async function tidy(): Promise<void> {
+    if (isTidy) return
+    for (const { id, checkpoint } of await store.indexes()) if (checkpoint === null) await store.dropUnfinished(id)
+    isTidy = true
+  }
+
+  // A new generation of the space from one consistent snapshot.
   async function build(encoder: Encoder, signal?: AbortSignal): Promise<StoredIndex> {
     const space = await spaceId(encoder.space)
     const id = `${space}-${crypto.randomUUID().slice(0, 8)}`
     // Nobody finishes a build of another choice.
     for (const other of kept.keys()) if (other !== space) kept.delete(other)
+    await tidy()
     const { watermark, beliefs } = await feed.snapshot()
     // A large index takes a while and can cost money. The earlier one goes on meanwhile, and a build that nobody wants any more
     // stops.
@@ -78,17 +90,22 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
       if (!(await isChosen(encoder.space))) throw new OperationError(OperationErrorCode.Cancelled, "Another embedding was chosen meanwhile")
       await followEarlier(encoder, signal)
     })
-    await store.load({ id, space: encoder.space }, watermark, documents)
+    await store.load({ id, space: encoder.space }, watermark, documents).catch(async error => {
+      // Best effort. What stays is no index to anybody. If only the last answer was lost, the index is complete and is used.
+      await store.dropUnfinished(id).catch(() => {})
+      throw error
+    })
+    kept.delete(space)
     return { id, space: encoder.space, checkpoint: watermark, active: false }
   }
 
   // The generation to keep current: the active one of this space, else the furthest one being built, else a new one.
-  // A generation whose checkpoint the Commit Log does not hold was built from another Core state, such as a reset or
-  // restored Core database, and is never resumed. A new one replaces it once it has caught up.
+  // A generation that does not follow this Commit Log was built from another Core state, such as a reset or restored Core
+  // database, and is never resumed. A new one replaces it once it has caught up.
   async function target(encoder: Encoder, signal?: AbortSignal): Promise<{ index: StoredIndex; rebuilt: boolean }> {
     const own = (await store.indexes()).filter(index => index.checkpoint !== null && sameSpace(index.space, encoder.space))
     const ordered = [...own.filter(index => index.active), ...own.filter(index => !index.active).sort((a, b) => b.checkpoint! - a.checkpoint!)]
-    for (const index of ordered) if (await holds(feed, index.checkpoint!)) return { index, rebuilt: false }
+    for (const index of ordered) if (await follows(feed, store, index)) return { index, rebuilt: false }
     return { index: await build(encoder, signal), rebuilt: true }
   }
 
@@ -96,20 +113,24 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
   // that model refuses keeps nobody from building the new one, and a search says how far the earlier one is.
   async function followEarlier(chosen: EmbeddingModel, signal?: AbortSignal): Promise<void> {
     const active = (await store.indexes()).find(index => index.active)
-    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || !(await holds(feed, active.checkpoint))) return
-    if (useless && sameSpace(active.space, useless.space) && clock.now().getTime() < useless.until) return
+    if (!active || active.checkpoint === null || sameSpace(active.space, chosen.space) || !(await follows(feed, store, active))) return
+    if (resting && sameSpace(active.space, resting.space) && clock.now().getTime() < resting.until) return
     const encoder = await encoders.forSpace(active.space)
     if (!encoder) return
     // If another process has replaced it meanwhile, there is nothing left to follow.
     await replay(encoder, active, { signal }, async () => null).catch(error => {
       if (!(error instanceof OperationError) || signal?.aborted) throw error
-      if (error.code === OperationErrorCode.MalformedOutput) useless = { space: active.space, until: clock.now().getTime() + USELESS_MS }
+      // Nobody was asked during a pause.
+      if (error.code === OperationErrorCode.Paused) return
+      const rest = error.code === OperationErrorCode.Unavailable ? SHORT_REST_MS : REST_MS
+      resting = { space: active.space, until: clock.now().getTime() + rest }
     })
   }
 
   type Replacement = () => Promise<StoredIndex | null>
   async function replay(encoder: Encoder, start: StoredIndex, options: CatchUpOptions, replacement: Replacement = async () => (await target(encoder, options.signal)).index) {
     const { through, signal } = options
+    const space = await spaceId(encoder.space)
     let index = start
     let applied = 0
     for (;;) {
@@ -121,6 +142,8 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
       const entries = contiguous(page, from)
       if (entries.length === 0) {
         if (page.some(entry => entry.commit.watermark > from)) throw skipped(from + 1)
+        // All is stored, also what another process was quicker to store.
+        kept.delete(space)
         return { index, applied }
       }
       const { changes, to, failure } = await embedPrefix(encoder, entries, signal)
@@ -132,6 +155,7 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
           index = present
           continue
         }
+        for (const { text } of changes.created) kept.get(space)?.delete(text)
         applied += to - from
         index = { ...index, checkpoint: to }
       }
@@ -160,8 +184,7 @@ export function createProjectionSync({ feed, store, encoder: chosen, pageSize = 
     // A generation serves once it has replayed what the log held when it looked. A bounded catch-up never switches, and neither
     // does a build that was overtaken by another choice, because it would delete the index that serves that one.
     const caughtUp = through === undefined && (await feed.read({ after: index.checkpoint!, limit: 1 })).length === 0
-    const activated = !index.active && caughtUp && (await isChosen(index.space))
-    if (activated) await store.activate(index.id)
+    const activated = !index.active && caughtUp && (await isChosen(index.space)) && (await store.activate(index.id))
     return { index: index.id, checkpoint: index.checkpoint!, applied, rebuilt, activated }
   }
 
@@ -203,12 +226,13 @@ export function contiguous(entries: CommitFeedEntry[], from: Watermark): CommitF
   return fresh
 }
 
-// Whether the Commit Log holds the commit at `checkpoint`. It has no gaps, so then it holds every commit before it. An
-// outage rejects and is never taken as a missing commit.
-export async function holds(feed: Pick<CommitFeed, "read">, checkpoint: Watermark): Promise<boolean> {
-  if (checkpoint === 0) return true
+// Whether the index was built from this Commit Log: the log holds the commit at its checkpoint, and the index holds the Beliefs
+// of that commit. A Core that was restored from a backup reaches the same number again with other Beliefs. The log has no
+// gaps, so then it holds every commit before it. An outage rejects and is never taken as a missing commit.
+export async function follows(feed: Pick<CommitFeed, "read">, store: Pick<ProjectionStore, "lacks">, { id, checkpoint }: StoredIndex): Promise<boolean> {
+  if (!checkpoint) return checkpoint === 0
   const [entry] = await feed.read({ after: checkpoint - 1, limit: 1 })
-  return entry?.commit.watermark === checkpoint
+  return entry?.commit.watermark === checkpoint && !(await store.lacks(id, entry.beliefs.map(belief => belief.id)))
 }
 
 // The log has no gaps. If a page shows one anyway, stop there rather than move past a commit.

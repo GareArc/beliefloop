@@ -65,6 +65,8 @@ export async function startProxy(databaseUrl: string) {
     },
     // Whether somebody waits for an answer of the database right now.
     isBusy: () => unanswered.size > 0,
+    // How many connections wait for one.
+    unanswered: () => unanswered.size,
     stop: () => server.close(),
   }
 }

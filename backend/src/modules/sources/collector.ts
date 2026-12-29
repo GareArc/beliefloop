@@ -67,7 +67,9 @@ export function createCollector({ store, github, clock, log, policy, stop }: Col
       stop.throwIfAborted()
       const { pullRequests, hasNext } = await github.listPullRequests(repository, page, stop)
       for (const { updatedAt } of pullRequests) if (updatedAt > newest) newest = updatedAt
-      done = !hasNext || pullRequests.at(-1)!.updatedAt < until
+      // GitHub can answer an empty page before the last one. It says nothing about how far the listing is read.
+      const oldest = pullRequests.at(-1)?.updatedAt
+      done = !hasNext || (oldest !== undefined && oldest < until)
       await record(pullRequests, done ? { syncedTo: newest } : {})
     }
 

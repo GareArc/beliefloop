@@ -28,7 +28,7 @@ export function startVendor() {
 
 // With `gitHubUrl` the real reader asks that address instead of a FakeGitHub.
 type StartOptions = { github?: FakeGitHub; clock?: ControlledClock; key?: string; settingsKey?: string | null } & Pick<CompositionOptions, "backgroundWork" | "isReduced" | "workspaceConfig" | "gitHubUrl"> &
-  Partial<Pick<CompositionOptions, "log">>
+  Partial<Pick<CompositionOptions, "log" | "encoder">>
 
 // One process as `serve` composes it, but with nothing running in the background, so a test decides when something is
 // read. The members of workspace.yaml are SIMULATED sign-ins: alex is an Admin, and robin is not.

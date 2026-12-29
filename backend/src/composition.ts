@@ -32,6 +32,7 @@ export {
   type Platform,
   type Readiness,
   type Settings,
+  stopTimeOf,
 } from "./composition/options"
 
 // These resolve for src/ and for the bundled dist/, which sit one level below the project.

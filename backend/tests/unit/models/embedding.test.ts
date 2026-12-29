@@ -1,5 +1,10 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { ActorKind, OperationError, OperationErrorCode } from "@beliefloop/contracts"
+import { CallSlots } from "../../../src/infrastructure/models/calls"
+import { createRemoteEmbedding } from "../../../src/infrastructure/models/embedding"
+import { PROVIDERS } from "../../../src/infrastructure/models/providers"
+import type { RemoteEmbeddingPart } from "../../../src/infrastructure/models/providers/provider"
+import { OPEN_GATE } from "../../../src/shared/paid-calls"
 import { accepted, either, execution, fakeVendor, models, OUTSIDE_RUN, request, SECRET, slow, status } from "./support"
 
 const vendor = fakeVendor()
@@ -60,6 +65,22 @@ describe("remote embedding (against a simulated vendor)", () => {
     const startedAt = performance.now()
     await expect(embedding.embed(["a"], { outsideRun: true, signal: controller.signal })).rejects.toBe(reason)
     expect(performance.now() - startedAt).toBeLessThan(500)
+  })
+
+  test.each([
+    ["never answers", () => new Promise<Response>(() => {})],
+    ["never ends its answer", () => new Response(new ReadableStream({ start: stream => stream.enqueue('{"data":[') }), { headers: { "content-type": "application/json" } })],
+  ])("gives up on a provider that %s, once, and leaves its slot to others", async (_, reply) => {
+    const slots = new CallSlots(1)
+    const profile = { name: "embedding", adapter: "openai-compatible", provider: "acme", model: "embed-1", dimensions: 2, baseUrl: vendor.url, keyEnv: null, maxRequestBytes: 1_000 }
+    const part = PROVIDERS.get("openai-compatible")!.embedding as RemoteEmbeddingPart
+    const impatient = createRemoteEmbedding(profile, part, async () => ({ apiKey: null, priceOf: () => null }), slots, OPEN_GATE, 50)
+    const before = vendor.received.length
+    vendor.reply(reply)
+    await expect(impatient.embed(["a"], OUTSIDE_RUN)).rejects.toMatchObject({ code: OperationErrorCode.Timeout })
+    expect(vendor.received.length).toBe(before + 1)
+    vendor.reply(vectors([pair[0]!]))
+    expect((await impatient.embed(["a"], OUTSIDE_RUN)).vectors).toHaveLength(1)
   })
 
   test("retries a transient failure, and hides what a vendor error contains", async () => {
@@ -235,4 +256,17 @@ describe("the budget of a run", () => {
     expect(requestsSince(before)).toBe(1)
     expect(trace.events).toEqual([])
   })
+})
+
+// The limit of Bun is several minutes long, so this shows what the request asks for and not that it lasts.
+test("only within a run, which has a deadline of its own, is the limit of Bun for a request without an answer off", async () => {
+  const sent = spyOn(globalThis, "fetch")
+  try {
+    vendor.reply(accepted(), vectors([{ embedding: [1, 0] }]))
+    await gateway.generate(request, execution().context)
+    await embedding.embed(["a"], OUTSIDE_RUN)
+    expect(sent.mock.calls.map(([, init]) => (init as { timeout?: boolean }).timeout)).toEqual([false, undefined])
+  } finally {
+    sent.mockRestore()
+  }
 })
