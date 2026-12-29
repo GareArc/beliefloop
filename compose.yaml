@@ -1,5 +1,5 @@
-# The deployment: this is what `docker compose up` starts. All data is in the folder volumes/ beside this file, see
-# docs/deployment.md. Tests use compose.test.yaml.
+# The deployment: this is what `docker compose up` starts. Every setting comes from .env, and .env.example describes them.
+# All data is in the folder volumes/ beside this file, see docs/deployment.md. Tests use compose.test.yaml.
 name: beliefloop
 
 services:
@@ -7,12 +7,13 @@ services:
     image: pgvector/pgvector:0.8.3-pg18
     environment:
       POSTGRES_USER: beliefloop
-      POSTGRES_PASSWORD: beliefloop
+      # Counts only when the folder of the data is empty.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-beliefloop}
       POSTGRES_DB: beliefloop
     # No port on this machine: only the app needs the database, and it reaches it as `db` on the network of this project.
     volumes:
       # Both databases, Core and Memory. Docker creates the folder.
-      - ./volumes/db/data:/var/lib/postgresql
+      - ${DATA_DIR:-./volumes}/db/data:/var/lib/postgresql
     healthcheck:
       test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "beliefloop"]
       interval: 2s
@@ -23,9 +24,10 @@ services:
     build: .
     stop_grace_period: 20s
     environment:
-      DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
-      # M3's own database on the same server. The app creates it on start if the server does not have it yet.
-      MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
+      # The database above, or an external one.
+      DATABASE_URL: ${DATABASE_URL:-postgres://beliefloop:${POSTGRES_PASSWORD:-beliefloop}@db:5432/beliefloop}
+      # M3's own database. The app creates it on start if the server does not have it yet.
+      MEMORY_DATABASE_URL: ${MEMORY_DATABASE_URL:-postgres://beliefloop:${POSTGRES_PASSWORD:-beliefloop}@db:5432/beliefloop_memory}
       HOST: 0.0.0.0
       PORT: "3000"
       # Set these in .env, see .env.example. Without them the app starts, says in its log and at /readyz what is missing,
@@ -47,7 +49,7 @@ services:
       # full, reduced or off. For development, see docs/paid-work.md.
       BACKGROUND_WORK: ${BACKGROUND_WORK:-full}
     ports:
-      - "127.0.0.1:${PORT:-3000}:3000"
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-3000}:3000"
     depends_on:
       db:
         condition: service_healthy

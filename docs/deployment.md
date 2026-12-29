@@ -23,7 +23,10 @@ In the [Google Cloud console](https://console.cloud.google.com/auth/clients), in
 | `SETTINGS_ENCRYPTION_KEY` | required | At least 32 other random characters. It encrypts the secrets that the database holds. **Keep a copy apart from the backup of the database:** without it every stored secret has to be entered again |
 | `BACKGROUND_WORK` | optional | `full`, `reduced` or `off`, the upper bound of what the server does on its own. See [paid work](paid-work.md) |
 | `MODEL_ENDPOINT_ALLOWLIST` | optional | Further [addresses of models](#6-set-up-the-workspace) that an Admin may choose, separated by commas |
-| `PORT` | optional | Port of the app on this machine, 3000 |
+| `PORT`, `BIND_ADDRESS` | optional | Where the app listens on this machine, `3000` on `127.0.0.1`. Another address is for a reverse proxy on another machine |
+| `DATABASE_URL`, `MEMORY_DATABASE_URL` | optional | The two databases. By default those of the container `db`. See [an external database](#an-external-database) |
+| `POSTGRES_PASSWORD` | optional | Password of the container `db`. Letters and digits only. It counts only while the folder of the data is empty |
+| `DATA_DIR` | optional | Folder with [all data](#8-data-and-versions), `./volumes` |
 
 **Taken over once.** The first start with `SETTINGS_ENCRYPTION_KEY` copies these variables into the settings of the product, if they are set and nothing is stored yet. From then on they have no effect, also after somebody cleared a stored value. The log event `environment_ignored` names those that can be removed.
 
@@ -38,7 +41,7 @@ There is no default for the domain and no way around the sign-in. If a required 
 
 ## 3. HTTPS
 
-Compose publishes the app on `127.0.0.1:3000` only. Put a reverse proxy with a certificate in front of it, on the same machine. For [Caddy](https://caddyserver.com):
+Compose publishes the app on `127.0.0.1:3000` by default. Put a reverse proxy with a certificate in front of it, on the same machine. For [Caddy](https://caddyserver.com):
 
 ```
 beliefloop.example.com {
@@ -49,7 +52,7 @@ beliefloop.example.com {
 - The server takes its address from `PUBLIC_BASE_URL` and trusts no `Host` or `X-Forwarded-*` header, so the proxy needs no special rules. It must pass `Cookie`, `Set-Cookie` and `Origin` through, which is the default.
 - With an `https` address the session cookie is `Secure`. Cookies are always `HttpOnly` and `SameSite=Lax`.
 - Serve the frontend from the same origin. There is no CORS.
-- The database has no port on the machine. Only the app reaches it, as `db:5432` on the network that Docker gives the project. Keep it so. For a look inside: `docker compose exec db psql --username beliefloop`.
+- The database of Compose has no port on the machine. Only the app reaches it, as `db:5432` on the network that Docker gives the project. Keep it so. For a look inside: `docker compose exec db psql --username beliefloop`.
 
 Without a domain name, use a tunnel: `ssh -N -L 3000:127.0.0.1:3000 user@server` with `PUBLIC_BASE_URL=http://localhost:3000`.
 
@@ -124,6 +127,7 @@ An entry is one exact base URL with its path. There are no patterns, and a query
 | `signInError=settings_changed` | The sign-in was replaced meanwhile. Prepare the change again |
 | *The stored client secret of Google cannot be read* at `/readyz` | `SETTINGS_ENCRYPTION_KEY` is another one than before. Nobody new gets in and no work is done, while people with a session go on. Set the key from before, or [recover](#9-another-domain-and-a-lost-admin). The status and the settings name other secrets that have to be entered again |
 | A change answers 503 *SETTINGS_ENCRYPTION_KEY is required* | The server has no key. Set it and start again |
+| `ERR_POSTGRES_CONNECTION_REFUSED` in the log, and the app exits | `DATABASE_URL` in `.env` names `127.0.0.1` or `localhost`, which is the container of the app itself. For the database of Compose use `db:5432`, as in `.env.example` |
 | *Another version of BeliefLoop set this database up* in the log | See [data and versions](#8-data-and-versions) |
 | 403 on every write | The browser is at another origin than `PUBLIC_BASE_URL` |
 | `BOOTSTRAP_ADMIN_EMAIL is required` or `names a disabled account` at `/readyz` | The sign-in variables of the environment are not taken over yet, and nobody could administer the result. Set the address of the person who becomes an Admin and start again |
@@ -152,6 +156,22 @@ To move or copy the folder, stop the stack with `docker compose down` first, bec
 - *Keep working with the old data.* Run the version that wrote it.
 
 Nothing is ever deleted automatically. To delete all data for good, run `docker compose down` and delete `volumes/`.
+
+### An external database
+
+It needs PostgreSQL 17 or newer with the extensions `vector` and `pg_trgm`. Tested with 18 and pgvector 0.8.3. Connect directly or through a pooler that keeps sessions, because the app holds locks and settings of a session.
+
+1. Create two empty databases that belong to the user of the app. That user needs no other privilege if an administrator [installs the extensions](architecture.md#persistence-boundary) in the Memory database.
+2. Name them in `.env`. Special characters of the password are percent-encoded:
+
+   ```
+   DATABASE_URL=postgres://user:password@postgres.example.com:5432/beliefloop?sslmode=require
+   MEMORY_DATABASE_URL=postgres://user:password@postgres.example.com:5432/beliefloop_memory?sslmode=require
+   ```
+
+3. `docker compose up --build --wait --no-deps app` starts the app without the container `db`.
+
+Nothing is copied from one database to another. A PostgreSQL on this machine itself is not `localhost` for the app, but the address of the machine in your network. Backups are then yours.
 
 ## 9. Another domain and a lost Admin
 

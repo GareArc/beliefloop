@@ -6,11 +6,19 @@ name: beliefloop-test
 services:
   db:
     # The test files run in parallel, and each has servers and databases of its own.
+    environment:
+      POSTGRES_PASSWORD: beliefloop
     command: ["postgres", "-c", "max_connections=500"]
     ports: ["127.0.0.1:${TEST_DB_PORT:-54321}:5432"]
     # Takes the place of the folder, because it has the same path in the container.
     volumes:
       - test-data:/var/lib/postgresql
+
+  app:
+    # Never what .env says, because that can be the database of a deployment.
+    environment:
+      DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop
+      MEMORY_DATABASE_URL: postgres://beliefloop:beliefloop@db:5432/beliefloop_memory
 
 volumes:
   test-data:

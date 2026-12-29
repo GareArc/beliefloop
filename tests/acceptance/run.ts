@@ -36,6 +36,7 @@ const environment: Record<string, string | undefined> = {
   COMPOSE_PROJECT_NAME: PROJECT,
   COMPOSE_FILE: [process.env.COMPOSE_FILE ?? join(ROOT, "compose.yaml"), join(ROOT, "compose.test.yaml"), join(ROOT, "tests/acceptance/compose.yaml")].join(":"),
   PORT: String(PORT),
+  BIND_ADDRESS: "127.0.0.1",
   TEST_DB_PORT: String(PORT + 2),
   ACCEPT_IMAGE: IMAGE,
   ACCEPT_TLS: tls,
