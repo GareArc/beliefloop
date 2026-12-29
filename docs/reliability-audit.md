@@ -31,6 +31,8 @@ Bun 1.4.5, PostgreSQL 18.4, pgvector 0.8.3, pg_trgm 1.6, drizzle-orm 0.45.4, ai 
 | `bun run test:integration` | 1244 pass | 1333 pass |
 | `bun run typecheck`, `build`, `docs:api --check` | Pass | Pass |
 | `check_docs.py`, `check_boundaries.py` | Pass | Pass |
+| `scripts/smoke-compose.sh` | Not run | Pass |
+| Restore from a backup, as [documented](deployment.md), on the Compose stack | Not documented | Every step works |
 
 Nothing failed and nothing was skipped before the audit, so none of the defects was known to a test.
 

@@ -6,6 +6,29 @@ What happens to an installation when its embedding model changes, measured on 20
 
 **What this does not show.** Every provider here is simulated: it answers from this machine with vectors made from the text. No real provider, key or price was involved, and the quality of the search was not judged. PostgreSQL, pgvector, the server code and the killed processes are real.
 
+## Guarantees
+
+With simulated providers, and real databases and processes.
+
+| Guarantee | Verified | Scenario |
+|---|---|---|
+| A change preserves canonical Beliefs | Yes | F-01 |
+| Historical sources stay intact | Yes | F-01 |
+| Historical Judgments stay intact | Yes | F-01 |
+| Historical Tickets stay intact | Yes | F-01 |
+| A rebuild needs no generative work | Yes | F-01 |
+| The earlier index stays available where its model does | Yes | F-04, F-09, F-16 |
+| New commits are replayed | Yes | F-04 |
+| Mixed spaces give no result that looks valid | Yes. An alias that a provider changes behind its name cannot be noticed | F-01, F-02, F-14 |
+| An invalid answer activates no index | Yes | F-11 |
+| Changes of the settings during a migration are safe | Yes | F-12, F-13 |
+| An interrupted migration recovers | Yes | F-05, F-06 |
+| A pause stays effective | Yes | F-15 |
+| Repeated work is understood and documented | Yes, up to the whole snapshot after a restart | F-06, F-16 |
+| The way back is predictable | Yes, it is one more build | F-01, F-12 |
+| The dimensions work with pgvector | Yes, 384, 1536, 3072 and 4096 | F-01, F-16 |
+| Obsolete indexes are cleaned up safely | Partly. One that was stored and never activated stays until the next switch or `rebuild-memory` | F-05, F-12 |
+
 ## How a migration works
 
 1. An Admin chooses another model. The next search and the next sync read that choice.
