@@ -70,7 +70,7 @@ export interface DispatchStore {
   // still waits until `claimableAt`.
   giveBack(owner: Pick<ClaimedTask, "taskId" | "claim">, outcome: { completed: boolean; claimableAt: Date }): Promise<boolean>
   // Trace as one attempt sees it. A judgment, a disposition and an event that needs `admission` are refused once `owner`
-  // lost the task, and a second disposition of the task is refused too.
+  // lost the task, and so is a second disposition or a second change of Dream.
   // An event that needs it is stored only if the admission agrees, and nothing else is admitted to the task in between.
   tracesOf(owner: TaskOwner, admission: CallAdmission): TraceStore
 }

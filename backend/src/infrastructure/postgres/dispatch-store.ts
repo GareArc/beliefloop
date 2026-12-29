@@ -307,11 +307,12 @@ export function createDispatchStore(database: Pick<Database, "db" | "transaction
       return {
         ...traces,
         append(run, event) {
-          // A retry goes by the recorded disposition of its task, so there is one at most.
-          if (event.name === TraceEventName.DispositionRecorded) {
+          // A retry goes by the recorded decision of its task, so there is one at most. Nobody claims a check of Dream, so two
+          // processes can decide it at once, and the one that comes too late writes what the first one decided.
+          if (event.name === TraceEventName.DispositionRecorded || event.name === TraceEventName.MaintenanceRecorded) {
             return whileOwning(owner, async inside => {
               const isDecided = (await historyOf(inside, owner.taskId)).some(({ name }) => name === event.name)
-              if (isDecided) throw new OperationError(OperationErrorCode.AlreadyDecided, "This review already has a disposition")
+              if (isDecided) throw new OperationError(OperationErrorCode.AlreadyDecided, "This task already has a decision")
               return inside.append(run, event)
             })
           }
