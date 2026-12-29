@@ -1,5 +1,15 @@
 import { SIGN_IN_ERROR_PARAM } from "@beliefloop/contracts/http"
-import { createRootRoute, createRoute, createRouter, lazyRouteComponent, Outlet, redirect, useParams, useSearch } from "@tanstack/react-router"
+import {
+  createRootRoute,
+  createRoute,
+  createRouter,
+  lazyRouteComponent,
+  Outlet,
+  redirect,
+  type RouterHistory,
+  useParams,
+  useSearch,
+} from "@tanstack/react-router"
 import { z } from "zod"
 import { AccountWorkspace } from "@/features/account/account-workspace"
 import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activity-workspace"
@@ -286,7 +296,7 @@ const harnessRoute = createRoute({
   component: lazyRouteComponent(() => import("@/harness/index"), "Harness"),
 })
 
-const routeTree = rootRoute.addChildren([
+export const routeTree = rootRoute.addChildren([
   workbenchRoute.addChildren([
     indexRoute,
     inboxRoute.addChildren([inboxIndexRoute, inboxTicketRoute]),
@@ -303,10 +313,15 @@ const routeTree = rootRoute.addChildren([
   harnessRoute,
 ])
 
-export const router = createRouter({
-  routeTree,
-  defaultPreload: "intent",
-})
+export function createAppRouter(history?: RouterHistory) {
+  return createRouter({
+    routeTree,
+    ...(history && { history }),
+    defaultPreload: "intent",
+  })
+}
+
+export const router = createAppRouter()
 
 declare module "@tanstack/react-router" {
   interface Register {
