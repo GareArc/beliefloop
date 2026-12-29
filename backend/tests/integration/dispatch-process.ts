@@ -1,7 +1,7 @@
-// Run by dispatch-recovery.test.ts and paused-work.test.ts as a process of its own: the real CLI with SIMULATED cognitive services. It can kill
-// itself at one boundary of an attempt, its clock can run ahead, and its Investigator can ignore a stop.
+// Run by tests as a process of its own: the real CLI with SIMULATED cognitive services. It can kill itself at one boundary of
+// an attempt, its clock can run ahead, and its Investigator can ignore a stop. Dream and Memory are the real ones.
 import { ActorKind, OperationError, OperationErrorCode, type PublicationResult, TraceEventName, type ValueOf } from "@beliefloop/contracts"
-import { DEFAULT_SETTINGS, type Platform } from "../../src/composition"
+import { DEFAULT_SETTINGS, type Platform, type Settings } from "../../src/composition"
 import { runCli } from "../../src/cli"
 import { createGitHubReader } from "../../src/infrastructure/github/reader"
 import { systemClock } from "../../src/shared/clock"
@@ -9,6 +9,7 @@ import { logToConsole } from "../../src/shared/log"
 import { RecordingTickets } from "../doubles/tickets"
 import { simulatedModels, simulatedServices } from "../simulated-services"
 import { OUTSIDE_ONLY } from "./dispatch-support"
+import { encoderA } from "./memory-support"
 
 export const Boundary = {
   Claim: "claim",
@@ -28,10 +29,13 @@ export type ProcessOptions = {
   diesAfter?: Boundary
   clockAheadMs?: number
   ignoresStop?: boolean
+  settings?: Partial<Settings>
+  // Compares words by their hash instead of loading the local model.
+  hashesWords?: boolean
 }
 
 if (import.meta.main) {
-  const { vendorUrl, ticketUrl, githubUrl, diesAfter, clockAheadMs = 0, ignoresStop } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
+  const { vendorUrl, ticketUrl, githubUrl, diesAfter, clockAheadMs = 0, ignoresStop, settings, hashesWords } = JSON.parse(process.env.SIMULATION!) as ProcessOptions
   const reached = (boundary: Boundary) => {
     if (boundary === diesAfter) process.kill(process.pid, "SIGKILL")
   }
@@ -91,7 +95,8 @@ if (import.meta.main) {
     clock: { ...systemClock, now: () => new Date(Date.now() + clockAheadMs) },
     modelDefaults: simulatedModels(vendorUrl),
     ...(githubUrl && { github: createGitHubReader({ apiUrl: githubUrl }) }),
-    settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY },
+    ...(hashesWords && { encoder: encoderA() }),
+    settings: { ...DEFAULT_SETTINGS, allowance: OUTSIDE_ONLY, ...settings },
     bindServices,
     log(event, fields) {
       logToConsole(event, fields)
