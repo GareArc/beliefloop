@@ -50,7 +50,9 @@ import {
   documentSummaryCounts,
   filterAndSortDocuments,
 } from "@/features/sources/documents-utils"
+import { IngestionSummary } from "@/features/sources/ingestion-summary"
 import { AdmittedPanel, formatBytes, PROCESSING_REASON_LABELS } from "@/features/sources/intake-helpers"
+import { BlockerNote, CostNote } from "@/features/sources/scope-fields"
 import { copyToClipboard } from "@/lib/clipboard"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -411,6 +413,7 @@ function DocumentUploadDrawer({
   const [dragging, setDragging] = useState(false)
 
   const previewMutation = useApiMutation("previewDocument")
+  const progress = useApiQuery("getIngestionProgress").data
   const addMutation = useApiMutation("addDocument")
   const addVersionMutation = useApiMutation("addDocumentVersion")
 
@@ -711,6 +714,7 @@ function DocumentUploadDrawer({
           </div>
         )}
 
+        <CostNote progress={progress} item="Each new version" />
         <ErrorText>{clientError}</ErrorText>
         {submitError && <ApiErrorBanner error={submitError} />}
 
@@ -919,6 +923,7 @@ function DocumentRow({
 export function DocumentsPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["documents"] }) {
   const showToast = useUiStore(state => state.showToast)
   const listQuery = useApiQuery("listDocuments")
+  const progress = useApiQuery("getIngestionProgress").data
   const setGuidanceMutation = useApiMutation("setDocument")
   const retryMutation = useApiMutation("retryDocumentVersion")
 
@@ -989,6 +994,11 @@ export function DocumentsPanel({ canManageSources, capabilities }: { canManageSo
           </Button>
         )}
       </div>
+
+      {progress && progress.documents.accepted > 0 && (
+        <IngestionSummary label="Document versions in this workspace" noun={["document version", "document versions"]} counts={progress.documents} />
+      )}
+      <BlockerNote progress={progress} canManage={canManageSources} />
 
       {listQuery.error && <ApiErrorBanner error={listQuery.error} onRetry={() => void listQuery.refetch()} />}
       {setGuidanceMutation.error && <ApiErrorBanner error={setGuidanceMutation.error} />}

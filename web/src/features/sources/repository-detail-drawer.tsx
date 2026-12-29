@@ -1,4 +1,12 @@
-import { IntakeState, type PullRequestView, RepositoryAction, type RepositoryView, type SyncAttempt, SyncOutcome } from "@beliefloop/contracts/http"
+import {
+  IntakeState,
+  type PullRequestView,
+  RepositoryAction,
+  type RepositoryProgress,
+  type RepositoryView,
+  type SyncAttempt,
+  SyncOutcome,
+} from "@beliefloop/contracts/http"
 import { useNavigate } from "@tanstack/react-router"
 import {
   AlertCircle,
@@ -9,6 +17,7 @@ import {
   GitPullRequest,
   History,
   Loader2,
+  Radio,
   RefreshCw,
   RotateCcw,
   ShieldCheck,
@@ -21,8 +30,10 @@ import { RelativeTime } from "@/components/domain/relative-time"
 import { Button } from "@/components/ui/button"
 import { Modal, ModalBody } from "@/components/ui/dialog"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { AdmittedPanel, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
+import { IngestionSummary } from "@/features/sources/ingestion-summary"
+import { AdmittedPanel, formatSyncInterval, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import { formatDurationMs, repositoryTotalPrs } from "@/features/sources/repositories-utils"
+import { followLabel } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -234,7 +245,7 @@ function SyncHistoryList({ repository, onOpenPullRequest }: { repository: string
               <span aria-hidden="true" className="text-muted-foreground opacity-55">
                 ·
               </span>
-              <span className="font-medium text-foreground">{attempt.kind === "backfill" ? "Backfill" : "Sync"}</span>
+              <span className="font-medium text-foreground">{attempt.kind === "backfill" ? "Period" : "Sync"}</span>
               <span aria-hidden="true" className="text-muted-foreground opacity-55">
                 ·
               </span>
@@ -292,7 +303,9 @@ export function RepositoryDetailDrawer({
   repo,
   onSync,
   onCheckAccess,
-  onOpenBackfill,
+  onImportPeriod,
+  onSetSync,
+  progress,
   isBusy,
   onClose,
 }: {
@@ -300,7 +313,9 @@ export function RepositoryDetailDrawer({
   repo: RepositoryView | undefined
   onSync: (repo: RepositoryView) => void
   onCheckAccess: (repo: RepositoryView) => void
-  onOpenBackfill: (repo: RepositoryView) => void
+  onImportPeriod: (repo: RepositoryView) => void
+  onSetSync: (repo: RepositoryView, continuousSync: boolean) => void
+  progress?: RepositoryProgress
   isBusy: boolean
   onClose: () => void
 }) {
@@ -386,7 +401,14 @@ export function RepositoryDetailDrawer({
                   ·
                 </span>
                 <span>
-                  Collecting since <RelativeTime value={repo.collectFrom} mode="calendar" compact />
+                  {repo.continuousSync ? (
+                    <>
+                      {followLabel(repo)}, every {formatSyncInterval(repo.syncEverySeconds)}, for merges since{" "}
+                      <RelativeTime value={repo.collectFrom} mode="calendar" compact />
+                    </>
+                  ) : (
+                    followLabel(repo)
+                  )}
                 </span>
                 <span aria-hidden="true" className="opacity-55">
                   ·
@@ -396,8 +418,10 @@ export function RepositoryDetailDrawer({
                     <>
                       Last sync <RelativeTime value={repo.lastSyncedAt} compact />
                     </>
-                  ) : (
+                  ) : repo.continuousSync ? (
                     "Never synced"
+                  ) : (
+                    "Not read as a whole"
                   )}
                 </span>
                 {repo.status.until && (
@@ -414,7 +438,7 @@ export function RepositoryDetailDrawer({
               </div>
 
               {/* Quick actions */}
-              {(can(RepositoryAction.Sync) || can(RepositoryAction.CheckAccess) || can(RepositoryAction.Backfill)) && (
+              {(can(RepositoryAction.Sync) || can(RepositoryAction.CheckAccess) || can(RepositoryAction.Backfill) || can(RepositoryAction.EnableSync)) && (
                 <div className="flex flex-wrap items-center gap-1.5 pt-1">
                   {can(RepositoryAction.Sync) && (
                     <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSync(repo)}>
@@ -429,9 +453,15 @@ export function RepositoryDetailDrawer({
                     </Button>
                   )}
                   {can(RepositoryAction.Backfill) && (
-                    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onOpenBackfill(repo)}>
+                    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onImportPeriod(repo)}>
                       <History aria-hidden="true" className="size-3.5" />
-                      <span>Backfill</span>
+                      <span>Import a period</span>
+                    </Button>
+                  )}
+                  {can(RepositoryAction.EnableSync) && (
+                    <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSetSync(repo, true)}>
+                      <Radio aria-hidden="true" className="size-3.5" />
+                      <span>Turn on continuous sync</span>
                     </Button>
                   )}
                 </div>
@@ -465,23 +495,44 @@ export function RepositoryDetailDrawer({
             )}
 
             {repo.backfill && (
-              <div className="flex flex-wrap items-center gap-2 rounded-[8px] bg-inset px-3 py-2 text-xs text-secondary-text">
-                <History aria-hidden="true" className="size-3.5 text-purple" />
-                <span>
-                  Backfill {repo.backfill.finishedAt ? "listing finished" : "in progress"}
-                  {repo.backfill.since ? (
-                    <>
-                      {" "}
-                      since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
-                    </>
-                  ) : null}
-                  {repo.backfill.reachedBackTo ? (
-                    <>
-                      {" "}
-                      · reached <RelativeTime value={repo.backfill.reachedBackTo} mode="calendar" compact />
-                    </>
-                  ) : null}
+              <div className="flex flex-col gap-1.5 rounded-[8px] bg-inset px-3 py-2 text-xs text-secondary-text">
+                <span className="flex flex-wrap items-center gap-2">
+                  <History aria-hidden="true" className="size-3.5 text-purple" />
+                  <span>
+                    Import of{" "}
+                    {repo.backfill.since ? (
+                      <>
+                        merges since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
+                      </>
+                    ) : (
+                      "every merge"
+                    )}
+                    {repo.backfill.until && (
+                      <>
+                        {" "}
+                        until <RelativeTime value={repo.backfill.until} mode="calendar" compact />
+                      </>
+                    )}
+                    {repo.backfill.finishedAt ? (
+                      " · GitHub was read to the end"
+                    ) : repo.backfill.reachedBackTo ? (
+                      <>
+                        {" "}
+                        · read back to <RelativeTime value={repo.backfill.reachedBackTo} mode="calendar" compact />
+                      </>
+                    ) : (
+                      " · GitHub is read next"
+                    )}
+                  </span>
                 </span>
+                {progress?.backfill && (
+                  <IngestionSummary
+                    label="Progress of this period"
+                    noun={["pull request", "pull requests"]}
+                    counts={progress.backfill.counts}
+                    isTotalKnown={progress.backfill.isTotalKnown}
+                  />
+                )}
               </div>
             )}
 

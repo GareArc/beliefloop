@@ -6,11 +6,12 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useShell } from "@/features/shell/workbench-layout"
 import { DocumentsPanel } from "@/features/sources/documents-panel"
 import { RepositoriesPanel } from "@/features/sources/repositories-panel"
+import type { RepositoryDrawerTarget } from "@/features/sources/repository-detail-drawer"
 import { cn } from "@/lib/utils"
 
 export type SourcesTab = "github" | "documents"
 
-export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: SourcesTab }) {
+export function SourcesWorkspace({ activeTab = "github", linked = null }: { activeTab?: SourcesTab; linked?: RepositoryDrawerTarget | null }) {
   const navigate = useNavigate()
   const { menuButton } = useShell()
   const { session } = useViewer()
@@ -25,6 +26,9 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
 
   const setTab = (tab: SourcesTab) => {
     void navigate({ to: "/sources/$tab", params: { tab } })
+  }
+  const closeLink = () => {
+    if (linked) void navigate({ to: "/sources/$tab", params: { tab: activeTab }, replace: true })
   }
 
   return (
@@ -66,7 +70,7 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
       <div className="bl-scroll min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-4xl px-6 py-6">
           {activeTab === "github" ? (
-            <RepositoriesPanel canManageSources={canManageSources} capabilities={capabilitiesQuery.data?.github} />
+            <RepositoriesPanel canManageSources={canManageSources} capabilities={capabilitiesQuery.data?.github} linked={linked} onLinkClosed={closeLink} />
           ) : (
             <DocumentsPanel canManageSources={canManageSources} capabilities={capabilitiesQuery.data?.documents} />
           )}
