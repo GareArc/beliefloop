@@ -150,7 +150,7 @@ test("what a killed process was reading does not stay in progress while paid wor
   expect(await seen()).toEqual(["processing", "running"])
   await observer.send("POST", `${VERSION}/retry`).then(({ status }) => expect(status).toBe(409))
   clock.advance(HOUR + AFTER_LEASE_MS)
-  expect(await seen()).toEqual(["queued", "pending"])
+  expect(await seen()).toEqual(["paid_calls_paused", "pending"])
   await post(`${VERSION}/retry`)
   expect(await KINDS.document.processing()).toMatchObject({ state: "pending", attempts: 0, failure: null, isRunning: false })
 

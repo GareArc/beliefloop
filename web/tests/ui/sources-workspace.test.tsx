@@ -161,6 +161,43 @@ describe("Data sources (real app router)", () => {
     expect(screen.getByRole("button", { name: "Import as evidence" })).toBeDisabled()
   })
 
+  test("one that was found and waits in a disabled repository can be asked for alone", async () => {
+    const known = NAMED_EXAMPLES.readMaterial!.responses!.known!.value as unknown as Material
+    const found = known.pullRequest!.record!
+    const waiting = (reason: "disabled" | "queued") => ({
+      ...known,
+      pullRequest: { ...known.pullRequest!, record: { ...found, status: { state: "waiting", reason, until: null } } },
+    })
+    const { user } = await open("/sources/github")
+    const preview = async () => {
+      await user.click(await screen.findByRole("button", { name: "Import a pull request" }))
+      await user.type(screen.getByLabelText(/Pull request address/), "https://github.com/acme/toolkit/pull/57")
+      await user.click(screen.getByRole("button", { name: "Preview" }))
+      await screen.findByText(known.title)
+    }
+    answer("readMaterial", waiting("queued"))
+    await preview()
+    expect(screen.getByRole("button", { name: "Open its progress" })).toBeInTheDocument()
+    await user.click(within(screen.getByRole("dialog")).getAllByRole("button", { name: "Close" }).at(-1)!)
+    answer("readMaterial", waiting("disabled"))
+    await preview()
+    expect(screen.getByRole("button", { name: "Import as evidence" })).toBeEnabled()
+  })
+
+  test("a repository of which only one pull request was imported can still be followed", async () => {
+    answer("inspectRepository", {
+      ...example<object>("inspectRepository"),
+      repository: "acme/reports",
+      subscription: { enabled: true, continuousSync: false, archivedAt: null },
+      collectsDefaultBranch: true,
+    })
+    const { user } = await open("/sources/github")
+    const dialog = await connectDialog(user)
+    expect(within(dialog).getByText(/are here already/)).toBeInTheDocument()
+    await user.click(within(dialog).getByRole("button", { name: "Connect repository" }))
+    await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ repository: "acme/reports", continuousSync: true }]))
+  })
+
   test("a period of a connected repository can have an end", async () => {
     record("backfillRepository", () => Response.json(repository))
     const { user } = await open(`/sources/github?repository=${repository.repository}`)

@@ -132,11 +132,19 @@ test("every reason of a record has a row", () => {
   expect(new Set(PROCESSING_ROWS.map(([reason]) => reason))).toEqual(new Set(Object.keys(PROCESSING_REASONS) as ProcessingReason[]))
 })
 
+test("how a listing ended says nothing once nobody reads it any more", () => {
+  const unread = { ...base, continuousSync: false, backfill: null, failure: unreachable }
+  expect(repositoryStatus(unread, ready).reason).toBe("sync_off")
+  expect(failureOf(unread, NOW)).toBeNull()
+  // While it rests, the failure says why.
+  expect(failureOf({ ...unread, pausedUntil: PAUSE }, NOW)).toEqual(unreachable)
+})
+
 test("a refusal says what to do or until when to wait", () => {
   expect(repositoryRefusal("enable", archived, ready)).toContain("Restore it first")
   expect(repositoryRefusal("sync", { ...base, pausedUntil: PAUSE, failure: unreachable }, ready)).toContain(PAUSE)
-  expect(failureOf({ ...base, access: denied })).toMatchObject({ code: "misconfigured", message: expect.stringContaining("token") })
-  expect(failureOf(base)).toBeNull()
+  expect(failureOf({ ...base, access: denied }, NOW)).toMatchObject({ code: "misconfigured", message: expect.stringContaining("token") })
+  expect(failureOf(base, NOW)).toBeNull()
 })
 
 describe("the examples", () => {
@@ -159,7 +167,7 @@ describe("the examples", () => {
     for (const view of views) {
       const repository = { ...view, branch: "main", isCollecting: view.isSyncing, nextSyncAt: view.nextSyncAt ?? moment.now } as Repository
       expect({ name: view.repository, status: view.status, allowedActions: view.allowedActions }).toEqual({ name: view.repository, status: repositoryStatus(repository, moment), allowedActions: repositoryActions(admin, repository, moment) })
-      expect(view.failure).toEqual(failureOf(repository))
+      expect(view.failure).toEqual(failureOf(repository, moment.now))
     }
     const records = recordsOf([answers, INTAKE_FIXTURE.pullRequests], "processing") as (PullRequestView | DocumentVersionView)[]
     expect(records.length).toBeGreaterThan(10)
