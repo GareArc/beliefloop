@@ -44,7 +44,7 @@ if (import.meta.main) {
     },
     log(event, fields) {
       logToConsole(event, fields)
-      if (event === "delivery_settled" || event === "resolution_processed") reached(Boundary.Settled)
+      if (event === "delivery_settled") reached(Boundary.Settled)
     },
   })
 }
