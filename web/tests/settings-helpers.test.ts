@@ -9,8 +9,12 @@ import {
   describeSignInServerChanges,
   describeWorkspaceServerChanges,
   effectiveLimitText,
+  formatBytesShort,
   isRuntimeValuesDirty,
   isSettingsSection,
+  isValidMaxRequestBytes,
+  requiresKeepKeyConfirmation,
+  validateRuntimeValues,
   withBeliefsPerHour,
 } from "@/features/settings/settings-helpers"
 
@@ -94,5 +98,39 @@ describe("web settings helpers", () => {
     const signIn = EXAMPLES.getSignInSettings.response
     const signInDiff = describeSignInServerChanges(signIn, { ...signIn, version: signIn.version + 1, allowedDomain: "next.example.com" })
     expect(signInDiff[0]).toContain("next.example.com")
+  })
+
+  test("validates advanced profile byte limits, keepKey requirement, and runtime inferred cap", () => {
+    expect(isValidMaxRequestBytes(1024)).toBe(true)
+    expect(isValidMaxRequestBytes(1024 * 1024)).toBe(true)
+    expect(isValidMaxRequestBytes(512)).toBe(false)
+    expect(formatBytesShort(1024 * 1024)).toBe("1 MiB")
+    expect(formatBytesShort(65_536)).toBe("64 KiB")
+
+    const provider = {
+      name: "acme",
+      adapter: "openai_compatible",
+      baseUrl: "https://old.example/v1",
+      builtInBaseUrl: "https://old.example/v1",
+      canChangeBaseUrl: true,
+      credential: { isSet: true, isReadable: true },
+    }
+    expect(requiresKeepKeyConfirmation(provider, "https://new.example/v1")).toBe(true)
+    expect(requiresKeepKeyConfirmation(provider, "https://old.example/v1")).toBe(false)
+    expect(requiresKeepKeyConfirmation({ ...provider, credential: { isSet: false, isReadable: true } }, "https://new.example/v1")).toBe(false)
+
+    const runtime = EXAMPLES.getRuntimeSettings.response.values
+    expect(
+      validateRuntimeValues({
+        ...runtime,
+        investigation: { ...runtime.investigation, beliefsPerHour: 10, inferredBeliefsPerHour: 15 },
+      }),
+    ).not.toBeNull()
+    expect(
+      validateRuntimeValues({
+        ...runtime,
+        investigation: { ...runtime.investigation, beliefsPerHour: 10, inferredBeliefsPerHour: 10 },
+      }),
+    ).toBeNull()
   })
 })

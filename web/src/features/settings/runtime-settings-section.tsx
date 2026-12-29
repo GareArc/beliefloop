@@ -1,5 +1,5 @@
 import { ApiErrorCode, type BackgroundMode, type RuntimeSettings, type RuntimeSettingsValues } from "@beliefloop/contracts/http"
-import { AlertTriangle, Info, Loader2, PauseCircle, PlayCircle } from "lucide-react"
+import { AlertTriangle, ChevronRight, Info, Loader2, PauseCircle, PlayCircle } from "lucide-react"
 import { useState } from "react"
 import { hasCode } from "@/api/client"
 import { useApiMutation, useApiQuery, useViewer } from "@/api/hooks"
@@ -7,10 +7,17 @@ import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { describeRuntimeServerChanges, effectiveLimitText, isRuntimeValuesDirty, withBeliefsPerHour } from "@/features/settings/settings-helpers"
+import {
+  describeRuntimeServerChanges,
+  effectiveLimitText,
+  isRuntimeValuesDirty,
+  validateRuntimeValues,
+  withBeliefsPerHour,
+} from "@/features/settings/settings-helpers"
 import { ConflictNotice, SettingsCardFooter, SettingsGroup, SettingsResetGroup } from "@/features/settings/settings-shared"
 import { useUiStore } from "@/store/ui"
 
@@ -152,7 +159,16 @@ export function RuntimeSettingsSection() {
   const invEnabledLimit = effectiveLimitText(settings.values.investigation.isEnabled, settings.effective.investigation.isEnabled)
   const challengeLimit = effectiveLimitText(settings.values.challenge.isEnabled, settings.effective.challenge.isEnabled)
   const perHourLimit = effectiveLimitText(settings.values.investigation.beliefsPerHour, settings.effective.investigation.beliefsPerHour, "per hour")
+  const inferredLimit = effectiveLimitText(
+    settings.values.investigation.inferredBeliefsPerHour,
+    settings.effective.investigation.inferredBeliefsPerHour,
+    "per hour",
+  )
   const syncLimit = effectiveLimitText(settings.values.collection.everyMinutes, settings.effective.collection.everyMinutes, "minutes")
+  const explorationLimit = effectiveLimitText(settings.values.exploration.isEnabled, settings.effective.exploration.isEnabled)
+  const guidanceCheckLimit = effectiveLimitText(settings.values.maintenance.checksGuidance, settings.effective.maintenance.checksGuidance)
+  const sampleCheckLimit = effectiveLimitText(settings.values.maintenance.takesSamples, settings.effective.maintenance.takesSamples)
+  const validationError = validateRuntimeValues(values)
 
   const syncUnit: SyncUnit = draftSyncUnit ?? (values.collection.everyMinutes % 60 === 0 ? "hours" : "minutes")
   const syncDisplayValue = syncUnit === "hours" ? Math.max(1, Math.round(values.collection.everyMinutes / 60)) : values.collection.everyMinutes
@@ -364,11 +380,208 @@ export function RuntimeSettingsSection() {
           >
             Discard
           </Button>
-          <Button type="button" size="sm" disabled={!dirty || updateRuntime.isPending} onClick={handleSave}>
+          <Button type="button" size="sm" disabled={!dirty || Boolean(validationError) || updateRuntime.isPending} onClick={handleSave}>
             {updateRuntime.isPending ? "Saving…" : "Save"}
           </Button>
         </SettingsCardFooter>
       </SettingsGroup>
+
+      {/* Advanced runtime settings (closed by default) */}
+      <Collapsible className="border-t border-hairline-subtle pt-5">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-foreground transition-colors hover:text-purple focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] [&[data-state=open]>svg]:rotate-90"
+          >
+            <ChevronRight aria-hidden="true" className="size-4 flex-none text-muted-foreground transition-transform duration-150" />
+            <span>Advanced</span>
+          </button>
+        </CollapsibleTrigger>
+
+        <CollapsibleContent className="flex flex-col gap-6 pt-5">
+          {/* Inferred cap & per-task model calls */}
+          <SettingsGroup title="Call limits">
+            <div className="divide-y divide-hairline-subtle">
+              <div className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="space-y-0.5">
+                  <label htmlFor="runtime-inferred-per-hour" className="text-sm font-medium text-foreground">
+                    System-inferred Beliefs per hour (0–{values.investigation.beliefsPerHour})
+                  </label>
+                  {inferredLimit && <DeploymentLimitTag text={inferredLimit} />}
+                  {validationError && <p className="text-xs text-destructive">{validationError}</p>}
+                </div>
+                <Input
+                  id="runtime-inferred-per-hour"
+                  type="number"
+                  min={0}
+                  max={1000}
+                  value={values.investigation.inferredBeliefsPerHour}
+                  disabled={updateRuntime.isPending}
+                  onChange={event => {
+                    const parsed = Number(event.target.value)
+                    if (Number.isFinite(parsed) && parsed >= 0) {
+                      patchValues(curr => ({
+                        ...curr,
+                        investigation: { ...curr.investigation, inferredBeliefsPerHour: Math.min(1000, Math.round(parsed)) },
+                      }))
+                    }
+                  }}
+                  className="w-24 text-right tabular-nums"
+                />
+              </div>
+
+              <NumberSettingRow
+                id="runtime-calls-investigation"
+                label="Investigation calls per check"
+                min={2}
+                max={20}
+                value={values.investigation.modelCalls}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, investigation: { ...curr.investigation, modelCalls: next } }))}
+              />
+              <NumberSettingRow
+                id="runtime-calls-challenge"
+                label="Skeptic challenge calls per check"
+                min={2}
+                max={20}
+                value={values.challenge.modelCalls}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, challenge: { ...curr.challenge, modelCalls: next } }))}
+              />
+              <NumberSettingRow
+                id="runtime-calls-review"
+                label="Review calls per check (always on)"
+                min={2}
+                max={20}
+                value={values.review.modelCalls}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, review: { modelCalls: next } }))}
+              />
+              <NumberSettingRow
+                id="runtime-calls-maintenance"
+                label="Maintenance calls per check"
+                min={2}
+                max={20}
+                value={values.maintenance.modelCalls}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, maintenance: { ...curr.maintenance, modelCalls: next } }))}
+              />
+            </div>
+          </SettingsGroup>
+
+          {/* Exploration */}
+          <SettingsGroup title="Re-investigate">
+            <div className="divide-y divide-hairline-subtle">
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="space-y-0.5">
+                  <label htmlFor="runtime-exploration-enabled" className="text-sm font-medium text-foreground">
+                    Re-investigate older Beliefs
+                  </label>
+                  {explorationLimit && <DeploymentLimitTag text={explorationLimit} />}
+                </div>
+                <Switch
+                  id="runtime-exploration-enabled"
+                  label="Re-investigate older Beliefs"
+                  checked={values.exploration.isEnabled}
+                  disabled={updateRuntime.isPending}
+                  onCheckedChange={checked => patchValues(curr => ({ ...curr, exploration: { ...curr.exploration, isEnabled: checked } }))}
+                />
+              </div>
+              <NumberSettingRow
+                id="runtime-exploration-hours"
+                label="Check interval (hours)"
+                min={1}
+                max={168}
+                value={values.exploration.everyHours}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, exploration: { ...curr.exploration, everyHours: next } }))}
+              />
+              <NumberSettingRow
+                id="runtime-exploration-beliefs"
+                label="Beliefs per check (1–50)"
+                min={1}
+                max={50}
+                value={values.exploration.beliefs}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, exploration: { ...curr.exploration, beliefs: next } }))}
+              />
+            </div>
+          </SettingsGroup>
+
+          {/* Maintenance */}
+          <SettingsGroup title="Maintenance">
+            <div className="divide-y divide-hairline-subtle">
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="space-y-0.5">
+                  <label htmlFor="runtime-maint-guidance" className="text-sm font-medium text-foreground">
+                    Check new guidance versions
+                  </label>
+                  {guidanceCheckLimit && <DeploymentLimitTag text={guidanceCheckLimit} />}
+                </div>
+                <Switch
+                  id="runtime-maint-guidance"
+                  label="Check new guidance versions"
+                  checked={values.maintenance.checksGuidance}
+                  disabled={updateRuntime.isPending}
+                  onCheckedChange={checked => patchValues(curr => ({ ...curr, maintenance: { ...curr.maintenance, checksGuidance: checked } }))}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-4 px-4 py-3">
+                <div className="space-y-0.5">
+                  <label htmlFor="runtime-maint-samples" className="text-sm font-medium text-foreground">
+                    Periodic random sample checks
+                  </label>
+                  {sampleCheckLimit && <DeploymentLimitTag text={sampleCheckLimit} />}
+                </div>
+                <Switch
+                  id="runtime-maint-samples"
+                  label="Periodic random sample checks"
+                  checked={values.maintenance.takesSamples}
+                  disabled={updateRuntime.isPending}
+                  onCheckedChange={checked => patchValues(curr => ({ ...curr, maintenance: { ...curr.maintenance, takesSamples: checked } }))}
+                />
+              </div>
+              <NumberSettingRow
+                id="runtime-maint-hours"
+                label="Sample interval (hours)"
+                min={1}
+                max={168}
+                value={values.maintenance.everyHours}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, maintenance: { ...curr.maintenance, everyHours: next } }))}
+              />
+              <NumberSettingRow
+                id="runtime-maint-beliefs"
+                label="Beliefs per sample (1–50)"
+                min={1}
+                max={50}
+                value={values.maintenance.beliefs}
+                disabled={updateRuntime.isPending}
+                onChange={next => patchValues(curr => ({ ...curr, maintenance: { ...curr.maintenance, beliefs: next } }))}
+              />
+            </div>
+
+            <SettingsCardFooter>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!dirty || updateRuntime.isPending}
+                onClick={() => {
+                  setDraft(null)
+                  setDraftSyncUnit(null)
+                  setConflictChanges([])
+                }}
+              >
+                Discard
+              </Button>
+              <Button type="button" size="sm" disabled={!dirty || Boolean(validationError) || updateRuntime.isPending} onClick={handleSave}>
+                {updateRuntime.isPending ? "Saving…" : "Save"}
+              </Button>
+            </SettingsCardFooter>
+          </SettingsGroup>
+        </CollapsibleContent>
+      </Collapsible>
 
       {/* Reset */}
       <SettingsResetGroup
@@ -411,5 +624,46 @@ export function DeploymentLimitTag({ text }: { text: string }) {
       <AlertTriangle aria-hidden="true" className="size-3 flex-none" />
       <span>{text}</span>
     </p>
+  )
+}
+
+function NumberSettingRow({
+  id,
+  label,
+  min,
+  max,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string
+  label: string
+  min: number
+  max: number
+  value: number
+  disabled: boolean
+  onChange: (value: number) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-4 px-4 py-2.5">
+      <label htmlFor={id} className="text-xs font-medium text-secondary-text">
+        {label}
+      </label>
+      <Input
+        id={id}
+        type="number"
+        min={min}
+        max={max}
+        value={value}
+        disabled={disabled}
+        onChange={event => {
+          const parsed = Number(event.target.value)
+          if (Number.isFinite(parsed) && parsed >= min) {
+            onChange(Math.min(max, Math.round(parsed)))
+          }
+        }}
+        className="w-24 text-right tabular-nums"
+      />
+    </div>
   )
 }
