@@ -1,12 +1,12 @@
 import { fileURLToPath } from "node:url"
 import { parseArgs } from "node:util"
-import { CognitiveWorkUnit, Id, OperationError, SearchQuery, type ValueOf } from "@beliefloop/contracts"
+import { CognitiveWorkUnit, Id, OperationError, OperationErrorCode, SearchQuery, type ValueOf } from "@beliefloop/contracts"
 import { ExecutionMode } from "@beliefloop/contracts/http"
 import { operatorSources } from "./application/audit"
-import { type Application, compose, type CompositionOptions, type IdentityOption } from "./composition"
+import { type Application, compose, type CompositionOptions, DEFAULT_SETTINGS, type IdentityOption, stopTimeOf } from "./composition"
 import { createHttpApp } from "./infrastructure/http/app"
 import { framesOf, toOperationError } from "./runtime/failure"
-import { pause } from "./shared/clock"
+import { pause, within } from "./shared/clock"
 import { BackgroundWork, loadAuthSettings, loadConfig, type ServerConfig } from "./shared/config"
 import { type Log, logToConsole } from "./shared/log"
 import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
@@ -14,8 +14,8 @@ import { parseSourcesCommand, SOURCES_USAGE } from "./sources-command"
 const ExitCode = { Done: 0, Failed: 1 } as const
 type ExitCode = ValueOf<typeof ExitCode>
 
-// `stop` aborts on SIGTERM and SIGINT.
-type Run = (call: { app: Application; config: ServerConfig; log: Log; stop: AbortSignal }) => Promise<ExitCode>
+// `stop` aborts on SIGTERM and SIGINT. `stopMs` is how long the background work may take after that.
+type Run = (call: { app: Application; config: ServerConfig; log: Log; stop: AbortSignal; stopMs: number }) => Promise<ExitCode>
 type Command = (argv: string[]) => Run
 
 // Something that stops the start, with a message that an operator needs.
@@ -91,7 +91,7 @@ const DEFAULT_COMMAND = "serve"
 const WEB_DIR = fileURLToPath(new URL("../dist/web", import.meta.url))
 const COMMANDS: Readonly<Record<string, Command>> = {
   // The application itself.
-  [DEFAULT_COMMAND]: () => async ({ app, config, log, stop }) => {
+  [DEFAULT_COMMAND]: () => async ({ app, config, log, stop, stopMs }) => {
     const http = createHttpApp(() => app.readiness(), { webDir: WEB_DIR, api: app.api })
     const server = listen(config, http.fetch)
     await startWork(app, config, log, stop)
@@ -99,7 +99,12 @@ const COMMANDS: Readonly<Record<string, Command>> = {
     // Last, because whoever waits for this line may stop the process right after it.
     log("listening", { host: config.host, port: server.port })
     await aborted(stop)
-    await Promise.all([app.investigations.runtime.stop(), app.investigations.maintenance.stop(), app.collection.stop(), app.resolutions.stop(), app.deliveries.stop(), app.assistance.stop()])
+    const { runtime, maintenance } = app.investigations
+    const ended = Promise.all([runtime.stop(), maintenance.stop(), app.collection.stop(), app.resolutions.stop(), app.deliveries.stop(), app.assistance.stop()])
+    // One of them can wait longer for a database that does not answer than Docker waits for the process. What it held is taken
+    // up again once its lease is over.
+    const late = new OperationError(OperationErrorCode.Timeout, "The background work did not stop in time")
+    await within(app.clock, stopMs, ended, late).catch(() => log("background_work_not_stopped"))
     // This cuts the connections at once. Its promise settles only when every request handler has ended, which can take
     // forever, so nothing waits for it.
     server.stop(true).catch(() => {})
@@ -279,7 +284,7 @@ async function execute(argv: string[], options: CliOptions & { log: Log }): Prom
     })
   }
   try {
-    return await run({ app, config, log, stop: stop.signal })
+    return await run({ app, config, log, stop: stop.signal, stopMs: stopTimeOf(options.settings ?? DEFAULT_SETTINGS) })
   } catch (error) {
     if (error instanceof StartupError) throw error
     log("command_failed", { code: toOperationError(error).code, at: framesOf(error) })

@@ -1,4 +1,4 @@
-import { RunKind } from "@beliefloop/contracts"
+import { OperationError, OperationErrorCode, RunKind } from "@beliefloop/contracts"
 import { createAssistantHandlers } from "../application/assistant"
 import { createAssistantStore } from "../infrastructure/postgres/assistant-store"
 import { FindingOrder, type Interaction } from "../modules/interaction"
@@ -6,6 +6,7 @@ import { createAnswering, createAssistant, type PublishedTickets, withoutContent
 import { createTraceRecorder } from "../modules/trace"
 import { createPeriodicTrigger, type PeriodicTrigger } from "../runtime/periodic"
 import { createRunner } from "../runtime/runner"
+import { within } from "../shared/clock"
 import { toFailure } from "./background"
 import type { Cognition } from "./cognition"
 import { stopTimeOf } from "./options"
@@ -57,11 +58,15 @@ export function createAssistance({ clock, log, settings, database, traces, memor
       failing = code
     }
   })
+  async function end() {
+    const late = new OperationError(OperationErrorCode.Timeout, "The recovery of answers did not stop in time")
+    await Promise.all([within(clock, stopTimeOf(settings), recovery.stop(), late).catch(() => log("assistance_not_stopped")), assistant.close()])
+  }
+  let stopped: Promise<void> | null = null
   const assistance: PeriodicTrigger = {
     start: recovery.start,
-    async stop() {
-      await Promise.all([recovery.stop(), assistant.close()])
-    },
+    // Ends in bounded time and once for all, so that `serve` can stop it beside the runs and `close` again.
+    stop: () => (stopped ??= end()),
   }
   return { ...assistance, assistant, handlers: createAssistantHandlers(assistant) }
 }
