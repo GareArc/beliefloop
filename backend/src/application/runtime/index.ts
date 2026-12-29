@@ -272,7 +272,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
 
   async function syncAll(): Promise<number> {
     const stamp = now().toISOString()
-    const ready = (await sources.repositories()).filter(repository => repository.archivedAt === null && repository.enabled && !pauseOf(repository, stamp))
+    const ready = (await sources.repositories()).filter(repository => repository.archivedAt === null && repository.enabled && repository.continuousSync && !pauseOf(repository, stamp))
     const asked = await Promise.all(
       ready.map(async ({ repository }) => {
         try {

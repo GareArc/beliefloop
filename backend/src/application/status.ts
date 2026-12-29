@@ -32,6 +32,8 @@ export type WorkFacts = WorkCounts & {
 export type IntakeFacts = { documents: WorkFacts; pullRequests: WorkFacts; documentCount: number; guidanceCount: number }
 // One repository that is not archived.
 export type RepositoryRecord = {
+  // Whether its listing is still read: by the continuous sync, or for an unfinished backfill.
+  isRead: boolean
   enabled: boolean
   access: AccessStatus
   pausedUntil: Timestamp | null
@@ -220,7 +222,7 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
     if (repositories.refused > 0) return "access_refused"
     if (repositories.paused > 0) return "rate_limited"
     if (enabled.some(({ hasFailed }) => hasFailed)) return "sync_failed"
-    return isServing && enabled.some(({ lastSyncedAt }) => lastSyncedAt === null) ? "sync_due" : "nothing_left"
+    return isServing && enabled.some(({ isRead, lastSyncedAt }) => isRead && lastSyncedAt === null) ? "sync_due" : "nothing_left"
   })()
   return {
     ...part(reason, reason === "nothing_added" ? ACTIONS.addRepository : undefined),

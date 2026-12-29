@@ -11,6 +11,7 @@ import { DispatchState } from "../../runtime/dispatch-store"
 import type { Database } from "./database"
 import { startedIn } from "./dispatch-store"
 import { translated } from "./errors"
+import { hasUnfinishedBackfill, isTakenUp } from "./intake-conditions"
 import { isModelEnd } from "./model-call-records"
 import { beliefs, beliefSpace } from "../../../db/core/schema/cognition"
 import { dispatchCursor, dispatches } from "../../../db/core/schema/dispatch"
@@ -53,8 +54,8 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
   return {
     async intake(now) {
       const isPullRequest = sql<boolean>`${pullRequests.deliveryId} is not null`
-      const isPaused = sql`(${repositories.enabled} and ${repositories.pausedUntil} > ${now.toISOString()}::timestamptz)`
-      const isHeld = sql`(${isPullRequest} and (not ${repositories.enabled} or coalesce(${isPaused}, false)))`
+      const isPaused = sql`(${isTakenUp} and ${repositories.pausedUntil} > ${now.toISOString()}::timestamptz)`
+      const isHeld = sql`(${isPullRequest} and (not ${isTakenUp} or coalesce(${isPaused}, false)))`
       const isFailed = eq(deliveries.state, DeliveryState.Failed)
       // A new version of a document replaces one that failed.
       const isNewest = sql`not exists (select 1 from intake_document_versions as later where later.document = ${versions.document} and later.version > ${versions.version})`
@@ -69,7 +70,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
               admitted: tally(eq(deliveries.state, DeliveryState.Admitted)),
               empty: tally(eq(deliveries.state, DeliveryState.Empty)),
               failed: tally(isFailed),
-              retryable: tally(sql`${isFailed} and case when ${isPullRequest} then ${repositories.enabled} else ${isNewest} end`),
+              retryable: tally(sql`${isFailed} and case when ${isPullRequest} then ${isTakenUp} else ${isNewest} end`),
               paused: tally(isPausedNow),
               pausedUntil: earliest(sql`${repositories.pausedUntil}`, isPausedNow),
               lastActivityAt: sql<Instant>`max(${deliveries.settledAt})`,
@@ -99,6 +100,7 @@ export function createOperationalRecords({ db }: Pick<Database, "db">, schedule:
         db
           .select({
             enabled,
+            isRead: sql<boolean>`(${repositories.continuousSync} or ${hasUnfinishedBackfill})`,
             access,
             pausedUntil,
             lastSyncedAt,
