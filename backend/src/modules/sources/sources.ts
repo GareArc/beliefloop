@@ -19,6 +19,8 @@ import { type Ingestion, sourceIdOf } from "../ingestion"
 import { createCollector } from "./collector"
 import { compareTexts, type TextComparison } from "./comparison"
 import { type DocumentInput, type DocumentPreview, previewDocument, SUPPORTED_DOCUMENTS } from "./documents"
+import { fromGitHub, type Material, type MaterialOptions, type MaterialRequest, type PullRequestKey, readMaterial } from "./materials"
+import { importRefusal } from "./pull-request"
 import {
   AccessRefused,
   AccessStatus,
@@ -34,6 +36,7 @@ import {
   type IntakeStore,
   isSameContent,
   NameTaken,
+  type Period,
   type Processing,
   type PullRequestQuery,
   RateLimited,
@@ -56,6 +59,7 @@ export const SUPPORTED_COLLECTION = {
   manualSync: true,
   backfill: true,
   retry: true,
+  singlePullRequests: true,
   openPullRequests: false,
   draftPullRequests: false,
   otherBranches: false,
@@ -89,7 +93,7 @@ export type SourcesPorts = {
   store: IntakeStore
   github: GitHubReader
   ingestion: Pick<Ingestion, "pullRequest" | "text">
-  canonical: Pick<LifecycleManager, "findCommit"> & Pick<CanonicalReader, "get">
+  canonical: Pick<LifecycleManager, "findCommit"> & Pick<CanonicalReader, "get" | "readSource">
   clock: Clock
   log: Log
   policy?: Partial<SourcesPolicy>
@@ -132,13 +136,16 @@ export type Sources = {
   // The interval is as it was when the repositories were last read.
   supported(): { collection: typeof SUPPORTED_COLLECTION; documents: typeof SUPPORTED_DOCUMENTS; syncEveryMs: number }
 
-  // Starts enabled and collects what is merged from now on. Earlier pull requests need a backfill. One that was added
-  // before, in any letter case, stays as it is. An archived one is refused with `StateConflict`, because adding starts a
-  // collection and restoring does not.
-  addRepository(repository: string): Promise<Repository>
+  // Starts enabled and collects what the scope says: what is merged from now on, what was merged in a period, or both. One that
+  // was added before, in any letter case, keeps everything and gets the scope in addition. An archived one is refused with
+  // `StateConflict`, because adding starts a collection and restoring does not.
+  addRepository(repository: string, scope?: CollectionScope): Promise<Repository>
   // Disabling stops the collection and holds the pull requests whose diff was not read yet. What was admitted stays.
   // Enabling again also collects what was merged meanwhile. An archived one cannot be enabled: `StateConflict`.
   setEnabled(repository: string, enabled: boolean): Promise<Repository>
+  // Switched on, it collects what is merged from now on. Switched off, nothing new is looked for, and what was found or asked
+  // for goes on. An archived one cannot be switched on: `StateConflict`.
+  setContinuousSync(repository: string, continuous: boolean): Promise<Repository>
   // Archiving also disables, and everything that was collected stays. Restoring leaves the repository disabled, so that
   // nobody starts a collection by accident.
   setArchived(repository: string, archived: boolean): Promise<Repository>
@@ -149,12 +156,20 @@ export type Sources = {
   // These three ask GitHub in bounded time with the present token and change nothing, whatever the answer is.
   account(): Promise<GitHubAccount>
   visibleRepositories(query: { page: number; limit: number }): Promise<RemoteRepositories>
+  // Also refused if its pull requests cannot be read. It need not be added.
   inspect(repository: string): Promise<RemoteRepository>
   // Another token applies from now on. What GitHub refused or limited is read again with the next poll of any process.
   tokenChanged(): Promise<void>
-  // Both let the next poll of any process collect at once, and refuse a disabled repository with `StateConflict`.
+  // Both let the next poll of any process collect at once, and refuse a disabled repository with `StateConflict`. A sync needs
+  // the continuous one. A backfill switches nothing, and is refused while another one is read whose period does not touch its own.
   sync(repository: string): Promise<Repository>
-  backfill(repository: string, options?: { since?: Date }): Promise<Repository>
+  backfill(repository: string, period?: DatedPeriod): Promise<Repository>
+  // Takes in one merged pull request and nothing else of its repository. One that is known stays as it is, and costs no call to
+  // GitHub. `StateConflict` if it was not merged into the collected branch, if its head is another one than was read, or if its
+  // repository is archived.
+  importPullRequest(key: PullRequestKey, options?: { headRevision?: string }): Promise<{ pullRequest: CollectedPullRequest; repository: Repository; isNew: boolean }>
+  // Reads without taking in: it stores nothing, asks no model and starts nothing. In bounded time.
+  readMaterial(request: MaterialRequest, options: Pick<MaterialOptions, "maxBytes" | "mayAskGitHub">): Promise<Material>
   repositories(): Promise<Repository[]>
   // Null if it was not added.
   repository(name: string): Promise<Repository | null>
@@ -215,6 +230,10 @@ export type Sources = {
   // Cancels the work and gives it back.
   stop(): Promise<void>
 }
+
+// Both ends are included. Without a start it reaches back to the first pull request, and without an end up to the present.
+export type DatedPeriod = { since?: Date; until?: Date }
+export type CollectionScope = { continuousSync?: boolean; history?: DatedPeriod }
 
 const invalid = (message: string) => new OperationError(OperationErrorCode.InvalidInput, message)
 
@@ -278,6 +297,22 @@ export function createSources(ports: SourcesPorts): Sources {
     return found
   }
 
+  function periodOf({ since, until }: DatedPeriod): Period {
+    if (since && since > clock.now()) throw invalid("Nothing was merged since a date in the future")
+    if (since && until && until < since) throw invalid("The period ends before it begins")
+    const timeOf = (date?: Date) => (date ? Timestamp.parse(date.toISOString()) : null)
+    return { since: timeOf(since), until: until && until < clock.now() ? timeOf(until) : null }
+  }
+
+  async function backfill(repository: string, period: Period): Promise<Repository> {
+    const done = await store.requestBackfill(repository, period, clock.now())
+    if (done === "busy") throw new StateConflict(`Another period of ${repository} is still being read, and it does not touch this one. Ask again once that is over.`)
+    return changed(repository, done)
+  }
+
+  // Null if it is not known here.
+  const pullRequestOf = async ({ repository, number }: PullRequestKey) => (isNumber(number) ? ((await store.pullRequests(repository, { number }))[0] ?? null) : null)
+
   const findRepository = async (repository: string) => (await readRepositories()).find(known => known.repository === repository) ?? null
 
   async function repositoryOf(repository: string): Promise<Repository> {
@@ -290,7 +325,7 @@ export function createSources(ports: SourcesPorts): Sources {
   async function changed(repository: string, isDone: boolean): Promise<Repository> {
     const found = await repositoryOf(repository)
     if (isDone) return found
-    throw new StateConflict(found.archivedAt ? `The repository ${repository} is archived. Restore it first.` : `The collection of ${repository} is disabled`)
+    throw new StateConflict(found.archivedAt ? `The repository ${repository} is archived. Restore it first.` : found.enabled ? `The continuous sync of ${repository} is off. Import a period instead, or switch it on` : `The collection of ${repository} is disabled`)
   }
 
   // Somebody waits for the answer.
@@ -352,12 +387,20 @@ export function createSources(ports: SourcesPorts): Sources {
   return {
     supported: () => ({ collection: SUPPORTED_COLLECTION, documents: SUPPORTED_DOCUMENTS, syncEveryMs: policy.syncEveryMs }),
 
-    async addRepository(text) {
+    async addRepository(text, { continuousSync = true, history } = {}) {
       const repository = toRepository(text)
-      await store.addRepository(repository, clock.now())
+      if (!continuousSync && !history) throw invalid("Choose a period, or what is merged from now on. Otherwise nothing would be collected")
+      const period = history ? periodOf(history) : null
+      const isNew = await store.addRepository(repository, { continuousSync, history: period }, clock.now())
       const found = await repositoryOf(repository)
       if (found.archivedAt) throw new StateConflict(`The repository ${repository} is archived. Restore it instead of adding it again. What it brought in is still there.`)
-      return found
+      if (isNew) return found
+      if (period) await backfill(repository, period)
+      return continuousSync && !found.continuousSync ? changed(repository, await store.setContinuousSync(repository, true, clock.now())) : repositoryOf(repository)
+    },
+    async setContinuousSync(text, continuous) {
+      const repository = toRepository(text)
+      return changed(repository, await store.setContinuousSync(repository, continuous, clock.now()))
     },
     async setEnabled(text, enabled) {
       const repository = toRepository(text)
@@ -384,17 +427,53 @@ export function createSources(ports: SourcesPorts): Sources {
     checkToken: token => askNow(signal => github.checkToken(token, signal)),
     account: () => askNow(signal => github.readAccount(signal)),
     visibleRepositories: query => askNow(signal => github.listRepositories(query, signal)),
-    inspect: async text => askNow(signal => github.readRepository(toRepository(text), signal)),
+    async inspect(text) {
+      const repository = toRepository(text)
+      return askNow(async signal => {
+        const [remote] = await Promise.all([github.readRepository(repository, signal), github.checkAccess(repository, signal)])
+        return remote
+      })
+    },
     tokenChanged: () => store.forgetRefusals(clock.now()),
     async sync(text) {
       const repository = toRepository(text)
       return changed(repository, await store.requestSync(repository, clock.now()))
     },
-    async backfill(text, { since } = {}) {
-      const repository = toRepository(text)
-      const from = since ? Timestamp.parse(since.toISOString()) : null
-      return changed(repository, await store.requestBackfill(repository, from, clock.now()))
+    backfill: async (text, period = {}) => backfill(toRepository(text), periodOf(period)),
+    async importPullRequest({ repository: text, number }, { headRevision } = {}) {
+      const asked = { repository: toRepository(text), number }
+      if (!isNumber(number)) throw invalid("A pull request is named by its number")
+      const outdated = (known: string) => headRevision !== undefined && known !== headRevision
+      const isKnown = async (key: PullRequestKey) => (await pullRequestOf(key)) !== null
+      const imported = async (key: PullRequestKey, isDone: boolean, isNew: boolean) => {
+        const repository = await repositoryOf(key.repository)
+        if (!isDone) throw new StateConflict(`The repository ${key.repository} is archived. Restore it first.`)
+        return { repository, pullRequest: (await pullRequestOf(key))!, isNew }
+      }
+      if (await isKnown(asked)) return imported(asked, await store.requestPullRequest(asked.repository, number, clock.now()), false)
+      const remote = await fromGitHub(number, () => askNow(signal => github.describePullRequest(asked.repository, number, signal)))
+      const refusal = importRefusal(remote) ?? (outdated(remote.headRevision) ? "This pull request has changed since it was read. Read it again" : null)
+      if (refusal) throw new StateConflict(refusal)
+      // A repository that was renamed is known by its present name.
+      const key = { repository: toRepository(remote.repository), number }
+      const { title, mergedAt } = remote
+      const done = await store.importPullRequest(key.repository, { number, title, headRevision: remote.headRevision, mergedAt: mergedAt! }, clock.now())
+      return imported(key, done !== false, done !== false && done.isNew)
     },
+    readMaterial: (request, options) =>
+      askNow(signal =>
+        readMaterial(
+          {
+            github,
+            canonical,
+            pullRequest: ({ repository, number }) => pullRequestOf({ repository: toRepository(repository), number }),
+            document: async name => (await store.documents(name))[0] ?? null,
+            versionText: textOf,
+          },
+          request,
+          { ...options, signal },
+        ),
+      ),
     repositories: readRepositories,
     repository: async name => findRepository(toRepository(name)),
     pullRequests: async (repository, query) => store.pullRequests(toRepository(repository), query),

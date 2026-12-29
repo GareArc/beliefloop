@@ -1,5 +1,5 @@
 import { OperationError, OperationErrorCode } from "@beliefloop/contracts"
-import type { GitHubReader, ListedPullRequest } from "../src/modules/sources"
+import type { GitHubReader, ListedPullRequest, PullRequestContent } from "../src/modules/sources"
 
 export type SquashCommit = { number: number; title: string; commit: string; mergedAt: string }
 
@@ -53,6 +53,14 @@ export function createGitReader(clone: string, repository: string, selected: Squ
   const unsupported = async () => {
     throw new OperationError(OperationErrorCode.UnsupportedCapability, "A clone knows no account and no other repository")
   }
+  async function read(name: string, number: number, signal?: AbortSignal): Promise<PullRequestContent> {
+    check(name)
+    const found = selected.find(pullRequest => pullRequest.number === number)
+    if (!found) throw new OperationError(OperationErrorCode.InvalidInput, "This pull request was not selected")
+    const { files, diff } = await readSquash(clone, found.commit, signal)
+    const { updatedAt: _, ...listed } = toListed(found)
+    return { ...listed, repository, state: "merged", isDraft: false, changedFiles: files.length, diff }
+  }
   return {
     readAccount: unsupported,
     listRepositories: unsupported,
@@ -66,14 +74,11 @@ export function createGitReader(clone: string, repository: string, selected: Squ
       const pullRequests = selected.map(toListed).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
       return { pullRequests, hasNext: false }
     },
-    async readPullRequest(name, number, signal) {
-      check(name)
-      const found = selected.find(pullRequest => pullRequest.number === number)
-      if (!found) throw new OperationError(OperationErrorCode.InvalidInput, "This pull request was not selected")
-      const { files, diff } = await readSquash(clone, found.commit, signal)
-      const { baseBranch, headRevision, mergedAt } = toListed(found)
-      return { baseBranch, headRevision, mergedAt, changedFiles: files.length, diff }
+    async describePullRequest(name, number, signal) {
+      const { diff: _, ...described } = await read(name, number, signal)
+      return described
     },
+    readPullRequest: read,
     async checkToken() {
       throw new OperationError(OperationErrorCode.UnsupportedCapability, "A clone is read without a token")
     },

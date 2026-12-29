@@ -1,6 +1,6 @@
 import { basename } from "node:path"
 import { parseArgs } from "node:util"
-import type { DeliveryKey, DocumentInput, Repository, Sources, VersionKey } from "./modules/sources"
+import { type DeliveryKey, type DocumentInput, parsePullRequestUrl, type Repository, type Sources, type VersionKey } from "./modules/sources"
 import type { Log } from "./shared/log"
 
 export const SOURCES_USAGE = `Usage: sources <command>
@@ -8,7 +8,8 @@ export const SOURCES_USAGE = `Usage: sources <command>
   add | enable | disable | check <owner/name>
   archive | restore <owner/name>            hides it and ends the collection, or shows it again, still disabled
   sync <owner/name>                         collects now and works until nothing is due
-  backfill <owner/name> [--since <date>]    the same, back to a date or to the first pull request
+  backfill <owner/name> [--since <date>] [--until <date>]    the same, back to a date or to the first pull request
+  import <url>                              one merged pull request, without following its repository
   history <owner/name>                      every pull request that was found
   preview <file> [--name <name>]            what a version would capture
   upload <file> [--name <name>] [--guidance]   a new document
@@ -20,7 +21,7 @@ export const SOURCES_USAGE = `Usage: sources <command>
 
 // Whether the command succeeded.
 type Run = (sources: Sources, log: Log) => Promise<boolean>
-type Options = { name?: string; since?: string; guidance?: boolean }
+type Options = { name?: string; since?: string; until?: string; guidance?: boolean }
 
 // `<owner/name>#<number>` or `<document>@<version>`.
 function toKey(text: string): DeliveryKey | null {
@@ -84,11 +85,19 @@ const COMMANDS: Readonly<Record<string, Command>> = {
   },
   backfill: {
     argument: true,
-    options: ["since"],
-    run(repository, { since }) {
-      const from = since === undefined ? undefined : new Date(since)
-      if (from && Number.isNaN(from.getTime())) return null
-      return async (sources, log) => collectAndDrain(sources, log, await sources.backfill(repository, { since: from }))
+    options: ["since", "until"],
+    run(repository, options) {
+      const [since, until] = [options.since, options.until].map(date => (date === undefined ? undefined : new Date(date)))
+      if ([since, until].some(date => date && Number.isNaN(date.getTime()))) return null
+      return async (sources, log) => collectAndDrain(sources, log, await sources.backfill(repository, { since, until }))
+    },
+  },
+  import: {
+    argument: true,
+    run: url => async (sources, log) => {
+      const { pullRequest, isNew } = await sources.importPullRequest(parsePullRequestUrl(url))
+      log("pull_request", { ...pullRequest, isNew })
+      return drain(sources, log)
     },
   },
   preview: {
@@ -161,7 +170,7 @@ const COMMANDS: Readonly<Record<string, Command>> = {
 export function parseSourcesCommand([name = "", ...argv]: string[]): Run | null {
   if (!Object.hasOwn(COMMANDS, name)) return null
   const command = COMMANDS[name]!
-  const known = { name: { type: "string" }, since: { type: "string" }, guidance: { type: "boolean" } } as const
+  const known = { name: { type: "string" }, since: { type: "string" }, until: { type: "string" }, guidance: { type: "boolean" } } as const
   const { values, positionals } = parseArgs({ args: argv, options: known, allowPositionals: true })
   const expected = command.second ? 2 : command.argument ? 1 : 0
   if (positionals.length !== expected) return null

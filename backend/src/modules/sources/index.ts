@@ -1,5 +1,6 @@
 export type { ComparedLine, TextComparison } from "./comparison"
 export { type DocumentInput, type DocumentPreview, SUPPORTED_DOCUMENTS } from "./documents"
+export { type Material, type MaterialRequest, NoMaterial, parsePullRequestUrl, type PullRequestKey } from "./materials"
 export * from "./ports"
 export {
   type AdmittedCognition,

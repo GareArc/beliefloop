@@ -32,11 +32,16 @@ export type ListedPullRequest = {
   updatedAt: Timestamp
 }
 
-export type PullRequestContent = Pick<ListedPullRequest, "baseBranch" | "headRevision" | "mergedAt"> & {
+// One pull request as GitHub describes it now, in any state.
+export type RemotePullRequest = Omit<ListedPullRequest, "updatedAt"> & {
+  // In small letters. Another one than was asked for if the repository was renamed or moved.
+  repository: string
+  state: "open" | "closed" | "merged"
+  isDraft: boolean
   // How many files the pull request changes, whatever the diff shows of them.
   changedFiles: number
-  diff: string
 }
+export type PullRequestContent = RemotePullRequest & { diff: string }
 
 // Reads GitHub. Every call rejects with RateLimited or AccessRefused where they apply, and otherwise with an
 // OperationError whose message holds neither a credential nor an answer of GitHub.
@@ -46,6 +51,8 @@ export interface GitHubReader {
   // One page of all pull requests in any state, the last updated first. The first page is 1. A pull request that is
   // updated meanwhile moves to the front, so a later page can repeat one but never skips one that did not change.
   listPullRequests(repository: string, page: number, signal?: AbortSignal): Promise<{ pullRequests: ListedPullRequest[]; hasNext: boolean }>
+  // What GitHub says about one pull request, without its diff.
+  describePullRequest(repository: string, number: number, signal?: AbortSignal): Promise<RemotePullRequest>
   readPullRequest(repository: string, number: number, signal?: AbortSignal): Promise<PullRequestContent>
   // Resolves if GitHub knows this token, whichever one the other calls use. It costs nothing of the rate limit.
   checkToken(token: string, signal?: AbortSignal): Promise<TokenLimit>
@@ -161,9 +168,12 @@ export type Settlement =
   | { state: typeof DeliveryState.Failed; failure: OperationFailure }
   | { state: typeof DeliveryState.Pending; claimableAt: Date; failure: OperationFailure | null; countsAttempt: boolean }
 
-// Walks the listing back to `since`, or to its end if that is null. It goes on at `nextPage`.
+// Walks the listing back to `since`, or to its end if that is null, and takes what was merged in the period. It goes on at
+// `nextPage`.
 export type Backfill = {
   since: Timestamp | null
+  // Only what was merged up to then. Without it, up to the present.
+  until?: Timestamp | null
   startedAt: Timestamp
   nextPage: number | null
   // Every pull request that was last updated after this time has been looked at.
@@ -174,6 +184,8 @@ export type Backfill = {
 export type ClaimedCollection = {
   repository: string
   claim: Id
+  // Without it only the backfill is read, and the end of the last sync stays where it is.
+  continuousSync: boolean
   // Only what was merged from this time on is collected.
   collectFrom: Timestamp
   // The listing was read completely back from this time of the last update.
@@ -217,6 +229,8 @@ export type Repository = {
   repository: string
   branch: typeof COLLECTED_BRANCH
   enabled: boolean
+  // Whether it is read again and again for what is merged from now on.
+  continuousSync: boolean
   // Null while it is shown. An archived one is disabled, and everything that it brought in stays.
   archivedAt: Timestamp | null
   access: { status: AccessStatus; checkedAt: Timestamp | null }
@@ -233,7 +247,7 @@ export type Repository = {
   // How many of the pending ones an attempt has now.
   runningPullRequests: number
   // The counts are the known pull requests that were merged in the period that the backfill covers.
-  backfill: (Omit<Backfill, "nextPage"> & { pullRequests: PullRequestCounts }) | null
+  backfill: (Omit<Backfill, "nextPage" | "until"> & { until: Timestamp | null; pullRequests: PullRequestCounts }) | null
 }
 
 export type CollectedPullRequest = {
@@ -243,6 +257,8 @@ export type CollectedPullRequest = {
   headRevision: string
   mergedAt: Timestamp
   foundAt: Timestamp
+  // When a person asked for this one alone. It is processed also while its repository is disabled.
+  requestedAt: Timestamp | null
   processing: Processing
 }
 
@@ -295,20 +311,34 @@ export type Document = {
 export type AddedVersion = { document: string; version: number; created: boolean }
 export type VersionKey = { document: string; version: number }
 
+// What was merged in a period. Null has no limit.
+export type Period = { since: Timestamp | null; until: Timestamp | null }
+
 // Durable state of the module. Everything that a claim guards does nothing once the claim is lost.
 export interface IntakeStore {
-  // False if it exists.
-  addRepository(repository: string, now: Date): Promise<boolean>
+  // False if it exists. Everything that a person asked for is stored in one step, so that none of it can get lost.
+  addRepository(repository: string, scope: { continuousSync: boolean; history: Period | null }, now: Date): Promise<boolean>
   // Disabling ends a running collection. These four are false for an unknown repository, and the state can refuse them:
-  // an archived one cannot be enabled, and a disabled one is not synced or backfilled.
+  // an archived one cannot be enabled, a disabled one is not synced or backfilled, and one without a continuous sync is not
+  // synced.
   setEnabled(repository: string, enabled: boolean, now: Date): Promise<boolean>
   // Archiving also disables. Restoring leaves it disabled. The time of the first archiving stays.
   setArchived(repository: string, archived: boolean, now: Date): Promise<boolean>
+  // Switched on, it starts anew: what was merged before is left to a backfill. Again, it changes nothing. Switched off, it
+  // ends a running collection, and an unfinished backfill goes on up to the time at which it was asked for.
+  setContinuousSync(repository: string, continuous: boolean, now: Date): Promise<boolean>
   // Lets the next poll collect. Neither passes a pause.
   requestSync(repository: string, now: Date): Promise<boolean>
-  // Also lets collection reach back to `since` from now on, and ends a running collection so that it starts again. An
-  // unfinished backfill that reaches further back keeps its own start, so that none of its period is left out.
-  requestBackfill(repository: string, since: Timestamp | null, now: Date): Promise<boolean>
+  // Ends a running collection so that it starts again, and lets a continuous sync reach back over a period that ends now. An
+  // unfinished backfill becomes one over both periods, so that none of either is left out. If the two do not touch, this
+  // would take in what nobody asked for: then it changes nothing and answers `busy`.
+  requestBackfill(repository: string, period: Period, now: Date): Promise<boolean | "busy">
+  // Stores one pull request that a person asked for, with its repository if that is not there, which then has no continuous
+  // sync. Neither a cursor nor anything else of a known repository changes. A known pull request keeps its state. False if
+  // the repository is archived.
+  importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, now: Date): Promise<{ isNew: boolean } | false>
+  // The same for a known one. False if there is none or its repository is archived.
+  requestPullRequest(repository: string, number: number, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
   // Another token applies. Forgets every refusal and pause, because they may say nothing about it, ends the collections
@@ -342,7 +372,8 @@ export interface IntakeStore {
   // The reading that found this pull request. Null if it is no longer kept.
   syncThatFound(repository: string, number: number): Promise<Omit<SyncRecord, "pullRequests"> | null>
 
-  // Claims one pending delivery, documents first. Pull requests of a disabled or paused repository wait.
+  // Claims one pending delivery, documents first. Pull requests of a paused repository wait, and those of a disabled one
+  // unless a person asked for them alone.
   claimDelivery(times: { now: Date; leaseEnd: Date }): Promise<ClaimedDelivery | null>
   // Names the operation before the Provider is asked, so that a later attempt can find its commit.
   beginDelivery(owner: Pick<ClaimedDelivery, "id" | "claim">, operationId: Id): Promise<boolean>

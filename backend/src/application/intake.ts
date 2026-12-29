@@ -1,4 +1,4 @@
-import { BeliefState, type Id, OperationError, ReadStatus, refOf, type TicketReader } from "@beliefloop/contracts"
+import { BeliefState, type Id, OperationError, ReadStatus, refOf, type TicketReader, type Timestamp } from "@beliefloop/contracts"
 import {
   type ActivityEvent,
   ActivityType,
@@ -28,6 +28,8 @@ import {
   type CollectedPullRequest,
   type DeliveryKey,
   DeliveryState,
+  NoMaterial,
+  parsePullRequestUrl,
   type Document,
   type DocumentInput,
   type DocumentVersion,
@@ -42,9 +44,12 @@ import {
   documentActions,
   backfillOf,
   failureOf,
+  createMoment,
   isRefused,
-  type Moment,
+  type MomentPorts,
   nextSyncOf,
+  type Origin,
+  originOf,
   pauseOf,
   processingStatus,
   repositoryActions,
@@ -59,16 +64,15 @@ export type IntakePorts = {
   tickets: Pick<TicketReader, "get">
   // What can be told about the token for GitHub now. Never the token.
   tokenState(): Promise<SecretState>
-  // Whether the model that reads pull requests and documents has its key at this moment. True unless it is known to be missing.
-  hasModelKey?: boolean | (() => Promise<boolean>)
-  now(): Date
-}
+} & MomentPorts
 
 type Path = { owner: string; name: string }
 type Content = { format?: DocumentInput["format"]; content: { text: string } | { base64: string } }
 
 const notFound = (message: string) => new ApiError(ApiErrorCode.NotFound, message)
 const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
+
+const datesOf = ({ since, until }: { since: Timestamp; until?: Timestamp }) => ({ since: new Date(since), until: until === undefined ? undefined : new Date(until) })
 
 const inputOf = (name: string, { format, content }: Content): DocumentInput => ({
   name,
@@ -86,28 +90,23 @@ function guarded(handlers: Handlers<typeof INTAKE_OPERATIONS>): Handlers<typeof 
     try {
       return await (handlers[name] as unknown as Handler)(input)
     } catch (error) {
-      throw error instanceof StateConflict ? conflict(error.message) : error
+      if (error instanceof StateConflict) throw conflict(error.message)
+      throw error instanceof NoMaterial ? notFound(error.message) : error
     }
   }
   return Object.fromEntries(Object.keys(handlers).map(name => [name, guard(name as keyof typeof INTAKE_OPERATIONS)])) as unknown as typeof handlers
 }
 
+export type IntakeService = {
+  handlers: Handlers<typeof INTAKE_OPERATIONS>
+  // One pull request as this member sees it. Null if it is not known.
+  recordOf(principal: Principal, key: { repository: string; number: number }): Promise<PullRequestView | null>
+}
+
 // Data sources over HTTP. No operation waits for a collection or a model. Only an access check waits for GitHub, and
 // `sources` bounds it.
-export function createIntakeService({ sources, tickets, tokenState, hasModelKey = true, now }: IntakePorts): Handlers<typeof INTAKE_OPERATIONS> {
-  // The rows of one list share a read.
-  let asking: Promise<boolean> | null = null
-  const isKeyed = async () => {
-    if (typeof hasModelKey === "boolean") return hasModelKey
-    asking ??= hasModelKey().finally(() => {
-      asking = null
-    })
-    return asking
-  }
-  const present = async (): Promise<Moment> => {
-    const isReady = await isKeyed()
-    return { now: now().toISOString(), isModelReady: isReady && !sources.isHalted() }
-  }
+export function createIntakeService({ sources, tickets, tokenState, hasModelKey, paidCalls, now }: IntakePorts): IntakeService {
+  const present = createMoment({ sources, hasModelKey, paidCalls, now })
 
   async function repositoryAt({ owner, name }: Path): Promise<Repository> {
     const found = await sources.repository(`${owner}/${name}`)
@@ -141,19 +140,19 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     return { document, version }
   }
 
-  async function retry(key: DeliveryKey, processing: Processing, repository: Repository | null): Promise<void> {
-    const refusal = retryRefusal(processing, repository, await present())
+  async function retry(key: DeliveryKey, processing: Processing, origin: Origin | null): Promise<void> {
+    const refusal = retryRefusal(processing, origin, await present())
     if (refusal) throw conflict(refusal)
     if (!(await sources.retry(key))) throw conflict("There is nothing to retry")
   }
 
   // What a pull request and a version have in common.
-  async function toProcessing(principal: Principal, processing: Processing, repository: Repository | null) {
+  async function toProcessing(principal: Principal, processing: Processing, origin: Origin | null) {
     const { state, attempts, failure, settledAt } = processing
     const moment = await present()
-    const allowedActions = retryActions(principal, processing, repository, moment)
+    const allowedActions = retryActions(principal, processing, origin, moment)
     const view: IntakeProcessing = { state, attempts, failure: shownFailure(failure), settledAt, canRetry: allowedActions.length > 0 }
-    return { status: processingStatus(processing, repository, moment), allowedActions, processing: view }
+    return { status: processingStatus(processing, origin, moment), allowedActions, processing: view }
   }
   const countOf = async ({ state, operationId }: Processing) =>
     state === DeliveryState.Admitted ? (await sources.admittedBy(operationId!)).length : 0
@@ -183,7 +182,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
       repository,
       number,
       url: `https://github.com/${repository}/pull/${number}`,
-      ...(await toProcessing(principal, processing, from)),
+      ...(await toProcessing(principal, processing, originOf(pullRequest, from))),
       beliefCount: await countOf(processing),
     }
   }
@@ -256,7 +255,7 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     return integration(IntegrationId.GitHub, reason, { isConfigured, credential, note: note ?? (credential.isSet ? null : publicOnly) })
   }
 
-  return guarded({
+  const handlers = guarded({
     async getIntakeCapabilities() {
       const { collection, documents } = sources.supported()
       const [credential, repositories, added] = await Promise.all([tokenState(), sources.repositories(), sources.documents()])
@@ -275,8 +274,8 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
       const listed = (await sources.repositories()).filter(({ archivedAt }) => (archivedAt !== null) === archived)
       return { repositories: await Promise.all(listed.map(repository => toRepository(principal, repository))) }
     },
-    async addRepository({ body: { repository }, principal }) {
-      const added = await sources.addRepository(repository)
+    async addRepository({ body: { repository, continuousSync, history }, principal }) {
+      const added = await sources.addRepository(repository, { continuousSync, history: history && datesOf(history) })
       try {
         return await toRepository(principal, await sources.checkAccess(added.repository))
       } catch (error) {
@@ -287,8 +286,15 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     },
     getRepository: async ({ params, principal }) => toRepository(principal, await repositoryAt(params)),
     // Asking for the state that it has changes nothing and is no conflict. The same goes for archiving and restoring.
-    async setRepository({ params, body: { enabled }, principal }) {
+    async setRepository({ params, body, principal }) {
       const known = await repositoryAt(params)
+      if ("continuousSync" in body) {
+        const { continuousSync } = body
+        if (known.continuousSync === continuousSync) return toRepository(principal, known)
+        const { repository } = await repositoryFor(continuousSync ? RepositoryAction.EnableSync : RepositoryAction.DisableSync, params)
+        return toRepository(principal, await sources.setContinuousSync(repository, continuousSync))
+      }
+      const { enabled } = body
       if (known.enabled === enabled) return toRepository(principal, known)
       const { repository } = await repositoryFor(enabled ? RepositoryAction.Enable : RepositoryAction.Disable, params)
       return toRepository(principal, await sources.setEnabled(repository, enabled))
@@ -309,10 +315,9 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
       const { repository } = await repositoryFor(RepositoryAction.Sync, params)
       return toRepository(principal, await sources.sync(repository))
     },
-    async backfillRepository({ params, body: { since }, principal }) {
+    async backfillRepository({ params, body, principal }) {
       const { repository } = await repositoryFor(RepositoryAction.Backfill, params)
-      if (since > now().toISOString()) throw new ApiError(ApiErrorCode.InvalidInput, "Nothing was merged since a date in the future")
-      return toRepository(principal, await sources.backfill(repository, { since: new Date(since) }))
+      return toRepository(principal, await sources.backfill(repository, datesOf(body)))
     },
     async listPullRequests({ params, query: { state, limit, offset }, principal }) {
       const repository = await repositoryAt(params)
@@ -333,8 +338,12 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
     async retryPullRequest({ params, principal }) {
       const repository = await repositoryAt(params)
       const pullRequest = await pullRequestAt(repository, params.number)
-      await retry(pullRequest, pullRequest.processing, repository)
+      await retry(pullRequest, pullRequest.processing, originOf(pullRequest, repository))
       return toPullRequest(principal, await pullRequestAt(repository, params.number), repository)
+    },
+    async importPullRequest({ body: { url, headRevision }, principal }) {
+      const { pullRequest, repository, isNew } = await sources.importPullRequest(parsePullRequestUrl(url), { headRevision })
+      return { pullRequest: await toPullRequest(principal, pullRequest, repository), isNew }
     },
 
     async listDocuments({ principal }) {
@@ -377,6 +386,14 @@ export function createIntakeService({ sources, tickets, tokenState, hasModelKey 
       return toVersion(principal, retried.document, retried.version)
     },
   })
+  return {
+    handlers,
+    async recordOf(principal, key) {
+      const repository = await sources.repository(key.repository)
+      const [found] = repository ? await sources.pullRequests(repository.repository, { number: key.number }) : []
+      return found ? toPullRequest(principal, found, repository!) : null
+    },
+  }
 }
 
 // What the activity reads of this module: one event per pull request and document version that is over.

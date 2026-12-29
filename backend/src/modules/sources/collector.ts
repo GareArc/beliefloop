@@ -14,6 +14,8 @@ import {
 } from "./ports"
 import { isCollected } from "./pull-request"
 
+type Within = { from: Timestamp; until: Timestamp | null }
+
 export type CollectionPolicy = {
   // Between two scheduled collections of one repository. It can change, so read it where it is needed.
   syncEveryMs: number
@@ -38,21 +40,24 @@ export const toOperationError = (error: unknown): OperationError =>
     ? error
     : new OperationError(OperationErrorCode.Unavailable, "The work stopped with an unexpected error", { cause: error })
 
+// Earlier than any pull request.
+const BEGINNING: Timestamp = "1970-01-01T00:00:00.000Z"
+
 // Another collection owns the repository now, or it was disabled.
 class ClaimLost extends Error {}
 
-// Reads the listing of every repository that is due: first what was updated since the last sync, then the backfill that
-// a person asked for. It records which pull requests to ingest and reads no diff.
+// Reads the listing of every repository that is due: with a continuous sync first what was updated since the last one, then
+// the backfill that a person asked for. It records which pull requests to ingest and reads no diff.
 export function createCollector({ store, github, clock, log, policy, stop }: CollectorPorts) {
   const { overlapMs, retryDelayMs, leaseMs } = policy
   const later = (ms: number) => new Date(clock.now().getTime() + ms)
 
   async function collect(claimed: ClaimedCollection): Promise<void> {
-    const { repository, collectFrom, syncedTo } = claimed
+    const { repository, collectFrom, syncedTo, continuousSync } = claimed
     let found = 0
-    const record = async (listed: ListedPullRequest[], progress: { syncedTo?: Timestamp; backfill?: Backfill }) => {
+    const record = async (listed: ListedPullRequest[], { from, until }: Within, progress: { syncedTo?: Timestamp; backfill?: Backfill }) => {
       const merged = listed.flatMap(({ number, title, headRevision, ...rest }) =>
-        isCollected(rest) && rest.mergedAt! >= collectFrom ? [{ number, title, headRevision, mergedAt: rest.mergedAt! }] : [],
+        isCollected(rest) && rest.mergedAt! >= from && (until === null || rest.mergedAt! <= until) ? [{ number, title, headRevision, mergedAt: rest.mergedAt! }] : [],
       )
       const added = await store.recordPage(claimed, { merged, ...progress, now: clock.now(), leaseEnd: later(leaseMs) })
       if (added === null) throw new ClaimLost()
@@ -63,14 +68,14 @@ export function createCollector({ store, github, clock, log, policy, stop }: Col
     // where the last one began, so nothing between them is missed.
     const until = new Date(Date.parse(syncedTo) - overlapMs).toISOString()
     let newest = syncedTo
-    for (let page = 1, done = false; !done; page += 1) {
+    for (let page = 1, done = !continuousSync; !done; page += 1) {
       stop.throwIfAborted()
       const { pullRequests, hasNext } = await github.listPullRequests(repository, page, stop)
       for (const { updatedAt } of pullRequests) if (updatedAt > newest) newest = updatedAt
       // GitHub can answer an empty page before the last one. It says nothing about how far the listing is read.
       const oldest = pullRequests.at(-1)?.updatedAt
       done = !hasNext || (oldest !== undefined && oldest < until)
-      await record(pullRequests, done ? { syncedTo: newest } : {})
+      await record(pullRequests, { from: collectFrom, until: null }, done ? { syncedTo: newest } : {})
     }
 
     // A backfill goes on at its next page, also after a restart or a rate limit.
@@ -86,7 +91,7 @@ export function createCollector({ store, github, clock, log, policy, stop }: Col
         reachedBackTo: oldest ?? backfill.reachedBackTo,
         finishedAt: done ? clock.now().toISOString() : null,
       }
-      await record(pullRequests, { backfill })
+      await record(pullRequests, { from: backfill.since ?? BEGINNING, until: backfill.until ?? null }, { backfill })
     }
     if (found > 0) log("pull_requests_found", { repository, found })
   }

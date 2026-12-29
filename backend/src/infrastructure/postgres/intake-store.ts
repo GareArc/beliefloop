@@ -1,7 +1,8 @@
-import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, or, type SQL, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, getTableColumns, gt, gte, inArray, isNotNull, isNull, lt, lte, ne, not, or, type SQL, sql } from "drizzle-orm"
 import type { OperationFailure, Timestamp } from "@beliefloop/contracts"
 import {
   AccessStatus,
+  type Backfill,
   type ClaimedDelivery,
   COLLECTED_BRANCH,
   CUT_OFF,
@@ -12,6 +13,7 @@ import {
   type DocumentVersion,
   type IntakeStore,
   isSameContent,
+  type Period,
   type Processing,
   type PullRequestCounts,
   pullRequestDeliveryId,
@@ -22,6 +24,7 @@ import {
 } from "../../modules/sources"
 import type { Database } from "./database"
 import { translated } from "./errors"
+import { hasUnfinishedBackfill, isInBackfill, isTakenUp } from "./intake-conditions"
 import { linesHolding, rankedSearch } from "./ranked-search"
 import { failureOccurrences } from "../../../db/core/schema/failures"
 import {
@@ -36,6 +39,8 @@ import type { Queries } from "./transaction"
 
 // Earlier than any pull request.
 const BEGINNING: Timestamp = "1970-01-01T00:00:00.000Z"
+// Later than any.
+const END: Timestamp = "9999-12-31T23:59:59.999Z"
 const VERSION_COLUMNS = getTableColumns(versions)
 const isAdmitted = and(eq(deliveries.state, DeliveryState.Admitted), isNotNull(deliveries.operationId))
 const isPending = eq(deliveries.state, DeliveryState.Pending)
@@ -45,8 +50,29 @@ const isNewest = sql`${versions.document} = ${documents.name} and ${versions.ver
 const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(repositories.pausedUntil, now.toISOString()))
 
 // A page stores its pull requests and moves the end of its reading in one transaction and with one time. The figure `found` is
-// counted, and which ones they were follows from the times.
-const isFoundBy = and(gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
+// counted, and which ones they were follows from the times. One that a person asked for was found by nobody else.
+const isImportedAlone = sql`coalesce(${pullRequests.requestedAt} = ${pullRequests.foundAt}, false)`
+const isFoundBy = and(not(isImportedAlone), gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
+
+const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp) => {
+  const isIt = and(eq(pullRequests.repository, repository), eq(pullRequests.number, number))
+  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)` }).where(isIt).returning({ number: pullRequests.number })
+  return asked.length > 0
+}
+
+const beginBackfill = ({ since, until }: Period, startedAt: Timestamp): Backfill => ({ since, until, startedAt, nextPage: 1, reachedBackTo: null, finishedAt: null })
+// Without a sync that follows, a period that is open would take in what is merged while it is read.
+const closedAt = ({ since, until = null }: Pick<Backfill, "since" | "until">, at: Timestamp): Period => ({ since, until: until ?? at })
+const startOf = ({ since }: Pick<Backfill, "since">) => since ?? BEGINNING
+const endOf = ({ until }: Pick<Backfill, "until">) => until ?? END
+type Open = Pick<Backfill, "since" | "until">
+const doTouch = (a: Open, b: Open) => startOf(a) <= endOf(b) && startOf(b) <= endOf(a)
+const both = (a: Open, b: Open): Period => {
+  const since = startOf(a) < startOf(b) ? a.since : b.since
+  const until = endOf(a) > endOf(b) ? a.until : b.until
+  return { since, until: until ?? null }
+}
+const toShown = ({ nextPage: _, until = null, ...backfill }: Backfill) => ({ ...backfill, until })
 
 // Whoever calls these three holds the row of the repository under the present claim, so the last reading is its own.
 const lastSync = (repository: string) => sql`(select max(id) from intake_syncs where repository = ${repository})`
@@ -138,9 +164,11 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
   }
 
   return {
-    async addRepository(repository, now) {
+    async addRepository(repository, { continuousSync, history }, now) {
       const at = now.toISOString()
-      const row = { repository, enabled: true, accessStatus: AccessStatus.Unknown, collectFrom: at, syncedTo: at, nextSyncAt: at }
+      const backfill = history && beginBackfill(continuousSync ? history : closedAt(history, at), at)
+      const collectFrom = history && history.until === null ? (history.since ?? BEGINNING) : at
+      const row = { repository, enabled: true, continuousSync, accessStatus: AccessStatus.Unknown, collectFrom, syncedTo: at, nextSyncAt: at, backfill }
       const added = await translated(() => db.insert(repositories).values(row).onConflictDoNothing().returning({ repository: repositories.repository }))
       return added.length > 0
     },
@@ -155,27 +183,69 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         archived ? { archivedAt: sql`coalesce(${repositories.archivedAt}, ${now.toISOString()}::timestamptz)`, enabled: false, claim: null } : { archivedAt: null },
       ),
 
-    requestSync: (repository, now) => changeRepository(repository, { nextSyncAt: now.toISOString() }, eq(repositories.enabled, true)),
+    setContinuousSync: (repository, continuousSync, now) =>
+      transaction(async queries => {
+        const [row] = await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update")
+        if (!row || (continuousSync && row.archivedAt !== null)) return false
+        if (row.continuousSync === continuousSync) return true
+        const at = now.toISOString()
+        const { backfill } = row
+        // What was merged between an earlier import and now was not asked for.
+        const begins = { collectFrom: at, syncedTo: at }
+        const ends = backfill && backfill.finishedAt === null ? { backfill: { ...backfill, ...closedAt(backfill, backfill.startedAt) } } : {}
+        await queries
+          .update(repositories)
+          .set({ continuousSync, claim: null, nextSyncAt: at, ...(continuousSync ? begins : ends) })
+          .where(eq(repositories.repository, repository))
+        return true
+      }),
+    requestSync: (repository, now) => changeRepository(repository, { nextSyncAt: now.toISOString() }, and(repositories.enabled, repositories.continuousSync)),
 
-    requestBackfill: (repository, since, now) =>
+    requestBackfill: (repository, asked, now) =>
       transaction(async queries => {
         const [row] = await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update")
         if (!row?.enabled) return false
-        const { backfill } = row
-        const goesOn = backfill !== null && backfill.finishedAt === null && (backfill.since ?? BEGINNING) < (since ?? BEGINNING)
-        const start = goesOn ? backfill.since : since
-        const from = start ?? BEGINNING
         const at = now.toISOString()
+        const { backfill, continuousSync } = row
+        const running = backfill?.finishedAt === null ? backfill : null
+        if (running && !doTouch(running, asked)) return "busy"
+        const period = running ? both(running, asked) : { since: asked.since, until: asked.until }
+        const { since, until } = continuousSync ? period : closedAt(period, at)
+        const from = since ?? BEGINNING
         await queries
           .update(repositories)
           .set({
-            collectFrom: from < row.collectFrom ? from : row.collectFrom,
-            backfill: { since: start, startedAt: at, nextPage: 1, reachedBackTo: null, finishedAt: null },
+            // Up to the present there is no gap, so the sync takes over from there. A period that is over stays by itself.
+            collectFrom: until === null && from < row.collectFrom ? from : row.collectFrom,
+            backfill: beginBackfill({ since, until }, at),
             nextSyncAt: at,
             claim: null,
           })
           .where(eq(repositories.repository, repository))
         return true
+      }),
+
+    importPullRequest: (repository, { number, title, headRevision, mergedAt }, now) =>
+      transaction(async queries => {
+        const at = now.toISOString()
+        // GitHub has just answered about it.
+        const answer = { accessStatus: AccessStatus.Authorized, accessCheckedAt: at }
+        await queries
+          .insert(repositories)
+          .values({ repository, enabled: true, continuousSync: false, ...answer, collectFrom: at, syncedTo: at, nextSyncAt: at })
+          .onConflictDoNothing()
+        const [row] = await queries.select({ archivedAt: repositories.archivedAt }).from(repositories).where(eq(repositories.repository, repository)).for("update")
+        if (row!.archivedAt !== null) return false
+        const deliveryId = pullRequestDeliveryId(repository, number)
+        const added = await queries.insert(deliveries).values(newDelivery(deliveryId, now)).onConflictDoNothing().returning({ id: deliveries.id })
+        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at })
+        else await askFor(queries, repository, number, at)
+        return { isNew: added.length > 0 }
+      }),
+    requestPullRequest: (repository, number, now) =>
+      transaction(async queries => {
+        const [row] = await queries.select({ archivedAt: repositories.archivedAt }).from(repositories).where(eq(repositories.repository, repository)).for("share")
+        return row !== undefined && row.archivedAt === null && askFor(queries, repository, number, now.toISOString())
       }),
 
     async recordAccess(repository, status, now) {
@@ -207,8 +277,6 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
     },
 
     async repositories() {
-      const inBackfill = sql`${pullRequests.mergedAt} <= (${repositories.backfill}->>'startedAt')::timestamptz
-        and ${pullRequests.mergedAt} >= coalesce((${repositories.backfill}->>'since')::timestamptz, '-infinity')`
       const [rows, counted] = await translated(() =>
         Promise.all([
           db.select().from(repositories).orderBy(asc(repositories.repository)),
@@ -218,7 +286,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
               state: deliveries.state,
               all: count(),
               running: sql<number>`count(${deliveries.claim})`.mapWith(Number),
-              backfilled: sql<number>`count(*) filter (where ${inBackfill})`.mapWith(Number),
+              backfilled: sql<number>`count(*) filter (where ${isInBackfill})`.mapWith(Number),
             })
             .from(pullRequests)
             .innerJoin(deliveries, eq(deliveries.id, pullRequests.deliveryId))
@@ -228,11 +296,11 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
       )
       return rows.map((row): Repository => {
         const own = counted.filter(({ repository }) => repository === row.repository)
-        const { nextPage: _, ...backfill } = row.backfill ?? { nextPage: null }
         return {
           repository: row.repository,
           branch: COLLECTED_BRANCH,
           enabled: row.enabled,
+          continuousSync: row.continuousSync,
           archivedAt: row.archivedAt,
           access: { status: row.accessStatus, checkedAt: row.accessCheckedAt },
           collectFrom: row.collectFrom,
@@ -243,7 +311,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           failure: row.failure,
           pullRequests: toCounts(own.map(({ state, all }) => [state, all])),
           runningPullRequests: own.find(({ state }) => state === DeliveryState.Pending)?.running ?? 0,
-          backfill: "startedAt" in backfill ? { ...backfill, pullRequests: toCounts(own.map(({ state, backfilled }) => [state, backfilled])) } : null,
+          backfill: row.backfill && { ...toShown(row.backfill), pullRequests: toCounts(own.map(({ state, backfilled }) => [state, backfilled])) },
         }
       })
     },
@@ -282,7 +350,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         const [due] = await queries
           .select({ repository: repositories.repository })
           .from(repositories)
-          .where(and(repositories.enabled, lte(repositories.nextSyncAt, now.toISOString()), isRested(now)))
+          .where(and(repositories.enabled, or(repositories.continuousSync, hasUnfinishedBackfill), lte(repositories.nextSyncAt, now.toISOString()), isRested(now)))
           .orderBy(asc(repositories.nextSyncAt))
           .limit(1)
           .for("update", { skipLocked: true })
@@ -293,9 +361,9 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .set({ claim, nextSyncAt: leaseEnd.toISOString() })
           .where(eq(repositories.repository, due.repository))
           .returning()
-        const { repository, collectFrom, syncedTo, backfill } = row!
-        await beginSync(queries, repository, "sync", now.toISOString(), keptSyncs)
-        return { repository, claim, collectFrom, syncedTo, backfill }
+        const { repository, continuousSync, collectFrom, syncedTo, backfill } = row!
+        await beginSync(queries, repository, continuousSync ? "sync" : "backfill", now.toISOString(), keptSyncs)
+        return { repository, claim, continuousSync, collectFrom, syncedTo, backfill }
       }),
 
     recordPage: ({ repository, claim }, { merged, syncedTo, backfill, now, leaseEnd }) =>
@@ -382,7 +450,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
             and(
               isPending,
               lte(deliveries.claimableAt, now.toISOString()),
-              or(isNull(pullRequests.deliveryId), and(repositories.enabled, isRested(now))),
+              or(isNull(pullRequests.deliveryId), and(isTakenUp, isRested(now))),
             ),
           )
           .orderBy(sql`${pullRequests.deliveryId} is not null`, asc(deliveries.claimableAt), asc(pullRequests.mergedAt), asc(deliveries.id))

@@ -7,16 +7,26 @@ import {
   type GITHUB_SETTINGS_OPERATIONS,
   type GitHubSettings,
   type Handlers,
+  type INGESTION_PROGRESS_OPERATIONS,
   type INTAKE_OPERATIONS,
+  type Material,
+  type MATERIAL_OPERATIONS,
   MemberRole,
   type Principal,
+  type PullRequestView,
   RepositoryAction,
   type RepositoryView,
 } from "@beliefloop/contracts/http"
-import { EXAMPLES, INTAKE_FIXTURE, SYNCS, VISIBLE_REPOSITORIES } from "@beliefloop/contracts/http/examples"
+import { EXAMPLES, INTAKE_FIXTURE, MATERIAL_FIXTURE, progressOf, SYNCS, VISIBLE_REPOSITORIES } from "@beliefloop/contracts/http/examples"
 
 type RepositorySwitch = keyof typeof INTAKE_FIXTURE.switched
 type Path = { owner: string; name: string }
+// The real server checks more of it.
+function keyOf(url: string) {
+  const [, repository, number] = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)/.exec(url.trim()) ?? []
+  if (!repository) throw new ApiError(ApiErrorCode.InvalidInput, "This is no address of a pull request. It looks like https://github.com/<owner>/<name>/pull/<number>")
+  return { repository: repository.toLowerCase(), number: Number(number) }
+}
 type VersionAnswer = (typeof INTAKE_FIXTURE.versions)[number]
 
 const conflict = (message: string) => new ApiError(ApiErrorCode.Conflict, message)
@@ -27,12 +37,14 @@ function found<T>(record: T | undefined): T {
 }
 
 // One repository, pull request and document for each state that a screen has to show. A repository can be enabled, disabled,
-// archived and restored, and a document marked as guidance. Everything else answers as it stands and collects nothing.
+// archived and restored, its sync switched, a merged pull request imported by its address, and a document marked as guidance.
+// Everything else answers as it stands and collects nothing. GitHub knows no name with `missing` in it, and a pull request
+// whose number ends in 9 is not merged.
 // An action that is not offered is refused, and an ordinary member is offered none, as on the real server.
 //
 // The token for GitHub can be replaced and cleared, and only whether there is one is kept. A tested token that contains
 // `refused` is refused, and any other one is accepted.
-export function createFixtureIntake({ now = Date.now }: { now?: () => number } = {}): Partial<Handlers<typeof INTAKE_OPERATIONS & typeof GITHUB_SETTINGS_OPERATIONS & typeof GITHUB_DIAGNOSTICS_OPERATIONS>> {
+export function createFixtureIntake({ now = Date.now }: { now?: () => number } = {}): Partial<Handlers<typeof INTAKE_OPERATIONS & typeof MATERIAL_OPERATIONS & typeof INGESTION_PROGRESS_OPERATIONS & typeof GITHUB_SETTINGS_OPERATIONS & typeof GITHUB_DIAGNOSTICS_OPERATIONS>> {
   let settings: GitHubSettings = EXAMPLES.getGitHubSettings.response
   function change(expectedVersion: number, memberId: string, token = settings.token): GitHubSettings {
     if (expectedVersion !== settings.version) throw conflict("Somebody changed these settings meanwhile. Read them again")
@@ -55,12 +67,16 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
   }
   const at = ({ owner, name }: Path) => found(repositories.get(`${owner}/${name}`.toLowerCase()))
   const documentAt = (name: string) => found(documents.get(name))
-  const pullsOf = ({ repository }: RepositoryView) => INTAKE_FIXTURE.pullRequests.filter(pullRequest => pullRequest.repository === repository)
+  const pullRequests = [...INTAKE_FIXTURE.pullRequests]
+  const pullsOf = ({ repository }: Pick<RepositoryView, "repository">) => pullRequests.filter(pullRequest => pullRequest.repository === repository)
 
+  const actionsOf = (actions: RepositoryAction[], continuousSync: boolean) =>
+    actions.filter(action => continuousSync || action !== "sync").map(action => (action === "disable_sync" || action === "enable_sync" ? (continuousSync ? "disable_sync" : "enable_sync") : action))
   // Gives a repository back the state that it had at first, or that of one that is up to date.
   function turn(view: RepositoryView, to: RepositorySwitch): RepositoryView {
     const first = initial.get(view.repository)!
     const turned = { ...first, ...(to === "collecting" && first.enabled ? {} : INTAKE_FIXTURE.switched[to]) }
+    turned.allowedActions = actionsOf(turned.allowedActions, turned.continuousSync)
     repositories.set(view.repository, turned)
     return turned
   }
@@ -68,6 +84,45 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
     const view = at(path)
     if (view.allowedActions.includes(action)) return view
     throw conflict(view.archivedAt ? "This repository is archived. Restore it first." : view.enabled ? `Nothing of this repository is read before ${view.pausedUntil}` : "The collection of this repository is disabled")
+  }
+  const save = (view: RepositoryView) => {
+    repositories.set(view.repository, view)
+    return view
+  }
+  const nothingFound = { pending: 0, admitted: 0, empty: 0, failed: 0 }
+  // One that nobody collected anything of, with the actions that go with its sync.
+  function begin(repository: string, continuousSync: boolean): RepositoryView {
+    const like = INTAKE_FIXTURE.repositories.find(({ status }) => status.reason === (continuousSync ? "nothing_collected" : "sync_off"))!
+    const added = { ...like, repository, url: `https://github.com/${repository}`, pullRequests: nothingFound }
+    initial.set(repository, added)
+    return save(added)
+  }
+  function withSync(view: RepositoryView, continuousSync: boolean): RepositoryView {
+    if (view.continuousSync === continuousSync) return view
+    const { status, allowedActions, nextSyncAt } = begin(view.repository, continuousSync)
+    return save({ ...view, continuousSync, ...(view.enabled ? { status, allowedActions, nextSyncAt } : { allowedActions: actionsOf(view.allowedActions, continuousSync) }) })
+  }
+  const backfilled = (view: RepositoryView, { since, until = null }: { since: string; until?: string | null }) =>
+    save({ ...view, status: { state: "waiting", reason: "sync_due", until: null }, backfill: { since, until, startedAt: new Date(now()).toISOString(), reachedBackTo: null, finishedAt: null, state: "waiting", pullRequests: nothingFound } })
+
+  // What GitHub would say about it.
+  function pullRequestMaterial(url: string): Material {
+    const key = keyOf(url)
+    if (key.repository.includes("missing")) throw new ApiError(ApiErrorCode.NotFound, `GitHub does not know pull request ${key.number} of this repository, or the token may not see it`)
+    const record = pullsOf(key).find(({ number }) => number === key.number) ?? null
+    const isMerged = record !== null || key.number % 10 !== 9
+    const { read } = MATERIAL_FIXTURE
+    const { headRevision, mergedAt } = read.pullRequest!
+    const canonical = `https://github.com/${key.repository}/pull/${key.number}`
+    return {
+      ...read,
+      reference: `pull-request/${key.repository}/${key.number}@${headRevision}`,
+      title: record?.title ?? read.title,
+      origin: { location: `${key.repository}/pull/${key.number}`, url: canonical, version: headRevision },
+      limitations: isMerged ? [] : ["It is not merged, so its content can still change."],
+      readAt: new Date(now()).toISOString(),
+      pullRequest: { ...read.pullRequest!, ...key, state: isMerged ? "merged" : "open", mergedAt: isMerged ? mergedAt : null, importRefusal: isMerged ? null : "This pull request is not merged. Only what was merged into main can be taken in", record },
+    }
   }
   const asked = (action: RepositoryAction) => async ({ params }: { params: Path }) => allowed(params, action)
 
@@ -90,16 +145,20 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
       const known = settings.token.isSet ? VISIBLE_REPOSITORIES : []
       const items = known.slice((page - 1) * limit, page * limit).map(visible => {
         const added = repositories.get(visible.repository)
-        return { ...visible, subscription: added ? { enabled: added.enabled, archivedAt: added.archivedAt } : null }
+        return { ...visible, subscription: added ? { enabled: added.enabled, continuousSync: added.continuousSync, archivedAt: added.archivedAt } : null }
       })
       return { ...EXAMPLES.discoverRepositories.response, ...answered(), ...(!settings.token.isSet && { reach: null }), items, page, limit, hasNext: page * limit < known.length }
     },
     async inspectRepository({ params }) {
-      const { repository } = allowed(params, RepositoryAction.CheckAccess)
+      const repository = `${params.owner}/${params.name}`.toLowerCase()
       const { response } = EXAMPLES.inspectRepository
+      const added = repositories.get(repository)
+      if (added?.archivedAt) throw conflict("This repository is archived. Restore it first.")
+      const subscription = added ? { enabled: added.enabled, continuousSync: added.continuousSync, archivedAt: added.archivedAt } : null
+      if (repository.includes("missing")) return { ...response, askedAt: new Date(now()).toISOString(), reason: "not_found", meaning: GITHUB_ANSWER_MEANINGS.not_found, repository, subscription, remote: null, collectsDefaultBranch: null }
       const visible = VISIBLE_REPOSITORIES.find(each => each.repository === repository)
       const remote = visible ? { defaultBranch: visible.defaultBranch, visibility: visible.visibility, isArchivedOnGitHub: visible.isArchivedOnGitHub } : response.remote!
-      return { ...response, askedAt: new Date(now()).toISOString(), repository, remote, collectsDefaultBranch: remote.defaultBranch === response.collectedBranch }
+      return { ...response, askedAt: new Date(now()).toISOString(), repository, subscription, remote, collectsDefaultBranch: remote.defaultBranch === response.collectedBranch }
     },
     // Only one repository of the fixture has a history.
     async listRepositorySyncs({ params, query: { limit, offset } }) {
@@ -125,13 +184,17 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
       const repository = body.repository.toLowerCase()
       const known = repositories.get(repository)
       if (known?.archivedAt) throw conflict("This repository is archived. Restore it instead of adding it again.")
-      if (known) return known
-      const empty = INTAKE_FIXTURE.repositories.find(({ status }) => status.reason === "nothing_collected")!
-      const added = { ...empty, repository, url: `https://github.com/${repository}` }
-      for (const views of [initial, repositories]) views.set(repository, added)
-      return added
+      if (!body.continuousSync && !body.history) throw new ApiError(ApiErrorCode.InvalidInput, "Choose a period, or what is merged from now on. Otherwise nothing would be collected")
+      const view = known ? (body.continuousSync ? withSync(known, true) : known) : begin(repository, body.continuousSync)
+      return body.history ? backfilled(view, body.history) : view
     },
-    async setRepository({ params, body: { enabled } }) {
+    async setRepository({ params, body }) {
+      if ("continuousSync" in body) {
+        const { continuousSync } = body
+        const known = at(params)
+        return known.continuousSync === continuousSync ? known : withSync(allowed(params, continuousSync ? RepositoryAction.EnableSync : RepositoryAction.DisableSync), continuousSync)
+      }
+      const { enabled } = body
       if (at(params).enabled === enabled) return at(params)
       return turn(allowed(params, enabled ? RepositoryAction.Enable : RepositoryAction.Disable), enabled ? "collecting" : "disabled")
     },
@@ -139,7 +202,32 @@ export function createFixtureIntake({ now = Date.now }: { now?: () => number } =
     restoreRepository: async ({ params }) => (at(params).archivedAt ? turn(at(params), "disabled") : at(params)),
     checkRepository: asked(RepositoryAction.CheckAccess),
     syncRepository: asked(RepositoryAction.Sync),
-    backfillRepository: asked(RepositoryAction.Backfill),
+    backfillRepository: async ({ params, body }) => backfilled(allowed(params, RepositoryAction.Backfill), body),
+    async importPullRequest({ body: { url } }) {
+      const { pullRequest: read } = pullRequestMaterial(url)
+      const { repository, number, headRevision, mergedAt, importRefusal, record } = read!
+      if (repositories.get(repository)?.archivedAt) throw conflict(`The repository ${repository} is archived. Restore it first.`)
+      if (record) return { pullRequest: record, isNew: false }
+      if (importRefusal) throw conflict(importRefusal)
+      const view = repositories.get(repository) ?? begin(repository, false)
+      const stamp = new Date(now()).toISOString()
+      const pullRequest: PullRequestView = { ...INTAKE_FIXTURE.pullRequests.find(({ requestedAt }) => requestedAt !== null)!, ...INTAKE_FIXTURE.queued, repository, number, url: `https://github.com/${repository}/pull/${number}`, headRevision, mergedAt: mergedAt!, foundAt: stamp, requestedAt: stamp }
+      pullRequests.unshift(pullRequest)
+      save({ ...view, status: view.enabled ? { state: "waiting", reason: "processing_queued", until: null } : view.status, pullRequests: { ...view.pullRequests, pending: view.pullRequests.pending + 1 } })
+      return { pullRequest, isNew: true }
+    },
+    async readMaterial({ body }) {
+      if (body.type === "pull_request") return pullRequestMaterial(body.url)
+      const { upload } = MATERIAL_FIXTURE
+      const readAt = new Date(now()).toISOString()
+      if (body.type === "upload") return { ...upload, title: body.name, origin: { ...upload.origin, location: body.name }, readAt }
+      if (body.type === "source") throw new ApiError(ApiErrorCode.NotFound, "The fixture has no such record")
+      const own = INTAKE_FIXTURE.versions.filter(({ version }) => version.document === body.document)
+      const { version, text, admitted } = found(own.find(({ version }) => version.version === (body.version ?? Math.max(...own.map(({ version }) => version.version)))))
+      const { document, contentHash, lines, bytes, coverage } = version
+      return { ...upload, type: "document", reference: `document/${encodeURIComponent(document)}/${version.version}`, title: document, origin: { location: document, url: null, version: String(version.version) }, isTakenIn: admitted.sources.length > 0, sourceId: admitted.sources[0]?.source_id ?? null, text, contentHash, lines, bytes, shownLines: lines, coverage, readAt }
+    },
+    getIngestionProgress: async () => progressOf(new Date(now()).toISOString(), { repositories: [...repositories.values()], pullRequests, versions: INTAKE_FIXTURE.versions }),
     async listPullRequests({ params, query: { state, limit, offset }, principal }) {
       const matching = pullsOf(at(params)).filter(({ processing }) => !state || processing.state === state)
       return { items: matching.slice(offset, offset + limit).map(pullRequest => seenBy(principal, pullRequest)), total: matching.length, limit, offset }
