@@ -24,6 +24,8 @@ import type { RemoteEmbeddingPart, SdkEmbeddingModel } from "./providers/provide
 import { normalizeUsage } from "./providers/usage"
 
 export const EMBED = "model.embed"
+// Of one request. Nobody else limits a request of the index, and one that never ends would stop the index for good.
+const REQUEST_LIMIT_MS = 60_000
 
 type RemoteEmbeddingProfile = EmbeddingProfile & { baseUrl: string }
 // The address belongs to the space, because a server at another one can answer to the same names with other vectors. Its digest
@@ -64,7 +66,7 @@ export type RemoteEmbedding = EmbeddingModel & { maxTexts: number }
 
 // `bindingNow` is asked again for every physical call. The rest of the profile is fixed, because vectors of another model or
 // endpoint are not comparable.
-export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect, maxTexts }: RemoteEmbeddingPart, bindingNow: Binding, slots: CallSlots, gate: PaidCallGate): RemoteEmbedding {
+export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect, maxTexts }: RemoteEmbeddingPart, bindingNow: Binding, slots: CallSlots, gate: PaidCallGate, limitMs = REQUEST_LIMIT_MS): RemoteEmbedding {
   const { provider: name, baseUrl, model, maxRequestBytes } = profile
   const space = remoteSpace(profile)
 
@@ -80,11 +82,12 @@ export function createRemoteEmbedding(profile: RemoteEmbeddingProfile, { connect
     }
   }
 
-  function embedPart(texts: string[], { signal, trace, allowance }: Partial<RunScope>) {
+  function embedPart(texts: string[], { signal: stop, trace, allowance }: Partial<RunScope>) {
     const call = { operation: EMBED, provider: name, model, profile: profile.name, purpose: null, input: { texts } }
-    return callWithRetries(slots, signal, async () => {
+    return callWithRetries(slots, stop, async () => {
       const { apiKey, priceOf } = await bindingNow()
       const sdkModel = connect({ provider: name, baseUrl, apiKey, model, fetch: paidFetch(gate) })
+      const signal = AbortSignal.any([AbortSignal.timeout(limitMs), ...(stop ? [stop] : [])])
       return { ...call, priceOf, send: () => send(sdkModel, texts, signal), readUsage, signal, trace, allowance, gate }
     })
   }

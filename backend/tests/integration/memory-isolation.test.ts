@@ -11,7 +11,7 @@ import {
 import { compose } from "../../src/composition"
 import { createMemoryStorage } from "../../src/infrastructure/postgres/memory-database"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
-import { createMemory } from "../../src/modules/memory"
+import { createMemory, toIndexed } from "../../src/modules/memory"
 import { CORE_MIGRATIONS, readMigrations } from "../migrations"
 import { contentsOf, createStoredCore } from "./canonical"
 import { arrangeMemory, commitUntil, encoderA, observe } from "./memory-support"
@@ -248,9 +248,12 @@ test("a generation built for the new Core is resumed, not rebuilt again, if its 
   const fresh = await createMigratedDatabase()
   cleanups.push(() => fresh.drop())
   const core = createStoredCore(fresh.database)
-  await commitUntil(core, 4)
+  await commitUntil(core, 3)
   // What a first sync against the new Core leaves when it fails after the build: an inactive generation at 3.
-  await store.load({ id: "for-new-core", space: encoderA().space }, 3, [])
+  const { watermark, beliefs } = await core.snapshot()
+  const { vectors } = await encoderA().embed(beliefs.map(belief => toIndexed(belief).text))
+  await store.load({ id: "for-new-core", space: encoderA().space }, watermark, beliefs.map((belief, index) => ({ ...toIndexed(belief), vector: vectors[index]! })))
+  await commitUntil(core, 4)
 
   const memory = createMemory({ canonical: core, store, encoder: encoderA() })
   expect(await memory.sync.catchUp()).toMatchObject({ index: "for-new-core", checkpoint: 4, applied: 1, rebuilt: false, activated: true })

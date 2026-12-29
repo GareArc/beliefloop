@@ -32,6 +32,7 @@ if (import.meta.main) {
   const storage = openDatabase(memoryUrlOf(databaseUrl))
   let inside: Boundary | null = null
   let parts = 0
+  let loaded: string | null = null
   const watched: Database = {
     ...storage,
     transaction: async work => {
@@ -57,11 +58,13 @@ if (import.meta.main) {
     async load(...input) {
       reached(Boundary.Embedded)
       parts = 0
+      loaded = input[0].id
       const isLoaded = await store.load(...input)
       reached(Boundary.Loaded)
       return isLoaded
     },
-    apply: around(store.apply, Boundary.Applying, Boundary.Applied),
+    // Not a step of the earlier index, which goes on meanwhile.
+    apply: (...input) => (input[0] === loaded ? around(store.apply, Boundary.Applying, Boundary.Applied) : store.apply)(...input),
     activate: around(store.activate, Boundary.Activating, Boundary.Activated),
   }
   const core = createStoredCore(openDatabase(databaseUrl))

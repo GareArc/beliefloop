@@ -36,9 +36,11 @@ export function pollSources(sources: Pick<Sources, "poll" | "stop">, clock: Cloc
 // passes a commit that failed.
 //
 // Some failures stay until somebody changes the settings of the models, such as vectors of another length, and each useless
-// answer can cost money. Those are tried again after a while only, or as soon as that version changes.
+// answer can cost money. Those are tried again after a while only. A provider or a database that is down is tried again after
+// twice as long each time. Both are tried at once when that version changes. A pause is asked about on every tick.
 const LASTING: ReadonlySet<unknown> = new Set([OperationErrorCode.MalformedOutput, OperationErrorCode.Misconfigured, OperationErrorCode.InvalidInput])
 const LASTING_MS = 5 * 60_000
+const LONGEST_RETRY_MS = 60_000
 export function maintainProjections(
   memory: Memory,
   storage: Pick<MemoryStorage, "prepare">,
@@ -52,6 +54,7 @@ export function maintainProjections(
   let clusteredAt = -Infinity
   let failing: OperationErrorCode | "defect" | null = null
   let held: { until: number; version: number } | null = null
+  let failures = 0
   const health: Omit<Health, "isFailing"> = { lastSuccessAt: null, lastFailure: null }
   let clusterFailing: string | null = null
   const tick = async () => {
@@ -59,13 +62,15 @@ export function maintainProjections(
     try {
       // Once it has succeeded, this returns at once. Until then, every tick tries to prepare the Memory database again.
       await storage.prepare()
-      if (held && (clock.now().getTime() >= held.until || held.version !== (await settingsVersion()))) held = null
+      if (held && held.version !== (await settingsVersion())) [held, failures] = [null, 0]
+      if (held && clock.now().getTime() >= held.until) held = null
       if (held) await memory.sync.follow({ signal: stopping.signal })
       else {
         version = await settingsVersion()
         const report = await memory.sync.catchUp({ signal: stopping.signal })
         if (report.applied > 0 || report.activated) log("projection_synced", report)
         failing = null
+        failures = 0
         health.lastSuccessAt = clock.now().toISOString()
       }
     } catch (error) {
@@ -73,7 +78,10 @@ export function maintainProjections(
       // Once per run of failures, so that a lasting outage does not flood the log.
       if (failing !== code && !stopping.signal.aborted) log("projection_sync_failed", { code })
       failing = code
-      if (LASTING.has(code) && version !== null) held = { until: clock.now().getTime() + LASTING_MS, version }
+      if (version !== null && code !== OperationErrorCode.Paused) {
+        const wait = LASTING.has(code) ? LASTING_MS : Math.min(projectionSyncMs * 2 ** failures++, LONGEST_RETRY_MS)
+        held = { until: clock.now().getTime() + wait, version }
+      }
       health.lastFailure = { at: clock.now().toISOString(), code: code === "defect" ? OperationErrorCode.Unavailable : code }
     }
     if (clock.now().getTime() - clusteredAt < clusterMs || stopping.signal.aborted) return

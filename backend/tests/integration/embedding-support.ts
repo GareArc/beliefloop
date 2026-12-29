@@ -3,7 +3,7 @@
 import { sql } from "drizzle-orm"
 import { SIMULATED_MEMBER_HEADER } from "@beliefloop/contracts/http"
 import { type Application, compose } from "../../src/composition"
-import type { ModelDefaults } from "../../src/infrastructure/models"
+import { LOCAL_EMBEDDING, type ModelDefaults } from "../../src/infrastructure/models"
 import type { Database } from "../../src/infrastructure/postgres/database"
 import { createProjectionStore } from "../../src/infrastructure/postgres/projection-store"
 import type { Clock } from "../../src/shared/clock"
@@ -56,14 +56,14 @@ export const EMBEDDING_KEY = "sk-simulated-vectors"
 const MODELS_PATH = "/api/settings/models"
 export const SETTINGS_KEY = "simulated-settings-key-of-32-characters"
 
-// The first model comes with the installation, so it needs no choice.
-export const embeddingDefaults = (url: string, model: EmbeddingName = "small"): ModelDefaults => ({
+// The first model comes with the installation, so it needs no choice. `local` is the one that runs on this server.
+export const embeddingDefaults = (url: string, model: EmbeddingName | "local" = "small"): ModelDefaults => ({
   profiles: { standard: { adapter: "deepseek", model: "deepseek-flash", baseUrl: "http://127.0.0.1:1", keyEnv: "NO_SUCH_KEY" } },
   generation: "standard",
-  embedding: { adapter: "openai-compatible", provider: "vectors", model, dimensions: EMBEDDINGS[model], baseUrl: url, keyEnv: "NO_SUCH_KEY" },
+  embedding: model === "local" ? LOCAL_EMBEDDING : { adapter: "openai-compatible", provider: "vectors", model, dimensions: EMBEDDINGS[model], baseUrl: url, keyEnv: "NO_SUCH_KEY" },
 })
 
-export type EmbeddingAppOptions = { clock?: Clock; log?: Log; endpoints?: string[]; model?: EmbeddingName }
+export type EmbeddingAppOptions = { clock?: Clock; log?: Log; endpoints?: string[]; model?: EmbeddingName | "local" }
 // The composed server on `databaseUrl`, with nothing started. Each call is a process of its own as far as its memory goes.
 export async function startWithEmbeddings(databaseUrl: string, url: string, { clock, log = () => {}, endpoints = [], model }: EmbeddingAppOptions = {}) {
   const app: Application = await compose(

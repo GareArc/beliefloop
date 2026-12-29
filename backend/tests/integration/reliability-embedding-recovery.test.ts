@@ -1,12 +1,12 @@
 // A process that dies with SIGKILL while it changes the embedding model, at every boundary. Another process then goes on.
 // SIMULATED: the provider answers on localhost.
-import { afterAll, afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
+import { afterAll, afterEach, beforeAll, beforeEach, expect, setDefaultTimeout, test } from "bun:test"
 import { ProjectionStatus } from "@beliefloop/contracts"
 import { Boundary, type EmbeddingProcess } from "./embedding-process"
 import { type EmbeddingApp, EMBEDDINGS, everythingIn, startEmbeddings, startWithEmbeddings } from "./embedding-support"
 import { observe } from "./memory-support"
 import { spawnApp } from "./spawn-app"
-import { createEmptyDatabase } from "./support"
+import { administer, createEmptyDatabase } from "./support"
 
 setDefaultTimeout(60_000)
 
@@ -17,15 +17,32 @@ const vectors = startEmbeddings()
 afterAll(() => vectors.stop())
 
 const COUNT = 250
-let database: Awaited<ReturnType<typeof createEmptyDatabase>>
+type Disposable = Awaited<ReturnType<typeof createEmptyDatabase>>
+let database: Disposable
 let first: EmbeddingApp
-beforeEach(async () => {
-  vectors.clear()
-  database = await createEmptyDatabase()
-  first = await startWithEmbeddings(database.url, vectors.url)
+// An installation whose first model has indexed COUNT Beliefs. Each test gets a copy of both databases.
+let prepared: Disposable
+beforeAll(async () => {
+  prepared = await createEmptyDatabase()
+  first = await startWithEmbeddings(prepared.url, vectors.url)
   await first.allow()
   await fill(0, COUNT)
   await first.app.memory.sync.catchUp()
+  await first.app.close()
+})
+afterAll(() => prepared.drop())
+beforeEach(async () => {
+  const name = `test_${crypto.randomUUID().replaceAll("-", "")}`
+  const [original, url] = [new URL(prepared.url).pathname.slice(1), new URL(prepared.url)]
+  url.pathname = `/${name}`
+  for (const part of ["", "_memory"]) await administer(`create database ${name}${part} template ${original}${part}`)
+  database = {
+    url: url.href,
+    async drop() {
+      for (const part of ["", "_memory"]) await administer(`drop database if exists ${name}${part} with (force)`)
+    },
+  }
+  first = await startWithEmbeddings(database.url, vectors.url)
   vectors.clear()
 })
 afterEach(async () => {
@@ -103,6 +120,12 @@ for (const [boundary, serving, repeated] of CASES) {
     if (!wasCommitted) expect(await everythingIn(first.app.database)).toEqual(before)
   })
 }
+
+test("what processes leave behind that die while they store an index does not pile up", async () => {
+  for (let round = 0; round < 3; round++) expect((await run({ diesAt: Boundary.PartOfLoad }).exit()).code).toBe(137)
+  expect((await first.store.indexes()).map(({ checkpoint, active }) => [checkpoint, active]).sort()).toEqual([[null, false], [COUNT, true]])
+  await checkServing()
+})
 
 test("a process that is killed while a request is on its way repeats what it had not stored, and the earlier index goes on", async () => {
   const [held, released] = [Promise.withResolvers<void>(), Promise.withResolvers<null>()]

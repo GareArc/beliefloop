@@ -272,6 +272,7 @@ test("vectors that could not be stored are stored by the next try, and are not p
   await outage()
   for (let round = 0; round < 3; round += 1) await expect(process.app.memory.sync.catchUp()).rejects.toBeDefined()
   expect(vectors.textsOf("medium")).toHaveLength(40)
+  expect(await generations(process)).toEqual([{ model: "small", active: true, checkpoint: 40 }])
   await repair()
   expect(await process.app.memory.sync.catchUp()).toMatchObject({ activated: true })
   expect(vectors.textsOf("medium")).toHaveLength(40)

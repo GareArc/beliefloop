@@ -16,7 +16,7 @@ import {
   SearchQuery,
 } from "@beliefloop/contracts"
 import { sameSpace, toEncoders } from "./documents"
-import { holds } from "./sync"
+import { follows } from "./sync"
 import { type Fused, fuseRanks, inOrder, type Ranked } from "./fusion"
 import { type Encoders, type IndexView, LEXICAL_THRESHOLD, type Neighbor, type ProjectionStore, type Scored, type SearchProjection, type StoredIndex } from "./ports"
 
@@ -98,8 +98,8 @@ export function createHybridProjection(ports: HybridPorts) {
     const indexes = await store.indexes()
     const index = indexes.find(candidate => candidate.active)
     if (!index || index.checkpoint === null) return { progress: notReady(0), reason: "No active index generation" }
-    // An index ahead of the Commit Log belongs to another Core state. Its hits and its checkpoint would both mislead.
-    if (!(await holds(feed, index.checkpoint))) {
+    // An index that does not follow the Commit Log belongs to another Core state. Its hits and its checkpoint would both mislead.
+    if (!(await follows(feed, store, index))) {
       const reason = `The index was built through commit ${index.checkpoint}, which this Belief Space does not hold. Sync rebuilds it`
       return { progress: notReady(index.checkpoint), reason }
     }

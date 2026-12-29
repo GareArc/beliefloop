@@ -41,15 +41,29 @@ export function createProjectionStore(database: Database): ProjectionStore {
   return {
     indexes: () => translated(async () => (await db.select().from(indexes).orderBy(indexes.id)).map(toIndex)),
 
-    load: ({ id, space }, at, loaded) =>
-      database.transaction(async queries => {
-        await queries.insert(indexes).values({ id, space, checkpoint: null, active: false }).onConflictDoNothing()
+    async load({ id, space }, at, loaded) {
+      // Each part holds the row, so that a switch to another generation waits for it and then deletes the part too.
+      const locked = async (queries: Queries) => {
         const [row] = await queries.select().from(indexes).where(eq(indexes.id, id)).for("update")
-        if (row!.checkpoint !== null) return false
-        await insert(queries, id, toIndex(row!).space, loaded)
+        if (!row) throw new OperationError(OperationErrorCode.Unavailable, `Another generation has replaced ${id} meanwhile`)
+        return toIndex(row)
+      }
+      await translated(() => db.insert(indexes).values({ id, space, checkpoint: null, active: false }).onConflictDoNothing())
+      for (let start = 0; start < loaded.length; start += ROWS_PER_INSERT) {
+        const isOpen = await database.transaction(async queries => {
+          const index = await locked(queries)
+          if (index.checkpoint !== null) return false
+          await insert(queries, id, index.space, loaded.slice(start, start + ROWS_PER_INSERT))
+          return true
+        })
+        if (!isOpen) return false
+      }
+      return database.transaction(async queries => {
+        if ((await locked(queries)).checkpoint !== null) return false
         await queries.update(indexes).set({ checkpoint: at }).where(eq(indexes.id, id))
         return true
-      }),
+      })
+    },
 
     apply: (indexId, from, to, { created, retired }) =>
       database.transaction(async queries => {
@@ -68,10 +82,22 @@ export function createProjectionStore(database: Database): ProjectionStore {
 
     activate: indexId =>
       database.transaction(async queries => {
+        const [found] = await queries.select({ id: indexes.id }).from(indexes).where(eq(indexes.id, indexId)).for("update")
+        if (!found) return false
         await queries.delete(indexes).where(ne(indexes.id, indexId))
-        const switched = await queries.update(indexes).set({ active: true }).where(eq(indexes.id, indexId)).returning()
-        if (switched.length === 0) throw invalid(`There is no index generation ${indexId}`)
+        await queries.update(indexes).set({ active: true }).where(eq(indexes.id, indexId))
+        return true
       }),
+
+    async lacks(indexId, beliefIds) {
+      if (beliefIds.length === 0) return false
+      const present = db.select({ one: sql`1` }).from(documents).where(and(eq(documents.indexId, indexId), sql`${documents.beliefId} = wanted.id`))
+      const [row] = await translated(() =>
+        db.execute<{ lacks: boolean }>(sql`select exists(select 1 from ${indexes} where ${eq(indexes.id, indexId)})
+          and exists(select 1 from unnest(${textArray(beliefIds)}) as wanted(id) where not exists(${present})) as lacks`),
+      )
+      return row!.lacks
+    },
 
     drop: indexId => translated(async () => void (await db.delete(indexes).where(eq(indexes.id, indexId)))),
 
