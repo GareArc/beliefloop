@@ -259,7 +259,7 @@ describe("the budget of a run", () => {
 })
 
 // The limit of Bun is several minutes long, so this shows what the request asks for and not that it lasts.
-test("a run ends a long answer by its own deadline, and an embedding outside of one keeps the limit of Bun", async () => {
+test("only within a run, which has a deadline of its own, is the limit of Bun for a request without an answer off", async () => {
   const sent = spyOn(globalThis, "fetch")
   try {
     vendor.reply(accepted(), vectors([{ embedding: [1, 0] }]))
