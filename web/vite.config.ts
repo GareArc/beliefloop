@@ -20,7 +20,7 @@ export default defineConfig({
     sourcemap: false,
   },
   server: {
-    host: "127.0.0.1",
+    host: "localhost",
     port: 5173,
     fs: { allow: [rootDir, path.resolve(rootDir, "../contracts"), path.resolve(rootDir, "../openapi")] },
     proxy: {
