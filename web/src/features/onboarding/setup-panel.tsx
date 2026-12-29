@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
 const STEP_STATE_LABEL: Record<SetupStepState, string> = {
-  open: "Open",
+  open: "Not started",
   in_progress: "In progress",
   blocked: "Action needed",
   done: "Done",
@@ -438,14 +438,16 @@ function SetupStepRow({
             <Icon className="size-3.5 text-muted-foreground" />
             <strong className="text-sm font-medium text-foreground">{title}</strong>
             {recommended && <span className="text-[11px] text-purple">recommended · optional</span>}
-            <span
-              className={cn(
-                "ml-auto text-xs",
-                isDone ? "text-green" : isBlocked ? "font-medium text-warning" : isRunning ? "text-purple" : "text-muted-foreground",
-              )}
-            >
-              {STEP_STATE_LABEL[state]}
-            </span>
+            {state !== SetupStepState.Open && (
+              <span
+                className={cn(
+                  "ml-auto text-xs",
+                  isDone ? "text-green" : isBlocked ? "font-medium text-warning" : isRunning ? "text-purple" : "text-muted-foreground",
+                )}
+              >
+                {STEP_STATE_LABEL[state]}
+              </span>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">{summary}</p>
         </div>
