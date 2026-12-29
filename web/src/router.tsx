@@ -11,6 +11,7 @@ import {
   useSearch,
 } from "@tanstack/react-router"
 import { z } from "zod"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { AccountWorkspace } from "@/features/account/account-workspace"
 import { type ActivityTab, ActivityWorkspace } from "@/features/activity/activity-workspace"
 import { FirstSetupPage } from "@/features/auth/first-setup-page"
@@ -108,7 +109,11 @@ function SettingsLayout() {
 const EmptyOutlet = () => null
 
 const rootRoute = createRootRoute({
-  component: () => <Outlet />,
+  component: () => (
+    <TooltipProvider>
+      <Outlet />
+    </TooltipProvider>
+  ),
 })
 
 const workbenchRoute = createRoute({
