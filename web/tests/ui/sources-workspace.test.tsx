@@ -256,7 +256,7 @@ describe("Data sources (real app router)", () => {
     const drawer = await screen.findByRole("dialog", { name: repository.repository })
     const sync = await within(drawer).findByRole("switch", { name: "Continuous sync" })
     expect(sync).not.toBeChecked()
-    expect(within(drawer).getByText(/Sync and imports are paused/)).toBeInTheDocument()
+    expect(within(drawer).getByText(/Sync and waiting imports are paused/)).toBeInTheDocument()
     await user.click(sync)
     await waitFor(() => expect(sent.map(({ body }) => body)).toEqual([{ continuousSync: true }]))
     await waitFor(() => expect(within(drawer).getByRole("button", { name: "Enable" })).toBeEnabled())

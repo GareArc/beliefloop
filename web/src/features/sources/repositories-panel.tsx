@@ -264,6 +264,7 @@ function RepositoryRow({
 
           <Dropdown
             align="end"
+            className="max-h-[var(--radix-dropdown-menu-content-available-height)]"
             trigger={
               <Button
                 type="button"

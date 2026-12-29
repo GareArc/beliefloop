@@ -34,7 +34,7 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { IngestionSummary } from "@/features/sources/ingestion-summary"
 import { AdmittedPanel, formatSyncInterval, PROCESSING_REASON_LABELS, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import { formatDurationMs, repositoryTotalPrs } from "@/features/sources/repositories-utils"
-import { ENABLE_HINT, followLabel, SYNC_HINT } from "@/features/sources/source-scope"
+import { followLabel, SYNC_HINT } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 
@@ -467,7 +467,7 @@ export function RepositoryDetailDrawer({
                 <div className="flex items-center justify-between gap-3 rounded-[8px] bg-inset px-3 py-2.5">
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-xs font-medium text-foreground">This repository is disabled</span>
-                    <span className="text-[11px] leading-snug text-muted-foreground">Sync and imports are paused. {ENABLE_HINT}</span>
+                    <span className="text-[11px] leading-snug text-muted-foreground">Sync and waiting imports are paused. Enabling goes on with both.</span>
                   </span>
                   <Button size="sm" variant="outline" disabled={isBusy} onClick={() => onSetEnabled(repo, true)}>
                     <Play aria-hidden="true" className="size-3.5" />
