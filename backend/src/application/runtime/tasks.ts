@@ -5,7 +5,7 @@ import type { HandoffRecord, Interaction } from "../../modules/interaction"
 import { humanTaskIdOf } from "../../modules/ingestion"
 import { type CollectedPullRequest, DeliveryState, type Document, documentDeliveryId, type DocumentVersion, type Processing, pullRequestDeliveryId, type Repository, type Sources, type VersionKey } from "../../modules/sources"
 import { shownFailure } from "../failures"
-import { pauseOf, retryRefusal } from "../intake-state"
+import { isHeldBack, type Origin, originOf, pauseOf, retryRefusal } from "../intake-state"
 
 // One investigation, over all its attempts.
 export type InvestigationTask = {
@@ -55,18 +55,18 @@ function stateOf({ state, leaseEnd }: Processing, { now }: TaskQuery): RuntimeTa
   return leaseEnd !== undefined && leaseEnd > now.toISOString() ? Running : Pending
 }
 
-// What a document version and a pull request have in common. `repository` is null for a version.
-function delivered(processing: Processing, repository: Repository | null, query: TaskQuery) {
+// What a document version and a pull request have in common. `origin` is null for a version.
+function delivered(processing: Processing, origin: Origin | null, query: TaskQuery) {
   const now = query.now.toISOString()
   const state = stateOf(processing, query)
-  const held = repository && (!repository.enabled ? "repositories_disabled" : pauseOf(repository, now) ? "repository_paused" : null)
+  const held = origin && (isHeldBack(origin) ? "repositories_disabled" : pauseOf(origin.repository, now) ? "repository_paused" : null)
   return {
     state,
     ...(state === Pending ? waiting(processing.nextAttemptAt, { ...query, block: held ?? query.block }) : NOT_WAITING),
     finishedAt: processing.settledAt,
     attempts: processing.attempts,
     failure: shownFailure(processing.failure),
-    canRetry: retryRefusal(processing, repository, { now, isModelReady: query.isModelReady }) === null,
+    canRetry: retryRefusal(processing, origin, { now, isModelReady: query.isModelReady }) === null,
   }
 }
 
@@ -89,8 +89,9 @@ const documentTasks = (sources: Pick<Sources, "documents">): TaskReader => async
   return choose(versions.map(version => toDocumentTask(version, query)), query)
 }
 
-function toPullRequestTask({ number, title, mergedAt, processing }: CollectedPullRequest, repository: Repository, query: TaskQuery): RuntimeTask {
-  const { canRetry, ...rest } = delivered(processing, repository, query)
+function toPullRequestTask(pullRequest: CollectedPullRequest, repository: Repository, query: TaskQuery): RuntimeTask {
+  const { number, title, mergedAt, processing } = pullRequest
+  const { canRetry, ...rest } = delivered(processing, originOf(pullRequest, repository), query)
   const [owner = "", name = ""] = repository.repository.split("/")
   return {
     ...NO_LINKS,
@@ -216,7 +217,7 @@ export const createTaskReaders = ({ sources, interaction, investigations, mainte
 // Why an investigation was started: where its Beliefs come from and which operations created them.
 export type InvestigationOrigin = { origins: ("evidence" | "inference" | "exploration")[]; causes: Id[] }
 // One task with what its owner knows beside the list. `operationId` is its task in Trace, null before the first attempt.
-export type FoundTask = { task: RuntimeTask; operationId: Id | null; origins: TaskOrigin[]; causes: Id[]; repository: Repository | null }
+export type FoundTask = { task: RuntimeTask; operationId: Id | null; origins: TaskOrigin[]; causes: Id[]; origin: Origin | null }
 
 const SEEDED: Record<InvestigationOrigin["origins"][number], TaskOrigin> = { evidence: TaskOrigin.NewEvidence, inference: TaskOrigin.NewInference, exploration: TaskOrigin.Exploration }
 const TRIGGERED: Record<MaintenanceTask["trigger"], TaskOrigin> = { sample: TaskOrigin.Sample, guidance: TaskOrigin.GuidanceChanged, dependent: TaskOrigin.PremiseWithdrawn }
@@ -238,7 +239,7 @@ function documentKeyOf(id: Id): VersionKey | null {
 // Finds one task by its ID, without a list. The ID says whose it is. Each owner is asked in a way that leaves private work
 // out, so its ID is as unknown as one that never was.
 export function createTaskFinder({ sources, interaction, investigations, maintenance, catalog, investigationOrigin }: TaskFinderPorts): TaskFinder {
-  const NO_CAUSE = { causes: [], repository: null }
+  const NO_CAUSE = { causes: [], origin: null }
 
   async function document(id: Id, query: TaskQuery): Promise<FoundTask | null> {
     const key = documentKeyOf(id)
@@ -253,7 +254,7 @@ export function createTaskFinder({ sources, interaction, investigations, mainten
     // The database holds the number in 32 bits.
     if (!repository || number >= 2 ** 31 || pullRequestDeliveryId(repository.repository, number) !== id) return null
     const [found] = await sources.pullRequests(repository.repository, { number })
-    return found ? { task: toPullRequestTask(found, repository, query), operationId: found.processing.operationId, origins: [TaskOrigin.PullRequestMerged], causes: [], repository } : null
+    return found ? { task: toPullRequestTask(found, repository, query), operationId: found.processing.operationId, origins: [TaskOrigin.PullRequestMerged], causes: [], origin: originOf(found, repository) } : null
   }
 
   async function conclusion(id: Id, query: TaskQuery): Promise<FoundTask | null> {
@@ -266,7 +267,7 @@ export function createTaskFinder({ sources, interaction, investigations, mainten
     const [found] = await investigations({ now: query.now, limit: 1, taskId: id })
     if (!found) return null
     const [{ origins, causes }, [task]] = await Promise.all([investigationOrigin(id), titled(catalog, [toInvestigationTask(found, query)])])
-    return { task: task!, operationId: id, origins: origins.map(origin => SEEDED[origin]), causes, repository: null }
+    return { task: task!, operationId: id, origins: origins.map(origin => SEEDED[origin]), causes, origin: null }
   }
 
   async function check(id: Id, query: TaskQuery): Promise<FoundTask | null> {

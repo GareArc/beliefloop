@@ -57,3 +57,6 @@ afterEach(() => {
   document.documentElement.lang = ""
   window.history.replaceState({}, "", "/")
 })
+
+// jsdom has no constructable style sheets, which the document viewer fills. Nothing here looks at styles.
+CSSStyleSheet.prototype.replaceSync ??= () => {}

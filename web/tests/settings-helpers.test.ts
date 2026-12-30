@@ -52,9 +52,11 @@ describe("web settings helpers", () => {
   test("classifies discovered GitHub repositories accurately", () => {
     const baseRepo = EXAMPLES.discoverRepositories.response.items[0]!
     expect(classifyDiscoveredRepo({ ...baseRepo, subscription: null })).toBe("not_imported")
-    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: true, archivedAt: null } })).toBe("active")
-    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: false, archivedAt: null } })).toBe("disabled")
-    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: false, archivedAt: "2026-12-20T09:00:00.000Z" } })).toBe("archived")
+    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: true, continuousSync: true, archivedAt: null } })).toBe("active")
+    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: false, continuousSync: true, archivedAt: null } })).toBe("disabled")
+    expect(classifyDiscoveredRepo({ ...baseRepo, subscription: { enabled: false, continuousSync: true, archivedAt: "2026-12-20T09:00:00.000Z" } })).toBe(
+      "archived",
+    )
   })
 
   test("computes section attention flags from system status", () => {

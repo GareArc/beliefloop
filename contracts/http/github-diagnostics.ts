@@ -65,16 +65,16 @@ export const GitHubConnection = z.strictObject({
 export type GitHubConnection = z.infer<typeof GitHubConnection>
 
 const visibility = z.enum(["public", "private", "internal"])
+const Subscription = z
+  .strictObject({ enabled: z.boolean(), continuousSync: z.boolean(), archivedAt: Timestamp.nullable() })
+  .nullable()
 export const VisibleRepositoryView = z.strictObject({
   repository: Repository,
   url: Text,
   defaultBranch: Text,
   visibility,
   isArchivedOnGitHub: z.boolean(),
-  subscription: z
-    .strictObject({ enabled: z.boolean(), archivedAt: Timestamp.nullable() })
-    .nullable()
-    .describe("How it stands here. Null if it was not added. An archived one has to be restored, not added"),
+  subscription: Subscription.describe("How it stands here. Null if it was not added. An archived one has to be restored, not added"),
 })
 export type VisibleRepositoryView = z.infer<typeof VisibleRepositoryView>
 
@@ -93,6 +93,7 @@ export const RepositoryInspection = z.strictObject({
   repository: Repository,
   collectedBranch: Text.describe("Only pull requests into this branch are collected"),
   remote: z.strictObject({ defaultBranch: Text, visibility, isArchivedOnGitHub: z.boolean() }).nullable().describe("What GitHub says about it now. Null unless it answered"),
+  subscription: Subscription.describe("How it stands here. Null if it was not added"),
   collectsDefaultBranch: z.boolean().nullable().describe("False if the default branch has another name than the collected one, which often explains why nothing is found. Null unless GitHub answered"),
 })
 export type RepositoryInspection = z.infer<typeof RepositoryInspection>
@@ -146,7 +147,7 @@ export const GITHUB_DIAGNOSTICS_OPERATIONS = {
     path: `${SETTINGS}/repositories/:owner/:name`,
     access: Access.Admin,
     errors: [ApiErrorCode.Conflict],
-    summary: "Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here",
+    summary: "Asks GitHub now for the default branch and the visibility of a repository, and whether its pull requests can be read, also before it is added. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here",
     params: repositoryPath,
     response: RepositoryInspection,
   }),

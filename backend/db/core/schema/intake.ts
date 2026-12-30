@@ -8,6 +8,8 @@ import { exactText, instant, jsonb } from "../../columns"
 export const intakeRepositories = pgTable("intake_repositories", {
   repository: exactText().primaryKey(),
   enabled: boolean().notNull(),
+  // Whether the listing is read again and again. Without it only an unfinished backfill reads it.
+  continuousSync: boolean("continuous_sync").notNull().default(true),
   accessStatus: exactText("access_status").$type<AccessStatus>().notNull(),
   accessCheckedAt: instant("access_checked_at"),
   collectFrom: instant("collect_from").notNull(),
@@ -20,6 +22,8 @@ export const intakeRepositories = pgTable("intake_repositories", {
   backfill: jsonb().$type<Backfill>(),
   // Null while it is shown. An archived repository is disabled, and everything that it brought in stays.
   archivedAt: instant("archived_at"),
+  // How often it was disabled or archived. An import that began before the last time gives no permission to run.
+  timesHeld: integer("times_held").notNull().default(0),
 })
 
 // One reading of the listing of a repository, whether it came to its end or not. Only the last ones of each are kept.
@@ -65,6 +69,11 @@ export const intakePullRequests = pgTable(
     headRevision: exactText("head_revision").notNull(),
     mergedAt: instant("merged_at").notNull(),
     foundAt: instant("found_at").notNull(),
+    // When a person asked for this one alone, for the first time.
+    requestedAt: instant("requested_at"),
+    // Whether somebody asked for it since its repository was last disabled or archived. Then it is processed although the
+    // repository is disabled. Disabling and archiving take it back, in the order in which the database sees them.
+    runsWhileDisabled: boolean("runs_while_disabled").notNull().default(false),
   },
   table => [
     primaryKey({ name: "intake_pull_requests_pk", columns: [table.repository, table.number] }),

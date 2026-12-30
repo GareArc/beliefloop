@@ -108,7 +108,7 @@ test("the data sources show every state, and a repository can be switched, archi
   const { send, get } = open()
   const path = "/api/integrations/github/repositories"
   const reasons = async (query = "") => Object.fromEntries((await get("listRepositories", `${path}${query}`)).repositories.map(({ repository, status }) => [repository.slice("acme/".length), status.reason]))
-  expect(await reasons()).toEqual({ billing: "pull_requests_failed", docs: "disabled", gateway: "up_to_date", mobile: "syncing", payments: "access_refused", scanner: "rate_limited", website: "nothing_collected" })
+  expect(await reasons()).toEqual({ billing: "pull_requests_failed", docs: "disabled", gateway: "up_to_date", mobile: "syncing", payments: "access_refused", scanner: "rate_limited", toolkit: "sync_off", website: "nothing_collected" })
   expect(await reasons("?archived=true")).toEqual({ legacy: "archived" })
   expect(await send("POST", `${path}/acme/scanner/sync`, {})).toMatchObject({ status: 409, body: { error: { code: "conflict" } } })
 
@@ -186,7 +186,7 @@ test("what GitHub shows needs a token, and names what was added", async () => {
   const visible = async () => (await get("discoverRepositories", `${path}/repositories`)).items
   const free = (await visible()).find(({ subscription }) => subscription === null)!
   await send("POST", "/api/integrations/github/repositories", { repository: free.repository })
-  expect((await visible()).find(({ repository }) => repository === free.repository)!.subscription).toEqual({ enabled: true, archivedAt: null })
+  expect((await visible()).find(({ repository }) => repository === free.repository)!.subscription).toEqual({ enabled: true, continuousSync: true, archivedAt: null })
   expect((await get("inspectRepository", `${path}/repositories/${free.repository}`)).remote?.defaultBranch).toBe(free.defaultBranch)
   expect((await get("listRepositorySyncs", `/api/integrations/github/repositories/${free.repository}/syncs`, "robin")).items).toEqual([])
   expect((await get("listRepositorySyncs", "/api/integrations/github/repositories/acme/gateway/syncs?limit=1&offset=1")).items).toHaveLength(1)

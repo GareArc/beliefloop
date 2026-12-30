@@ -105,6 +105,9 @@ export function usePagedApiQuery<K extends PagedName>(name: K, ...[input, { enab
   }
 }
 
+// They take a body and change nothing.
+const READS_ONLY: ReadonlySet<OperationName> = new Set<WriteName>(["previewDocument", "readMaterial"])
+
 const refetchAll = (client: QueryClient) =>
   client.invalidateQueries({ predicate: ({ queryKey: [root, , name] }) => root === ROOT && !FIXED.has(name as OperationName) })
 
@@ -118,7 +121,7 @@ export function useApiMutation<K extends WriteName>(name: K) {
     mutationFn: input => callOf(name)(input, { memberId }),
     // An input can hold a key, so nothing of it outlives the component that sent it.
     gcTime: 0,
-    onSuccess: () => (name === "previewDocument" ? undefined : refetchAll(client)),
+    onSuccess: () => (READS_ONLY.has(name) ? undefined : refetchAll(client)),
     onError: error => (hasCode(error, ApiErrorCode.Conflict) || hasCode(error, ApiErrorCode.NotFound) ? refetchAll(client) : undefined),
   })
 }

@@ -1,7 +1,7 @@
 import { PULL_REQUESTS } from "../evals/development/scenario"
-import type { GitHubReader, ListedPullRequest, PullRequestContent, RemoteRepository } from "../src/modules/sources"
+import { AccessRefused, type GitHubReader, type ListedPullRequest, type PullRequestContent, type RemoteRepository } from "../src/modules/sources"
 
-export type FakePullRequest = ListedPullRequest & Pick<PullRequestContent, "changedFiles" | "diff"> & { repository: string }
+export type FakePullRequest = ListedPullRequest & Pick<PullRequestContent, "changedFiles" | "diff"> & { repository: string; state?: "open" | "closed"; isDraft?: boolean }
 
 // SIMULATED. One merged pull request of the development scenario, as GitHub would hold it.
 export function fromScenario(name: keyof typeof PULL_REQUESTS, overrides: Partial<FakePullRequest> = {}): FakePullRequest {
@@ -30,9 +30,20 @@ export class FakeGitHub implements GitHubReader {
     return { pullRequests: all.slice(end - this.pageSize, end), hasNext: end < all.length }
   }
 
+  async describePullRequest(repository: string, number: number) {
+    await this.call(`describe ${number}`)
+    const { diff: _, ...described } = this.find(repository, number)
+    return described
+  }
   async readPullRequest(repository: string, number: number) {
     await this.call(`read ${number}`)
-    return this.pullRequests.find(pullRequest => pullRequest.repository === repository && pullRequest.number === number)!
+    return this.find(repository, number)
+  }
+  private find(repository: string, number: number): PullRequestContent {
+    const found = this.pullRequests.find(pullRequest => pullRequest.repository === repository && pullRequest.number === number)
+    if (!found) throw new AccessRefused("not_found")
+    const { updatedAt: _, state = "closed", isDraft = false, ...rest } = found
+    return { ...rest, isDraft, state: rest.mergedAt === null ? state : "merged" }
   }
 
   async checkToken(_: string) {

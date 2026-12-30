@@ -38,7 +38,7 @@ const server = Bun.serve({
     const [, , , name, , number] = pathname.split("/")
     if (name === "private" && token === null) return Response.json({ message: "kestrel: not found" }, { status: 404 })
     if (number && wantsDiff) return new Response(`diff --git a/${name}.conf b/${name}.conf\n--- a/${name}.conf\n+++ b/${name}.conf\n@@ -1 +1 @@\n-limit 1\n+limit 2\n`)
-    const pull = { number: 7, title: `Change ${name}`, base: { ref: "main" }, head: { sha: "a7" }, merged_at: "2026-12-19T09:00:00Z", updated_at: "2026-12-19T09:00:00Z", changed_files: 1 }
+    const pull = { number: 7, title: `Change ${name}`, state: "closed", base: { ref: "main", sha: "b0" }, head: { sha: "a7" }, merged_at: "2026-12-19T09:00:00Z", updated_at: "2026-12-19T09:00:00Z", changed_files: 1 }
     return Response.json(number ? pull : [pull])
   },
 })

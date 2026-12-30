@@ -7,7 +7,9 @@ import { EVIDENCE_OPERATIONS } from "./evidence"
 import { EXPLORER_OPERATIONS } from "./explorer"
 import { GITHUB_DIAGNOSTICS_OPERATIONS } from "./github-diagnostics"
 import { GITHUB_SETTINGS_OPERATIONS } from "./github-settings"
+import { INGESTION_PROGRESS_OPERATIONS } from "./ingestion-progress"
 import { INTAKE_OPERATIONS } from "./intake"
+import { MATERIAL_OPERATIONS } from "./materials"
 import { MEMBER_OPERATIONS } from "./members"
 import { MODEL_OPERATIONS } from "./models"
 import { NOTIFICATION_OPERATIONS } from "./notifications"
@@ -35,6 +37,8 @@ export * from "./evidence"
 export * from "./topics"
 export * from "./entity"
 export * from "./intake"
+export * from "./materials"
+export * from "./ingestion-progress"
 export * from "./github-settings"
 export * from "./github-diagnostics"
 export * from "./organization"
@@ -60,6 +64,8 @@ export const API_OPERATIONS = {
   ...EVIDENCE_OPERATIONS,
   ...TOPIC_OPERATIONS,
   ...INTAKE_OPERATIONS,
+  ...MATERIAL_OPERATIONS,
+  ...INGESTION_PROGRESS_OPERATIONS,
   ...GITHUB_SETTINGS_OPERATIONS,
   ...GITHUB_DIAGNOSTICS_OPERATIONS,
   ...ORGANIZATION_OPERATIONS,

@@ -12,23 +12,34 @@ import {
   Pause,
   Play,
   Plus,
+  Radio,
   RefreshCw,
   Search,
   ShieldCheck,
   X,
 } from "lucide-react"
-import { type FormEvent, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import { useApiMutation, useApiQuery } from "@/api/hooks"
 import { ApiErrorBanner } from "@/components/domain/api-error-banner"
 import { RelativeTime } from "@/components/domain/relative-time"
 import { ConfirmDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
-import { Modal, ModalBody, ModalFooter } from "@/components/ui/dialog"
-import { Dropdown, DropdownItem, DropdownLabel, DropdownRadioGroup, DropdownRadioItem, DropdownSeparator } from "@/components/ui/dropdown-menu"
+import {
+  Dropdown,
+  DropdownItem,
+  DropdownLabel,
+  DropdownRadioGroup,
+  DropdownRadioItem,
+  DropdownSeparator,
+  DropdownSwitchItem,
+} from "@/components/ui/dropdown-menu"
 import { EmptyState } from "@/components/ui/empty-state"
-import { ErrorText, Field, Input } from "@/components/ui/input"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip } from "@/components/ui/tooltip"
+import { ConnectRepositoryDialog } from "@/features/sources/connect-repository-dialog"
+import { ImportPeriodDialog } from "@/features/sources/import-period-dialog"
+import { ImportPullRequestDialog } from "@/features/sources/import-pull-request-dialog"
+import { IngestionSummary } from "@/features/sources/ingestion-summary"
 import { formatSyncInterval, REPOSITORY_REASON_LABELS, splitRepository } from "@/features/sources/intake-helpers"
 import {
   filterAndSortRepositories,
@@ -40,10 +51,10 @@ import {
   repositoryTotalPrs,
 } from "@/features/sources/repositories-utils"
 import { RepositoryDetailDrawer, type RepositoryDrawerTarget } from "@/features/sources/repository-detail-drawer"
+import { BlockerNote } from "@/features/sources/scope-fields"
+import { ARCHIVE_HINT, DISABLE_HINT, ENABLE_HINT, pullRequestCounts, RESTORE_HINT, syncHint, syncNote } from "@/features/sources/source-scope"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
-
-const REPO_NAME_PATTERN = /^[\w.-]+\/[\w.-]+$/
 
 const ACCESS_SHORT_LABELS: Record<RepositoryView["access"]["status"], string> = {
   authorized: "Access authorized",
@@ -62,15 +73,13 @@ const COMPACT_REPO_STATUS_LABELS: Record<RepositoryView["status"]["reason"], str
   sync_failed: "Sync failed",
   processing: "Processing",
   model_unconfigured: "Model needed",
+  paid_calls_paused: "Paid calls paused",
+  awaiting_start: "Needs authorization",
   processing_queued: "Queued",
   pull_requests_failed: "PRs failed",
   nothing_collected: "No PRs yet",
   up_to_date: "Up to date",
-}
-
-function defaultSinceDate(): string {
-  const d = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000)
-  return d.toISOString().slice(0, 10)
+  sync_off: "Sync off",
 }
 
 function RepositoryStatusCell({ repo }: { repo: RepositoryView }) {
@@ -87,10 +96,10 @@ function RepositoryStatusCell({ repo }: { repo: RepositoryView }) {
       key: "backfill",
       node: repo.backfill.since ? (
         <span>
-          Backfill in progress since <RelativeTime value={repo.backfill.since} mode="calendar" compact />
+          Importing from <RelativeTime value={repo.backfill.since} mode="calendar" compact />
         </span>
       ) : (
-        "Backfill in progress"
+        "Importing the history"
       ),
     })
   }
@@ -143,103 +152,15 @@ function RepositoryStatusCell({ repo }: { repo: RepositoryView }) {
   )
 }
 
-function AddRepositoryModal({
-  open,
-  branch,
-  onAdded,
-  onClose,
-}: {
-  open: boolean
-  branch?: string
-  onAdded: (repo: RepositoryView) => void
-  onClose: () => void
-}) {
-  const showToast = useUiStore(state => state.showToast)
-  const [repoInput, setRepoInput] = useState("")
-  const [inputError, setInputError] = useState<string | null>(null)
-  const addMutation = useApiMutation("addRepository")
-
-  const handleClose = () => {
-    setRepoInput("")
-    setInputError(null)
-    addMutation.reset()
-    onClose()
-  }
-
-  const handleSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    const trimmed = repoInput.trim()
-    if (!REPO_NAME_PATTERN.test(trimmed)) {
-      setInputError("Use GitHub owner/name format (for example, acme/gateway).")
-      return
-    }
-    setInputError(null)
-    addMutation.mutate(
-      { body: { repository: trimmed } },
-      {
-        onSuccess: added => {
-          showToast(`Added repository ${added.repository}`)
-          onAdded(added)
-          handleClose()
-        },
-        onError: error => showToast(error.message),
-      },
-    )
-  }
-
-  return (
-    <Modal
-      open={open}
-      onOpenChange={next => !next && handleClose()}
-      title="Add GitHub repository"
-      description="Connect a repository to collect merged pull requests."
-      modalStyle="compact"
-      locked={addMutation.isPending}
-    >
-      <form onSubmit={handleSubmit}>
-        <ModalBody className="flex flex-col gap-3">
-          <p className="text-xs leading-relaxed text-secondary-text">
-            Collects pull requests merged into <span className="font-mono font-medium text-foreground">{branch ?? "main"}</span> from the moment the repository
-            is added. Earlier PRs can be brought in with Backfill.
-          </p>
-          <Field label="Repository" htmlFor="add-github-repo-input" required hint="Enter GitHub owner/name (for example, acme/gateway).">
-            <Input
-              id="add-github-repo-input"
-              data-initial=""
-              value={repoInput}
-              disabled={addMutation.isPending}
-              onChange={event => {
-                setRepoInput(event.target.value)
-                if (inputError) setInputError(null)
-              }}
-              placeholder="owner/name"
-              className="font-mono text-xs"
-            />
-          </Field>
-          <ErrorText>{inputError ?? addMutation.error?.message}</ErrorText>
-        </ModalBody>
-        <ModalFooter>
-          <Button type="button" variant="outline" disabled={addMutation.isPending} onClick={handleClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={addMutation.isPending || !repoInput.trim()}>
-            <Plus aria-hidden="true" className="size-3.5" />
-            <span>{addMutation.isPending ? "Adding..." : "Add repository"}</span>
-          </Button>
-        </ModalFooter>
-      </form>
-    </Modal>
-  )
-}
-
 function RepositoryRow({
   repo,
   isBusy,
   onInspect,
   onSync,
   onCheckAccess,
-  onOpenBackfill,
+  onImportPeriod,
   onSetEnabled,
+  onSetSync,
   onRestore,
   onRequestArchive,
 }: {
@@ -248,8 +169,9 @@ function RepositoryRow({
   onInspect: (target: RepositoryDrawerTarget) => void
   onSync: (repo: RepositoryView) => void
   onCheckAccess: (repo: RepositoryView) => void
-  onOpenBackfill: (repo: RepositoryView) => void
+  onImportPeriod: (repo: RepositoryView) => void
   onSetEnabled: (repo: RepositoryView, enabled: boolean) => void
+  onSetSync: (repo: RepositoryView, continuousSync: boolean) => void
   onRestore: (repo: RepositoryView) => void
   onRequestArchive: (repo: RepositoryView) => void
 }) {
@@ -305,7 +227,7 @@ function RepositoryRow({
 
       {/* Last synced */}
       <td className="whitespace-nowrap px-2.5 py-2.5 text-right align-middle text-xs text-muted-foreground tabular-nums">
-        {repo.lastSyncedAt ? <RelativeTime value={repo.lastSyncedAt} compact /> : "Never"}
+        {repo.lastSyncedAt ? <RelativeTime value={repo.lastSyncedAt} compact /> : repo.continuousSync ? "Never" : "—"}
       </td>
 
       {/* Actions */}
@@ -342,6 +264,7 @@ function RepositoryRow({
 
           <Dropdown
             align="end"
+            className="max-h-[var(--radix-dropdown-menu-content-available-height)]"
             trigger={
               <Button
                 type="button"
@@ -381,33 +304,48 @@ function RepositoryRow({
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Backfill) && (
-                  <DropdownItem icon={History} disabled={isBusy} onSelect={() => onOpenBackfill(repo)}>
-                    Backfill pull requests…
+                  <DropdownItem icon={History} disabled={isBusy} onSelect={() => onImportPeriod(repo)}>
+                    Import a period…
                   </DropdownItem>
                 )}
+              </>
+            )}
+
+            {(can(RepositoryAction.EnableSync) || can(RepositoryAction.DisableSync)) && (
+              <>
+                <DropdownSeparator />
+                <DropdownSwitchItem
+                  icon={Radio}
+                  label="Continuous sync"
+                  hint={syncHint(repo)}
+                  checked={repo.continuousSync}
+                  disabled={isBusy}
+                  onCheckedChange={continuousSync => onSetSync(repo, continuousSync)}
+                />
               </>
             )}
 
             {(can(RepositoryAction.Enable) || can(RepositoryAction.Disable) || can(RepositoryAction.Restore) || can(RepositoryAction.Archive)) && (
               <>
                 <DropdownSeparator />
+                <DropdownLabel>Manage repository</DropdownLabel>
                 {can(RepositoryAction.Enable) && (
-                  <DropdownItem icon={Play} disabled={isBusy} onSelect={() => onSetEnabled(repo, true)}>
-                    Enable collection
+                  <DropdownItem icon={Play} hint={ENABLE_HINT} disabled={isBusy} onSelect={() => onSetEnabled(repo, true)}>
+                    Enable repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Disable) && (
-                  <DropdownItem icon={Pause} disabled={isBusy} onSelect={() => onSetEnabled(repo, false)}>
-                    Disable collection
+                  <DropdownItem icon={Pause} hint={DISABLE_HINT} disabled={isBusy} onSelect={() => onSetEnabled(repo, false)}>
+                    Disable repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Restore) && (
-                  <DropdownItem icon={ArchiveRestore} disabled={isBusy} onSelect={() => onRestore(repo)}>
+                  <DropdownItem icon={ArchiveRestore} hint={RESTORE_HINT} disabled={isBusy} onSelect={() => onRestore(repo)}>
                     Restore repository
                   </DropdownItem>
                 )}
                 {can(RepositoryAction.Archive) && (
-                  <DropdownItem icon={Archive} danger disabled={isBusy} onSelect={() => onRequestArchive(repo)}>
+                  <DropdownItem icon={Archive} hint={ARCHIVE_HINT} danger disabled={isBusy} onSelect={() => onRequestArchive(repo)}>
                     Archive repository…
                   </DropdownItem>
                 )}
@@ -420,27 +358,38 @@ function RepositoryRow({
   )
 }
 
-export function RepositoriesPanel({ canManageSources, capabilities }: { canManageSources: boolean; capabilities?: IntakeCapabilities["github"] }) {
+export function RepositoriesPanel({
+  canManageSources,
+  capabilities,
+  linked = null,
+  onLinkClosed,
+}: {
+  canManageSources: boolean
+  capabilities?: IntakeCapabilities["github"]
+  // What the address of the page names, such as a link from the progress of an import.
+  linked?: RepositoryDrawerTarget | null
+  onLinkClosed?: () => void
+}) {
   const showToast = useUiStore(state => state.showToast)
 
   const [filter, setFilter] = useState<RepositoryFilter>("active")
   const [sort, setSort] = useState<RepositorySort>("attention")
   const [query, setQuery] = useState("")
   const [addOpen, setAddOpen] = useState(false)
-  const [drawerTarget, setDrawerTarget] = useState<RepositoryDrawerTarget | null>(null)
-  const [backfillRepo, setBackfillRepo] = useState<RepositoryView | null>(null)
-  const [sinceDate, setSinceDate] = useState(defaultSinceDate)
-  const [todayDate] = useState(() => new Date().toISOString().slice(0, 10))
+  const [importOpen, setImportOpen] = useState(false)
+  const [opened, setDrawerTarget] = useState<RepositoryDrawerTarget | null>(null)
+  const drawerTarget = opened ?? linked
+  const [periodRepo, setPeriodRepo] = useState<RepositoryView | null>(null)
   const [archiveRepo, setArchiveRepo] = useState<RepositoryView | null>(null)
   const [busyRepo, setBusyRepo] = useState<string | null>(null)
 
   const activeReposQuery = useApiQuery("listRepositories", { query: { archived: false } })
   const archivedReposQuery = useApiQuery("listRepositories", { query: { archived: true } })
+  const progress = useApiQuery("getIngestionProgress").data
 
   const setMutation = useApiMutation("setRepository")
   const checkMutation = useApiMutation("checkRepository")
   const syncMutation = useApiMutation("syncRepository")
-  const backfillMutation = useApiMutation("backfillRepository")
   const archiveMutation = useApiMutation("archiveRepository")
   const restoreMutation = useApiMutation("restoreRepository")
 
@@ -492,7 +441,19 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
     setMutation.mutate(
       { params: splitRepository(repo.repository), body: { enabled } },
       {
-        onSuccess: () => showToast(`${enabled ? "Enabled" : "Disabled"} ${repo.repository}`),
+        onSuccess: () => showToast(enabled ? `Enabled ${repo.repository}. What waited goes on` : `Disabled ${repo.repository}. Sync and imports are paused`),
+        onError: error => showToast(error.message),
+        onSettled: () => setBusyRepo(null),
+      },
+    )
+  }
+
+  const handleSetSync = (repo: RepositoryView, continuousSync: boolean) => {
+    setBusyRepo(repo.repository)
+    setMutation.mutate(
+      { params: splitRepository(repo.repository), body: { continuousSync } },
+      {
+        onSuccess: updated => showToast(syncNote(updated, continuousSync)),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
       },
@@ -504,25 +465,9 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
     restoreMutation.mutate(
       { params: splitRepository(repo.repository), body: {} },
       {
-        onSuccess: () => showToast(`Restored ${repo.repository} (disabled until enabled)`),
+        onSuccess: () => showToast(`Restored ${repo.repository}. It stays disabled until you enable it`),
         onError: error => showToast(error.message),
         onSettled: () => setBusyRepo(null),
-      },
-    )
-  }
-
-  const handleBackfillSubmit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!backfillRepo || !sinceDate) return
-    const iso = new Date(`${sinceDate}T00:00:00.000Z`).toISOString()
-    backfillMutation.mutate(
-      { params: splitRepository(backfillRepo.repository), body: { since: iso } },
-      {
-        onSuccess: () => {
-          showToast(`Backfill queued for ${backfillRepo.repository} since ${sinceDate}`)
-          setBackfillRepo(null)
-        },
-        onError: error => showToast(error.message),
       },
     )
   }
@@ -533,7 +478,7 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
       { params: splitRepository(archiveRepo.repository), body: {} },
       {
         onSuccess: () => {
-          showToast(`Archived ${archiveRepo.repository}`)
+          showToast(`Archived ${archiveRepo.repository}. Sync and imports are paused`)
           setArchiveRepo(null)
         },
         onError: error => showToast(error.message),
@@ -563,12 +508,23 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
         </div>
 
         {canManageSources && (
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus aria-hidden="true" className="size-3.5" />
-            <span>Add repository</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setImportOpen(true)}>
+              <GitPullRequest aria-hidden="true" className="size-3.5" />
+              <span>Import a pull request</span>
+            </Button>
+            <Button size="sm" onClick={() => setAddOpen(true)}>
+              <Plus aria-hidden="true" className="size-3.5" />
+              <span>Connect repository</span>
+            </Button>
+          </div>
         )}
       </div>
+
+      {progress && pullRequestCounts(progress).accepted > 0 && (
+        <IngestionSummary label="Pull requests in this workspace" noun={["pull request", "pull requests"]} counts={pullRequestCounts(progress)} />
+      )}
+      <BlockerNote progress={progress} canManage={canManageSources} />
 
       {currentQuery.error && <ApiErrorBanner error={currentQuery.error} onRetry={() => void currentQuery.refetch()} />}
       {actionError && <ApiErrorBanner error={actionError} />}
@@ -709,11 +665,8 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
                         onInspect={setDrawerTarget}
                         onSync={handleSync}
                         onCheckAccess={handleCheckAccess}
-                        onOpenBackfill={next => {
-                          setSinceDate(defaultSinceDate())
-                          backfillMutation.reset()
-                          setBackfillRepo(next)
-                        }}
+                        onImportPeriod={setPeriodRepo}
+                        onSetSync={handleSetSync}
                         onSetEnabled={handleSetEnabled}
                         onRestore={handleRestore}
                         onRequestArchive={next => {
@@ -750,20 +703,18 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
           title="No GitHub repositories connected"
           description={
             canManageSources
-              ? "Add a GitHub repository in owner/name format to start collecting merged pull requests."
+              ? "Connect a repository to collect its merged pull requests, or import a single one by its address."
               : "Ask a workspace Admin to connect a GitHub repository."
           }
         >
           {canManageSources && (
             <Button size="sm" onClick={() => setAddOpen(true)}>
               <Plus aria-hidden="true" className="size-3.5" />
-              <span>Add repository</span>
+              <span>Connect repository</span>
             </Button>
           )}
         </EmptyState>
       )}
-
-      <AddRepositoryModal open={addOpen} branch={capabilities?.branch} onAdded={() => setFilter("active")} onClose={() => setAddOpen(false)} />
 
       <RepositoryDetailDrawer
         key={
@@ -774,52 +725,32 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
         isBusy={Boolean(drawerRepo && busyRepo === drawerRepo.repository && anyRowMutationPending)}
         onSync={handleSync}
         onCheckAccess={handleCheckAccess}
-        onOpenBackfill={next => {
-          setSinceDate(defaultSinceDate())
-          backfillMutation.reset()
-          setBackfillRepo(next)
+        onImportPeriod={setPeriodRepo}
+        onSetSync={handleSetSync}
+        onSetEnabled={handleSetEnabled}
+        progress={progress?.repositories.find(({ repository }) => repository === drawerTarget?.repository)}
+        onClose={() => {
+          setDrawerTarget(null)
+          onLinkClosed?.()
         }}
-        onClose={() => setDrawerTarget(null)}
       />
 
-      {/* Backfill modal */}
-      <Modal
-        open={Boolean(backfillRepo)}
-        onOpenChange={open => !open && setBackfillRepo(null)}
-        title={backfillRepo ? `Backfill · ${backfillRepo.repository}` : "Backfill repository"}
-        description="Collect merged pull requests from an earlier date."
-        modalStyle="compact"
-        locked={backfillMutation.isPending}
-      >
-        <form onSubmit={handleBackfillSubmit}>
-          <ModalBody className="flex flex-col gap-3">
-            <p className="text-xs leading-relaxed text-secondary-text">
-              Collects pull requests merged into <span className="font-mono">{backfillRepo?.branch ?? "main"}</span> since the chosen date. Already-known pull
-              requests are never re-read.
-            </p>
-            <Field label="Collect merged PRs since" htmlFor="backfill-since-date" required>
-              <Input
-                id="backfill-since-date"
-                data-initial=""
-                type="date"
-                value={sinceDate}
-                max={todayDate}
-                onChange={event => setSinceDate(event.target.value)}
-                required
-              />
-            </Field>
-            {backfillMutation.error && <ApiErrorBanner error={backfillMutation.error} />}
-          </ModalBody>
-          <ModalFooter>
-            <Button type="button" variant="outline" disabled={backfillMutation.isPending} onClick={() => setBackfillRepo(null)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={!sinceDate || backfillMutation.isPending}>
-              {backfillMutation.isPending ? "Starting backfill..." : "Start backfill"}
-            </Button>
-          </ModalFooter>
-        </form>
-      </Modal>
+      {addOpen && (
+        <ConnectRepositoryDialog
+          open
+          branch={capabilities?.branch}
+          syncEverySeconds={capabilities?.syncEverySeconds}
+          onConnected={() => setFilter("active")}
+          onClose={() => setAddOpen(false)}
+        />
+      )}
+      {importOpen && (
+        <ImportPullRequestDialog
+          onImported={({ repository, number }) => setDrawerTarget({ repository, tab: "prs", prNumber: number })}
+          onClose={() => setImportOpen(false)}
+        />
+      )}
+      {periodRepo && <ImportPeriodDialog repo={periodRepo} onClose={() => setPeriodRepo(null)} />}
 
       {/* Archive confirmation dialog */}
       <ConfirmDialog
@@ -828,8 +759,8 @@ export function RepositoriesPanel({ canManageSources, capabilities }: { canManag
         title={archiveRepo ? `Archive ${archiveRepo.repository}?` : "Archive repository?"}
         description={
           <>
-            Archiving hides <strong>{archiveRepo?.repository}</strong> from the active list and stops future collection. All extracted Beliefs, sources, and
-            findings remain readable, and you can restore the repository later.
+            Archiving hides <strong>{archiveRepo?.repository}</strong> from the active list and disables it: its sync stops and every waiting import is paused.
+            Its Beliefs, sources and findings stay. A restored repository stays disabled until you enable it.
           </>
         }
         confirmLabel={archiveMutation.isPending ? "Archiving..." : "Archive repository"}

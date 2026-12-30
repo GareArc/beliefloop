@@ -52,6 +52,8 @@ export type DropdownItemProps = {
   danger?: boolean
   disabled?: boolean
   asChild?: boolean
+  // What choosing it does, if its name does not say it.
+  hint?: string
   onSelect?: () => void
   children: ReactNode
 }
@@ -66,6 +68,7 @@ export function DropdownItem({
   danger = false,
   disabled = false,
   asChild = false,
+  hint,
   onSelect,
   children,
 }: DropdownItemProps) {
@@ -82,7 +85,14 @@ export function DropdownItem({
       {Icon && (
         <Icon aria-hidden="true" className={cn("size-4 flex-none text-muted-foreground", danger && "text-destructive", iconClassName)} strokeWidth={1.8} />
       )}
-      <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      {hint ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span>{children}</span>
+          <span className="text-[11px] leading-snug text-muted-foreground">{hint}</span>
+        </span>
+      ) : (
+        <span className="flex min-w-0 flex-1 items-center gap-2">{children}</span>
+      )}
       {active && <Check aria-hidden="true" className="size-4 flex-none text-purple" strokeWidth={2} />}
     </RadixDropdown.Item>
   )
@@ -131,23 +141,31 @@ export function DropdownSeparator() {
 export function DropdownSwitchItem({
   icon: Icon,
   label,
+  hint,
   checked,
+  disabled = false,
   onCheckedChange,
 }: {
   icon?: LucideIcon
   label: string
+  hint?: string
   checked: boolean
+  disabled?: boolean
   onCheckedChange: (checked: boolean) => void
 }) {
   return (
     <RadixDropdown.CheckboxItem
       checked={checked}
+      disabled={disabled}
       onCheckedChange={value => onCheckedChange(Boolean(value))}
       onSelect={event => event.preventDefault()}
-      className="flex min-h-[34px] cursor-pointer items-center gap-2.5 rounded-[6px] px-2.5 py-1.5 outline-none select-none data-[highlighted]:bg-hover"
+      className={ITEM_CLASS}
     >
       {Icon && <Icon aria-hidden="true" className="size-4 flex-none text-muted-foreground" strokeWidth={1.8} />}
-      <span className="flex-1">{label}</span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span>{label}</span>
+        {hint && <span className="text-[11px] leading-snug text-muted-foreground">{hint}</span>}
+      </span>
       <span
         aria-hidden="true"
         data-state={checked ? "checked" : "unchecked"}

@@ -1,0 +1,1 @@
+ALTER TABLE "intake_pull_requests" ADD COLUMN "runs_while_disabled" boolean DEFAULT false NOT NULL;

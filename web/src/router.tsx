@@ -34,6 +34,16 @@ const FindingsSearch = z.object({
   topic: z.string().optional().catch(undefined),
 })
 
+// A repository, and one of its pull requests, that a link opens. Example: the progress of an import.
+const SourcesSearch = z.object({
+  repository: z
+    .string()
+    .regex(/^[\w.-]+\/[\w.-]+$/)
+    .optional()
+    .catch(undefined),
+  pullRequest: z.number().int().positive().optional().catch(undefined),
+})
+
 const ACTIVITY_SUB_TABS: ReadonlySet<string> = new Set<Exclude<ActivityTab, "all">>(["judgments", "publication", "intake", "feedback", "maintenance"])
 const SOURCES_TABS: ReadonlySet<string> = new Set<SourcesTab>(["github", "documents"])
 
@@ -81,10 +91,11 @@ function ActivityLayout() {
 
 function SourcesLayout() {
   const { tab } = useParams({ strict: false })
+  const { repository, pullRequest } = useSearch({ strict: false })
   const activeTab: SourcesTab = tab === "documents" ? "documents" : "github"
   return (
     <>
-      <SourcesWorkspace activeTab={activeTab} />
+      <SourcesWorkspace activeTab={activeTab} linked={repository ? { repository: repository.toLowerCase(), prNumber: pullRequest } : null} />
       <Outlet />
     </>
   )
@@ -232,6 +243,7 @@ const sourcesIndexRoute = createRoute({
 const sourcesTabRoute = createRoute({
   getParentRoute: () => sourcesRoute,
   path: "/$tab",
+  validateSearch: SourcesSearch,
   beforeLoad: ({ params }) => {
     if (!SOURCES_TABS.has(params.tab)) {
       throw redirect({ to: "/sources/$tab", params: { tab: "github" }, replace: true })

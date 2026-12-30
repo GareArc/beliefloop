@@ -13,10 +13,10 @@ const COGNITIVE = "cognitive-core|dream|ingestion|interaction|investigation|memo
 const COGNITIVE_ENTRY = new RegExp(`^src/modules/(${COGNITIVE})(/index)?$`)
 // With the helpers that these stores share. A new file in these folders has to be named here or in PRODUCT_STORE.
 const COGNITIVE_STORE =
-  "(src/infrastructure/postgres/(canonical-stores|(candidate|dispatch|intake|interaction|projection|topic|trace)-store|connection-slots|database|errors|memory-database|ranked-search|transaction)|db/(columns|core/schema/(cognition|dispatch|failures|intake|interaction|scheduling|topics|trace)|memory/schema/projection))"
+  "(src/infrastructure/postgres/(canonical-stores|(candidate|dispatch|intake|interaction|projection|topic|trace)-store|connection-slots|database|errors|intake-conditions|memory-database|ranked-search|transaction)|db/(columns|core/schema/(cognition|dispatch|failures|intake|interaction|scheduling|topics|trace)|memory/schema/projection))"
 // The pause of paid calls is here because an Admin sets it together with its audit record. The loops only ask its port.
 const PRODUCT_STORE =
-  "(src/infrastructure/postgres/((analytics|model-call|operational)-records|record-search|paid-call-gate|sign-in-history|(assistant|audit|group|member|notification|personal|session|settings|setup|sign-in)-store)|db/core/schema/(assistant|audit|members|notifications|personal|settings|workspace))"
+  "(src/infrastructure/postgres/((analytics|ingestion-progress|model-call|operational)-records|record-search|paid-call-gate|sign-in-history|(assistant|audit|group|member|notification|personal|session|settings|setup|sign-in)-store)|db/core/schema/(assistant|audit|members|notifications|personal|settings|workspace))"
 const MODULE_ENTRY = /^src\/modules\/[\w-]+(\/index)?$/
 // A file of the folder itself, or the entry of a capability that has a folder of its own.
 const SERVICE_ENTRY = /^src\/application\/[\w-]+(\/index)?$/

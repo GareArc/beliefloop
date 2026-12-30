@@ -73,6 +73,8 @@ export function createGitHubDiagnosticsHandlers({ sources, tokenState, now }: Gi
     }
   }
 
+  const subscriptionOf = (known?: Repository | null) => (known ? { enabled: known.enabled, continuousSync: known.continuousSync, archivedAt: known.archivedAt } : null)
+
   async function repositoryAt({ owner, name }: { owner: string; name: string }): Promise<Repository> {
     const found = await sources.repository(`${owner}/${name}`)
     if (!found) throw new ApiError(ApiErrorCode.NotFound, "This repository is not configured")
@@ -89,21 +91,20 @@ export function createGitHubDiagnosticsHandlers({ sources, tokenState, now }: Gi
     async discoverRepositories({ query: { page, limit } }) {
       const { answered, found } = await ask(() => sources.visibleRepositories({ page, limit }), await tokenState())
       const added = new Map(found ? (await sources.repositories()).map(repository => [repository.repository, repository]) : [])
-      const items = (found?.repositories ?? []).map(({ repository, ...remote }) => {
-        const known = added.get(repository)
-        return { repository, url: `https://github.com/${repository}`, ...remote, subscription: known ? { enabled: known.enabled, archivedAt: known.archivedAt } : null }
-      })
+      const items = (found?.repositories ?? []).map(({ repository, ...remote }) => ({ repository, url: `https://github.com/${repository}`, ...remote, subscription: subscriptionOf(added.get(repository)) }))
       return { ...answered, reach: found?.reach ?? null, items, page, limit, hasNext: found?.hasNext ?? false }
     },
 
     async inspectRepository({ params }) {
-      const known = await repositoryAt(params)
-      const refusal = repositoryRefusal(RepositoryAction.CheckAccess, known, { now: now().toISOString(), isModelReady: true })
+      const repository = `${params.owner}/${params.name}`.toLowerCase()
+      const known = await sources.repository(repository)
+      const refusal = known && repositoryRefusal(RepositoryAction.CheckAccess, known, { now: now().toISOString() })
       if (refusal) throw new ApiError(ApiErrorCode.Conflict, refusal)
-      const { answered, found } = await ask(() => sources.inspect(known.repository))
+      const { answered, found } = await ask(() => sources.inspect(repository))
       return {
         ...answered,
-        repository: known.repository,
+        repository,
+        subscription: subscriptionOf(known),
         collectedBranch: COLLECTED_BRANCH,
         remote: found && { defaultBranch: found.defaultBranch, visibility: found.visibility, isArchivedOnGitHub: found.isArchivedOnGitHub },
         collectsDefaultBranch: found && found.defaultBranch === COLLECTED_BRANCH,

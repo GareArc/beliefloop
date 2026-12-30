@@ -71,9 +71,11 @@ export async function restoreTables(url: string, tables: Snapshot["tables"]): Pr
       // A migration may have written rows of its own. A later table that refers to one of these is empty like the rest.
       await tx.unsafe(`truncate ${Object.keys(tables).map(name => `"${name}"`).join(", ")} cascade`)
       for (const [name, rows] of Object.entries(tables)) {
-        // PostgreSQL computes a generated column itself and takes no value for it.
+        if (rows.length === 0) continue
+        // PostgreSQL computes a generated column itself and takes no value for it. A column that came after the capture gets its
+        // default, as in the rows of any other database.
         const columns: { name: string }[] = await tx`select column_name as name from information_schema.columns where table_schema = 'public' and table_name = ${name} and is_generated = 'NEVER'`
-        const list = columns.map(({ name }) => `"${name}"`).join(", ")
+        const list = columns.filter(({ name }) => name in rows[0]!).map(({ name }) => `"${name}"`).join(", ")
         await tx.unsafe(`insert into "${name}" (${list}) overriding system value select ${list} from json_populate_recordset(null::"${name}", $1::text::json)`, [JSON.stringify(rows)])
       }
     })

@@ -333,6 +333,35 @@ export type SavedQuery = {
     };
 };
 
+/**
+ * The address of one pull request as a browser shows it, `https://github.com/<owner>/<name>/pull/<number>`. The server takes the names and the number from it and never opens it
+ */
+export type PullRequestUrl = string;
+
+/**
+ * What to read. Nothing else can be read: no other address, no file of the server and no query
+ */
+export type MaterialRequest = {
+    type: 'pull_request';
+    url: PullRequestUrl;
+} | {
+    type: 'upload';
+    name: Text;
+    format?: 'markdown' | 'text';
+    content: {
+        text: Text;
+    } | {
+        base64: string;
+    };
+} | {
+    type: 'document';
+    document: Text;
+    version?: number;
+} | {
+    type: 'source';
+    sourceId: Id;
+};
+
 export type ApiFailure = {
     error: {
         code: 'invalid_input' | 'unauthenticated' | 'forbidden' | 'not_found' | 'conflict' | 'unsupported' | 'not_implemented' | 'unavailable' | 'internal';
@@ -1661,7 +1690,7 @@ export type AuditEvent = {
         kind: 'member' | 'operator' | 'server' | 'unknown';
         memberId: Id | null;
     };
-    action: 'session.signed_in' | 'access.refused' | 'setup.code_issued' | 'setup.code_redeemed' | 'setup.completed' | 'sign_in.prepared' | 'sign_in.discarded' | 'settings.imported' | 'settings.updated' | 'settings.reset' | 'settings.activated' | 'member.registered' | 'member.role_changed' | 'member.disabled' | 'member.enabled' | 'group.created' | 'group.updated' | 'group.deleted' | 'group.member_added' | 'group.member_removed' | 'repository.added' | 'repository.enabled' | 'repository.disabled' | 'repository.archived' | 'repository.restored' | 'repository.checked' | 'repository.sync_requested' | 'repository.backfill_requested' | 'pull_request.retried' | 'document.added' | 'document.version_added' | 'document.guidance_changed' | 'document.retried' | 'paid_calls.paused' | 'paid_calls.resumed' | 'work.triggered';
+    action: 'session.signed_in' | 'access.refused' | 'setup.code_issued' | 'setup.code_redeemed' | 'setup.completed' | 'sign_in.prepared' | 'sign_in.discarded' | 'settings.imported' | 'settings.updated' | 'settings.reset' | 'settings.activated' | 'member.registered' | 'member.role_changed' | 'member.disabled' | 'member.enabled' | 'group.created' | 'group.updated' | 'group.deleted' | 'group.member_added' | 'group.member_removed' | 'repository.added' | 'repository.enabled' | 'repository.disabled' | 'repository.sync_enabled' | 'repository.sync_disabled' | 'repository.archived' | 'repository.restored' | 'repository.checked' | 'repository.sync_requested' | 'repository.backfill_requested' | 'pull_request.imported' | 'pull_request.retried' | 'document.added' | 'document.version_added' | 'document.guidance_changed' | 'document.retried' | 'paid_calls.paused' | 'paid_calls.resumed' | 'work.triggered';
     /**
      * What it was about: an ID, or the name of a repository, a document, an area of the settings or an operation of this API
      */
@@ -3774,6 +3803,10 @@ export type IntakeCapabilities = {
         manualSync: boolean;
         backfill: boolean;
         retry: boolean;
+        /**
+         * Whether one pull request can be imported by its address, without collecting its repository
+         */
+        singlePullRequests: boolean;
         openPullRequests: boolean;
         draftPullRequests: boolean;
         otherBranches: boolean;
@@ -3834,15 +3867,19 @@ export type RepositoryView = {
     /**
      * What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`
      */
-    allowedActions: Array<'enable' | 'disable' | 'check_access' | 'sync' | 'backfill' | 'archive' | 'restore'>;
+    allowedActions: Array<'enable' | 'disable' | 'check_access' | 'sync' | 'backfill' | 'enable_sync' | 'disable_sync' | 'archive' | 'restore'>;
     /**
      * The only branch that is collected. Merged into it does not mean deployed
      */
     branch: Text;
     /**
-     * What a person chose. Whether the server may read the repository says `access`
+     * What a person chose. While it is false nothing of the repository is read, except a pull request that somebody asked for by its address. Whether the server may read the repository says `access`
      */
     enabled: boolean;
+    /**
+     * Whether it is read again and again for what is merged from now on. If it is false, only the period of a `backfill` and single pull requests are taken in, and nothing follows them. Meaningless while `enabled` is false
+     */
+    continuousSync: boolean;
     /**
      * Null while it is shown in the list. An archived repository is disabled, and everything that it brought in stays and can be read
      */
@@ -3855,7 +3892,7 @@ export type RepositoryView = {
         checkedAt: Timestamp | null;
     };
     /**
-     * Only pull requests merged since then are collected: the moment in which the repository was added, or the earliest start of a backfill
+     * With `continuousSync`, every pull request merged since then is collected: the moment in which that began, or the earliest start of a backfill up to the present
      */
     collectFrom: Timestamp;
     /**
@@ -3868,7 +3905,7 @@ export type RepositoryView = {
     isSyncing: boolean;
     syncEverySeconds: number;
     /**
-     * Null while it is disabled or being synced
+     * Null while it is disabled or being synced, and if nothing is left to read because `continuousSync` is off
      */
     nextSyncAt: Timestamp | null;
     /**
@@ -3897,9 +3934,13 @@ export type RepositoryView = {
      */
     backfill: {
         /**
-         * Null for everything. A backfill that is asked for while one that reaches further back is unfinished takes over its start
+         * Null for everything. A backfill that is asked for while another one is unfinished continues it over both periods
          */
         since: Timestamp | null;
+        /**
+         * Only what was merged up to then. Null for everything up to `startedAt`
+         */
+        until: Timestamp | null;
         startedAt: Timestamp;
         /**
          * How far the listing was read, by the last update of a pull request
@@ -3914,7 +3955,7 @@ export type RepositoryView = {
          */
         state: 'waiting' | 'reading' | 'processing' | 'finished';
         /**
-         * Those merged in its period, from `since` to `startedAt`
+         * Those merged in its period, from `since` to `until` or `startedAt`. Before `finishedAt` more can be found, so until then their sum is no total
          */
         pullRequests: {
             pending: number;
@@ -3926,11 +3967,11 @@ export type RepositoryView = {
 };
 
 /**
- * What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`.
+ * What happens with the repository now. The first of these reasons that applies: `archived` or `disabled` by a person; `syncing`: GitHub is being read; `access_refused`: GitHub does not know the repository or denies access, see `failure`. The server tries again `until`, and an access check ends the wait; `rate_limited` by GitHub `until`; `sync_failed`: the last sync failed otherwise and is repeated `until`; `processing`: a found pull request is being read; `paid_calls_paused`: pull requests wait until an Admin resumes paid model calls; `awaiting_start`: pull requests wait because no Admin has started paid model calls since the first model was set up; `model_unconfigured`: pull requests wait until an operator corrects the model configuration; `processing_queued`: pull requests wait for their turn or for a retry; `sync_due`: the next sync starts within seconds; `pull_requests_failed`, the state `degraded`: the repository is read as usual and the next sync is `until`, but some pull requests failed. `pullRequests.failed` counts them, and `GET …/pull-requests?state=failed` lists them. Each one can be retried; `sync_off`: everything that was asked for is processed, and nothing more is collected, because `continuousSync` is off; `nothing_collected`: nothing was merged since `collectFrom`. Earlier ones need a backfill; `up_to_date`: everything that was found is processed. The next sync is `until`.
  */
 export type RepositoryStatus = {
     state: 'unconfigured' | 'disabled' | 'paused' | 'waiting' | 'running' | 'idle' | 'degraded' | 'failed' | 'unknown';
-    reason: 'archived' | 'disabled' | 'syncing' | 'access_refused' | 'rate_limited' | 'sync_failed' | 'processing' | 'model_unconfigured' | 'processing_queued' | 'sync_due' | 'pull_requests_failed' | 'nothing_collected' | 'up_to_date';
+    reason: 'archived' | 'disabled' | 'syncing' | 'access_refused' | 'rate_limited' | 'sync_failed' | 'processing' | 'paid_calls_paused' | 'awaiting_start' | 'model_unconfigured' | 'processing_queued' | 'sync_due' | 'pull_requests_failed' | 'sync_off' | 'nothing_collected' | 'up_to_date';
     /**
      * When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first
      */
@@ -3945,6 +3986,10 @@ export type PullRequestView = {
     headRevision: Text;
     mergedAt: Timestamp;
     foundAt: Timestamp;
+    /**
+     * When a person asked for this one by its address. Null if only the collection of its repository found it. It is history: `status` says whether it goes on
+     */
+    requestedAt: Timestamp | null;
     status: ProcessingStatus;
     /**
      * What the caller can do now, by role and state. Offer nothing else. Empty for a member. Whether the caller can add a repository or a document says the permission `manage_sources`
@@ -3955,11 +4000,11 @@ export type PullRequestView = {
 };
 
 /**
- * What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`).
+ * What happens with the pull request or version now. It is over: `admitted` with Beliefs, `empty` because it was read and holds none, or `failed` until a person retries. `processing`: it is being read now. Everything else waits: its repository is `archived` or `disabled`, an Admin paused paid model calls (`paid_calls_paused`) or has not started them since the first model was set up (`awaiting_start`), the model is not usable (`model_unconfigured`), GitHub refuses access or limits the rate (`access_refused`, `rate_limited`), an attempt failed and is repeated `until` (`retry_scheduled`), or it waits for its turn (`queued`).
  */
 export type ProcessingStatus = {
     state: 'unconfigured' | 'disabled' | 'paused' | 'waiting' | 'running' | 'idle' | 'degraded' | 'failed' | 'unknown';
-    reason: 'admitted' | 'empty' | 'failed' | 'processing' | 'archived' | 'disabled' | 'model_unconfigured' | 'access_refused' | 'rate_limited' | 'retry_scheduled' | 'queued';
+    reason: 'admitted' | 'empty' | 'failed' | 'processing' | 'archived' | 'disabled' | 'paid_calls_paused' | 'awaiting_start' | 'model_unconfigured' | 'access_refused' | 'rate_limited' | 'retry_scheduled' | 'queued';
     /**
      * When the server goes on by itself. Null if it works now, if it waits for its turn, if nothing is left to do or if a person has to act first
      */
@@ -4110,6 +4155,201 @@ export type DocumentComparison = {
     isComplete: boolean;
 };
 
+export type Material = {
+    type: 'pull_request' | 'upload' | 'document' | 'source';
+    /**
+     * Names this content, whoever reads it and whenever: `pull-request/<owner>/<name>/<number>@<head>`, `document/<name>/<version>`, `source/<id>`, `upload/<hash>`. The same content of the same origin has the same one
+     */
+    reference: Text;
+    title: Text;
+    /**
+     * Where it comes from. `version` is the head of a pull request or the version of a document
+     */
+    origin: {
+        location: Text;
+        url: string | null;
+        version: Text | null;
+    };
+    /**
+     * Whether this content was admitted as a Source, so that evidence can cite it. False for everything that was only read, and also for a document version that waits, failed or holds no Belief
+     */
+    isTakenIn: boolean;
+    /**
+     * The Source, if it was taken in
+     */
+    sourceId: Id | null;
+    text: string;
+    /**
+     * Of the whole content, also if `text` is cut
+     */
+    contentHash: ContentHash;
+    /**
+     * Of the whole content
+     */
+    lines: number;
+    /**
+     * Of the whole content
+     */
+    bytes: number;
+    /**
+     * How many of the lines `text` holds, from the first on
+     */
+    shownLines: number;
+    /**
+     * False if `text` was cut at the limit
+     */
+    isComplete: boolean;
+    /**
+     * A place in it is named `L<first>-L<last>`, counted from 1, as evidence does
+     */
+    locators: 'lines';
+    /**
+     * What the content shows of its origin, in the words that a Source of it would carry
+     */
+    coverage: Text;
+    /**
+     * What the reader misses. Empty if nothing
+     */
+    limitations: Array<Text>;
+    readAt: Timestamp;
+    /**
+     * Only for a pull request
+     */
+    pullRequest: PullRequestMaterial | null;
+};
+
+export type PullRequestMaterial = {
+    repository: Text;
+    number: number;
+    state: 'open' | 'closed' | 'merged';
+    /**
+     * Null if it was read from the capture
+     */
+    isDraft: boolean | null;
+    baseBranch: Text;
+    headRevision: Text;
+    mergedAt: Timestamp | null;
+    /**
+     * Null if it was read from the capture
+     */
+    changedFiles: number | null;
+    /**
+     * Why it cannot be taken in now. Null if it can, or if it was already. See `record`
+     */
+    importRefusal: Text | null;
+    /**
+     * What is recorded about it here. Null if it was never found or imported
+     */
+    record: PullRequestView | null;
+};
+
+export type IngestionProgress = {
+    at: Timestamp;
+    /**
+     * `allowed`, `paused` by an Admin, or `awaiting_start` because nobody started them since the first model was set up. `resumePaidCalls` starts them
+     */
+    paidCalls: 'allowed' | 'paused' | 'awaiting_start';
+    /**
+     * Whether the model that reads sources is configured and was not refused
+     */
+    isModelReady: boolean;
+    /**
+     * Of the whole workspace: `documents` and every repository in the list
+     */
+    total: IngestionCounts;
+    /**
+     * One for each version of a document
+     */
+    documents: IngestionCounts;
+    /**
+     * By name. Archived ones are left out, here and in `total`
+     */
+    repositories: Array<RepositoryProgress>;
+};
+
+/**
+ * There is no percentage on purpose: `accepted` can still grow
+ */
+export type IngestionCounts = {
+    /**
+     * Everything that was found or handed in so far. It is always the sum of the nine next ones. Accepted is not read
+     */
+    accepted: number;
+    /**
+     * Waits for its turn
+     */
+    queued: number;
+    /**
+     * Failed at least once and is tried again by itself
+     */
+    retrying: number;
+    /**
+     * Waits until the model is configured or corrected
+     */
+    awaitingModel: number;
+    /**
+     * Waits until an Admin allows paid model calls. See `paidCalls`
+     */
+    awaitingAuthorization: number;
+    /**
+     * Waits because its repository is disabled, or rests until GitHub answers again
+     */
+    held: number;
+    /**
+     * Is being read now
+     */
+    processing: number;
+    /**
+     * Read, with Beliefs
+     */
+    admitted: number;
+    /**
+     * Read to its end, and it holds no Belief. That is no failure
+     */
+    empty: number;
+    /**
+     * Failed for good. Nothing happens before a person retries it
+     */
+    failed: number;
+    /**
+     * How many of the failed ones a person can retry now, each on its own. Not those that a disabled or archived repository holds, and not a document version that a later one replaced
+     */
+    retryable: number;
+    /**
+     * How many Beliefs came from it, whatever became of them since
+     */
+    beliefs: number;
+};
+
+export type RepositoryProgress = {
+    repository: Text;
+    status: RepositoryStatus;
+    continuousSync: boolean;
+    lastSyncedAt: Timestamp | null;
+    /**
+     * Every pull request of it, whatever found it
+     */
+    counts: IngestionCounts;
+    /**
+     * The last import of a period that a person asked for. Null if there was none
+     */
+    backfill: {
+        since: Timestamp | null;
+        until: Timestamp | null;
+        startedAt: Timestamp;
+        finishedAt: Timestamp | null;
+        state: 'waiting' | 'reading' | 'processing' | 'finished';
+        /**
+         * Whether GitHub was read to the end of the period. Before that, `counts.accepted` is what was found so far and no total
+         */
+        isTotalKnown: boolean;
+        /**
+         * Only the pull requests that were merged in the period
+         */
+        counts: IngestionCounts;
+    } | null;
+};
+
 export type GitHubSettings = {
     /**
      * Send it back as `expectedVersion`. 0 while nothing was stored
@@ -4224,6 +4464,7 @@ export type VisibleRepositoryView = {
      */
     subscription: {
         enabled: boolean;
+        continuousSync: boolean;
         archivedAt: Timestamp | null;
     } | null;
 };
@@ -4257,6 +4498,14 @@ export type RepositoryInspection = {
         defaultBranch: Text;
         visibility: 'public' | 'private' | 'internal';
         isArchivedOnGitHub: boolean;
+    } | null;
+    /**
+     * How it stands here. Null if it was not added
+     */
+    subscription: {
+        enabled: boolean;
+        continuousSync: boolean;
+        archivedAt: Timestamp | null;
     } | null;
     /**
      * False if the default branch has another name than the collected one, which often explains why nothing is found. Null unless GitHub answered
@@ -6403,7 +6652,7 @@ export type ListAuditEventsData = {
          * The `kind` of the actor
          */
         byKind?: 'member' | 'operator' | 'server' | 'unknown';
-        action?: 'session.signed_in' | 'access.refused' | 'setup.code_issued' | 'setup.code_redeemed' | 'setup.completed' | 'sign_in.prepared' | 'sign_in.discarded' | 'settings.imported' | 'settings.updated' | 'settings.reset' | 'settings.activated' | 'member.registered' | 'member.role_changed' | 'member.disabled' | 'member.enabled' | 'group.created' | 'group.updated' | 'group.deleted' | 'group.member_added' | 'group.member_removed' | 'repository.added' | 'repository.enabled' | 'repository.disabled' | 'repository.archived' | 'repository.restored' | 'repository.checked' | 'repository.sync_requested' | 'repository.backfill_requested' | 'pull_request.retried' | 'document.added' | 'document.version_added' | 'document.guidance_changed' | 'document.retried' | 'paid_calls.paused' | 'paid_calls.resumed' | 'work.triggered';
+        action?: 'session.signed_in' | 'access.refused' | 'setup.code_issued' | 'setup.code_redeemed' | 'setup.completed' | 'sign_in.prepared' | 'sign_in.discarded' | 'settings.imported' | 'settings.updated' | 'settings.reset' | 'settings.activated' | 'member.registered' | 'member.role_changed' | 'member.disabled' | 'member.enabled' | 'group.created' | 'group.updated' | 'group.deleted' | 'group.member_added' | 'group.member_removed' | 'repository.added' | 'repository.enabled' | 'repository.disabled' | 'repository.sync_enabled' | 'repository.sync_disabled' | 'repository.archived' | 'repository.restored' | 'repository.checked' | 'repository.sync_requested' | 'repository.backfill_requested' | 'pull_request.imported' | 'pull_request.retried' | 'document.added' | 'document.version_added' | 'document.guidance_changed' | 'document.retried' | 'paid_calls.paused' | 'paid_calls.resumed' | 'work.triggered';
         outcome?: 'started' | 'applied' | 'unchanged' | 'refused' | 'failed';
         targetKind?: 'member' | 'group' | 'repository' | 'pull_request' | 'document' | 'work' | 'operation' | 'settings' | 'workspace';
         /**
@@ -11180,6 +11429,11 @@ export type ListRepositoriesResponse = ListRepositoriesResponses[keyof ListRepos
 export type AddRepositoryData = {
     body: {
         repository: string;
+        continuousSync?: boolean;
+        history?: {
+            since: Timestamp;
+            until?: Timestamp;
+        };
     };
     path?: never;
     query?: never;
@@ -11271,6 +11525,8 @@ export type GetRepositoryResponse = GetRepositoryResponses[keyof GetRepositoryRe
 export type SetRepositoryData = {
     body: {
         enabled: boolean;
+    } | {
+        continuousSync: boolean;
     };
     path: {
         owner: string;
@@ -11533,6 +11789,7 @@ export type SyncRepositoryResponse = SyncRepositoryResponses[keyof SyncRepositor
 export type BackfillRepositoryData = {
     body: {
         since: Timestamp;
+        until?: Timestamp;
     };
     path: {
         owner: string;
@@ -11739,6 +11996,67 @@ export type RetryPullRequestResponses = {
 };
 
 export type RetryPullRequestResponse = RetryPullRequestResponses[keyof RetryPullRequestResponses];
+
+export type ImportPullRequestData = {
+    body: {
+        url: PullRequestUrl;
+        /**
+         * What the caller has read. Then only this state is taken in
+         */
+        headRevision?: Text;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/integrations/github/pull-requests';
+};
+
+export type ImportPullRequestErrors = {
+    /**
+     * The request breaks the contract, or it names something that cannot be used
+     */
+    400: ApiFailure;
+    /**
+     * Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`
+     */
+    401: ApiFailure;
+    /**
+     * The member may not do this, or the write came from another origin
+     */
+    403: ApiFailure;
+    /**
+     * There is no such record
+     */
+    404: ApiFailure;
+    /**
+     * The state changed meanwhile or does not allow it. Fetch the record again
+     */
+    409: ApiFailure;
+    /**
+     * A defect of the server
+     */
+    500: ApiFailure;
+    /**
+     * Something that is needed is down or not configured. Trying again can help
+     */
+    503: ApiFailure;
+};
+
+export type ImportPullRequestError = ImportPullRequestErrors[keyof ImportPullRequestErrors];
+
+export type ImportPullRequestResponses = {
+    /**
+     * The answer
+     */
+    200: {
+        pullRequest: PullRequestView;
+        /**
+         * False if it was known before, by whatever way
+         */
+        isNew: boolean;
+    };
+};
+
+export type ImportPullRequestResponse = ImportPullRequestResponses[keyof ImportPullRequestResponses];
 
 export type ListDocumentsData = {
     body?: never;
@@ -12188,6 +12506,96 @@ export type RetryDocumentVersionResponses = {
 };
 
 export type RetryDocumentVersionResponse = RetryDocumentVersionResponses[keyof RetryDocumentVersionResponses];
+
+export type ReadMaterialData = {
+    body: MaterialRequest;
+    path?: never;
+    query?: never;
+    url: '/api/integrations/materials/read';
+};
+
+export type ReadMaterialErrors = {
+    /**
+     * The request breaks the contract, or it names something that cannot be used
+     */
+    400: ApiFailure;
+    /**
+     * Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`
+     */
+    401: ApiFailure;
+    /**
+     * The member may not do this, or the write came from another origin
+     */
+    403: ApiFailure;
+    /**
+     * There is no such record
+     */
+    404: ApiFailure;
+    /**
+     * The state changed meanwhile or does not allow it. Fetch the record again
+     */
+    409: ApiFailure;
+    /**
+     * This build does not support what was asked
+     */
+    422: ApiFailure;
+    /**
+     * A defect of the server
+     */
+    500: ApiFailure;
+    /**
+     * Something that is needed is down or not configured. Trying again can help
+     */
+    503: ApiFailure;
+};
+
+export type ReadMaterialError = ReadMaterialErrors[keyof ReadMaterialErrors];
+
+export type ReadMaterialResponses = {
+    /**
+     * The answer
+     */
+    200: Material;
+};
+
+export type ReadMaterialResponse = ReadMaterialResponses[keyof ReadMaterialResponses];
+
+export type GetIngestionProgressData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/integrations/progress';
+};
+
+export type GetIngestionProgressErrors = {
+    /**
+     * The request breaks the contract, or it names something that cannot be used
+     */
+    400: ApiFailure;
+    /**
+     * Nobody is signed in, or the session is over. Navigate to `/api/auth/google/login`
+     */
+    401: ApiFailure;
+    /**
+     * A defect of the server
+     */
+    500: ApiFailure;
+    /**
+     * Something that is needed is down or not configured. Trying again can help
+     */
+    503: ApiFailure;
+};
+
+export type GetIngestionProgressError = GetIngestionProgressErrors[keyof GetIngestionProgressErrors];
+
+export type GetIngestionProgressResponses = {
+    /**
+     * The answer
+     */
+    200: IngestionProgress;
+};
+
+export type GetIngestionProgressResponse = GetIngestionProgressResponses[keyof GetIngestionProgressResponses];
 
 export type GetGitHubSettingsData = {
     body?: never;

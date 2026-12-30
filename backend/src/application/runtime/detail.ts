@@ -20,7 +20,7 @@ import type { Interaction } from "../../modules/interaction"
 import type { ModelReadiness } from "../../modules/models"
 import type { Sources } from "../../modules/sources"
 import type { TraceStore } from "../../modules/trace"
-import { isRefused } from "../intake-state"
+import { isHeldBack, isRefused } from "../intake-state"
 import { ACTIONS, modelAction, part } from "../status"
 import type { FoundTask } from "./tasks"
 
@@ -66,12 +66,13 @@ const RETRIES: Record<NonNullable<RuntimeTask["retry"]>["operation"], NextAction
 }
 
 // The same words and the same operations as everywhere else, with what they need to be called for this task.
-export function recoveryOf({ task, repository }: Pick<FoundTask, "task" | "repository">, { models, readerProblem }: TaskMoment): TaskRecovery[] {
+export function recoveryOf({ task, origin }: Pick<FoundTask, "task" | "origin">, { models, readerProblem }: TaskMoment): TaskRecovery[] {
   if (task.state !== Pending && task.state !== Failed) return []
+  const repository = origin?.repository
   const [owner = "", name = ""] = repository?.repository.split("/") ?? []
   const retry: TaskRecovery[] = task.retry ? [{ ...RETRIES[task.retry.operation], params: task.retry.params }] : []
   if (repository?.archivedAt) return [{ code: "restore_repository", by: "admin", operation: "restoreRepository", params: { owner, name } }]
-  if (repository && !repository.enabled) return [{ ...ACTIONS.enableRepository, params: { owner, name } }]
+  if (origin && isHeldBack(origin)) return [{ ...ACTIONS.enableRepository, params: { owner, name } }]
 
   // One that failed cannot be retried while its model is out of order.
   const readsSource = task.kind === RuntimeTaskKind.Document || task.kind === RuntimeTaskKind.PullRequest

@@ -20,14 +20,14 @@ const visible = (name: string, rest: Partial<VisibleRepositoryView> = {}): Visib
 // In the order of GitHub, by name.
 export const VISIBLE_REPOSITORIES = [
   visible("design", { visibility: "public" }),
-  visible("gateway", { subscription: { enabled: true, archivedAt: null } }),
-  visible("legacy", { subscription: { enabled: false, archivedAt: at(20) } }),
+  visible("gateway", { subscription: { enabled: true, continuousSync: true, archivedAt: null } }),
+  visible("legacy", { subscription: { enabled: false, continuousSync: true, archivedAt: at(20) } }),
   visible("reports", { defaultBranch: "master" }),
 ]
 const connection = { ...said("available"), credential, account: { login: "acme-reader", kind: "user" as const, url: "https://github.com/acme-reader" }, reach: "public_and_private" as const }
 const discovered = { ...said("available"), reach: "public_and_private" as const, items: VISIBLE_REPOSITORIES, page: 1, limit: 50, hasNext: false }
 const undiscovered = (reason: GitHubAnswerReason, retryAt?: string) => ({ ...said(reason, retryAt), reach: null, items: [], page: 1, limit: 50, hasNext: false })
-const inspected = { ...said("available"), repository: "acme/gateway", collectedBranch: "main", remote: { defaultBranch: "main", visibility: "private" as const, isArchivedOnGitHub: false }, collectsDefaultBranch: true }
+const inspected = { ...said("available"), repository: "acme/gateway", collectedBranch: "main", subscription: { enabled: true, continuousSync: true, archivedAt: null }, remote: { defaultBranch: "main", visibility: "private" as const, isArchivedOnGitHub: false }, collectsDefaultBranch: true }
 
 const attempt = (id: number, from: number, rest: Partial<SyncAttempt> = {}): SyncAttempt => ({ id, kind: "sync", outcome: "completed", startedAt: at(from), endedAt: at(from), durationMs: 0, found: 0, failure: null, pullRequests: [], ...rest })
 const pageOf = (items: SyncAttempt[]) => ({ items, total: items.length, limit: 50, offset: 0 })
@@ -63,6 +63,7 @@ export const GITHUB_DIAGNOSTICS_NAMED: Pick<NamedExamples, Names> = {
   inspectRepository: {
     responses: {
       otherBranch: { summary: "Nothing is collected, because the work is merged into another branch", value: { ...inspected, remote: { ...inspected.remote, defaultBranch: "master" }, collectsDefaultBranch: false } },
+      notAdded: { summary: "It was not added, and could be", value: { ...inspected, repository: "acme/design", subscription: null } },
       notFound: { summary: "The repository is gone, or the token may not see it", value: { ...inspected, ...said("not_found"), remote: null, collectsDefaultBranch: null } },
     },
     failures: { conflict: { archived: "This repository is archived. Restore it first." } },

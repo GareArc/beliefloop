@@ -10,10 +10,11 @@ export function githubDouble<Name extends string = DemoPullRequest>(merged: Iter
   const names = Object.keys(catalog) as Name[]
   const known = new Map<Name, string>([...merged].map(name => [name, catalog[name].mergedAt]))
   const list = () => names.filter(name => known.has(name)).map(name => ({ ...catalog[name], mergedAt: known.get(name)! }))
-  const describe = ({ number, title, headRevision, mergedAt }: ReturnType<typeof list>[number]) => ({
+  const describe = ({ repository, number, title, headRevision, mergedAt }: ReturnType<typeof list>[number]) => ({
     number,
     title,
-    base: { ref: "main" },
+    state: "closed",
+    base: { ref: "main", sha: `base-of-${headRevision}`, repo: { full_name: repository } },
     head: { sha: headRevision },
     merged_at: mergedAt,
     updated_at: mergedAt,

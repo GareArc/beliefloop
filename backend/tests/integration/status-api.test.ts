@@ -410,7 +410,7 @@ test("one failed pull request of a hundred leaves its repository degraded, and n
   expect(partly.repository.nextSyncAt).not.toBeNull()
   // An Admin can do everything that a healthy repository allows, and retry the one that failed.
   const asAdmin = await seen("alex")
-  expect(asAdmin.repository.allowedActions).toEqual(["disable", "check_access", "sync", "backfill", "archive"])
+  expect(asAdmin.repository.allowedActions).toEqual(["disable", "check_access", "sync", "backfill", "disable_sync", "archive"])
   expect(asAdmin.failed.items[0].allowedActions).toEqual(["retry"])
 
   // The next sync goes on as usual, and does not hide the failure.

@@ -337,8 +337,8 @@ describe("with simulated members", () => {
 
     const events = (await eventsOf(ask)).toReversed()
     expect(events.map(event => [...told(event), event.details])).toEqual([
-      ["repository.added", "applied", null, "example/harbor", {}],
-      ["repository.added", "unchanged", null, "example/harbor", {}],
+      ["repository.added", "applied", null, "example/harbor", { continuousSync: true, since: null, until: null }],
+      ["repository.added", "unchanged", null, "example/harbor", { continuousSync: true, since: null, until: null }],
       ["repository.disabled", "applied", null, "example/harbor", {}],
       ["repository.disabled", "unchanged", null, "example/harbor", {}],
       ["repository.sync_requested", "refused", "conflict", "example/harbor", {}],
@@ -382,11 +382,18 @@ describe("with simulated members", () => {
     const { app, ...process } = await start()
     const run = (...command: string[]) => parseSourcesCommand(command)!(operatorSources(app.audit, app.sources), () => {})
     await run("add", "example/harbor")
+    // As if a person had only imported one of its pull requests.
+    await app.sources.setContinuousSync("example/harbor", false)
+    await run("add", "example/harbor")
+    await run("add", "example/harbor")
     await run("disable", "example/harbor")
     await run("disable", "example/harbor")
     await expect(run("sync", "example/harbor")).rejects.toThrow()
     expect((await eventsOf(askAs({ app, ...process }))).toReversed().map(({ actor, correlationId, ...event }) => [actor.kind, correlationId, ...told(event as AuditEvent)])).toEqual([
       ["operator", null, "repository.added", "applied", null, "example/harbor"],
+      // It is followed from now on, which is a change.
+      ["operator", null, "repository.added", "applied", null, "example/harbor"],
+      ["operator", null, "repository.added", "unchanged", null, "example/harbor"],
       ["operator", null, "repository.disabled", "applied", null, "example/harbor"],
       ["operator", null, "repository.disabled", "unchanged", null, "example/harbor"],
       ["operator", null, "repository.sync_requested", "refused", "conflict", "example/harbor"],

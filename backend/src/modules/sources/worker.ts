@@ -85,6 +85,7 @@ export function createWorker(ports: WorkerPorts) {
 
   async function deliverPullRequest(delivery: ClaimedDelivery, subject: PullRequestSubject) {
     const content = await github.readPullRequest(subject.repository, subject.number, stop)
+    await store.recordRead(subject.repository, clock.now())
     return deliver(delivery, ingestion.pullRequest, toSignal(subject, content))
   }
 

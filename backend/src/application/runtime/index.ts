@@ -199,7 +199,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
         ...partOf(status.github),
         ...NOTHING,
         lastSuccessAt: last(enabled.map(({ lastSyncedAt }) => lastSyncedAt)),
-        lastFailure: lastOf(enabled.map(failureOf).map(failure => failure && { at: null, code: failure.code })),
+        lastFailure: lastOf(enabled.map(repository => failureOf(repository, at.toISOString())).map(failure => failure && { at: null, code: failure.code })),
         nextRunAt: isServing ? nextCollection(enabled, at) : null,
       },
       working(RuntimeComponentKind.Documents, RuntimeTaskKind.Document, status.documents, intake.documents.lastSucceededAt, documents),
@@ -272,7 +272,7 @@ export function createRuntimeHandlers(ports: RuntimePorts): RuntimeHandlers {
 
   async function syncAll(): Promise<number> {
     const stamp = now().toISOString()
-    const ready = (await sources.repositories()).filter(repository => repository.archivedAt === null && repository.enabled && !pauseOf(repository, stamp))
+    const ready = (await sources.repositories()).filter(repository => repository.archivedAt === null && repository.enabled && repository.continuousSync && !pauseOf(repository, stamp))
     const asked = await Promise.all(
       ready.map(async ({ repository }) => {
         try {

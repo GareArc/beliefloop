@@ -1,0 +1,2 @@
+ALTER TABLE "intake_pull_requests" ADD COLUMN "requested_at" timestamp(3) with time zone;--> statement-breakpoint
+ALTER TABLE "intake_repositories" ADD COLUMN "continuous_sync" boolean DEFAULT true NOT NULL;

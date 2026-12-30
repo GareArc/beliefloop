@@ -3,7 +3,7 @@ import { OperationErrorCode } from "@beliefloop/contracts"
 import { toSignal } from "../../../src/modules/sources/pull-request"
 import { fromScenario } from "../../github"
 
-const content = fromScenario("webLimit")
+const content = { ...fromScenario("webLimit"), state: "merged" as const, isDraft: false }
 const subject = { type: "pull_request" as const, repository: content.repository, number: content.number, headRevision: content.headRevision }
 
 test("a merged pull request keeps its whole diff, and its coverage follows from the content alone", () => {

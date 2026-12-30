@@ -3538,7 +3538,7 @@ Response:
 
 Who signed in and who changed what about the administration, the last first. Also what was refused or broke off. Every filter narrows the list. For the next page send `nextAfter` as `after`: new events shift nothing. Operation `listAuditEvents`. Only for an Admin. Errors: `forbidden`.
 
-Query: `by`, `byKind` (member, operator, server, unknown), `action` (session.signed_in, access.refused, setup.code_issued, setup.code_redeemed, setup.completed, sign_in.prepared, sign_in.discarded, settings.imported, settings.updated, settings.reset, settings.activated, member.registered, member.role_changed, member.disabled, member.enabled, group.created, group.updated, group.deleted, group.member_added, group.member_removed, repository.added, repository.enabled, repository.disabled, repository.archived, repository.restored, repository.checked, repository.sync_requested, repository.backfill_requested, pull_request.retried, document.added, document.version_added, document.guidance_changed, document.retried, paid_calls.paused, paid_calls.resumed, work.triggered), `outcome` (started, applied, unchanged, refused, failed), `targetKind` (member, group, repository, pull_request, document, work, operation, settings, workspace), `target`, `from`, `to`, `after`, `limit` = 50.
+Query: `by`, `byKind` (member, operator, server, unknown), `action` (session.signed_in, access.refused, setup.code_issued, setup.code_redeemed, setup.completed, sign_in.prepared, sign_in.discarded, settings.imported, settings.updated, settings.reset, settings.activated, member.registered, member.role_changed, member.disabled, member.enabled, group.created, group.updated, group.deleted, group.member_added, group.member_removed, repository.added, repository.enabled, repository.disabled, repository.sync_enabled, repository.sync_disabled, repository.archived, repository.restored, repository.checked, repository.sync_requested, repository.backfill_requested, pull_request.imported, pull_request.retried, document.added, document.version_added, document.guidance_changed, document.retried, paid_calls.paused, paid_calls.resumed, work.triggered), `outcome` (started, applied, unchanged, refused, failed), `targetKind` (member, group, repository, pull_request, document, work, operation, settings, workspace), `target`, `from`, `to`, `after`, `limit` = 50.
 
 <details><summary>Example</summary>
 
@@ -10558,6 +10558,7 @@ Response:
     "manualSync": true,
     "backfill": true,
     "retry": true,
+    "singlePullRequests": true,
     "openPullRequests": false,
     "draftPullRequests": false,
     "otherBranches": false,
@@ -10649,8 +10650,10 @@ Response:
         "check_access",
         "sync",
         "backfill",
+        "disable_sync",
         "archive"
       ],
+      "continuousSync": true,
       "branch": "main",
       "access": {
         "status": "authorized",
@@ -10678,9 +10681,9 @@ Response:
 
 ### POST /api/integrations/github/repositories
 
-Adds one, checks access and collects what is merged into `main` from now on. One that is there, in any letter case, stays as it is and is the answer. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Operation `addRepository`. Only for an Admin. Errors: `forbidden`, `conflict`.
+Connects one, checks access and collects what was asked for: with `continuousSync` what is merged into `main` from now on, and with `history` what was merged in that period, once. `invalid_input` without either. One that is there, in any letter case, keeps everything and gets what is asked for in addition, all of it or nothing; it never loses its sync here. An open period and the sync begin at one moment, so nothing falls between them. `conflict` if it is archived: restore it. One that GitHub does not know or refuses is added too, and `access` says so. Every pull request that is found is read by a paid model call, as far as those are allowed. Operation `addRepository`. Only for an Admin. Errors: `forbidden`, `conflict`.
 
-More examples in the OpenAPI document: `alreadyThere`, `accessRefused`, `rateLimited`, `conflict: archived`.
+More examples in the OpenAPI document: `alreadyThere`, `accessRefused`, `withHistory`, `onlyHistory`, `rateLimited`, `invalid_input: nothingAsked`, `conflict: archived`.
 
 <details><summary>Example</summary>
 
@@ -10688,7 +10691,8 @@ Request:
 
 ```json
 {
-  "repository": "Acme/Gateway"
+  "repository": "Acme/Gateway",
+  "continuousSync": true
 }
 ```
 
@@ -10712,8 +10716,10 @@ Response:
     "check_access",
     "sync",
     "backfill",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -10765,8 +10771,10 @@ Response:
     "check_access",
     "sync",
     "backfill",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -10792,7 +10800,7 @@ Response:
 
 ### PATCH /api/integrations/github/repositories/:owner/:name
 
-Enables or disables collection. What was admitted stays, and enabling also collects what was merged meanwhile. `conflict` if an archived one is to be enabled. Operation `setRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+With `enabled` it enables or disables everything of the repository. Disabling pauses the sync, an unfinished backfill and every pull request that waits, also one that was imported alone before, and doing so again pauses what was imported since; an attempt that runs goes on to its end. What was admitted stays, and enabling goes on with the rest and also collects what was merged meanwhile. With `continuousSync` it switches only the repeated reading: on, it collects what is merged from now on; off, what was found and an unfinished backfill still go on. `conflict` if an archived one is to be switched on. Operation `setRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `conflict: archived`.
 
@@ -10824,8 +10832,10 @@ Response:
   "allowedActions": [
     "enable",
     "check_access",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -10851,7 +10861,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/archive
 
-Hides it from the list and ends its collection. Every record that it brought in can still be read. Again, it changes nothing. Operation `archiveRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
+Hides it from the list and disables it, with the same effect. Every record that it brought in can still be read. Again, it changes nothing. Operation `archiveRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -10879,6 +10889,7 @@ Response:
   "allowedActions": [
     "restore"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -10904,7 +10915,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/restore
 
-Shows an archived one again. It stays disabled until somebody enables it. Operation `restoreRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
+Shows an archived one again. It stays disabled, and what waited stays paused, until somebody enables it. Operation `restoreRepository`. Only for an Admin. Errors: `forbidden`, `not_found`.
 
 <details><summary>Example</summary>
 
@@ -10932,8 +10943,10 @@ Response:
   "allowedActions": [
     "enable",
     "check_access",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -10991,8 +11004,10 @@ Response:
     "check_access",
     "sync",
     "backfill",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -11018,9 +11033,9 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/sync
 
-Collects at once. `conflict` if it is disabled, archived or paused until a time. Operation `syncRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Collects at once. `conflict` if it is disabled, archived or paused until a time, or if `continuousSync` is off. Operation `syncRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
-More examples in the OpenAPI document: `conflict: disabled`, `conflict: archived`, `conflict: rateLimited`.
+More examples in the OpenAPI document: `conflict: syncOff`, `conflict: disabled`, `conflict: archived`, `conflict: rateLimited`.
 
 <details><summary>Example</summary>
 
@@ -11050,8 +11065,10 @@ Response:
     "check_access",
     "sync",
     "backfill",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -11077,9 +11094,9 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/backfill
 
-Collects what was merged since a date. What is known already is not read again. `conflict` if it is disabled or archived. Operation `backfillRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Collects what was merged in a period, once. It does not switch `continuousSync`. What is known already is not read again. `conflict` if it is disabled or archived, or if an unfinished one covers another period that does not touch this one. Operation `backfillRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
-More examples in the OpenAPI document: `conflict: disabled`, `conflict: archived`, `invalid_input: future`.
+More examples in the OpenAPI document: `conflict: disabled`, `conflict: archived`, `conflict: otherPeriod`, `invalid_input: future`, `invalid_input: reversed`.
 
 <details><summary>Example</summary>
 
@@ -11111,8 +11128,10 @@ Response:
     "check_access",
     "sync",
     "backfill",
+    "disable_sync",
     "archive"
   ],
+  "continuousSync": true,
   "branch": "main",
   "access": {
     "status": "authorized",
@@ -11132,6 +11151,7 @@ Response:
   "runningPullRequests": 0,
   "backfill": {
     "since": "2026-12-01T00:00:00.000Z",
+    "until": null,
     "startedAt": "2026-12-20T09:29:00.000Z",
     "reachedBackTo": null,
     "finishedAt": null,
@@ -11171,6 +11191,7 @@ Response:
       "headRevision": "9f1c2d3",
       "mergedAt": "2026-12-20T09:08:00.000Z",
       "foundAt": "2026-12-20T09:10:00.000Z",
+      "requestedAt": null,
       "status": {
         "state": "idle",
         "reason": "admitted",
@@ -11199,7 +11220,7 @@ Response:
 
 One pull request and what it brought in. Operation `getPullRequest`. Errors: `not_found`.
 
-More examples in the OpenAPI document: `failed`, `retryScheduled`.
+More examples in the OpenAPI document: `failed`, `paused`, `awaitingStart`, `retryScheduled`.
 
 <details><summary>Example</summary>
 
@@ -11215,6 +11236,7 @@ Response:
     "headRevision": "9f1c2d3",
     "mergedAt": "2026-12-20T09:08:00.000Z",
     "foundAt": "2026-12-20T09:10:00.000Z",
+    "requestedAt": null,
     "status": {
       "state": "idle",
       "reason": "admitted",
@@ -11266,7 +11288,7 @@ Response:
 
 ### POST /api/integrations/github/repositories/:owner/:name/pull-requests/:number/retry
 
-Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry. Operation `retryPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Tries one that failed, or that waits after a failure, again now. `conflict` if there is nothing to retry, or if its repository is disabled and nobody imported it by its address since. Operation `retryPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
 More examples in the OpenAPI document: `conflict: nothingToRetry`, `conflict: noModel`.
 
@@ -11289,6 +11311,7 @@ Response:
   "headRevision": "9f1c2d3",
   "mergedAt": "2026-12-20T09:08:00.000Z",
   "foundAt": "2026-12-20T09:10:00.000Z",
+  "requestedAt": null,
   "status": {
     "state": "waiting",
     "reason": "queued",
@@ -11303,6 +11326,57 @@ Response:
     "canRetry": false
   },
   "beliefCount": 0
+}
+```
+
+</details>
+
+### POST /api/integrations/github/pull-requests
+
+Takes in exactly one merged pull request by its address, and nothing else of its repository: no sync begins, no cursor moves, and the repository is listed with `continuousSync` off if it was not there. It waits for its turn and for paid model calls like any other. It is processed also while its repository is disabled, until somebody disables that again: the last decision counts. One that is known stays as it is, also if it failed: retry that one. `conflict` if it was not merged into `main`, if its head is not `headRevision` any more, or if its repository is archived. `not_found` if GitHub does not know it or the token may not see it. To read it first, without taking it in, use `readMaterial`. Operation `importPullRequest`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+
+More examples in the OpenAPI document: `alreadyKnown`, `invalid_input: noAddress`, `not_found: unknown`, `conflict: notMerged`, `conflict: otherBranch`, `conflict: changed`, `conflict: archived`, `unavailable: rateLimited`, `unavailable: noAnswer`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "url": "https://github.com/acme/toolkit/pull/57",
+  "headRevision": "9f1c2d3"
+}
+```
+
+Response:
+
+```json
+{
+  "pullRequest": {
+    "repository": "acme/toolkit",
+    "number": 57,
+    "title": "Rename a helper",
+    "url": "https://github.com/acme/toolkit/pull/57",
+    "headRevision": "9f1c2d3",
+    "mergedAt": "2026-12-20T09:08:00.000Z",
+    "foundAt": "2026-12-20T09:12:00.000Z",
+    "requestedAt": "2026-12-20T09:12:00.000Z",
+    "status": {
+      "state": "waiting",
+      "reason": "queued",
+      "until": null
+    },
+    "allowedActions": [],
+    "processing": {
+      "state": "pending",
+      "attempts": 0,
+      "failure": null,
+      "settledAt": null,
+      "canRetry": false
+    },
+    "beliefCount": 0
+  },
+  "isNew": true
 }
 ```
 
@@ -11832,6 +11906,346 @@ Response:
 
 </details>
 
+### POST /api/integrations/materials/read
+
+Reads one pull request, uploaded text, document version or capture without taking it in. It stores nothing, asks no model, follows no repository and publishes nothing. A member may read what is stored here. `forbidden` for a member who asks for a pull request that was not taken in, or for an upload. `invalid_input` for an address that names no pull request, `not_found` if there is none or the token may not see it, `unsupported` for what is no text, `unavailable` if GitHub does not answer or limits the rate, or if the pull request changed whenever it was read: ask again. Operation `readMaterial`. Errors: `forbidden`, `not_found`, `conflict`, `unsupported`.
+
+More examples in the OpenAPI document: `pullRequest`, `known`, `open`, `upload`, `invalid_input: noAddress`, `not_found: unknown`, `unsupported: otherFormat`, `unavailable: rateLimited`, `unavailable: noAnswer`, `unavailable: keepsChanging`.
+
+<details><summary>Example</summary>
+
+Request:
+
+```json
+{
+  "type": "document",
+  "document": "upload-rules.md",
+  "version": 1
+}
+```
+
+Response:
+
+```json
+{
+  "type": "document",
+  "reference": "document/upload-rules.md/1",
+  "title": "upload-rules.md",
+  "origin": {
+    "location": "upload-rules.md",
+    "url": null,
+    "version": "1"
+  },
+  "isTakenIn": true,
+  "sourceId": "source-upload-rules-1",
+  "text": "# Upload rules\n\nEvery client accepts uploads of up to 50 MB.\n",
+  "contentHash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "lines": 3,
+  "bytes": 61,
+  "shownLines": 3,
+  "isComplete": true,
+  "locators": "lines",
+  "coverage": "The whole text of the document.",
+  "limitations": [],
+  "readAt": "2026-12-20T09:41:00.000Z",
+  "pullRequest": null
+}
+```
+
+</details>
+
+### GET /api/integrations/progress
+
+How far everything that was handed in is read: the workspace, each repository, and the last import of each. It reads records only. Which items they are say `listPullRequests` and `listDocuments`. Operation `getIngestionProgress`.
+
+More examples in the OpenAPI document: `nothing`, `awaitingStart`.
+
+<details><summary>Example</summary>
+
+Response:
+
+```json
+{
+  "at": "2026-12-20T09:41:00.000Z",
+  "paidCalls": "allowed",
+  "isModelReady": true,
+  "total": {
+    "accepted": 11,
+    "queued": 1,
+    "retrying": 1,
+    "awaitingModel": 0,
+    "awaitingAuthorization": 0,
+    "held": 0,
+    "processing": 1,
+    "admitted": 2,
+    "empty": 4,
+    "failed": 2,
+    "retryable": 2,
+    "beliefs": 2
+  },
+  "documents": {
+    "accepted": 4,
+    "queued": 0,
+    "retrying": 0,
+    "awaitingModel": 0,
+    "awaitingAuthorization": 0,
+    "held": 0,
+    "processing": 0,
+    "admitted": 1,
+    "empty": 2,
+    "failed": 1,
+    "retryable": 1,
+    "beliefs": 1
+  },
+  "repositories": [
+    {
+      "repository": "acme/billing",
+      "status": {
+        "state": "degraded",
+        "reason": "pull_requests_failed",
+        "until": "2026-12-20T09:33:00.000Z"
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 2,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 1,
+        "failed": 1,
+        "retryable": 1,
+        "beliefs": 0
+      },
+      "backfill": {
+        "since": "2026-12-01T00:00:00.000Z",
+        "until": null,
+        "startedAt": "2026-12-20T09:09:00.000Z",
+        "finishedAt": "2026-12-20T09:10:00.000Z",
+        "state": "finished",
+        "isTotalKnown": true,
+        "counts": {
+          "accepted": 2,
+          "queued": 0,
+          "retrying": 0,
+          "awaitingModel": 0,
+          "awaitingAuthorization": 0,
+          "held": 0,
+          "processing": 0,
+          "admitted": 0,
+          "empty": 1,
+          "failed": 1,
+          "retryable": 1,
+          "beliefs": 0
+        }
+      }
+    },
+    {
+      "repository": "acme/docs",
+      "status": {
+        "state": "disabled",
+        "reason": "disabled",
+        "until": null
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 0,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": null
+    },
+    {
+      "repository": "acme/gateway",
+      "status": {
+        "state": "idle",
+        "reason": "up_to_date",
+        "until": "2026-12-20T09:33:00.000Z"
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 1,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 1,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 1
+      },
+      "backfill": null
+    },
+    {
+      "repository": "acme/mobile",
+      "status": {
+        "state": "running",
+        "reason": "syncing",
+        "until": null
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 3,
+        "queued": 1,
+        "retrying": 1,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 1,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": {
+        "since": "2026-11-01T00:00:00.000Z",
+        "until": null,
+        "startedAt": "2026-12-20T09:27:00.000Z",
+        "finishedAt": null,
+        "state": "reading",
+        "isTotalKnown": false,
+        "counts": {
+          "accepted": 3,
+          "queued": 1,
+          "retrying": 1,
+          "awaitingModel": 0,
+          "awaitingAuthorization": 0,
+          "held": 0,
+          "processing": 1,
+          "admitted": 0,
+          "empty": 0,
+          "failed": 0,
+          "retryable": 0,
+          "beliefs": 0
+        }
+      }
+    },
+    {
+      "repository": "acme/payments",
+      "status": {
+        "state": "unconfigured",
+        "reason": "access_refused",
+        "until": "2026-12-20T09:33:00.000Z"
+      },
+      "continuousSync": true,
+      "lastSyncedAt": null,
+      "counts": {
+        "accepted": 0,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": null
+    },
+    {
+      "repository": "acme/scanner",
+      "status": {
+        "state": "waiting",
+        "reason": "rate_limited",
+        "until": "2026-12-20T09:50:00.000Z"
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 0,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": null
+    },
+    {
+      "repository": "acme/toolkit",
+      "status": {
+        "state": "idle",
+        "reason": "sync_off",
+        "until": null
+      },
+      "continuousSync": false,
+      "lastSyncedAt": null,
+      "counts": {
+        "accepted": 1,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 1,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": null
+    },
+    {
+      "repository": "acme/website",
+      "status": {
+        "state": "idle",
+        "reason": "nothing_collected",
+        "until": "2026-12-20T09:33:00.000Z"
+      },
+      "continuousSync": true,
+      "lastSyncedAt": "2026-12-20T09:28:00.000Z",
+      "counts": {
+        "accepted": 0,
+        "queued": 0,
+        "retrying": 0,
+        "awaitingModel": 0,
+        "awaitingAuthorization": 0,
+        "held": 0,
+        "processing": 0,
+        "admitted": 0,
+        "empty": 0,
+        "failed": 0,
+        "retryable": 0,
+        "beliefs": 0
+      },
+      "backfill": null
+    }
+  ]
+}
+```
+
+</details>
+
 ### GET /api/settings/github
 
 Whether a token is stored, and its version. Never the token. Operation `getGitHubSettings`. Only for an Admin. Errors: `forbidden`.
@@ -12028,6 +12442,7 @@ Response:
       "isArchivedOnGitHub": false,
       "subscription": {
         "enabled": true,
+        "continuousSync": true,
         "archivedAt": null
       }
     },
@@ -12039,6 +12454,7 @@ Response:
       "isArchivedOnGitHub": false,
       "subscription": {
         "enabled": false,
+        "continuousSync": true,
         "archivedAt": "2026-12-20T09:20:00.000Z"
       }
     },
@@ -12061,9 +12477,9 @@ Response:
 
 ### GET /api/settings/github/repositories/:owner/:name
 
-Asks GitHub now for the default branch and the visibility of an added repository. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here. Operation `inspectRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
+Asks GitHub now for the default branch and the visibility of a repository, and whether its pull requests can be read, also before it is added. Public ones need no token. It changes nothing, and `checkRepository` is what records the access. `conflict` if it is archived here. Operation `inspectRepository`. Only for an Admin. Errors: `forbidden`, `not_found`, `conflict`.
 
-More examples in the OpenAPI document: `otherBranch`, `notFound`, `conflict: archived`.
+More examples in the OpenAPI document: `otherBranch`, `notAdded`, `notFound`, `conflict: archived`.
 
 <details><summary>Example</summary>
 
@@ -12077,6 +12493,11 @@ Response:
   "retryAt": null,
   "repository": "acme/gateway",
   "collectedBranch": "main",
+  "subscription": {
+    "enabled": true,
+    "continuousSync": true,
+    "archivedAt": null
+  },
   "remote": {
     "defaultBranch": "main",
     "visibility": "private",

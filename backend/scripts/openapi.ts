@@ -23,7 +23,7 @@ export const API_GROUPS = {
   Assistant: http.ASSISTANT_OPERATIONS,
   Notifications: http.NOTIFICATION_OPERATIONS,
   Topics: http.TOPIC_OPERATIONS,
-  "Data sources": { ...http.INTAKE_OPERATIONS, ...http.GITHUB_SETTINGS_OPERATIONS, ...http.GITHUB_DIAGNOSTICS_OPERATIONS },
+  "Data sources": { ...http.INTAKE_OPERATIONS, ...http.MATERIAL_OPERATIONS, ...http.INGESTION_PROGRESS_OPERATIONS, ...http.GITHUB_SETTINGS_OPERATIONS, ...http.GITHUB_DIAGNOSTICS_OPERATIONS },
 }
 
 // The library names a component after the ID in the global registry of Zod. A schema that the contracts export gets the

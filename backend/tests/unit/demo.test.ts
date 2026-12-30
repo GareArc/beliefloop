@@ -7,13 +7,13 @@ import { createGitHubReader } from "../../src/infrastructure/github/reader"
 const double = serveGitHubDouble(0, ["webLimit"])
 afterAll(() => double.stop(true))
 const github = createGitHubReader({ apiUrl: double.url.origin })
-const { repository, number, diff, headRevision, mergedAt } = PULL_REQUESTS.webLimit
+const { repository, number, title, diff, headRevision, mergedAt } = PULL_REQUESTS.webLimit
 
 test("the real reader reads the GitHub double, which says that it is one", async () => {
   await github.checkAccess(repository)
   const { pullRequests, hasNext } = await github.listPullRequests(repository, 1)
   expect({ hasNext, numbers: pullRequests.map(each => each.number) }).toEqual({ hasNext: false, numbers: [number] })
-  expect(await github.readPullRequest(repository, number)).toEqual({ baseBranch: "main", headRevision, mergedAt, changedFiles: 1, diff })
+  expect(await github.readPullRequest(repository, number)).toEqual({ repository, number, title, state: "merged", isDraft: false, baseBranch: "main", headRevision, mergedAt, changedFiles: 1, diff })
   expect((await fetch(`${double.url.origin}/repos/${repository}/pulls`)).headers.get("X-Simulated")).toContain("no GitHub")
 })
 
