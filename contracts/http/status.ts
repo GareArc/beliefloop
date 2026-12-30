@@ -34,6 +34,12 @@ export const OperationalState = {
 } as const
 export type OperationalState = ValueOf<typeof OperationalState>
 
+export const PaidCallsPauseKind = {
+  AwaitingStart: "awaiting_start",
+  AdminPaused: "admin_paused",
+} as const
+export type PaidCallsPauseKind = ValueOf<typeof PaidCallsPauseKind>
+
 // Every reason belongs to exactly one state, so a screen that knows only the state is right too.
 export const STATUS_REASONS = {
   ready: OperationalState.Idle,
@@ -230,8 +236,14 @@ export const SystemStatus = z.strictObject({
       "Calls for a private review are left out in every case.",
     ].join(" "),
     {
-      isConfigured: z.boolean().describe("Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works"),
+      isConfigured: z
+        .boolean()
+        .describe("Whether every shared role has a model, an approved address and a key. One that is missing or invalid stops only the roles that use it, see the other parts. It does not say that a key works"),
       providersWithoutKey: z.array(Text).describe("The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`"),
+      pauseKind: z
+        .enum(PaidCallsPauseKind)
+        .nullable()
+        .describe("Why paid model calls are paused when `reason` is `paused`: `awaiting_start` until an Admin authorizes the first usable model; `admin_paused` when an Admin paused them directly. Null when paid calls are not paused"),
       lastCall: z
         .strictObject({
           at: Timestamp,

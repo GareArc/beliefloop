@@ -5,6 +5,7 @@ import {
   type FeaturePart,
   type Handlers,
   type NextAction,
+  PaidCallsPauseKind,
   STATUS_REASONS,
   type StatusReason,
   type SystemStatus,
@@ -88,6 +89,7 @@ export type ProcessFacts = {
 // What an Admin set for every process.
 export type ControlFacts = {
   arePaidCallsPaused: boolean
+  paidCallsPauseKind: PaidCallsPauseKind | null
   isInvestigating: boolean
 }
 
@@ -232,7 +234,12 @@ function githubStatus(all: RepositoryRecord[], hasToken: boolean, now: Date, isS
 }
 
 // About the models that the shared work needs. What only the assistant lacks holds up nothing of it.
-function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problems: all, changedAt }: ModelReadiness, { isPaused, isHalted }: { isPaused: boolean; isHalted: boolean }): SystemStatus["model"] {
+function modelStatus(
+  lastCall: ModelCallFacts | null,
+  startedAt: Date,
+  { problems: all, changedAt }: ModelReadiness,
+  { isPaused, pauseKind, isHalted }: { isPaused: boolean; pauseKind: PaidCallsPauseKind | null; isHalted: boolean },
+): SystemStatus["model"] {
   const problems = all.filter(({ role }) => role !== "assistant")
   const providersWithoutKey = [...new Set(problems.flatMap(problem => (problem.code === "key_missing" ? [problem.provider] : [])))]
   const reason = (() => {
@@ -249,8 +256,9 @@ function modelStatus(lastCall: ModelCallFacts | null, startedAt: Date, { problem
   })()
   return {
     ...part(reason),
-    isConfigured: providersWithoutKey.length === 0,
+    isConfigured: providersWithoutKey.length === 0 && problems.length === 0,
     providersWithoutKey,
+    pauseKind: isPaused ? (pauseKind ?? PaidCallsPauseKind.AdminPaused) : null,
     lastCall: lastCall && { at: lastCall.at, succeeded: lastCall.failureCode === null, failureCode: lastCall.failureCode },
   }
 }
@@ -291,7 +299,7 @@ const BACKGROUND_REASONS = { full: "switched_on", reduced: "switched_on", off: "
 export function createStatusHandlers({ records, probe, process, control, now }: StatusPorts): { getStatus(): Promise<SystemStatus> } & Handlers<typeof CAPABILITY_OPERATIONS> {
   async function read(): Promise<SystemStatus> {
     const at = now()
-    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, isInvestigating }, hasGitHubToken, isInvestigationHalted, isMaintenanceHalted] = await Promise.all([
+    const [readiness, ready, repositories, intake, conclusions, beliefs, investigated, lastCall, lastPublishedAt, { arePaidCallsPaused: isPaused, paidCallsPauseKind, isInvestigating }, hasGitHubToken, isInvestigationHalted, isMaintenanceHalted] = await Promise.all([
       process.models(),
       probe(),
       records.repositories(at),
@@ -316,7 +324,11 @@ export function createStatusHandlers({ records, probe, process, control, now }: 
     const documents = workStatus(intake.documents, sourceModel, isServing, { add: ACTIONS.addDocument, retry: ACTIONS.retryDocuments })
     const pullRequests = workStatus(intake.pullRequests, sourceModel, isServing, { add: null, retry: ACTIONS.retryPullRequests })
     const concluded = workStatus(conclusions, { ...reader, isHalted: reader.isHalted || process.areConclusionsHalted() }, isServing, { add: null, retry: ACTIONS.retryConclusions })
-    const model = modelStatus(lastCall, process.startedAt, readiness, { isPaused, isHalted: process.areSourcesHalted() || process.areConclusionsHalted() || isInvestigationHalted || isMaintenanceHalted })
+    const model = modelStatus(lastCall, process.startedAt, readiness, {
+      isPaused,
+      pauseKind: paidCallsPauseKind,
+      isHalted: process.areSourcesHalted() || process.areConclusionsHalted() || isInvestigationHalted || isMaintenanceHalted,
+    })
     const investigation = investigationStatus(investigated, needs(INVESTIGATING), isInvestigationHalted, mode, isInvestigating)
     const isBusy = [github, documents, pullRequests, concluded, investigation].some(({ reason }) => reason === "working" || reason === "queued" || reason === "sync_due")
     const backgroundMode = mode ?? "unknown"

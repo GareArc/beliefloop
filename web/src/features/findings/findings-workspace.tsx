@@ -8,11 +8,13 @@ import { Button } from "@/components/ui/button"
 import { Dropdown, DropdownLabel, DropdownRadioGroup, DropdownRadioItem } from "@/components/ui/dropdown-menu"
 import { DetailLogoPlaceholder, EmptyState } from "@/components/ui/empty-state"
 import { Toggle } from "@/components/ui/toggle-group"
-import { ToolButton } from "@/components/ui/tooltip"
+import { ToolButton, Tooltip } from "@/components/ui/tooltip"
 import { FindingDetail } from "@/features/findings/finding-detail"
 import { ActiveFilterChips, FindingFilterPopover } from "@/features/findings/finding-filter-popover"
 import { DEFAULT_FINDINGS_FILTERS, type FindingsViewFilters, SORT_LABELS, toApiFindingFilters } from "@/features/findings/finding-filters"
+import { formatUnreadBadgeCount } from "@/features/shell/shell-helpers"
 import { useShell } from "@/features/shell/workbench-layout"
+import { useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
 import { FindingListItem } from "./finding-list-item"
@@ -22,7 +24,8 @@ const MAX_MARK_BATCH = 200
 export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { mode: "inbox" | "all"; selectedTicketId?: string; initialTopicId?: string }) {
   const isInbox = mode === "inbox"
   const navigate = useNavigate()
-  const { menuButton, isNarrow } = useShell()
+  const { t } = useI18n()
+  const { menuButton, statusIndicator, isNarrow } = useShell()
   const activeModal = useUiStore(state => state.activeModal)
   const showToast = useUiStore(state => state.showToast)
 
@@ -147,6 +150,8 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
     Boolean(effectiveFilters.toDate)
 
   const investigationRunning = statusQuery.data?.investigation.state === OperationalState.Running
+  const inboxUnread = countsQuery.data?.unread ?? 0
+  const inboxUnreadBadge = isInbox ? formatUnreadBadgeCount(inboxUnread) : null
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -160,7 +165,18 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
           <header className="flex min-h-[var(--bar)] flex-none items-center gap-2 px-4 py-2">
             {menuButton}
             <h1 className="truncate text-base font-semibold tracking-[-0.015em] text-foreground">{isInbox ? "Inbox" : "All findings"}</h1>
-            {countsQuery.data && <span className="text-xs font-medium tabular-nums text-muted-foreground">{countsQuery.data.total}</span>}
+            {inboxUnreadBadge ? (
+              <Tooltip content={t("shell.inboxUnreadTooltip", { count: inboxUnread })} side="bottom">
+                <span
+                  aria-label={t("shell.inboxUnreadAria", { count: inboxUnread })}
+                  className="inline-flex h-[18px] min-w-[20px] flex-none items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums"
+                >
+                  {inboxUnreadBadge}
+                </span>
+              </Tooltip>
+            ) : (
+              countsQuery.data && <span className="text-xs font-medium tabular-nums text-muted-foreground">{countsQuery.data.total}</span>
+            )}
 
             <div className="ml-auto flex items-center gap-0.5">
               {isInbox && (
@@ -227,6 +243,8 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
                   ))}
                 </DropdownRadioGroup>
               </Dropdown>
+
+              {isNarrow && statusIndicator}
             </div>
           </header>
 
@@ -350,7 +368,10 @@ export function FindingsWorkspace({ mode, selectedTicketId, initialTopicId }: { 
         (activeTicketId ? (
           <FindingDetail key={activeTicketId} ticketId={activeTicketId} mode={mode} isNarrow={isNarrow} onBack={() => selectTicket(undefined)} />
         ) : (
-          <DetailLogoPlaceholder />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-background">
+            <header className="flex min-h-[var(--bar)] flex-none items-center justify-end px-5 py-2">{statusIndicator}</header>
+            <DetailLogoPlaceholder />
+          </div>
         ))}
     </div>
   )

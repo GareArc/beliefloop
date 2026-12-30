@@ -663,14 +663,18 @@ export function createFixtureWorkspace({ now = Date.now, processingMs = 4000, an
     ...createFixtureIntake({ now }),
     ...models,
     ...runtime,
-    // A key that was cleared shows here until somebody stores one, as on the real server. The assistant holds up nothing.
+    // A key that was cleared or a broken role shows here until somebody corrects it, as on the real server. The assistant holds up nothing.
     async getStatus(input) {
       const status = await runtime.getStatus(input)
       const { roles } = await models.getModelSettings({ params: {}, query: {}, body: undefined, principal: input.principal, viewerId: input.viewerId })
-      const providersWithoutKey = [...new Set(roles.flatMap(({ role, provider, problem }) => (role !== "assistant" && provider && problem === "key_missing" ? [provider] : [])))]
-      if (providersWithoutKey.length === 0) return status
-      const missing = { state: "unconfigured", reason: "model_key_missing", action: { code: "store_model_key", by: "admin", operation: "setModelCredential" } } as const
-      return { ...status, model: { ...status.model, ...(status.model.reason !== "paused" && missing), isConfigured: false, providersWithoutKey } }
+      const sharedProblems = roles.filter(({ role, problem }) => role !== "assistant" && problem !== null)
+      if (sharedProblems.length === 0) return status
+      const providersWithoutKey = [...new Set(sharedProblems.flatMap(({ provider, problem }) => (provider && problem === "key_missing" ? [provider] : [])))]
+      const unconfigured =
+        providersWithoutKey.length > 0
+          ? ({ state: "unconfigured", reason: "model_key_missing", action: { code: "store_model_key", by: "admin", operation: "setModelCredential" } } as const)
+          : ({ state: "unconfigured", reason: "model_rejected", action: { code: "change_model_settings", by: "admin", operation: "updateModelSettings" } } as const)
+      return { ...status, model: { ...status.model, ...(status.model.reason !== "paused" && unconfigured), isConfigured: false, providersWithoutKey } }
     },
     ...organization.handlers,
     ...createFixtureNotifications(now),

@@ -12,7 +12,7 @@ export type SourcesTab = "github" | "documents"
 
 export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: SourcesTab }) {
   const navigate = useNavigate()
-  const { menuButton } = useShell()
+  const { menuButton, statusIndicator } = useShell()
   const { session } = useViewer()
 
   const canManageSources = Boolean(session?.permissions.includes(Permission.ManageSources))
@@ -39,6 +39,7 @@ export function SourcesWorkspace({ activeTab = "github" }: { activeTab?: Sources
             <span>Read-only</span>
           </span>
         )}
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
 
       {/* Subbar tabs */}

@@ -11,6 +11,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
+import { RuntimeDiagnosticsPanel } from "@/features/settings/runtime-diagnostics-panel"
 import {
   describeRuntimeServerChanges,
   effectiveLimitText,
@@ -188,6 +189,9 @@ export function RuntimeSettingsSection() {
           <span>{backgroundNotice}</span>
         </div>
       )}
+
+      {/* Group 0: Live runtime diagnostics (components, index, allowance, failed tasks, schedule) */}
+      <RuntimeDiagnosticsPanel runtime={runtime} isRefreshing={runtimeQuery.isFetching} onRefresh={() => void runtimeQuery.refetch()} />
 
       {/* Group 1: Paid model calls */}
       <SettingsGroup title="Paid model calls">

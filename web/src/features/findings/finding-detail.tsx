@@ -12,10 +12,12 @@ import { ComparisonSides, EvidenceSection } from "@/features/findings/evidence-t
 import { FindingComposer } from "@/features/findings/finding-composer"
 import { FindingTimeline } from "@/features/findings/finding-timeline"
 import { ResolveModal } from "@/features/findings/resolve-modal"
+import { useShell } from "@/features/shell/workbench-layout"
 import { copyToClipboard } from "@/lib/clipboard"
 import { useUiStore } from "@/store/ui"
 
 export function FindingDetail({ ticketId, mode, isNarrow, onBack }: { ticketId: string; mode: "inbox" | "all"; isNarrow: boolean; onBack: () => void }) {
+  const { statusIndicator } = useShell()
   const ticketQuery = useApiQuery("getTicket", { params: { ticketId } })
   const traceQuery = useApiQuery("getTicketTrace", { params: { ticketId } })
   const markFindings = useApiMutation("markFindings")
@@ -89,37 +91,40 @@ export function FindingDetail({ ticketId, mode, isNarrow, onBack }: { ticketId: 
           </Tooltip>
         )}
 
-        {ticket && (
-          <div className="ml-auto flex items-center gap-1">
-            <Tooltip content={ticket.finding.isRead ? "Mark as unread for yourself" : "Mark as read for yourself"}>
-              <Button variant={ticket.finding.isRead ? "ghost" : "secondary"} size="sm" disabled={markFindings.isPending} onClick={handleToggleRead}>
-                {ticket.finding.isRead ? <Mail aria-hidden="true" className="size-3.5" /> : <MailOpen aria-hidden="true" className="size-3.5" />}
-                <span>{ticket.finding.isRead ? "Mark unread" : "Mark read"}</span>
-              </Button>
-            </Tooltip>
+        <div className="ml-auto flex items-center gap-1">
+          {ticket && (
+            <>
+              <Tooltip content={ticket.finding.isRead ? "Mark as unread for yourself" : "Mark as read for yourself"}>
+                <Button variant={ticket.finding.isRead ? "ghost" : "secondary"} size="sm" disabled={markFindings.isPending} onClick={handleToggleRead}>
+                  {ticket.finding.isRead ? <Mail aria-hidden="true" className="size-3.5" /> : <MailOpen aria-hidden="true" className="size-3.5" />}
+                  <span>{ticket.finding.isRead ? "Mark unread" : "Mark read"}</span>
+                </Button>
+              </Tooltip>
 
-            <Dropdown
-              align="end"
-              triggerTooltip="More actions"
-              trigger={
-                <button
-                  type="button"
-                  aria-label="More actions"
-                  className="inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
-                >
-                  <Ellipsis aria-hidden="true" className="size-[18px]" />
-                </button>
-              }
-            >
-              <DropdownItem icon={Copy} onSelect={() => void handleCopy(`${ticket.finding.displayId} ${ticket.finding.question}`, "question")}>
-                Copy question
-              </DropdownItem>
-              <DropdownItem onSelect={() => pushInspect({ type: "analysis", operationId: ticket.judgment.operationId, ticketId: ticket.finding.id })}>
-                Inspect analysis ({ticket.judgment.displayId})
-              </DropdownItem>
-            </Dropdown>
-          </div>
-        )}
+              <Dropdown
+                align="end"
+                triggerTooltip="More actions"
+                trigger={
+                  <button
+                    type="button"
+                    aria-label="More actions"
+                    className="inline-flex size-[30px] cursor-pointer items-center justify-center rounded-[6px] text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
+                  >
+                    <Ellipsis aria-hidden="true" className="size-[18px]" />
+                  </button>
+                }
+              >
+                <DropdownItem icon={Copy} onSelect={() => void handleCopy(`${ticket.finding.displayId} ${ticket.finding.question}`, "question")}>
+                  Copy question
+                </DropdownItem>
+                <DropdownItem onSelect={() => pushInspect({ type: "analysis", operationId: ticket.judgment.operationId, ticketId: ticket.finding.id })}>
+                  Inspect analysis ({ticket.judgment.displayId})
+                </DropdownItem>
+              </Dropdown>
+            </>
+          )}
+          {statusIndicator}
+        </div>
       </header>
 
       {/* Main scrollable paper */}

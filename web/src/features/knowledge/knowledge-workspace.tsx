@@ -88,7 +88,7 @@ function BeliefRowItem({ belief, selected, onSelect }: { belief: BeliefSummary; 
 
 export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: string }) {
   const navigate = useNavigate()
-  const { menuButton, isNarrow } = useShell()
+  const { menuButton, statusIndicator, isNarrow } = useShell()
   const pushInspect = useUiStore(state => state.pushInspect)
   const activeModal = useUiStore(state => state.activeModal)
 
@@ -210,6 +210,8 @@ export function KnowledgeWorkspace({ selectedBeliefKey }: { selectedBeliefKey?: 
               <span>3D Graph</span>
             </ToggleGroupItem>
           </ToggleGroup>
+
+          {statusIndicator}
         </div>
       </header>
 

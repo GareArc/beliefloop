@@ -815,6 +815,7 @@ Response:
     "action": null,
     "isConfigured": true,
     "providersWithoutKey": [],
+    "pauseKind": null,
     "lastCall": {
       "at": "2026-12-20T09:13:10.000Z",
       "succeeded": true,

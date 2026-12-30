@@ -2177,6 +2177,7 @@
                     "action": null,
                     "isConfigured": true,
                     "providersWithoutKey": [],
+                    "pauseKind": null,
                     "lastCall": {
                       "at": "2026-12-20T09:13:10.000Z",
                       "succeeded": true,
@@ -33659,7 +33660,7 @@
               },
               "isConfigured": {
                 "type": "boolean",
-                "description": "Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works"
+                "description": "Whether every shared role has a model, an approved address and a key. One that is missing or invalid stops only the roles that use it, see the other parts. It does not say that a key works"
               },
               "providersWithoutKey": {
                 "type": "array",
@@ -33667,6 +33668,21 @@
                   "$ref": "#/components/schemas/Text"
                 },
                 "description": "The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`"
+              },
+              "pauseKind": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "awaiting_start",
+                      "admin_paused"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Why paid model calls are paused when `reason` is `paused`: `awaiting_start` until an Admin authorizes the first usable model; `admin_paused` when an Admin paused them directly. Null when paid calls are not paused"
               },
               "lastCall": {
                 "anyOf": [
@@ -33726,6 +33742,7 @@
               "action",
               "isConfigured",
               "providersWithoutKey",
+              "pauseKind",
               "lastCall"
             ],
             "additionalProperties": false,

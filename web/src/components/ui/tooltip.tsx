@@ -13,6 +13,8 @@ export function Tooltip({
   side = "top",
   sideOffset = 6,
   delayDuration,
+  open,
+  onOpenChange,
   className,
 }: {
   content: ReactNode
@@ -20,10 +22,12 @@ export function Tooltip({
   side?: "top" | "right" | "bottom" | "left"
   sideOffset?: number
   delayDuration?: number
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
   className?: string
 }) {
   return (
-    <RadixTooltip.Root delayDuration={delayDuration}>
+    <RadixTooltip.Root open={open} onOpenChange={onOpenChange} delayDuration={delayDuration}>
       <RadixTooltip.Trigger asChild>{children}</RadixTooltip.Trigger>
       <RadixTooltip.Portal>
         <RadixTooltip.Content
