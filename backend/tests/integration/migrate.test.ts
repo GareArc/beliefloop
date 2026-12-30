@@ -267,7 +267,7 @@ test("the repositories of the baseline stay followed, and their pull requests we
     })
     await migrateDatabase(empty.url, CORE_MIGRATIONS)
     expect((await contents()).rows).toMatchObject({
-      "public.intake_repositories": [{ repository: "example/harbor", enabled: true, continuous_sync: true, access_status: "authorized" }],
+      "public.intake_repositories": [{ repository: "example/harbor", enabled: true, continuous_sync: true, access_status: "authorized", times_held: 0 }],
       "public.intake_pull_requests": [{ number: 41, title: "Raise the limit", requested_at: null, runs_while_disabled: false }],
     })
   } finally {

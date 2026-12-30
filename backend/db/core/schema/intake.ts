@@ -22,6 +22,8 @@ export const intakeRepositories = pgTable("intake_repositories", {
   backfill: jsonb().$type<Backfill>(),
   // Null while it is shown. An archived repository is disabled, and everything that it brought in stays.
   archivedAt: instant("archived_at"),
+  // How often it was disabled or archived. An import that began before the last time gives no permission to run.
+  timesHeld: integer("times_held").notNull().default(0),
 })
 
 // One reading of the listing of a repository, whether it came to its end or not. Only the last ones of each are kept.

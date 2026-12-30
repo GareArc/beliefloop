@@ -450,11 +450,11 @@ export function createSources(ports: SourcesPorts): Sources {
         return { repository, pullRequest: (await pullRequestOf(key))!, isNew }
       }
       const changedSince = new StateConflict("This pull request has changed since it was read. Read it again")
+      // For every repository, because GitHub may answer with another name.
+      const timesHeld = await store.timesHeld()
       const known = await pullRequestOf(asked)
       if (known && outdated(known.headRevision)) throw changedSince
-      if (known) return imported(asked, await store.requestPullRequest(asked.repository, number, clock.now()), false)
-      const enabledNow = async (repository: string) => (await findRepository(repository))?.enabled ?? true
-      const wasEnabled = await enabledNow(asked.repository)
+      if (known) return imported(asked, await store.requestPullRequest(asked.repository, number, timesHeld(asked.repository), clock.now()), false)
       const remote = await fromGitHub(number, () => askNow(signal => github.describePullRequest(asked.repository, number, signal)))
       const refusal = importRefusal(remote)
       if (refusal) throw new StateConflict(refusal)
@@ -462,7 +462,7 @@ export function createSources(ports: SourcesPorts): Sources {
       // A repository that was renamed is known by its present name.
       const key = { repository: toRepository(remote.repository), number }
       const { title, mergedAt } = remote
-      const done = await store.importPullRequest(key.repository, { number, title, headRevision: remote.headRevision, mergedAt: mergedAt! }, { wasEnabled: key.repository === asked.repository ? wasEnabled : await enabledNow(key.repository) }, clock.now())
+      const done = await store.importPullRequest(key.repository, { number, title, headRevision: remote.headRevision, mergedAt: mergedAt! }, timesHeld(key.repository), clock.now())
       return imported(key, done !== false, done !== false && done.isNew)
     },
     readMaterial: (request, options) =>

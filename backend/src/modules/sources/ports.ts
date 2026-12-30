@@ -338,13 +338,17 @@ export interface IntakeStore {
   // unfinished backfill becomes one over both periods, so that none of either is left out. If the two do not touch, this
   // would take in what nobody asked for: then it changes nothing and answers `busy`.
   requestBackfill(repository: string, period: Period, now: Date): Promise<boolean | "busy">
+  // How often each repository has been disabled or archived so far, 0 for one that is not known. Whoever imports reads it before
+  // anything else, and hands it over with the import. If it differs by then, the repository was held in between, whatever its
+  // state is now. That is the later decision, so the import gives no permission to run.
+  timesHeld(): Promise<(repository: string) => number>
   // Stores one pull request that a person asked for, with its repository if that is not there, which then has no continuous
   // sync. Neither a cursor nor anything else of a known repository changes. A known pull request keeps its state. It is
-  // processed also while its repository is disabled, until somebody disables it again. `wasEnabled` is what the repository was
-  // when the person asked: one that was disabled since then holds it. False if the repository is archived.
-  importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, request: { wasEnabled: boolean }, now: Date): Promise<{ isNew: boolean } | false>
+  // processed also while its repository is disabled, until somebody disables it again. False if the repository is
+  // archived.
+  importPullRequest(repository: string, pullRequest: Pick<ListedPullRequest, "number" | "title" | "headRevision"> & { mergedAt: Timestamp }, timesHeld: number, now: Date): Promise<{ isNew: boolean } | false>
   // The same for a known one. False if there is none or its repository is archived.
-  requestPullRequest(repository: string, number: number, now: Date): Promise<boolean>
+  requestPullRequest(repository: string, number: number, timesHeld: number, now: Date): Promise<boolean>
   // Records an access check that gave an answer, and ends a pause if access is authorized.
   recordAccess(repository: string, status: AccessStatus, now: Date): Promise<void>
   // GitHub showed a pull request. That ends a refusal of a repository whose listing nobody reads, because no collection does.

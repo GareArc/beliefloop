@@ -54,10 +54,11 @@ const isRested = (now: Date) => or(isNull(repositories.pausedUntil), lte(reposit
 const isImportedAlone = sql`coalesce(${pullRequests.requestedAt} = ${pullRequests.foundAt}, false)`
 const isFoundBy = and(not(isImportedAlone), gt(syncs.found, 0), gte(pullRequests.foundAt, syncs.startedAt), lte(pullRequests.foundAt, syncs.endedAt))
 
-// Asked for again, it keeps the time of the first request.
-const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp, runsWhileDisabled = true) => {
+// Asked for again, it keeps the time of the first request. A request that was overtaken gives no permission to run, and takes
+// back none that a later one gave.
+const askFor = async (queries: Queries, repository: string, number: number, at: Timestamp, isOvertaken: boolean) => {
   const isIt = and(eq(pullRequests.repository, repository), eq(pullRequests.number, number))
-  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)`, runsWhileDisabled }).where(isIt).returning({ number: pullRequests.number })
+  const asked = await queries.update(pullRequests).set({ requestedAt: sql`coalesce(${pullRequests.requestedAt}, ${at}::timestamptz)`, ...(!isOvertaken && { runsWhileDisabled: true }) }).where(isIt).returning({ number: pullRequests.number })
   return asked.length > 0
 }
 
@@ -141,7 +142,7 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
   const locked = async (queries: Queries, repository: string) => (await queries.select().from(repositories).where(eq(repositories.repository, repository)).for("update"))[0]
   // Ends the collection, and takes back what a person asked for before. An attempt that runs goes on to its end.
   async function hold(queries: Queries, repository: string, archived: { archivedAt?: Timestamp }) {
-    await queries.update(repositories).set({ enabled: false, claim: null, ...archived }).where(eq(repositories.repository, repository))
+    await queries.update(repositories).set({ enabled: false, claim: null, timesHeld: sql`${repositories.timesHeld} + 1`, ...archived }).where(eq(repositories.repository, repository))
     await queries.update(pullRequests).set({ runsWhileDisabled: false }).where(and(eq(pullRequests.repository, repository), pullRequests.runsWhileDisabled))
   }
 
@@ -253,7 +254,12 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
         return true
       }),
 
-    importPullRequest: (repository, { number, title, headRevision, mergedAt }, { wasEnabled }, now) =>
+    async timesHeld() {
+      const rows = await translated(() => db.select({ repository: repositories.repository, timesHeld: repositories.timesHeld }).from(repositories))
+      const known = new Map(rows.map(row => [row.repository, row.timesHeld]))
+      return repository => known.get(repository) ?? 0
+    },
+    importPullRequest: (repository, { number, title, headRevision, mergedAt }, timesHeld, now) =>
       transaction(async queries => {
         const at = now.toISOString()
         // GitHub has just answered about it.
@@ -264,18 +270,17 @@ export function createIntakeStore(database: Pick<Database, "db" | "transaction">
           .onConflictDoNothing()
         const row = (await locked(queries, repository))!
         if (row.archivedAt !== null) return false
-        // Disabled since the person asked. That is the later decision, and it holds this one too.
-        const runsWhileDisabled = row.enabled || !wasEnabled
+        const isOvertaken = row.timesHeld !== timesHeld
         const deliveryId = pullRequestDeliveryId(repository, number)
         const added = await queries.insert(deliveries).values(newDelivery(deliveryId, now)).onConflictDoNothing().returning({ id: deliveries.id })
-        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at, runsWhileDisabled })
-        else await askFor(queries, repository, number, at, runsWhileDisabled)
+        if (added.length > 0) await queries.insert(pullRequests).values({ repository, number, deliveryId, title, headRevision, mergedAt, foundAt: at, requestedAt: at, runsWhileDisabled: !isOvertaken })
+        else await askFor(queries, repository, number, at, isOvertaken)
         return { isNew: added.length > 0 }
       }),
-    requestPullRequest: (repository, number, now) =>
+    requestPullRequest: (repository, number, timesHeld, now) =>
       transaction(async queries => {
-        const [row] = await queries.select({ archivedAt: repositories.archivedAt }).from(repositories).where(eq(repositories.repository, repository)).for("share")
-        return row !== undefined && row.archivedAt === null && askFor(queries, repository, number, now.toISOString())
+        const [row] = await queries.select({ archivedAt: repositories.archivedAt, timesHeld: repositories.timesHeld }).from(repositories).where(eq(repositories.repository, repository)).for("share")
+        return row !== undefined && row.archivedAt === null && askFor(queries, repository, number, now.toISOString(), row.timesHeld !== timesHeld)
       }),
 
     async recordAccess(repository, status, now) {

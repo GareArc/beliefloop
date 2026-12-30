@@ -496,27 +496,61 @@ test("the last thing that a person said about a pull request and its repository 
   }
 })
 
-test("a repository that is disabled or archived while an import still asks GitHub holds what that import finds", async () => {
-  for (const [name, steps, isEnabled, reason] of [
-    ["disabled meanwhile", [["setRepository", { params: harbor, body: { enabled: false } }]], true, "disabled"],
-    ["archived and restored meanwhile", [["archiveRepository", { params: harbor }], ["restoreRepository", { params: harbor }]], true, "disabled"],
-    ["disabled before", [], false, "admitted"],
-  ] as [string, [Name, object][], boolean, string][]) {
+test("whatever is decided about a repository while an import still asks GitHub is the later decision", async () => {
+  const enable: [Name, object] = ["setRepository", { params: harbor, body: { enabled: true } }]
+  const disable: [Name, object] = ["setRepository", { params: harbor, body: { enabled: false } }]
+  const archive: [Name, object] = ["archiveRepository", { params: harbor }]
+  const restore: [Name, object] = ["restoreRepository", { params: harbor }]
+  const add: [Name, object] = ["addRepository", { body: { repository: HARBOR } }]
+  const again: [Name, object] = ["importPullRequest", { body: { url: url(3) } }]
+  // The clock stands still, so no time tells these apart.
+  for (const [name, before, meanwhile, reason] of [
+    ["nothing happens to an enabled one", [add], [], "admitted"],
+    ["nothing happens to a disabled one", [add, disable], [], "admitted"],
+    ["disabled", [add], [disable], "disabled"],
+    ["disabled and enabled", [add], [disable, enable], "admitted"],
+    ["disabled, enabled and disabled", [add], [disable, enable, disable], "disabled"],
+    ["archived and restored", [add], [archive, restore], "disabled"],
+    ["a disabled one is enabled", [add, disable], [enable], "admitted"],
+    ["a disabled one is enabled and disabled", [add, disable], [enable, disable], "disabled"],
+    ["a disabled one is disabled again", [add, disable], [disable], "disabled"],
+    ["a disabled one is archived and restored", [add, disable], [archive, restore], "disabled"],
+    ["an archived one is restored", [add, archive], [restore], "admitted"],
+    ["an unknown one is added", [], [add], "admitted"],
+    ["an unknown one is added and disabled", [], [add, disable], "disabled"],
+    ["another import comes after the disable", [add, disable], [enable, disable, again], "admitted"],
+    ["an enabled one is disabled and another import comes", [add], [disable, again], "admitted"],
+    ["another import comes before the disable", [add, disable], [again, disable], "disabled"],
+  ] as [string, [Name, object][], [Name, object][], string][]) {
     await migrated.database.db.execute(sql`truncate intake_repositories, intake_pull_requests, intake_deliveries, intake_syncs cascade`)
     await emptyBeliefSpace(migrated.database)
     const github = new FakeGitHub([merged(3, 20)])
     const { sources, call } = startServer(github)
-    await call("addRepository", { body: { repository: HARBOR } })
-    if (!isEnabled) await call("setRepository", { params: harbor, body: { enabled: false } })
+    for (const [operation, input] of before) await call(operation, input as never)
     const describe = github.describePullRequest.bind(github)
     github.describePullRequest = async (...asked) => {
-      for (const [operation, input] of steps) await call(operation, input as never)
+      github.describePullRequest = describe
+      for (const [operation, input] of meanwhile) await call(operation, input as never)
       return describe(...asked)
     }
     await call("importPullRequest", { body: { url: url(3) } })
     await sources.drain()
     expect((await call("getPullRequest", { params: { ...harbor, number: 3 } })).pullRequest, name).toMatchObject({ status: { reason }, requestedAt: expect.any(String) })
   }
+})
+
+test("an import by the earlier name of a repository is held by a disable of the present one", async () => {
+  const github = new FakeGitHub([merged(3, 20)])
+  const { sources, call } = startServer(github)
+  await call("addRepository", { body: { repository: HARBOR } })
+  const describe = github.describePullRequest.bind(github)
+  github.describePullRequest = async (_, number) => {
+    await call("setRepository", { params: harbor, body: { enabled: false } })
+    return describe(HARBOR, number)
+  }
+  await call("importPullRequest", { body: { url: "https://github.com/earlier/name/pull/3" } })
+  await sources.drain()
+  expect((await call("getPullRequest", { params: { ...harbor, number: 3 } })).pullRequest.status).toMatchObject({ reason: "disabled" })
 })
 
 test("the audit log tells a repeated request that changes something from one that does not, over HTTP and at the command line", async () => {
