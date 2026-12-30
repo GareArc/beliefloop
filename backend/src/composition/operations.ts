@@ -1,3 +1,4 @@
+import { PaidCallsPauseKind, WAITING_FOR_START } from "@beliefloop/contracts/http"
 import { audited, RUNTIME_RULES } from "../application/audit"
 import { createGuidanceHandlers } from "../application/guidance"
 import { gitHubTokenState } from "../application/github-settings"
@@ -47,8 +48,9 @@ export function createOperations({ clock, log, settings, directory, database, me
     },
     process: processFacts,
     async control() {
-      const [{ isPaused }, { investigates }] = await Promise.all([paidCalls.state(), runtimeSettings.policies()])
-      return { arePaidCallsPaused: isPaused, isInvestigating: investigates }
+      const [{ isPaused, reason }, { investigates }] = await Promise.all([paidCalls.state(), runtimeSettings.policies()])
+      const paidCallsPauseKind = isPaused ? (reason === WAITING_FOR_START ? PaidCallsPauseKind.AwaitingStart : PaidCallsPauseKind.AdminPaused) : null
+      return { arePaidCallsPaused: isPaused, paidCallsPauseKind, isInvestigating: investigates }
     },
     now,
   })

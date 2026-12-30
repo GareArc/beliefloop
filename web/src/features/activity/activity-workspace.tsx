@@ -404,7 +404,7 @@ function ActivityFeedRow({
 
 export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityTab }) {
   const navigate = useNavigate()
-  const { menuButton } = useShell()
+  const { menuButton, statusIndicator } = useShell()
   const pushInspect = useUiStore(state => state.pushInspect)
   const [outcomeFilter, setOutcomeFilter] = useState<JudgmentOutcomeFilter>("all")
 
@@ -489,6 +489,7 @@ export function ActivityWorkspace({ activeTab = "all" }: { activeTab?: ActivityT
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Activity</h1>
         {totalActivityCount !== undefined && <span className="text-xs text-muted-foreground tabular-nums">{totalActivityCount}</span>}
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
 
       {/* Subbar tabs */}

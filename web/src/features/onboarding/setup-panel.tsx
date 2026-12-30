@@ -43,7 +43,7 @@ function readinessActionLabel(code: ReadinessAction["code"]): string {
   return NEXT_ACTION_LABELS[code as keyof typeof NEXT_ACTION_LABELS]
 }
 
-export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
+export function SetupPanel({ menuButton, statusIndicator }: { menuButton?: React.ReactNode; statusIndicator?: React.ReactNode }) {
   const { session, nameOf } = useViewer()
   const readinessQuery = useApiQuery("getReadiness")
   const setupQuery = useApiQuery("getSetup")
@@ -103,6 +103,7 @@ export function SetupPanel({ menuButton }: { menuButton?: React.ReactNode }) {
             </Link>
           </Button>
         )}
+        {statusIndicator}
       </header>
 
       <div className="bl-scroll flex-1 overflow-y-auto">

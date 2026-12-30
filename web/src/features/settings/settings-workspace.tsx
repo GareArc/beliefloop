@@ -23,13 +23,13 @@ const SECTION_META: Record<SettingsSection, { label: string; icon: ComponentType
 
 export function SettingsWorkspace({ activeSection }: { activeSection: SettingsSection }) {
   const navigate = useNavigate()
-  const { menuButton } = useShell()
+  const { menuButton, statusIndicator } = useShell()
   const { session } = useViewer()
   const statusQuery = useApiQuery("getStatus", undefined, { enabled: Boolean(session) })
 
   const canManageWorkspace = session?.permissions.includes(Permission.ManageWorkspace) ?? false
   if (!canManageWorkspace) {
-    return <AdminAccessRequired menuButton={menuButton} />
+    return <AdminAccessRequired menuButton={menuButton} statusIndicator={statusIndicator} />
   }
 
   const attention = computeSectionAttention(statusQuery.data)
@@ -44,6 +44,7 @@ export function SettingsWorkspace({ activeSection }: { activeSection: SettingsSe
       <header className="flex h-[var(--bar)] flex-none items-center gap-2.5 border-b border-hairline-subtle px-5">
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Settings</h1>
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
 
       {/* Subbar tabs — aligned with Data sources & Activity */}

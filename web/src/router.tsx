@@ -91,8 +91,8 @@ function SourcesLayout() {
 }
 
 function SetupPage() {
-  const { menuButton } = useShell()
-  return <SetupPanel menuButton={menuButton} />
+  const { menuButton, statusIndicator } = useShell()
+  return <SetupPanel menuButton={menuButton} statusIndicator={statusIndicator} />
 }
 
 function SettingsLayout() {

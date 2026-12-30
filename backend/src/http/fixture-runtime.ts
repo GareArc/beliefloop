@@ -1,4 +1,4 @@
-import { ApiError, ApiErrorCode, type Handlers, type PaidCalls, type RUNTIME_OPERATIONS, type RuntimeSettings, type STATUS_OPERATIONS } from "@beliefloop/contracts/http"
+import { ApiError, ApiErrorCode, type Handlers, type PaidCalls, PaidCallsPauseKind, type RUNTIME_OPERATIONS, type RuntimeSettings, type STATUS_OPERATIONS, WAITING_FOR_START } from "@beliefloop/contracts/http"
 import { countTasks, detailOfTask, EXAMPLES, pausedTasks, RUNTIME_FIXTURE } from "@beliefloop/contracts/http/examples"
 
 type FixtureRuntime = Handlers<typeof RUNTIME_OPERATIONS> & Handlers<typeof STATUS_OPERATIONS>
@@ -30,11 +30,12 @@ export function createFixtureRuntime(now: () => number): FixtureRuntime {
       const { response } = EXAMPLES.getStatus
       if (!paidCalls.isPaused) return response
       const paused = { state: "paused" as const, reason: "paused" as const, action: { code: "resume_paid_calls" as const, by: "admin" as const, operation: "resumePaidCalls" as const } }
+      const pauseKind = paidCalls.reason === WAITING_FOR_START ? PaidCallsPauseKind.AwaitingStart : PaidCallsPauseKind.AdminPaused
       const { counts } = response.investigation
       return {
         ...response,
         pollSeconds: 15,
-        model: { ...response.model, ...paused },
+        model: { ...response.model, ...paused, pauseKind },
         investigation: { ...response.investigation, ...paused, counts: { ...counts, waiting: counts.waiting + counts.running, running: 0 } },
         review: { ...response.review, ...paused },
       }

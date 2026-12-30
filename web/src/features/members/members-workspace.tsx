@@ -132,7 +132,7 @@ function MemberTableRow({
 }
 
 export function MembersWorkspace() {
-  const { menuButton } = useShell()
+  const { menuButton, statusIndicator } = useShell()
   const { session, member: currentViewer } = useViewer()
   const showToast = useUiStore(state => state.showToast)
 
@@ -162,6 +162,7 @@ export function MembersWorkspace() {
         <header className="flex h-[var(--bar)] flex-none items-center gap-2 border-b border-hairline-subtle px-5">
           {menuButton}
           <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Members</h1>
+          <div className="ml-auto flex items-center">{statusIndicator}</div>
         </header>
         <div className="flex flex-1 items-center justify-center p-6">
           <EmptyState
@@ -215,6 +216,7 @@ export function MembersWorkspace() {
             {counts.active} active · {counts.admins} {counts.admins === 1 ? "Admin" : "Admins"}
           </span>
         )}
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
 
       <div className="bl-scroll min-h-0 flex-1 overflow-y-auto">

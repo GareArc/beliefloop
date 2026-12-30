@@ -44,8 +44,8 @@ const best = (needs: NextAction[]) => needs[0] ?? null
 
 function modelPart({ status: { model }, models }: ReadinessFacts): Part {
   // Asked first, because a pause hides it.
-  if (!model.isConfigured) return blocked("model_key_missing", modelAction(ACTIONS.setModelKey, models))
-  if (model.reason === "model_rejected") return blocked("model_rejected", model.action)
+  if (model.providersWithoutKey.length > 0) return blocked("model_key_missing", modelAction(ACTIONS.setModelKey, models))
+  if (!model.isConfigured || model.reason === "model_rejected") return blocked("model_rejected", modelAction(ACTIONS.correctModel, models))
   return model.reason === "last_call_failed" ? { state: InProgress, blocker: "last_call_failed", action: model.action } : DONE
 }
 

@@ -55,7 +55,7 @@ const NOTIFICATION_LABELS: Record<NotificationKind, string> = {
 }
 
 export function AccountWorkspace() {
-  const { menuButton } = useShell()
+  const { menuButton, statusIndicator } = useShell()
   const { session, member } = useViewer()
   const setLocale = useUiStore(state => state.setLocale)
   const setTimeZone = useUiStore(state => state.setTimeZone)
@@ -184,6 +184,7 @@ export function AccountWorkspace() {
       <header className="flex h-[var(--bar)] flex-none items-center gap-2 border-b border-hairline-subtle px-5">
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Account & preferences</h1>
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
 
       <div className="bl-scroll flex-1 overflow-y-auto">

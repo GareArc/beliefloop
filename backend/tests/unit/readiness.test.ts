@@ -30,10 +30,14 @@ test("a sign-in that lets no Admin in is for the operator, whatever the role of 
   expect([isReady, stages.installation]).toEqual([false, { state: "blocked", blocker: "sign_in_misconfigured", action: { code: "recover_sign_in", by: "operator", operation: null, canAct: false } }])
 })
 
-test("a pause hides no missing key, and who can store one follows the server", () => {
-  const model = { ...status.model, ...part("paused"), isConfigured: false }
-  expect(partOf("model_credential", { status: statusWith({ model }) })).toEqual(["blocked", "model_key_missing", "store_model_key"])
-  expect(partOf("model_credential", { status: statusWith({ model }), models: { canStoreKeys: false } })).toEqual(["blocked", "model_key_missing", "set_model_key"])
+test("a pause hides no missing key or broken model configuration, and who can fix it follows the server", () => {
+  const missingKey = { ...status.model, ...part("paused"), isConfigured: false, providersWithoutKey: ["acme"] }
+  expect(partOf("model_credential", { status: statusWith({ model: missingKey }) })).toEqual(["blocked", "model_key_missing", "store_model_key"])
+  expect(partOf("model_credential", { status: statusWith({ model: missingKey }), models: { canStoreKeys: false } })).toEqual(["blocked", "model_key_missing", "set_model_key"])
+
+  const brokenConfig = { ...status.model, ...part("paused"), isConfigured: false, providersWithoutKey: [] }
+  expect(partOf("model_credential", { status: statusWith({ model: brokenConfig }) })).toEqual(["blocked", "model_rejected", "change_model_settings"])
+  expect(partOf("model_credential", { status: statusWith({ model: brokenConfig }), models: { canStoreKeys: false } })).toEqual(["blocked", "model_rejected", "correct_model_configuration"])
 })
 
 test("every reason of the investigation has its place", () => {

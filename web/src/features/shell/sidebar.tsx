@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Progress } from "@/components/ui/progress"
 import { ToolButton, Tooltip } from "@/components/ui/tooltip"
-import { SystemStatusPill } from "@/features/shell/system-status-bar"
+import { formatUnreadBadgeCount, isInboxPath } from "@/features/shell/shell-helpers"
 import { type Locale, SUPPORTED_LOCALES, useI18n } from "@/i18n"
 import { cn } from "@/lib/utils"
 import { useUiStore } from "@/store/ui"
@@ -85,6 +85,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
   const isSimulated = session.authentication === Authentication.Simulated
 
   const unreadPriority = inboxCounts.data?.unread ?? 0
+  const unreadBadge = formatUnreadBadgeCount(unreadPriority)
   const pinnedItems = pinnedTopics.data?.items ?? []
 
   const closeMobile = () => {
@@ -261,7 +262,7 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
           )}
         </Dropdown>
 
-        {!inDrawer && <ToolButton icon={PanelLeftClose} label="Collapse sidebar ([)" onClick={toggleSidebarCollapsed} />}
+        {!inDrawer && <ToolButton icon={PanelLeftClose} label={t("shell.collapseSidebar")} onClick={toggleSidebarCollapsed} />}
       </div>
 
       {/* Global search trigger */}
@@ -281,27 +282,16 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
 
       {/* Primary nav & pinned topics */}
       <div className="bl-scroll flex-1 overflow-y-auto px-2.5">
-        <Link
-          to="/inbox"
-          onClick={closeMobile}
-          aria-current={isRouteActive(pathname, "/inbox") || pathname === "/" ? "page" : undefined}
-          className={navLinkClass(isRouteActive(pathname, "/inbox") || pathname === "/")}
-        >
-          <Inbox
-            aria-hidden="true"
-            className={cn("size-[17px] flex-none", isRouteActive(pathname, "/inbox") || pathname === "/" ? "text-purple" : "text-icon")}
-            strokeWidth={1.8}
-          />
+        <Link to="/inbox" onClick={closeMobile} aria-current={isInboxPath(pathname) ? "page" : undefined} className={navLinkClass(isInboxPath(pathname))}>
+          <Inbox aria-hidden="true" className={cn("size-[17px] flex-none", isInboxPath(pathname) ? "text-purple" : "text-icon")} strokeWidth={1.8} />
           <span>Inbox</span>
-          {unreadPriority > 0 && (
-            <Tooltip content="Unread priority findings" side="right">
+          {unreadBadge && (
+            <Tooltip content={t("shell.inboxUnreadTooltip", { count: unreadPriority })} side="right">
               <span
-                className={cn(
-                  "ml-auto min-w-5 text-center text-xs font-medium tabular-nums",
-                  isRouteActive(pathname, "/inbox") || pathname === "/" ? "text-purple" : "text-muted-foreground",
-                )}
+                aria-label={t("shell.inboxUnreadAria", { count: unreadPriority })}
+                className="ml-auto inline-flex h-[18px] min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold leading-none text-primary-foreground tabular-nums"
               >
-                {unreadPriority}
+                {unreadBadge}
               </span>
             </Tooltip>
           )}
@@ -430,8 +420,6 @@ export function Sidebar({ inDrawer = false }: { inDrawer?: boolean }) {
               ))}
             </DropdownRadioGroup>
           </Dropdown>
-
-          <SystemStatusPill side="top" align="start" onNavigate={closeMobile} />
         </div>
       </div>
     </nav>

@@ -832,13 +832,17 @@ export type SystemStatus = {
          */
         action: NextAction | null;
         /**
-         * Whether every key is set, over all roles. One that is missing stops only the roles that use it, see the other parts. It does not say that a key works
+         * Whether every shared role has a model, an approved address and a key. One that is missing or invalid stops only the roles that use it, see the other parts. It does not say that a key works
          */
         isConfigured: boolean;
         /**
          * The providers whose key is missing, by their `name` in `getModelSettings`. An Admin stores a key with `setModelCredential`, see `action`
          */
         providersWithoutKey: Array<Text>;
+        /**
+         * Why paid model calls are paused when `reason` is `paused`: `awaiting_start` until an Admin authorizes the first usable model; `admin_paused` when an Admin paused them directly. Null when paid calls are not paused
+         */
+        pauseKind: 'awaiting_start' | 'admin_paused' | null;
         /**
          * The last recorded call that ended, whoever made it. Null if there never was one
          */

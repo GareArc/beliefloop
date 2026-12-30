@@ -118,12 +118,13 @@ export function ConflictNotice({ changes, onDismiss }: { changes: string[]; onDi
   )
 }
 
-export function AdminAccessRequired({ menuButton }: { menuButton?: ReactNode }) {
+export function AdminAccessRequired({ menuButton, statusIndicator }: { menuButton?: ReactNode; statusIndicator?: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       <header className="flex h-[var(--bar)] flex-none items-center gap-2 border-b border-hairline-subtle px-5">
         {menuButton}
         <h1 className="text-[0.9375rem] font-semibold tracking-[-0.015em] text-foreground">Settings</h1>
+        <div className="ml-auto flex items-center">{statusIndicator}</div>
       </header>
       <div className="flex flex-1 items-center justify-center p-6">
         <EmptyState icon={ShieldAlert} title="Admin access required" description="Only workspace Admins can view or change live workspace settings." />
